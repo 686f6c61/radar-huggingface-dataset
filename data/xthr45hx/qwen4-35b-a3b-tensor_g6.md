@@ -2,105 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Tensor_G6 es una cuantizacion especializada de Qwen4-35B-A3B (modelo MoE de 35.000 millones de parametros totales y 3.000 millones activos, desarrollado por el equipo Qwen de Alibaba) realizada por el usuario xThr45hx para ejecutarse de forma nativa en la NPU Tensor G6 de Google Pixel 11. El paquete combina expertos en 2 bits, capas densas y KV cache en 4 bits, y un drafter especulativo MTP destilado, con el objetivo de eliminar por completo el fallback de computo en CPU.
+Qwen4-35B-A3B-Tensor_G6 es una cuantizacion de 2 bits especifica para el NPU del Tensor G6 de Google, publicada por el usuario xThr45hx sobre el modelo base Qwen4-35B-A3B de Alibaba Qwen. El modelo combina 35.000 millones de parametros totales con 3.000 millones activos en una arquitectura MoE y se ha destilado de forma auto-supervisada (Stage 3) para que la inferencia completa se ejecute en el NPU del Pixel 11 sin fallback a CPU.
 
-El modelo esta disenado para inferencia en dispositivo (on-device): el README reporta 20,2-24,1 tok/s en Pixel 11 Pro XL (16 GB) y 11,1-14,8 tok/s en Pixel 11 estandar (12 GB), con un consumo de bateria sostenido de 5,06 W y unos 0,31-0,34 J/token en una ejecucion continua de 21.022 tokens. Es relevante porque demuestra la viabilidad de ejecutar un MoE de 35B en 2 bits sobre una NPU movil con ventana de contexto configurable hasta 131.072 tokens.
+La relevancia practica esta en los datos de despliegue en dispositivo: segun la model card, ocupa unos 6,2 GB de RAM en configuracion por defecto con 73.720 tokens de contexto en un Pixel 11 Pro XL de 16 GB, y sostiene 16,3 tok/s de media durante una generacion de 21.022 tokens en bateria, con un consumo de 5,06 W a nivel de telefono. El repositorio pesa 21,4 GB y contiene pesos GGUF etiquetados como Tensor_G6.
 
-La ficha se basa exclusivamente en la model card del autor (publicada el 27 de diciembre de 2026) y en los metadatos de Hugging Face; no hay informacion independiente sobre el modelo base Qwen4-35B-A3B en la informacion disponible.
+El autor reporta ademas una prueba cualitativa de depuracion de un bug real en C (lectura fuera de limites en `g4_program.c`) ejecutada en modo avion, con verificacion independiente sobre 600.000 ficheros `.tflite` danados y 0 lecturas fuera de rango tras el parche. Estos resultados provienen unicamente de la model card, sin articulo revisado ni benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida MoE: 30 capas DeltaNet + 11 capas de atencion con sparse-pool; mezclador de cabezales, bloque de lookup N-gram (PLE) y drafter especulativo MTP |
-| Parametros totales | 35B (segun nombre del modelo y model card) |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | Configurable por el runtime: 16.384 (12 GB, 48-64 slots) hasta 73.720 (16 GB, 128-152 slots); opcion de 131.072 en dispositivos de 16 GB |
-| Tipos de cuantizacion | Expertos en 2 bits (FreeTPU, order=2, per-row scales fp16); capas densas y KV cache en 4 bits; pool selection en 8 bits; tabla N-gram en 4 bits |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (mixture of experts) con 30 capas DeltaNet y 11 capas de atencion "sparse-pool"; incluye bloque de lookup N-gram (`ple`), head mixer, cabeza de salida de 2 bits y drafter especulativo MTP (`L40`) |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | Hasta 131.072 tokens (configuracion "opt."); por defecto 73.720 tokens; 16.384 en perfiles reducidos; ventana de seleccion de pool de 8 bits hasta 128k |
+| Tipos de cuantizacion | Expertos en 2 bits, densas y KV en 4 bits, escalas por fila, seleccion de pool en 8 bits, cabeza de salida en 2 bits |
+| Idiomas soportados | No disponible (el campo `language` no figura en los metadatos ni en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Formato propietario del bundle FreeTPU: `experts_ft.q4x`, `scales.q4s`, `ngram.q4.q4ng`, `p1c/L00..L40.p1`, `slim/`, programas NPU en `eng/`, `ctx/`, `npool/` y `ft/`; incluye `vocab.gguf` (tokenizer Qwen4) |
+| Formato de pesos | GGUF (etiquetas `gguf`, `Tensor_G6`, `tensor-g6`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B (35B totales, 3B activos) y la reestructura para ejecucion en la NPU Tensor G6. El grafo de inferencia comprende 30 capas DeltaNet y 11 capas de atencion con sparse-pool (implementadas con `atchain` de envio unico a la NPU y `skip-WK1`), un bloque de lookup N-gram (`ple`) en la capa 1, un mezclador de cabezales, una cabeza de salida en 2 bits y un drafter especulativo multi-token (`L40`, `sp_mtp`, `sp_hmm`). El runtime `q4serve` / `qwen-web` detecta el tier de memoria (16 GB o 12 GB) mediante `MemTotal`/`MemAvailable` y ajusta automaticamente el numero de slots de cache de expertos en RAM (`--slots`) y la ventana de contexto (`--ctx`) sin descargar pesos adicionales.
+El modelo parte de Qwen4-35B-A3B de Alibaba Qwen, un MoE de 35B totales y 3B activos, y lo adapta a un formato ejecutable en el NPU del Tensor G6. La ruta de inferencia descrita en la model card consta de 30 capas DeltaNet, 11 capas de atencion con pool disperso (con envio unico al NPU, `atchain`, y omision de `WK1`), expertos MoE de 2 bits en el layout FreeTPU (`dnex`, `order=2`, 794.624 B por slot), un bloque de lookup N-gram (`ple`), un head mixer, una cabeza de salida de 2 bits y un drafter especulativo multi-token (`L40` + `sp_mtp` + `sp_hmm`). La model card afirma que todas las operaciones de red neuronal se ejecutan en el NPU, sin calculo de reserva en CPU.
 
-El proceso de cuantizacion y destilacion se realizo en tres componentes contra el forward exacto de la Tensor G6 (expertos 2 bits, KV 4 bits, seleccion de pool 8 bits hasta 128k): el Job E actualizo 1.371 de 10.240 expertos (KL a ~60k de 2,09 a 1,70; top-1 de 66,7% a 69,1%); el Job S entreno escalas per-row fp16 (KL 0,578→0,480 en <2k; 2,091→1,842 en ~60k; 0,720→0,708 en ~128k); y el Job D destilo el drafter L40 MTP (top-1 greedy de 56,5% a 78,0% en <2k, de 23,4% a 72,7% en ~60k y de 40,6% a 73,8% en ~128k). No se detalla en la informacion disponible el dataset de entrenamiento ni el uso de RLHF/DPO.
+El entrenamiento documentado es una destilacion en tres componentes contra el forward pass exacto del Tensor G6 (expertos 2-bit, KV 4-bit y seleccion de pool 8-bit hasta 128k). Job E actualizo 1.371 de 10.240 expertos en 40 capas (KL ~60k de 2,09 a 1,70; top-1 de 66,7% a 69,1%). Job S ajusto escalas por fila en 40 capas (KL 0,578 a 0,480 en <2k; 2,091 a 1,842 en ~60k; 0,720 a 0,708 en ~128k). Job D entreno el drafter MTP L40 (top-1 greedy de 56,5% a 78,0% en <2k; de 23,4% a 72,7% en ~60k). No hay datos de corpus, numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento con esfuerzo configurable (`reasoning_effort`: `off`, `low`, `high`, `xhigh`).
-- Modo de pensamiento (etiquetas think) con ejecuciones sostenidas de decenas de miles de tokens (se cita una ejecucion continua de 21.022 tokens).
-- Soporte nativo de `tools`/`tool_calls` y de la API OpenAI `/v1/chat/completions` con streaming SSE.
-- Decodificacion especulativa multi-token integrada en la NPU (`L40` + `sp_mtp` + `sp_hmm`), con tasas de aceptacion del 57,4% al 86,2% segun configuracion.
-- Contexto largo configurable (hasta 73.720 tokens por defecto en 16 GB; opcion de 131.072) mediante programas de atencion dividida (`ctx/`).
-- Cache automatico de snapshots de system prompt.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no disponibles.
+- Generacion de texto y modo conversacional (`text-generation`, `conversational`).
+- Razonamiento con modo "thinking": la model card reporta una ejecucion continua de 21.022 tokens de pensamiento.
+- Generacion y depuracion de codigo: caso documentado de diagnostico y parche de 3 lineas en C (`g4_program.c`).
+- Tool calling de facto: el caso de exito se ejecuto dentro de OpenCode en Termux con llamadas a herramientas (`make test`, `xxd`, `od`), aunque con sandbox restringido en la primera pasada.
+- Razonamiento de varios pasos con compactacion de contexto: la sesion alcanzo 57,0K, compacto y continuo hasta 51,4K (70%) manteniendo rutas de fichero y detalles del arnes de pruebas.
+- Decodificacion especulativa con drafter MTP y aceptacion reportada de 70-86% en perfil por defecto.
+- Capacidades multilingues: no disponible (no se documenta lista de idiomas).
+- Vision, audio: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo: el modelo gestiona dialogos multi-turno con contexto de hasta 73.720 tokens (131.072 en dispositivos de 16 GB), lo que permite mantener historiales largos y documentos de referencia sin salir del telefono ni depender de la nube.
-- Razonamiento extendido con modo de pensamiento: con `reasoning_effort` en `high` o `xhigh` y un drafter especulativo con 86,2% de aceptacion en ejecuciones sostenidas, es adecuado para tareas de analisis paso a paso ejecutadas localmente durante periodos largos (mas de 20 minutos sin fallos ni OOM segun el autor).
-- Agentes locales con tool calling: el servidor compatible con OpenAI expone `tools`/`tool_calls`, lo que permite integrar el modelo con automatizaciones personales (calendario, notas, busquedas locales) mediante un endpoint en `127.0.0.1:8106`.
-- Prototipado de aplicaciones moviles sin servidor: el runtime `qwen-web` ofrece una UI de navegador y API compatible con OpenAI, util para desarrolladores que quieran probar flujos de IA generativa en Android sin infraestructura cloud.
-- Uso en entornos sin conectividad o con requisitos de privacidad: al ejecutarse integramente en la NPU con pesos en almacenamiento local y fallback cero de CPU, es aplicable a escenarios con datos sensibles que no pueden salir del dispositivo.
-- Experimentacion con cuantizacion extrema en NPU: el bundle y el kernel FreeTPU (Apache-2.0) sirven como referencia para investigadores interesados en expertos MoE en 2 bits, destilacion de drafters y ejecucion bare-metal sobre la NPU Tensor G6.
-- Evaluacion de eficiencia energetica en movilidad: con mediciones de 5,06 W y 0,31-0,34 J/token a nivel de dispositivo, resulta util para estudios de consumo energetico de inferencia local en moviles.
+- Asistente de programacion completamente offline en el telefono: el modelo cabe en unos 6,2 GB de RAM y ejecuta codigo y tool calling dentro de Termux/OpenCode sin conexion; el caso del parche en `g4_program.c` en modo avion demuestra la viabilidad para depuracion local.
+- Analisis de ficheros binarios grandes: con 73.720 tokens de contexto por defecto (hasta 131k), el modelo puede inspeccionar volcados, `.tflite` o trazas de error extensas manteniendo referencias a rutas y casos de prueba tras la compactacion.
+- Automatizacion de tareas de sistema en Android: al no usar fallback a CPU, el NPU queda disponible para tareas ligeras en paralelo, y el consumo medido de 5,06 W en el telefono completo acota el impacto en bateria.
+- Evaluacion de seguridad de parsers escritos en C: la verificacion con 600.000 ficheros danados bajo paginas de guarda sugiere utilidad para generar y revisar parches de robustez en rutinas de parseo.
+- Generacion conversacional prolongada en movilidad: 21.022 tokens continuos sin OOM ni cierres, con temperatura estable a 42,2 C, permite sesiones largas de chat o redaccion en viaje.
+- Prototipado de inferencia en NPU de consumo: como ejemplo de flujo de destilacion a 2 bits contra un hardware concreto, sirve para exportar y validar modelos en entornos con menos de 14 GB de RAM (aunque ese escenario no esta probado segun el autor).
+- Investigacion sobre especulacion MTP en dispositivo: el drafter L40 con 86,2% de aceptacion (9.732 de 11.289 predicciones validas, 1,862 tokens por pasada) es un punto de partida para medir aceleracion especulativa en NPUs moviles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas de destilacion y de rendimiento del runtime:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval ni GSM8K). Los datos que siguen son de despliegue y de una prueba cualitativa, no comparables con suites academicas.
 
-| Metrica | Valor |
+Rendimiento en Pixel 11 Pro XL (16 GB), un solo dispositivo fisico:
+
+| Configuracion | Slots y contexto | RAM ocupada | Tiempo de carga | Velocidad de decodificacion | Aceptacion del drafter |
+|---|---|---|---|---|---|
+| Por defecto | 128-152 slots, 73.720 ctx (131k opc.) | ~6,2 GB | 1,5-4,2 s | 20,2-24,1 tok/s | 70-86% |
+| Reducida | 64 slots, 16.384 ctx, 3 snaps | ~4,25 GB | 0,9 s | 14,8 tok/s (primer turno) | 67,1% |
+| Minima | 48 slots, 16.384 ctx, 3 snaps | ~3,67 GB | 1,6 s | 11,1 tok/s (primer turno) | 57,4% |
+
+Prueba de resistencia en bateria (21 min 28,9 s, 21.022 tokens): 16,3 tok/s de media sostenida, 0 crashes, 0 OOM, bateria estabilizada a 42,2 C, NPU a 467 MHz en equilibrio (631 MHz de media en los 21,5 min), 5,06 W en el telefono completo y ~0,31-0,34 J por token.
+
+Verificacion del parche (`g4_program.c`):
+
+| Version | Lecturas fuera de limites (600.000 ficheros danados) |
 |---|---|
-| Decode 16 GB (128-152 slots, 73.720 ctx) | 20,2 - 24,1 tok/s |
-| Decode 12 GB (64 slots, 16.384 ctx) | 14,8 tok/s (primer turno en frio) |
-| Decode 12 GB (48 slots, 16.384 ctx) | 11,1 tok/s (primer turno en frio) |
-| Aceptacion del drafter (16 GB) | 70 - 86% |
-| Aceptacion del drafter (12 GB) | 57,4 - 67,1% |
-| Ejecucion sostenida (21.022 tokens, 21 min 28,9 s) | 16,3 tok/s de media; 0 crashes, 0 OOMs |
-| Bateria y termica en ejecucion sostenida | 5,06 W; 42,2 °C en plateau; NPU a 467 MHz en equilibrio |
-| Energia por token (dispositivo completo) | ~0,31 - 0,34 J/token |
-| KL tras Job E (expertos 2 bits, ~60k) | 2,09 → 1,70 |
-| Top-1 greedy del drafter tras Job D | <2k: 56,5% → 78,0%; ~60k: 23,4% → 72,7%; ~128k: 40,6% → 73,8% |
+| Codigo antiguo (2db7e0a) | 261 |
+| Qwen4-35B-A3B 2-bit + parche | 0 |
+| Correccion de referencia | 0 |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Tensor G6 de Google Pixel 11 (Pro XL/Fold de 16 GB o estandar de 12 GB), con Termux y root para ejecutar el motor C nativo.
-- Memoria en RAM retenida: ~6,2 GB (16 GB, 128-152 slots), ~4,25 GB (12 GB, 64 slots) y ~3,67 GB (12 GB, 48 slots).
-- Tamano del bundle en almacenamiento: 10,0 GB en el repositorio (experts_ft.q4x 7,8 GB; ngram.q4.q4ng 9,9 GB; p1c 1,2 GB; slim 860 MB; etc.).
-- Tiempo de carga: 1,5-4,2 s en 16 GB; 0,9-1,6 s en 12 GB.
-- GPU de escritorio: no disponible; el formato propietario del bundle no indica soporte para CUDA, vLLM, llama.cpp, Ollama ni TGI.
-- No cabe en GPU de consumo generica: los pesos estan en formatos privativos de FreeTPU/NPU Tensor G6 y requieren el motor `qwen4-tensor-g6`.
-- Despliegue: `./web/qwen-web` (UI de navegador + servidor OpenAI en `http://127.0.0.1:8106/`); variables de entorno `QWEN_CTX` y `QWEN_SLOTS` para ajustar contexto y slots.
+- Telefono objetivo: Google Pixel 11 (NPU Tensor G6); las pruebas se hicieron en un Pixel 11 Pro XL de 16 GB.
+- RAM: ~6,2 GB en perfil por defecto, ~4,25 GB con 64 slots y ~3,67 GB con 48 slots.
+- El autor indica que en telefonos con menos de 14 GB el motor reduce contexto y slots automaticamente, pero senala que ese caso no esta probado.
+- GPU de sobremesa: no disponible; la model card solo documenta ejecucion en NPU Tensor G6.
+- Opciones de despliegue: runtime FreeTPU en Tensor G6 y el servidor `q4serve`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 20,2-24,1 tok/s en rafaga en perfil por defecto; 16,3 tok/s sostenidos; 8,8 tok/s de media en sesion de OpenCode con pensamiento y tool calls.
+- Energia: 5,06 W a nivel de dispositivo y ~0,31-0,34 J/token en estado estacionario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en dispositivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Tensor_G6 | 35B totales / 3B activos | Hasta 73.720 (131.072 opcional) en Pixel 11 16 GB | 20,2-24,1 tok/s en NPU Tensor G6 | Apache-2.0 | Hugging Face (`xThr45hx`), runtime propio y FreeTPU en GitHub |
-| Qwen4-35B-A3B (base) | 35B / 3B activos | No disponible | No disponible (requiere GPU de escritorio) | No disponible en la informacion | No disponible en la informacion |
-| Alternativas on-device de 35B en 2 bits | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion |
+Las comparaciones cuantitativas con modelos comparables no estan publicadas en la informacion disponible. El unico punto de referencia interno es el maestro de destilacion Q8_0 mencionado en la model card, del que no se ofrecen cifras globales.
 
-No se dispone de datos sobre otros modelos comparables (mismo tamano o misma tarea en NPU movil) en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Tensor_G6 | 35B totales / 3B activos | 73.720-131.072 | 20,2-24,1 tok/s en NPU G6; 16,3 tok/s sostenidos | Apache-2.0 | Disponible en HF (900 descargas) |
+| Qwen4-35B-A3B (base) | 35B / 3B activos | No disponible | No disponible en esta informacion | No disponible | Modelo base citado |
+| Maestro Q8_0 de destilacion | 35B / 3B activos | No disponible | No disponible | No disponible | Usado en Stage 3 |
+| Alternativas cuantizadas de 2 bits en GGUF | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware y software especificos: el bundle solo funciona en Pixel 11 con Tensor G6, Termux y root, y con el motor `qwen4-tensor-g6`; no hay evidencia de soporte en CPU, GPU de escritorio ni otros chips.
-- Formato no estandar: los pesos no estan en safetensors ni GGUF (salvo el tokenizer), lo que impide usarlos directamente con vLLM, llama.cpp, Ollama o TGI.
-- Cuantizacion agresiva: expertos en 2 bits y KV en 4 bits implican perdida de precision; la propia model card registra KL de 1,70 a ~60k tras destilacion y top-1 greedy del drafter del 78,0% en <2k, lo que sugiere degradacion en contextos largos.
-- Riesgo de alucinacion no cuantificado: no hay evaluaciones independientes ni benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
-- Idiomas no declarados: no se documenta que idiomas soporta; el uso en castellano u otros idiomas fuera del caso de uso original no esta verificado.
-- Repositorio con 0 descargas y 0 likes y muy reciente (creado y actualizado el 27 de diciembre de 2026): no hay validacion externa de la comunidad ni resultados reproducidos por terceros.
-- Termica y rendimiento dependientes de la configuracion: el throughput varia de 11,1 a 24,1 tok/s segun tier de memoria, slots y contexto; el NPU hace throttling a 467 MHz en equilibrio.
-- Licencia Apache-2.0 declarada para el bundle, pero las dependencias (modelo base Qwen4-35B-A3B, FreeTPU) deberian verificarse por separado antes de uso comercial; los derechos del modelo base no se detallan en la informacion.
-- El runtime expone un servidor OpenAI local en `127.0.0.1:8106`; cualquier exposicion fuera del dispositivo queda fuera del proposito declarado y no se documentan modelos de seguridad de red.
+- Todos los datos de rendimiento provienen del autor y de un unico telefono (Pixel 11 Pro XL); no hay replicacion independiente ni benchmarks academicos.
+- El rendimiento no esta probado en dispositivos con menos de 14 GB de RAM, en GPUs de sobremesa, ni en otros SoCs.
+- La lista de idiomas no esta documentada; la calidad multilingue y en castellano es desconocida.
+- El modelo trabaja con experto en 2 bits y KV en 4 bits, lo que implica perdida de precision frente al modelo base; el autor aporta metricas KL de la destilacion, pero no evaluacion general de calidad.
+- Riesgo de alucinacion no medido en la informacion disponible. En la unica prueba detallada el autor reconoce defectos menores del parche: un offset de tipo mas alla de EOF cae a `f32` en lugar de rechazar el fichero, y una comprobacion extra en `ref()` era innecesaria.
+- La sesion de OpenCode se ejecuto con `make test`, `xxd` y `od` bloqueados por sandbox en la primera pasada y con pensamiento limitado a 3.000 tokens por paso; la victoria no refleja condiciones sin restricciones.
+- Licencia Apache-2.0: permite uso comercial con atribucion y cumplimiento de sus condiciones; conviene revisar tambien la licencia del modelo base Qwen4-35B-A3B al redistribuir, y los creditos a FreeTPU (Apache-2.0) que exige la propia model card.
+- Dependencia fuerte de un runtime especifico (FreeTPU y el layout de tiles del Tensor G6): los pesos no son portables a vLLM, llama.cpp u Ollama sin adaptacion.
+- Metadatos pobres para descubrimiento: sin enlaces a benchmark, paper ni demo, y sin campo de idiomas; el repositorio ademas no tiene muestras validadas por terceros (0 likes).
+- El modelo es de diciembre de 2026 y la model card aun se actualiza; los detalles tecnicos pueden cambiar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xThr45hx/Qwen4-35B-A3B-Tensor_G6
-- Repositorio del motor C nativo: https://github.com/Thr45hx/qwen4-tensor-g6
-- FreeTPU (entorno bare-metal Tensor G6): https://github.com/Thr45hx/freetpu
-- Proyecto original dedicado a 2-bit MoE experts (referenciado en la model card): `https://github.com/Thr45hx/freetpu` / proyecto upstream FreeTPU (sin URL adicional en la informacion disponible)
-- Otros enlaces (paper, blog, demo): no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/xThr45hx/Qwen4-35B-A3B-Tensor_G6
+- FreeTPU (repositorio citado en la model card): https://github.com/freesilicon/freetpu
+- Runtime `pixel-tensor-npu` (commit `2db7e0a`, citado en la model card): no se proporciona URL en la informacion disponible
+- Modelo base Qwen4-35B-A3B (Alibaba Qwen): no se proporciona URL en la informacion disponible
+- Assets de la model card: `assets/opencode_bugfix_51k.png` y `assets/opencode_600k_verify.png` (rutas relativas del repositorio)

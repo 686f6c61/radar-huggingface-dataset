@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "deetersa1234/lf1230-lic-https",
+  "slug": "deetersa1234-lf1230-lic-https",
+  "author": "deetersa1234",
+  "url": "https://huggingface.co/deetersa1234/lf1230-lic-https",
+  "created_at": "2026-12-30T15:41:48.000Z",
+  "updated_at": "2026-12-30T15:41:48.000Z",
+  "license": "zz",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What is Aerodrome Finance: how AERO supports the Base network",
+      "url": "https://web3.okx.com/ru/learn/what-is-aerodrome-finance",
+      "snippet": "Aug 1, 2024 · Understand what Aerodrome Finance (AERO) is and how the DeFi protocol supports the Base network. Learn more …"
+    },
+    {
+      "title": "Aerodrome Finance ($AERO) – BitMart",
+      "url": "https://bitmart.zendesk.com/hc/ru/articles/24182408593051-Aerodrome-Finance-AERO",
+      "snippet": "1. Представление проекта Aerodrome Finance — это AMM нового поколения, предназначенный для того, чтобы служить …"
+    },
+    {
+      "title": "What is veAERO? Exploring Aerodrome Finance’s Governance Model",
+      "url": "https://www.bitrue.com/blog/what-is-veaero-aerodrome-finance",
+      "snippet": "Jul 8, 2025 · Aerodrome Finance utilizes veAERO, a vote-escrowed token, to enable community-driven governance and efficient …"
+    },
+    {
+      "title": "Aero (AERO) Price Prediction 2026-2030 | DigitalCoinPrice",
+      "url": "https://digitalcoinprice.com/forecast/aerodrome-finance",
+      "snippet": "Our Aero price prediction analyzes the AERO forecast for 2026 and 2027-2030 based on market insights."
+    },
+    {
+      "title": "Aerodrome Finance (AERO) Price Prediction 2026, 2027-2030",
+      "url": "https://stealthex.io/blog/aerodrome-finance-price-prediction-will-aero-reach-10/",
+      "snippet": "Sep 25, 2026 · Aerodrome is a decentralized exchange built around liquidity pools, with Base as its main ecosystem. AERO supports …"
+    }
+  ]
+}

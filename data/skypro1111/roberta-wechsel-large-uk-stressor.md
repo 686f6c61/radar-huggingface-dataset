@@ -2,110 +2,107 @@
 
 ## Resumen
 
-`skypro1111/roberta-wechsel-large-uk-stressor` es un modelo de clasificación de tokens (token classification) afinado para la colocación automática de acentos léxicos (tildes) en ucraniano, es decir, la predicción de la sílaba tónica de cada palabra en función de su contexto. Lo desarrolla el usuario `skypro1111` y parte del modelo base `benjamin/roberta-large-wechsel-ukrainian`, una variante de RoBERTa-Large adaptada al ucraniano mediante la técnica WECHSEL (transferencia de pesos entre lenguajes).
+`roberta-wechsel-large-uk-stressor` (v22) es un modelo de clasificación de tokens especializado en la predicción del acento léxico en ucraniano. Lo desarrolla el usuario de Hugging Face `skypro1111` y parte del modelo base `benjamin/roberta-large-wechsel-ukrainian`, un RoBERTa-large adaptado al ucraniano mediante el método WECHSEL (transferencia de embeddings entre idiomas). Sobre esa base, el autor añadió una cabeza personalizada denominada `VowelStressHead` (`head_dim=384`) para marcar la sílaba tónica a nivel de carácter vocálico.
 
-Con 356,68 millones de parámetros, el modelo resuelve un problema lingüístico clásico del ucraniano: la ambigüedad de los homógrafos, palabras con la misma grafía pero distinta posición del acento según el significado (por ejemplo, heterónimos). Se emplea como modelo profesor (*teacher*) de segunda opinión (peso 0,35) dentro de un conjunto con `modern-liberta-large-uk-stressor` para destilar modelos más pequeños orientados a CPU, como `lilstressor-uk` y `lilstressor-uk-discdepth`.
+El modelo resuelve un problema clásico del procesamiento del ucraniano: la desambiguación del acento en homógrafos (por ejemplo, palabras que cambian de significado según la sílaba acentuada) y la acentuación automática de texto plano, algo crítico para síntesis de voz (TTS), para sistemas de lectura asistida y para herramientas de aprendizaje de idiomas. Con 356,7 millones de parámetros, se entrenó sobre un corpus limpio de 1.347.914 frases con 14.031 formas únicas de homógrafos y 42.014 pares entre frases.
 
-Su relevancia actual es doble: por un lado, alimenta pipelines de síntesis de voz (TTS) que necesitan acentuación correcta para pronunciar el ucraniano de forma natural; por otro, declara resultados muy altos en el conjunto propio `UK-StressBench v1.0.2` (98,23% de puntuación compuesta) y en la competición UNLP 2025 (82,67% de Macro-F1 oficial en heterónimos), según datos no verificados que aporta el propio autor.
+Su relevancia actual radica en que actúa como "modelo maestro" (teacher) en un pipeline de destilación: junto a `modern-liberta-large-uk-stressor` forma un ensamble que genera etiquetas suaves para destilar modelos compactos orientados a CPU (`lilstressor-uk` y `lilstressor-uk-discdepth`). Es, por tanto, una pieza de infraestructura para quien necesite acentuación ucraniana de alta precisión en producción sin depender de modelos grandes en inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo RoBERTa-Large (encoder bidireccional) con cabeza personalizada `VowelStressHead` (head_dim=384) |
+| Arquitectura | RoBERTa-large (transformer encoder) con cabeza personalizada `VowelStressHead` (`head_dim=384`) |
 | Parametros totales | 356.682.242 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ucraniano (uk) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización no documentada por el autor) |
+| Idiomas soportados | ucraniano (`uk`) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tarea | token-classification (acentuación léxica) |
-| Dataset de entrenamiento | skypro1111/uk-stress-dataset |
-| Tamaño del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (*fine-tune*) sobre `benjamin/roberta-large-wechsel-ukrainian`, un RoBERTa-Large adaptado al ucraniano mediante WECHSEL. Sobre la representación del encoder se añade una cabeza específica llamada `VowelStressHead`, con dimensión de cabeza de 384, que formula la tarea como clasificación por token orientada a las vocales de cada palabra, permitiendo determinar la sílaba tónica en función del contexto completo de la frase.
+El modelo es un fine-tuning de `benjamin/roberta-large-wechsel-ukrainian`, un RoBERTa-large (12 capas, 356,7 M de parámetros) adaptado al ucraniano mediante WECHSEL, una técnica que transfiere los embeddings de un modelo inglés al idioma destino para acelerar el preentrenamiento. Sobre el encoder se añade una cabeza de clasificación a nivel de carácter orientada a las posiciones vocálicas (`VowelStressHead`), de modo que la tarea es de etiquetado de tokens (token classification) para decidir qué vocal lleva el acento.
 
-El entrenamiento se realizó sobre el conjunto abierto `skypro1111/uk-stress-dataset`, etiquetado para el objetivo de acentuación y declarado sin filtración (*zero-leakage*) respecto al banco de pruebas `skypro1111/uk-stressbench`. No se dispone de datos detallados sobre número de tokens de entrenamiento, composición del corpus ni el uso de técnicas como RLHF o DPO; en la model card tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal. Su función principal en el ecosistema del autor es actuar como profesor en un esquema de destilación hacia modelos compactos.
+El entrenamiento se realizó sobre el dataset `skypro1111/uk-stress-dataset`, en su versión limpia `v22_clean`: 1.347.914 frases, 14.031 formas únicas de homógrafos y 42.014 pares entre frases (contexto discursivo). El autor declara ausencia de fugas de datos ("0 витоку") y una proporción de texto en mayúsculas del 6 % (`ALL-CAPS p=0.06`). No se documentan en la información disponible detalles sobre el uso de RLHF, DPO ni sobre la composición exacta del corpus más allá de estas cifras.
 
 ## Capacidades
 
-- Predicción de la posición del acento en palabras ucranianas mediante clasificación por token.
-- Desambiguación de homógrafos y heterónimos en función del contexto oracional.
-- Acentuación en frases cortas y en pares de oraciones con dependencia discursiva (*discourse cross-sentence*).
-- Manejo de palabras fuera de vocabulario (OOV), nombres propios y neologismos, según las métricas declaradas.
-- Robustez frente a ruido y perturbaciones en la entrada.
-- Capacidad multilingüe limitada: únicamente ucraniano.
-- No se documentan capacidad de generación de texto libre, razonamiento general, código o matemáticas, ni soporte de *tool calling*, agentes o *thinking mode*; el modelo es exclusivamente discriminativo para clasificación de tokens.
+- Predicción del acento léxico en ucraniano a nivel de token, con etiquetado por posición vocálica.
+- Desambiguación de homógrafos dependiente del contexto, incluyendo homógrafos frecuentes ("head") y raros ("longtail").
+- Resolución de casos que requieren contexto entre frases (pares discursivos), con una precisión declarada del 92,73 % en la métrica `Discourse Cross-Sentence Strict Pair`.
+- Manejo de palabras fuera de vocabulario y nombres propios (`OOV & Names Accuracy` del 98,86 %).
+- Robustez frente a ruido en el texto de entrada (100 % declarado en el conjunto `robustness_noise`, 237/237).
+- Uso como modelo maestro para destilación de modelos más pequeños.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio: es un modelo discriminativo de etiquetado.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS): el modelo aporta la posición del acento de cada palabra para que un motor TTS ucraniano pronuncie correctamente, evitando errores típicos en homógrafos y palabras raras.
-- Desambiguación de homógrafos en motores de lectura: en aplicaciones de lectura asistida o audiolibros, permite seleccionar la pronunciación adecuada de heterónimos según el contexto.
-- Modelo profesor para destilación: tal y como documenta el autor, se usa con peso 0,35 en un conjunto con `modern-liberta-large-uk-stressor` para generar etiquetas suaves con las que entrenar estudiantes de 22-23 millones de parámetros orientados a CPU.
-- Normalización de textos acentuados para diccionarios y corpus: permite anotar automáticamente bases léxicas ucranianas con la sílaba tónica, reduciendo el trabajo manual.
-- Corrección ortográfica con tildes: integrable en herramientas de edición o educación lingüística que resaltan o sugieren el acento correcto en textos ucranianos.
-- Evaluación de calidad de sistemas TTS: sirve como referencia para medir si un pronunciador sintético elige el acento correcto en frases de prueba con heterónimos.
-- Procesamiento de discurso con dependencias entre oraciones: las métricas de «Discourse Cross-Sentence» indican que puede emplearse en escenarios donde el acento de una palabra depende de oraciones vecinas (por ejemplo, corrección automática de subtítulos).
+- Síntesis de voz (TTS) en ucraniano: el modelo marca la sílaba tónica de cada palabra antes de pasar el texto a un sintetizador, lo que mejora la prosodia y evita errores de pronunciación en homógrafos.
+- Lectura asistida y accesibilidad: inserción automática de marcas de acento en textos para personas con dificultades de lectura o para materiales didácticos de ucraniano como lengua extranjera.
+- Desambiguación de homógrafos en motores de búsqueda y recuperación: al conocer el acento correcto según el contexto, se pueden desambiguar consultas y mejorar el ranking en casos como palabras con significado distinto según la sílaba tónica.
+- Generación de etiquetas para destilación: el modelo actúa como maestro (peso 0,35 en el ensamble con `modern-liberta-large-uk-stressor`) para producir etiquetas suaves que entrenan modelos compactos de CPU como `lilstressor-uk`.
+- Diccionarios y correctores ortográficos: acentuación automática de entradas léxicas y verificación de acentos en corpus anotados.
+- Evaluación de calidad de TTS y ASR: comparar la acentuación predicha con la pronunciación real para detectar errores en pipelines de voz.
+- Análisis lingüístico y corpus: anotación masiva de acentos en corpus ucranianos para estudios fonológicos o para entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados externamente) sobre el conjunto `UK-StressBench v1.0.2` y la competición UNLP 2025:
+Resultados declarados por el autor (no verificados, `verified: false`) en el model-index de la model card:
 
-| Benchmark / Metrica | Valor |
-|---|---|
-| Composite Score (UK-StressBench v1.0.2) | 98,23% |
-| Head Homographs Macro-F1 | 99,82% |
-| Longtail Homographs Macro-F1 | 99,06% |
-| Short Phrases Accuracy | 99,69% |
-| Discourse Cross-Sentence Strict Pair | 91,52% |
-| Unambiguous Word Accuracy | 99,90% |
-| OOV & Names Accuracy | 99,32% |
-| Robustness (Noise) Accuracy | 99,16% |
-| UNLP 2025 Official Macro-F1 (Heteronyms) | 82,67% |
-| UNLP 2025 Heteronym Accuracy | 93,78% |
-| UNLP 2025 Unambiguous Word Accuracy | 99,48% |
-
-En la model card se ofrecen además comparativas internas con otros modelos del mismo autor; los valores relevantes incluyen el conjunto con `modern-liberta-large-uk-stressor` (98,42% compuesto) y los estudiantes `lilstressor-uk` (94,93%) y `lilstressor-uk-discdepth` (95,59%).
+| Conjunto | Metrica | Valor |
+|---|---|---|
+| UK-StressBench v1.0.2 | Composite Score | 98,44 |
+| UK-StressBench v1.0.2 | Head Homographs Macro-F1 | 99,65 |
+| UK-StressBench v1.0.2 | Longtail Homographs Macro-F1 | 99,58 |
+| UK-StressBench v1.0.2 | Short Phrases Accuracy | 99,38 |
+| UK-StressBench v1.0.2 | Discourse Cross-Sentence Strict Pair | 92,73 |
+| UK-StressBench v1.0.2 | Unambiguous Word Accuracy | 99,94 |
+| UK-StressBench v1.0.2 | OOV & Names Accuracy | 98,86 |
+| UK-StressBench v1.0.2 | Robustness (Noise) Accuracy | 100,00 |
+| UNLP 2025 Ukrainian Word Stress | Official Macro-F1 (Heteronyms) | 82,71 |
+| UNLP 2025 Ukrainian Word Stress | Heteronym Accuracy | 94,00 |
+| UNLP 2025 Ukrainian Word Stress | Unambiguous Word Accuracy | 99,48 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 356,68 millones de parámetros en precisión float32 se requieren aproximadamente 1,4 GB solo para pesos; en float16/bfloat16 rondaría 0,7 GB, más memoria para activaciones y lote.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM permite inferencia con lotes pequeños; para despliegue de alto rendimiento resultan adecuadas A100, H100, L40S o RTX 4090.
-- Cabe en GPU de consumo: sí, es viable en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, así como en GPUs de portátiles con 6-8 GB de memoria dedicada.
-- Opciones de despliegue: al ser un modelo estándar de `transformers` con pesos en safetensors, puede servirse con TGI, vLLM, TorchServe o simplemente con la librería `transformers` en scripts propios; para CPU, la cuantización en ONNX o int8 no está documentada en la información disponible.
-- Latencia y throughput estimados: no disponible; no se publican mediciones de latencia ni de rendimiento por segundo en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 356,7 M de parámetros, en `bf16` rondaría 0,7 GB de pesos más activaciones, y en `fp32` unos 1,4 GB. El autor indica GPU (`bf16`) como entorno de referencia para este modelo y para el maestro 1.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, cualquier GPU con al menos 2-4 GB de VRAM sería suficiente en `bf16`.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, aunque el autor no lo confirma.
+- Opciones de despliegue: el modelo es compatible con `transformers` (librería declarada) y con endpoints de Hugging Face (`endpoints_compatible`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El autor solo publica latencias para los modelos destilados (`lilstressor-uk`: 24,5/12,4 ms en CPU Xeon 1T/4T), no para este maestro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Licencia | UK-StressBench v1.0.2 | UNLP 2025 Macro-F1 | Disponibilidad |
+| Modelo | Parametros | Contexto | Composite UKSB | Longtail mF1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `skypro1111/roberta-wechsel-large-uk-stressor` (este) | 356,7M | Acentuación ucraniana | MIT | 98,23% | 82,67% | Repo HF |
-| `skypro1111/modern-liberta-large-uk-stressor` | 410,1M | Acentuación ucraniana | no disponible | 98,28% | 81,78% | Repo HF |
-| `skypro1111/lilstressor-uk-discdepth` | 23,28M | Acentuación ucraniana | no disponible | 95,59% | 79,58% | Repo HF |
-| `skypro1111/lilstressor-uk` | 22,61M | Acentuación ucraniana | no disponible | 94,93% | 78,63% | Repo HF |
-| `skypro1111/xlmr-large-uk-stressor` | 560M | Acentuación ucraniana | no disponible | 93,59% (v1.0) | 84,85% | Repo HF |
+| `roberta-wechsel-large-uk-stressor` (este) | 356,7 M | no disponible | 98,44 % | 99,58 % | MIT | Hugging Face |
+| `modern-liberta-large-uk-stressor` | 410,1 M | no disponible | 98,88 % | 99,27 % | no disponible en la informacion | Hugging Face |
+| Ensamble de maestros v22 (0,65 + 0,35) | 766,8 M | no disponible | 99,00 % | 99,27 % | no disponible en la informacion | Hugging Face |
+| `lilstressor-uk` | 22,61 M | no disponible | 96,37 % | 97,29 % | no disponible en la informacion | Hugging Face |
 
-Las licencias de los modelos comparables no figuran en la información disponible; solo la de este modelo está declarada como MIT.
+El modelo destaca en homógrafos raros (`Longtail`, 99,58 %) y en robustez frente a ruido (100 %), mientras que `modern-liberta-large-uk-stressor` obtiene mejor Composite global y mejor resultado en homógrafos frecuentes y frases cortas. Los modelos destilados sacrifican unos 2 puntos de Composite a cambio de reducir el tamaño en más de un orden de magnitud y ejecutarse en CPU.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgos ni de cobertura dialectal; al entrenarse sobre un conjunto propio (`uk-stress-dataset`), puede heredar los desequilibrios de dicha fuente.
-- Riesgo de alucinación o error: al ser un modelo de clasificación, no genera texto, pero puede asignar un acento incorrecto en heterónimos poco frecuentes o en construcciones discursivas complejas; la métrica más baja declarada es Discourse Cross-Sentence Strict Pair (91,52%).
-- Limitación de idioma: solo ucraniano. No se ha validado en otros alfabetos o variantes lingüísticas.
-- Restricciones de licencia: la licencia es MIT, permisiva para uso comercial siempre que se conserve el aviso de copyright y la licencia; aun así, conviene revisar las condiciones de los modelos base (`benjamin/roberta-large-wechsel-ukrainian`) y del dataset de entrenamiento, no detalladas aquí.
-- Caveat para producción: los resultados de benchmarks son autodeclarados y no verificados (`verified: false`). El propio autor indica que este modelo es de «maestro» y forma parte de un esquema de destilación; para despliegue en producción se recomienda validar con un conjunto propio, especialmente en nombres propios y palabras fuera de vocabulario.
-- No se documentan cuantizaciones oficiales ni medidas de latencia, lo que dificulta estimar el coste en entornos de CPU o GPU de baja capacidad.
+- Sesgos conocidos: no documentados por el autor. Al estar entrenado sobre un corpus concreto de ucraniano, puede heredar sesgos de ese dataset.
+- Riesgo de alucinación: al ser un modelo de etiquetado (no generativo), el riesgo se traduce en acentos incorrectos, especialmente en homógrafos poco frecuentes o en contextos discursivos largos, donde la métrica `Discourse Cross-Sentence Strict Pair` baja al 92,73 %.
+- Limitaciones de idioma: solo ucraniano (`uk`); no se ha evaluado en otros idiomas.
+- Limitaciones de contexto: la longitud máxima de contexto no está documentada; conviene verificar en la configuración del modelo antes de usarlo con textos largos.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; no obstante, el modelo base `benjamin/roberta-large-wechsel-ukrainian` tiene su propia licencia que conviene revisar.
+- Caveats para producción: los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); no hay validación independiente. El autor recomienda para producción el modelo destilado `lilstressor-uk` en lugar de este maestro, por velocidad y despliegue en CPU.
+- No se documentan cuantizaciones oficiales ni soporte para motores de inferencia alternativos a `transformers`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor
 - Modelo base: https://huggingface.co/benjamin/roberta-large-wechsel-ukrainian
-- Modelo «Teacher 1»: https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor
-- Estudiantes para CPU: https://huggingface.co/skypro1111/lilstressor-uk y https://huggingface.co/skypro1111/lilstressor-uk-discdepth
-- Modelos anteriores: https://huggingface.co/skypro1111/xlmr-large-uk-stressor y https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/skypro1111/uk-stress-dataset
-- Banco de pruebas: https://huggingface.co/datasets/skypro1111/uk-stressbench
-- README en inglés citado en la model card: https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor/README.en.md (enlace referenciado por el autor, no verificado)
+- Benchmark UK-StressBench: https://huggingface.co/datasets/skypro1111/uk-stressbench
+- Maestro 1 (ensamble): https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor
+- Modelo destilado principal: https://huggingface.co/skypro1111/lilstressor-uk
+- Modelo destilado de investigación: https://huggingface.co/skypro1111/lilstressor-uk-discdepth
+- Repositorio GitHub de `lilstressor-uk`: https://github.com/skypro1111/lilstressor-uk
+- Repositorio GitHub de `lilstressor-uk-discdepth`: https://github.com/skypro1111/lilstressor-uk-discdepth
+- Demo en Hugging Face Space: https://huggingface.co/spaces/skypro1111/lilstressor-uk

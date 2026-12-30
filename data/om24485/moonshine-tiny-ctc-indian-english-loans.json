@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "om24485/moonshine-tiny-ctc-indian-english-loans",
+  "slug": "om24485-moonshine-tiny-ctc-indian-english-loans",
+  "author": "om24485",
+  "url": "https://huggingface.co/om24485/moonshine-tiny-ctc-indian-english-loans",
+  "created_at": "2026-12-30T12:01:20.000Z",
+  "updated_at": "2026-12-30T12:01:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime-web",
+    "ctc",
+    "speech-recognition",
+    "indian-english",
+    "banking",
+    "in-browser",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:moonshine-ai/moonshine-tiny",
+    "base_model:finetune:moonshine-ai/moonshine-tiny",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7997016,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": "moonshine-ai/moonshine-tiny",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

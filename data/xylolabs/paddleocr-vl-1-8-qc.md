@@ -2,96 +2,101 @@
 
 ## Resumen
 
-PaddleOCR-VL-1.8-QC es una versión cuantizada del modelo de visión-lenguaje PaddleOCR-VL-1.8 de PaddlePaddle, preparada por Xylolabs para ejecutarse sobre la NPU Hexagon de Qualcomm mediante ONNX Runtime con el execution provider QNN. El paquete incluye binarios de contexto QNN precompilados para el vision encoder NaViT a 392x392 y el projector (W8A16, 196 tokens visuales tras fusion espacial 2x2), junto con un decoder de 18 capas también en W8A16.
+PaddleOCR-VL-1.8-QC es una versión cuantizada para NPU de Qualcomm del modelo de visión-lenguaje PaddleOCR-VL-1.8, desarrollado por PaddlePaddle (análisis documental especializado) principalmente para tareas de OCR y parsing de documentos. El modelo original permite extraer texto, estructuras de tablas y contenido semántico de imágenes de documentos, y esta variante lo adapta a la arquitectura Hexagon HTP (NPU) de Qualcomm mediante binarios de contexto QNN distribuidos a través de ONNX Runtime.
 
-El modelo resuelve la tarea de OCR y parsing de documentos: extrae texto e interpreta estructura a partir de imágenes, con soporte para inglés, chino y multilingüe según los metadatos del repositorio. Su relevancia radica en que demuestra la inferencia de un VLM de OCR en hardware de borde con NPU dedicada (QCS6490 DragonWing), con un consumo de memoria RSS de 207 MB, lo que lo hace apto para escenarios sin GPU.
+La relevancia de esta ficha radica en que demuestra un flujo completo de despliegue de VLM cuantizado sobre hardware de borde (edge): el repo incluye los binarios QNN, scripts de ejecución (`run_paddleocr_vl_qcs6490.py`) y benchmarks medidos sobre un QCS6490 DragonWing. Este tipo de cuantización W8A16 con encoder NaViT a 392×392 y decoder de 18 capas es relevante para escenarios de OCR en dispositivos sin GPU dedicada, donde el consumo de memoria (207 MB RSS) y la temperatura (46,1 °C) son críticos.
 
-El repositorio pesa 1,3 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo base. La cuantización y el empaquetado son específicos para Qualcomm Hexagon, por lo que no es un artefacto portable a otras plataformas sin conversión.
+El modelo base pertenece a la familia PaddleOCR-VL, orientada a document parsing multilingüe (inglés, chino y otros idiomas). El repo ocupa 1,3 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: vision encoder NaViT (392x392) + projector + decoder transformer de 18 capas |
+| Arquitectura | Vision encoder NaViT (392x392) + proyectores + decoder de 18 capas (transformer) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (ctx_len=1024) |
-| Tipos de cuantizacion | W8A16 (pesos INT8, activaciones FP16) en vision encoder, projector, decoder y LM head; KV cache en UINT8; binarios QNN con pesos compartidos AR=64/AR=1 |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | binarios de contexto QNN para Qualcomm Hexagon, ejecutables con onnxruntime-qnn; 196 tokens visuales tras merge 2x2 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024` en los binarios QNN) |
+| Tipos de cuantizacion | W8A16 (pesos por canal INT8, activaciones FP16); KV cache UINT8 |
+| Idiomas soportados | Ingles, chino y multilingue (segun tags del modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Binarios de contexto QNN (Qualcomm Hexagon); repo en ONNX Runtime QNN |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se compone de un encoder visual NaViT que procesa imágenes de 392x392 píxeles y produce 196 tokens visuales tras una fusión espacial 2x2, seguido de un projector que los alinea con el espacio del decoder. El decoder es un transformer de 18 capas con LM head, ambos cuantizados a W8A16 con pesos por canal. Los binarios QNN emplean un esquema de pesos compartidos con dos variantes de ratio de atención, AR=64 y AR=1, lo que permite reutilizar los mismos pesos en fases de prefill y decode. El KV cache se almacena en UINT8 y la ventana de contexto está fijada en 1024 tokens.
+Según la model card, el modelo combina un codificador visual NaViT a resolución 392×392 con un proyector que produce 196 tokens visuales tras una fusión espacial 2×2. El decoder tiene 18 capas y se ejecuta en un binario de contexto compartido con `AR=64` y `AR=1` (ventanas de atención reducida), con KV cache en UINT8 y LM head W8A16. La cuantización W8A16 se aplica tanto al encoder visual como al decoder.
 
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. La model card del modelo original menciona que el entrenamiento de PaddleOCR-VL-1.8 parte de PaddleOCR-VL-1.6, pero no se proporcionan más detalles del proceso. La cuantización a W8A16 y el empaquetado QNN son los únicos pasos de postprocesado documentados.
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens, la composición del corpus, ni si hubo fases de RLHF, DPO o entrenamiento por refuerzo. Tampoco se detalla si PaddleOCR-VL-1.8 se entrenó sobre PaddleOCR-VL-1.6 (aunque la model card incluye una nota `TODO` que insinúa esa posibilidad, lo que no constituye confirmación). El modelo base es PaddlePaddle/PaddleOCR-VL-1.8, revisión `7ce6ff8e4aac`.
 
 ## Capacidades
 
-- Generación de texto a partir de imágenes (pipeline image-text-to-text), orientada a OCR y parsing de documentos.
-- Reconocimiento de texto en imágenes en inglés, chino y otros idiomas multilingües.
-- Extracción de estructura documental a partir de capturas o escaneos (por el tipo de tarea image-text-to-text del VLM).
-- Ejecución sobre NPU Qualcomm Hexagon mediante onnxruntime-qnn, con binarios precompilados.
-- Soporte de prompts de tipo OCR (el quickstart usa el prompt "OCR:").
-- Modo de pesos compartidos AR=64/AR=1 para optimizar prefill y decode en el mismo artefacto.
-- No hay evidencia en la información disponible de soporte de tool calling, function calling, agentes, modo de razonamiento explícito ni entrada de audio.
+- OCR de documentos con salida estructurada (texto, tablas, layout).
+- Parsing de imágenes de documentos (pipeline `image-text-to-text`).
+- Comprensión multimodal de imágenes y texto en inglés, chino y otros idiomas.
+- Extracción y organización de contenido de páginas escaneadas, formularios y facturas.
+- Ejecución sobre NPU Hexagon de Qualcomm mediante ONNX Runtime QNN (no requiere GPU).
+- Inferencia en modo `burst` con cuantización W8A16 y KV cache UINT8.
+- Promptización específica para OCR (por ejemplo, `"OCR:"` en el quickstart).
+- Los binarios pueden compartir pesos entre ventanas de atención (`AR=64`/`AR=1`).
+
+No se documentan en la información disponible capacidades de tool calling, function calling, agentes o razonamiento multi-paso.
 
 ## Casos de uso
 
-- Digitalización de documentos en dispositivos de borde: el modelo procesa escaneos o fotos de documentos en hardware sin GPU, ejecutando el encoder y el decoder en la NPU Hexagon con un RSS de 207 MB, lo que permite integrarlo en terminales de mano.
-- Extracción de texto en aplicaciones móviles o industriales con NPU Qualcomm: uso en puntos de venta, tablets o dispositivos con chip QCS6490 para leer etiquetas, formularios o tickets en local sin enviar imágenes a la nube.
-- Procesamiento de formularios multilingües: con soporte para inglés, chino y multilingüe, el modelo puede emplearse en la lectura de documentación administrativa mixta en entornos con contexto de 1024 tokens.
-- OCR en pipelines embebidos con restricción de memoria: el consumo de 207 MB de RSS y las temperaturas medidas (46,1 °C) lo hacen adecuado para sistemas que no toleran soluciones basadas en GPU o de mayor huella.
-- Pruebas de concepto de VLM de OCR en NPU: útil para validar latencias de inferencia (1.557,7 ms de visión, 776,4 tok/s de prefill, 30,15 tok/s de decode) antes de escalar a otras plataformas.
-- Clasificación y lectura rápida de contenido visual en aplicaciones de accesibilidad: lectura de texto en pantallas o carteles mediante capturas de 392x392 en un dispositivo de borde.
-- Evaluación comparativa de cuantización W8A16: como referencia para medir el impacto de W8A16 frente a precisión completa o W4 en tareas de OCR.
+- Digitalización de archivos en dispositivos de borde: el modelo puede procesar imágenes de documentos sobre NPU Hexagon (QCS6490) sin GPU, con 207 MB de RSS y `ctx_len=1024`, adecuado para escáneres inteligentes, terminales de punto de venta o equipos industriales donde el consumo de memoria y temperatura son limitantes.
+- Extracción de campos de formularios y facturas: el pipeline `image-text-to-text` con prompt `"OCR:"` permite obtener la transcripción textual y estructurada de documentos en inglés y chino, útil para digitalización administrativa sobre hardware embebido.
+- Digitalización de documentos en inglés y chino en entornos multilingües: la cobertura multi-idioma del modelo base permite procesar documentos en ambos idiomas y otros dentro del pipeline OCR, lo que resulta adecuado para oficinas con documentación mixta.
+- Procesamiento en entornos sin conexión (edge): dado que el repo contiene los binarios QNN y scripts de ejecución local, el modelo puede desplegarse en dispositivos aislados que no dependen de un servicio en la nube para tareas de OCR.
+- Integración en cadenas de automatización documental: el modelo puede combinarse con scripts de ONNX Runtime para alimentar pipelines internos de ingesta de documentos, transformando imágenes en texto reutilizable.
+- Prototipado de OCR de bajo coste: el despliegue en QCS6490 DragonWing con 1,3 GB de repo y bajo consumo (46,1 °C) permite validar prototipos de OCR en hardware de bajo coste antes de escalar a soluciones más complejas.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card sobre QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, entrada 392x392, ctx_len=1024, pesos compartidos AR=64/AR=1):
-
-| Hardware | Precisión | Binarios (V + T) | Vision | Prefill | Decode | RSS / Temp |
+| Hardware | Precision | Binaries (V + T) | Vision | Prefill | Decode | RSS / Temp |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| QCS6490 DragonWing | W8A16 V + W8A16 T | 681,0 + 366,9 MB | 1.557,7 ms | 776,4 tok/s | 30,15 tok/s | 207 MB / 46,1 °C |
+| QCS6490 DragonWing | W8A16 V + W8A16 T | 681.0 + 366.9 MB | 1,557.7 ms | 776.4 tok/s | 30.15 tok/s | 207 MB / 46.1 °C |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos son las cifras de rendimiento hardware anteriores.
+Datos medidos sobre QCS6490 DragonWing con Hexagon HTP v68 en modo `burst`, entrada 392×392, `ctx_len=1024`, con pesos compartidos `AR=64`/`AR=1`. No se han publicado otros benchmarks comparativos en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU Qualcomm Hexagon HTP v68 (QCS6490 DragonWing o similar) con binarios QNN compatibles; el artefacto está precompilado para esta plataforma.
-- Memoria: RSS de 207 MB en ejecución según la medición publicada; el repositorio ocupa 1,3 GB en disco (binarios del vision encoder 681,0 MB y del texto 366,9 MB, más el resto de artefactos).
-- No cabe en GPU consumer convencional sin reconvertir los binarios QNN; el paquete no está pensado para CUDA ni para llama.cpp.
-- Despliegue mediante Python con `onnxruntime`, `onnxruntime-qnn`, `numpy`, `pillow`, `tokenizers<1` y `huggingface-hub`, usando el script `run_paddleocr_vl_qcs6490.py` incluido en el repositorio.
-- Latencia y throughput medidos: 1.557,7 ms para la fase de visión, 776,4 tok/s en prefill y 30,15 tok/s en decode.
-- No se han documentado requisitos para otras plataformas (GPU, CPU o NPU de otros fabricantes).
+- NPU: Qualcomm Hexagon HTP (probado en QCS6490 DragonWing, HTP v68).
+- GPU dedicada: no aplica; el modelo está cuantizado para NPU y se ejecuta mediante ONNX Runtime QNN.
+- VRAM estimada: no disponible; se reporta RSS de 207 MB durante la inferencia en el dispositivo de prueba.
+- Almacenamiento: binarios de 681,0 MB (visión) + 366,9 MB (texto); repo total de 1,3 GB.
+- Capacidad en GPU consumer: no aplica en el formato entregado (binarios QNN para Hexagon); no se documenta una versión ejecutable en GPU consumer.
+- Despliegue: ONNX Runtime QNN (`onnxruntime-qnn`), con `fastrpc` 1.0.7 y `fastrpc-dev` en el dispositivo. Requiere `tokenizers<1` y `huggingface-hub` para la descarga y ejecución.
+- Latencia y throughput en QCS6490: 1.557,7 ms de visión, 776,4 tok/s en prefill y 30,15 tok/s en decode.
+- Modo nativo: `burst` (perfil de ejecución del NPU Hexagon).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Plataforma | Rendimiento OCR |
-|---|---|---|---|---|---|
-| Xylolabs/PaddleOCR-VL-1.8-QC | no disponible | 1024 tokens | apache-2.0 | NPU Qualcomm Hexagon (QNN) | 30,15 tok/s decode, 1.557,7 ms visión en QCS6490 |
-| PaddlePaddle/PaddleOCR-VL-1.8 | no disponible | no disponible | apache-2.0 | GPU/CPU (formato original) | no disponible en la información proporcionada |
-| PaddlePaddle/PaddleOCR-VL-1.6 | no disponible | no disponible | apache-2.0 (según referencia de la card) | GPU/CPU | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| PaddleOCR-VL-1.8-QC (esta ficha) | no disponible | 1024 tokens | Apache 2.0 | Binarios QNN para NPU Hexagon (W8A16) |
+| PaddlePaddle/PaddleOCR-VL-1.8 (modelo base) | no disponible | no disponible | Apache 2.0 | Pesos del modelo base (no es cuantizado QNN) |
+| PaddleOCR-VL-1.6 | no disponible | no disponible | Apache 2.0 | Pesos del modelo base |
+| PaddleOCR-VL-1.5 / 1.0 | no disponible | no disponible | Apache 2.0 | Pesos del modelo base |
 
-La información disponible no permite una comparación cuantitativa de calidad frente a otras alternativas de OCR basadas en VLM; los únicos datos comparables son los de plataforma y formato de despliegue.
+La información disponible solo permite distinguir el modelo base y variantes de la familia PaddleOCR-VL; no se dispone de datos de parámetros, contexto ni benchmarks de los modelos comparables. La diferenciación principal de esta ficha es su cuantización W8A16 y empaquetado en binarios QNN para NPU Hexagon, con despliegue local sobre ONNX Runtime QNN.
 
 ## Limitaciones y advertencias
 
-- Artefacto específico de plataforma: los binarios QNN solo funcionan sobre NPU Qualcomm Hexagon; no son portables a GPU NVIDIA, AMD ni CPU sin conversión adicional.
-- Ventana de contexto reducida a 1024 tokens: documentos largos o páginas densas pueden requerir fragmentación.
-- Límite de resolución de entrada de 392x392 con 196 tokens visuales tras merge 2x2: el detalle de documentos de alta densidad puede degradarse.
-- Riesgo de alucinación inherente a modelos VLM en tareas de OCR, no cuantificado en la información disponible.
-- Sesgos conocidos: no se documentan en la información proporcionada; la cobertura se limita a inglés, chino y multilingüe según etiquetas, sin detalle de idiomas concretos.
-- Estado del proyecto: repositorio creado el 20-12-2026 y actualizado el 25-12-2026, con 0 descargas y 0 likes; es un proyecto comunitario independiente no afiliado a Qualcomm, según declara la propia model card.
-- La model card contiene comentarios TODO internos sobre la cadena exacta de licencia y el modelo base, lo que indica que algún metadato podría estar pendiente de confirmación.
-- Licencia Apache 2.0: uso comercial permitido con atribución y avisos; revisar los ficheros LICENSE y NOTICE.
+- La ventana de contexto está limitada a 1024 tokens, lo que restringe documentos largos y conversaciones extensas.
+- La cuantización W8A16 introduce pérdida de precisión frente al modelo base en FP; no se reportan métricas de degradación de calidad en la información disponible.
+- El modelo está empaquetado para NPU Hexagon de Qualcomm; no es portable directamente a GPU o CPU sin conversiones adicionales.
+- Es un proyecto comunitario e independiente, no afiliado, respaldado ni patrocinado por Qualcomm Incorporated; las marcas Qualcomm, Dragonwing y Hexagon son de Qualcomm.
+- La model card incluye notas `TODO` sin confirmar sobre la cadena de licencia y sobre el modelo base exacto; conviene verificar antes de uso en producción.
+- No se documenta soporte de tool calling, function calling ni otros modos agenticos.
+- El repo contiene scripts reemplazados en 2026-12-29 (`run_paddleocr_vl_qcs6490.py` y `qnn_multipd.py`) para evitar cuelgues del dispositivo si el NPU rechaza un fichero de pesos; los pesos no han cambiado.
+- Riesgo de alucinación en OCR cuando la calidad de imagen es baja o el documento contiene layout inusual; no hay métricas de exactitud reportadas en la información disponible para cuantificar este riesgo.
+- No se dispone de información sobre sesgos del modelo ni sobre evaluación en idiomas distintos del inglés y el chino.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-QC
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-QC
 - Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/paddleocr-vl-1.8-qc/
-- Repositorio de benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio original de PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
-- Paper referenciado (arXiv): arxiv:2612.04209 (según etiqueta del repositorio)
+- Modelo base (revisión): https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8/tree/7ce6ff8e4aac
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/paddleocr-vl-1.8-qc/
+- Benchmarks de NPU (repositorio): https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de la familia PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
+- Paper de referencia: arxiv:2612.04209

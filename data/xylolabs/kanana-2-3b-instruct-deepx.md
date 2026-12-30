@@ -2,106 +2,108 @@
 
 ## Resumen
 
-kanana-2-3b-instruct-DEEPX es una compilación cuantizada a 8 bits (W8) del modelo kakaocorp/kanana-2-3b-instruct de Kakao, preparada por Xylolabs como grafos DXNN ejecutables sobre la NPU de borde DEEPX DX-M1 mediante dx-open-runtime. No es un modelo nuevo, sino un artefacto de despliegue: 49 grafos que permanecen residentes en 2,98 GiB de DRAM de la NPU y se ejecutan a través de la librería dxrt.
+kanana-2-3b-instruct-DEEPX es una distribucion cuantizada a 8 bits de pesos (W8) del modelo kakaocorp/kanana-2-3b-instruct, publicada por Xylolabs en formato DXNN para la NPU DEEPX DX-M1 y ejecutable mediante el runtime dx-open-runtime. El modelo original lo desarrolla Kakao Corp. como parte de su segunda serie de Small Language Models (Kanana-2 SLM), que incluye variantes de 3B, 1,3B y 0,9B. Esta version concreta no modifica la arquitectura ni el entrenamiento: empaqueta los 49 grafos necesarios para inferencia en NPU, ocupando 2,98 GiB de DRAM de la NPU.
 
-El modelo base, Kanana-2-3B-Instruct, forma parte de la segunda generación de Small Language Models de Kakao (serie que también incluye variantes de 1,3B y 0,9B). Es un transformer de 3B parámetros preentrenado desde cero en clústeres de TPU y ajustado con supervisión y refuerzo para seguir instrucciones y razonar. Su relevancia aquí es de despliegue: permite ejecutar generación de texto en hardware NPU dedicado de bajo consumo con una latencia de decodificación de unos 89 ms por token.
+El interes de esta ficha radica en que permite ejecutar un modelo de 3B parametros en hardware de borde con acelerador NPU dedicado, con un rendimiento medido de 11,23 tok/s en decodificacion y una fidelidad numerica muy alta frente a PyTorch FP32 (KL de 0,0011 en WikiText-2 y 98,0 % de top-1 coincidente). Para desarrolladores e investigadores que trabajan en inferencia on-device o en sistemas embebidos con NPU DEEPX, es una alternativa concreta frente a despliegues en GPU consumer.
 
-La publicación es reciente (20 de diciembre de 2026) y presenta un rendimiento medido frente a PyTorch FP32 con una fidelidad alta: KL de 0,0011 y top-1 del 98,0% en WikiText-2. La licencia del modelo base es la Kanana Open License, con restricciones comerciales relevantes para servicios en la nube o dispositivos de terceros.
+La distribucion esta pensada para cargas de generacion de texto conversacional en entornos con restricciones de memoria y consumo, no para entrenamiento ni para inferencia de gran lote en servidor, donde otras opciones con runtime estandar resultan mas adecuadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Kanana-2; detalle interno no disponible en la ficha) |
-| Parametros totales | 3B (modelo base); artefacto cuantizado a 8 bits (W8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32K tokens en la familia Kanana-2 según la model card del base (la ficha de este artefacto cita ejemplos con `--ctx 512`; no se especifica límite operativo en DX-M1) |
-| Tipos de cuantizacion | W8 (8-bit weight) en grafos DXNN; KV-cache FP32, `--async-reap` e int8 (opcional) |
-| Idiomas soportados | Inglés y coreano (verificado en la evaluación de 33 prompts EN+KO); lista oficial no disponible |
-| Licencia | Kanana Open License Agreement (con restricciones comerciales; ver sección de limitaciones) |
-| Formato de pesos | Grafos DXNN + pack de tokenizer (repo de 3,9 GB); no incluye safetensors ni GGUF |
+| Arquitectura | Transformer (modelo base kanana-2-3b-instruct); grafos DXNN W8 para NPU DX-M1 |
+| Parametros totales | 3B (según denominacion del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | La model card de esta distribucion no lo indica; el pipeline del modelo base Kanana-2 menciona soporte de hasta 32K tokens con Sliding Window Attention en la variante 1.3B. No confirmado para la variante 3B |
+| Tipos de cuantizacion | W8 (pesos a 8 bits); KV cache en FP32 o int8 (opciones del runtime) |
+| Idiomas soportados | no disponibles en la model card; los benchmarks incluyen prompts en ingles y coreano (33 EN+KO) |
+| Licencia | kanana-open-license (Kanana Open License Agreement) |
+| Formato de pesos | DXNN (grafos para DEEPX DX-M1), empaquetados en el repositorio; tamano del repo 3,9 GB |
+| Tamano en NPU | 2,98 GiB (49 grafos residentes, carga entre 1,95 y 2,01 s) |
 
 ## Arquitectura y entrenamiento
 
-El origen es Kanana-2-3B, preentrenado desde cero sobre clústeres de TPU y posteriormente refinado con supervisión fina (SFT) y aprendizaje por refuerzo (RL), lo que le otorga capacidades sólidas de seguimiento de instrucciones y razonamiento. La familia emplea Sliding Window Attention (SWA) en las variantes comprimidas para reducir la memoria del KV-cache en inferencia de contexto largo; la ficha de Kanana-2-3B no detalla si la variante 3B incorpora la misma configuración de ventana deslizante. No se emplearon datos de usuarios de Kakao en el preentrenamiento ni en el post-entrenamiento.
+El modelo subyacente, kanana-2-3b-instruct, es un Transformer de 3B parametros desarrollado por Kakao Corp. como parte de la serie Kanana-2 SLM. Segun la model card del modelo base, fue preentrenado desde cero en clusters de TPU y posteriormente refinado con supervised fine-tuning y reinforcement learning para mejorar el seguimiento de instrucciones y el razonamiento. La variante 1.3B de la serie se obtiene mediante un pipeline de pruning en cascada y destilacion (3B → 2B → 1,3B → 0,9B) e incorpora Sliding Window Attention para reducir el uso de KV cache; esta distribucion DEEPX, sin embargo, parte de la variante de 3B, no de la destilada.
 
-Sobre ese base, Xylolabs genera el artefacto DEEPX mediante cuantización de pesos a 8 bits (W8) y compilación a 49 grafos DXNN organizados en un "pack" con tokenizer. El runtime dx-open-runtime (versión de referencia v0.7.2 en la guía de inicio) permite ejecutar la inferencia en una tarjeta DX-M1 M.2. Se documentan opciones como `--async-reap` (procesamiento asíncrono) y KV-cache int8, y se ofrecen mediciones de fidelidad frente a PyTorch FP32.
+La contribucion tecnica de esta version la aporta Xylolabs: la conversion de los pesos a grafos DXNN cuantizados a 8 bits, optimizados para la NPU DX-M1, con 49 grafos que permanecen residentes en 2,98 GiB de DRAM. El runtime dx-open-runtime ofrece modos de ejecucion adicionales (`--fast`, `--async-reap`, `--kv-dtype int8`) y una comprobacion de fidelidad frente a la referencia en FP32. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion exacta del dataset del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto en inglés y coreano en el contexto de conversación e instrucciones (evaluación de 33 prompts EN+KO).
-- Seguimiento de instrucciones y razonamiento derivados del ajuste SFT + RL del modelo base.
-- Ejecución en NPU de borde (DEEPX DX-M1) con grafos residentes en memoria (2,98 GiB).
-- Inferencia con KV-cache en FP32, modo asíncrono (`--async-reap`) y KV int8 opcional.
-- Compatibilidad con tooling de Hugging Face (descarga vía huggingface-hub) y tokenizer `tokenizers<1` para preprocesado local.
-- No se documentan capacidades de visión, audio, tool calling ni agente explícitas en la ficha; cualquier soporte debería consultarse en la model card del modelo base.
+- Generacion de texto conversacional en formato de chat (etiquetas de plantilla tipo `<|im_start|>`, con etiquetas think incluidas en el prompt de ejemplo).
+- Seguimiento de instrucciones, según la model card del modelo base, reforzado mediante SFT y RL.
+- Razonamiento y generacion de codigo y matematicas: no hay datos especificos publicados para esta distribucion.
+- Soporte multilingue: los benchmarks propios del autor incluyen prompts en ingles y coreano, pero la lista oficial de idiomas no esta disponible.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales: ejecucion en NPU DX-M1 con grafos DXNN y seleccion de precision de KV cache (FP32 o int8).
+- Inferencia con ventana de contexto configurable en el runtime (`--ctx 512` en el ejemplo, con 160 tokens nuevos maximos); el limite real de contexto del modelo base en esta distribucion no esta documentado.
 
 ## Casos de uso
 
-- Despliegue en dispositivos de borde con NPU DEEPX DX-M1: el artefacto está compilado específicamente para DX-M1 y mantiene los grafos residentes, lo que permite ejecutar generación de texto sin GPU, con 89 ms/token de decodificación.
-- Asistentes conversacionales en inglés y coreano: la fidelidad frente al modelo base se validó en 33 prompts en ambos idiomas, adecuada para asistentes multilingües limitados a esos idiomas.
-- Integración en sistemas embebidos o appliances: la resolución en bajo consumo y la residente de grafos reducen el overhead de almacenamiento; sería útil en controladores locales o kioskos con prompts acotados.
-- Prototipado de cadenas de razonamiento cortas: la opción `--ctx 512` y `--max-new 160` sugerida permite probar generación de respuestas cortas en un entorno reproducible.
-- Evaluación y benchmarking de compilaciones cuantizadas: el repositorio publica métricas KL y top-1 frente a FP32, útil para equipos que comparan cuantización W8 en NPU.
-- Servicios internos de bajo volumen con licencia Kanana Open: siempre que se respete la restricción de no ofrecer la capacidad "vía API/cloud, integración o dispositivos de terceros" sin licencia comercial adicional.
-- Investigación en cuantización de pesos para NPU: el artefacto y su runtime son una referencia practica para reproducir pipelines W8 + DXNN.
+- Asistentes conversacionales on-device en dispositivos con NPU DX-M1: el modelo se carga completo en 2,98 GiB de DRAM y ejecuta generacion de texto en local sin depender de la nube, adecuado para productos con requisitos de privacidad y consumo de energia controlados.
+- Procesamiento de lenguaje natural en el borde industrial: el runtime permite fijar la ventana de contexto y limitar los tokens generados, lo que encaja en tareas de clasificacion conversacional o generacion de respuestas breves en paneles y equipos de campo.
+- Carga combinada con NPU: al permanecer los 49 grafos residentes, el modelo no compite por VRAM con otros modelos en la GPU, lo que permite integrarlo en sistemas embebidos donde la GPU no existe o esta reservada a otra tarea.
+- Evaluacion de cuantizacion W8 en investigacion: la ficha publica metricas de KL y top-1 frente a PyTorch FP32, por lo que sirve como caso de estudio de fidelidad de cuantizacion y de latencia en aceleradores dedicados.
+- Prototipado de pipelines de chat con prompts prefijados: el repositorio incluye un prompt de ejemplo con plantilla de chat y etiquetas think que puede reutilizarse para tareas de dialogo con instrucciones fijas.
+- Pruebas de despliegue de LLM en Ubuntu x86-64 con runtime de baja latencia: el script de instalacion y el binario `dx_open_llm` permiten medir throughput y TTFT de forma reproducible en una tarjeta DX-M1 M.2.
 
 ## Benchmarks y rendimiento
 
-Medidos en una tarjeta DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6) con CPU Ryzen 5 9600X, `dxm1-open 3.2.2`, batch 1, prompt de 128 tokens y 128 tokens de salida greedy (`--fast --spin-us 2000`, mediana de 3 ejecuciones en frío a 56-62 °C). La fidelidad se mide frente a PyTorch FP32.
+Datos medidos por el autor en una tarjeta DEEPX DX-M1 M.2 (PCIe 3.0 x4, 8 GT/s, firmware 2.7.6) con host Ryzen 5 9600X, `dxm1-open 3.2.2` y `dx_open_llm` de una build de desarrollo de v0.1.2, con prompt de 128 tokens y 128 tokens de salida greedy (`--fast --spin-us 2000`, mediana de 3 ejecuciones en placa fria a 56-62 C). La precision se mide frente a PyTorch FP32; WikiText-2 y chat KL/top-1 se midieron con firmware 2.8.1 y `dx_open_llm` v0.5.0.
 
-| Métrica | Valor |
-|---|---|
-| Decodificación (`--fast --spin-us 2000`, KV FP32) | 11,23 tok/s (89,1 ms/tok) |
-| Decodificación (`--async-reap`) | 11,00 tok/s (90,9 ms/tok) |
-| Decodificación (KV int8; 9/128 tokens coinciden con FP32) | 11,14 tok/s (89,8 ms/tok) |
-| TTFT (prompt de 128 tokens, KV FP32 serial) | 9,76 s |
-| Huella NPU | 2,98 GiB (49 grafos; carga 1,95-2,01 s) |
-| Acierto (33 prompts EN+KO) | 27/33 (igual que FP32) |
-| WikiText-2 KL / top-1 (4.088 filas) | 0,0011 / 98,0% |
-| Chat KL / top-1 (285 filas) | 0,0036 / 97,9% |
+| Metrica | Valor |
+|---|---:|
+| Decode (`--fast --spin-us 2000`, KV FP32) | 11,23 tok/s (89,1 ms/tok) |
+| Decode (`--async-reap`, mismos tokens que KV FP32) | 11,00 tok/s (90,9 ms/tok) |
+| Decode (`--kv-dtype int8`, primeros 9/128 tokens coinciden con KV FP32) | 11,14 tok/s (89,8 ms/tok) |
+| TTFT (prompt de 128 tokens, KV FP32 en serie) | 9,76 s |
+| Huella en NPU | 2,98 GiB (49 grafos, carga de 1,95-2,01 s) |
+| Answer check (33 prompts EN+KO) | 27/33 (identico a FP32: 27/33) |
+| WikiText-2 KL / top-1 (4.088 filas) | 0,0011 / 98,0 % |
+| Chat KL / top-1 (285 filas) | 0,0036 / 97,9 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 (tarjeta M.2; PCIe 3.0 x4, 8 GT/s) es el destino principal, con 2,98 GiB de huella del modelo residente.
-- Host x86-64 con Ubuntu 26.04, AVX2/FMA y curl (según la guía de inicio rápido); el ejemplo usa Ryzen 5 9600X, 2x32 GB DDR5-5200 y NVMe.
-- No requiere GPU en el host; el cómputo se delega a la NPU.
-- Entorno de despliegue: dx-open-runtime (v0.7.2 en la guía; ejemplos de benchmarks con dx_open_llm v0.1.2 y v0.5.0) y dxm1-open 3.2.2 en las mediciones.
-- Latencia y throughput documentados: 11,23 tok/s de decodificación y 9,76 s de TTFT con prompt de 128 tokens.
-- También existe la vía estándar de Hugging Face para descargar el pack y el tokenizer; no se documenta compatibilidad con vLLM, llama.cpp ni Ollama para este artefacto DXNN.
+- NPU: tarjeta DEEPX DX-M1 (probada en formato M.2 con PCIe 3.0 x4); el modelo ocupa 2,98 GiB de DRAM de la NPU y los 49 grafos permanecen residentes.
+- Host: Ubuntu 26.04 x86-64 con `dxm1-open`, instrucciones AVX2/FMA y `curl`; la prueba de referencia emplea un Ryzen 5 9600X.
+- GPU: no requerida; el modelo no se distribuye en formatos para CUDA (safetensors, GGUF) en esta publicacion.
+- Consumer GPU: no aplica a esta distribucion; para ejecutar el modelo base en GPU consumer habria que recurrir al repositorio original kakaocorp/kanana-2-3b-instruct.
+- Opciones de despliegue: dx-open-runtime v0.7.4 con `dx_open_llm` y el paquete `m/pack` + `m/graphs`; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 9,76 s con prompt de 128 tokens y decodificacion de 11,23 tok/s con KV en FP32; la carga de los grafos en NPU tarda entre 1,95 y 2,01 s.
+- Almacenamiento: el repositorio ocupa 3,9 GB en disco antes de la carga en NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| kanana-2-3b-instruct-DEEPX (este) | 3B (W8 DXNN) | Hasta 32K en la familia base; ejemplos operativos a 512 | 11,23 tok/s; 27/33 respuestas; KL 0,0011 (WikiText-2) frente a FP32 | Kanana Open License (con restricciones comerciales) | HF, ejecución en NPU DX-M1 vía dx-open-runtime |
-| kakaocorp/kanana-2-3b-instruct | 3B | Hasta 32K (según model card de la familia) | No disponible en esta ficha | Kanana Open License | HF |
-| kakaocorp/kanana-2-1.3b-instruct | 1,3B (derivado por pruning/distilación, SWA) | Hasta 32K | No disponible en esta ficha | Kanana Open License | HF |
-| Alternativas de 3B de otros proveedores | No disponible | No disponible | No disponible | No disponible | No disponible |
+| kanana-2-3b-instruct-DEEPX (este) | 3B | no disponible en esta card | DXNN (NPU DX-M1) | Kanana Open License | W8, 2,98 GiB en NPU, 11,23 tok/s medidos |
+| kakaocorp/kanana-2-3b-instruct | 3B | no disponible en la informacion | safetensors (modelo original) | Kanana Open License | Modelo base sin cuantizar; ejecucion en GPU/CPU con runtimes estandar |
+| kakaocorp/kanana-2-1.3b-instruct | 1,3B | hasta 32K (Sliding Window Attention, segun la card de la serie) | safetensors | Kanana Open License | Derivado del 3B por pruning en cascada y destilacion; orientado a on-device |
 
-La única comparación con datos concretos en la información disponible es frente al propio base en FP32, con la fidelidad citada (KL/top-1). No se aportan comparativas con modelos de terceros.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la Kanana Open License permite desarrollo y servicios propios, pero ofrecer o revender vía API/cloud, soluciones de integración/on-premise o embebido en dispositivos de terceros requiere licencia comercial de Kakao Corp.; además debe cumplirse la Guía de IA Responsable de Kakao.
-- El artefacto depende por completo de la NPU DEEPX DX-M1 y del runtime dx-open-runtime; no es portable a GPUs convencionales ni a formatos como GGUF o safetensors.
-- Contexto operativo acotado en los ejemplos del autor (`--ctx 512`); el límite real en DX-M1 no está documentado.
-- Idiomas: solo se verifican inglés y coreano; no hay lista completa de idiomas soportados.
-- Fidelidad aproximada: la cuantización W8 introduce desviaciones menores (KL 0,0011 en WikiText-2 y 0,0036 en chat, top-1 ~98%), y con KV int8 solo 9 de 128 tokens coinciden con FP32.
-- Riesgo de alucinación y sesgos propios de un SLM de 3B no están evaluados en la ficha.
-- Proyecto comunitario independiente: no está afiliado ni respaldado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
-- El hardware y firmware medidos son concretos (firmware 2.7.6 y 2.8.1, dxm1-open 3.2.2, Ryzen 5 9600X); otras combinaciones podrían variar el rendimiento.
+- Licencia restrictiva para uso comercial: la Kanana Open License permite desarrollo y servicios propios, pero ofrecer o revender el modelo via API o nube, integrarlo en soluciones on-premise o embebidas en dispositivos de terceros requiere una licencia comercial separada de Kakao Corp., y el uso debe cumplir las Guidelines for Responsible AI de Kakao.
+- Hardware muy especifico: el modelo esta empaquetado en grafos DXNN para la NPU DEEPX DX-M1 y requiere `dxm1-open` y dx-open-runtime; no es portable a GPU CUDA ni a runtimes convencionales (vLLM, llama.cpp, TGI).
+- Contexto efectivo limitado en el ejemplo de ejecucion: el comando de referencia usa `--ctx 512`; la longitud de contexto maxima real del modelo base en esta distribucion no esta documentada.
+- KV cache en int8: con `--kv-dtype int8`, solo los primeros 9 de 128 tokens coinciden con KV FP32; la precision degrada en el resto de la secuencia.
+- Riesgo de alucinacion y sesgos: no se publican evaluaciones de sesgo ni mecanismos de mitigacion para el modelo base; el answer check arroja 27/33 respuestas correctas, lo que indica una tasa no trivial de fallos incluso en prompts simples.
+- Idiomas: la lista oficial de idiomas no esta disponible; solo hay evidencia de pruebas en ingles y coreano.
+- Proyecto independiente: la publicacion no esta afiliada, respaldada ni patrocinada por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
+- Alcance de la cuantizacion: W8 (8 bits de peso) afecta a la fidelidad numerica aunque las metricas KL publicadas sean bajas (0,0011 en WikiText-2) frente a FP32.
+- Mas advertencia: no se ha confirmado el uso de datos de usuario de Kakao en el entrenamiento; la card del modelo base afirma que no se usaron datos de usuarios de Kakao ni en preentrenamiento ni en postentrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-DEEPX
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-DEEPX
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
-- Colección Kanana-2 SLM en Hugging Face: https://huggingface.co/collections/kakaocorp/kanana-2-slm
-- Blog de Kakao sobre Kanana-2 SLM: https://tech.kakao.com/posts/826
-- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Script de instalación citado: https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.2/scripts/install.sh
-- Herramienta uv (instalación): https://astral.sh/uv/0.14.0/install.sh
-- Repositorio y assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Logos de Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup-dark.svg y https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- Revision concreta del modelo base citada: https://huggingface.co/kakaocorp/kanana-2-3b-instruct/tree/6a5d7889964c4c590299d16e309eabab1f73f8a9
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/kanana-2-3b-instruct-deepx/
+- Repositorio dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Repositorio de Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de Kakao sobre la serie Kanana-2 SLM: https://tech.kakao.com/posts/826
+- Coleccion Kanana-2 SLM en Hugging Face: https://huggingface.co/collections/kakaocorp/kanana-2-slm

@@ -5,7 +5,7 @@
   "author": "skypro1111",
   "url": "https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora",
   "created_at": "2026-12-23T01:13:52.000Z",
-  "updated_at": "2026-12-27T19:40:21.000Z",
+  "updated_at": "2026-12-30T08:57:22.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,8 @@
   "tags": [
     "peft",
     "safetensors",
+    "archived",
+    "legacy",
     "ukrainian",
     "lexical-stress",
     "accentuation",

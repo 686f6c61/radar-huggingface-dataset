@@ -2,101 +2,107 @@
 
 ## Resumen
 
-`jaharoni/open-source-bounties` es un repositorio publicado en Hugging Face bajo la cuenta del desarrollador Justin Aharoni (Inception Engine Systems / archivo WholeTroutMedia) con licencia MIT y las etiquetas `open-source`, `systems-engineering`, `mcp`, `python` y `rust`. No obstante, la model card no describe un modelo de aprendizaje automatico: se trata de un registro publico de bounties, pull requests upstream y casos de estudio de ingenieria de software, con enlaces a repositorios de GitHub, espacios de Hugging Face, articulos en Medium y micro-herramientas de la organizacion.
+`jaharoni/open-source-bounties` es un repositorio alojado en Hugging Face cuyo contenido no corresponde a un modelo de inteligencia artificial, sino a un registro publico de ingenieria y verificacion de codigo abierto mantenido por Justin Aharoni y su organizacion Inception Engine Systems (con el archivo historico WholeTroutMedia). El repositorio documenta pull requests enviados a proyectos upstream, estudios de caso de errores raiz con suites de reproduccion deterministas y un directorio de herramientas y microaplicaciones publicadas en GitHub.
 
-El contenido se centra en documentar contribuciones a proyectos de codigo abierto (13 PR fusionados y 8 en revision segun la propia model card), un "ledger" de 114 casos de estudio de causa raiz y diversa utilidad de linea de comandos y filtros (Aegis Bot-Shield, micro-tools, SDK STIR+IESCS). No incluye pesos, tokenizador, configuracion de arquitectura ni pipeline de inferencia, por lo que no es utilizable como modelo generativo.
+No se declara ninguna arquitectura de red neuronal, ningun conjunto de pesos, ningun tokenizador ni ningun proceso de entrenamiento. Los metadatos de la plataforma indican un pipeline no disponible, cero descargas y cero likes en el momento de la consulta, y la model card describe exclusivamente actividad de contribucion a proyectos como Backlog MCP, OpenHMD, InvenTree, Ecosyste.ms, Obsidian Raindrop, Mergo, k3d, Haiti y Rencfs.
 
-Su relevancia actual es, por tanto, documental y comunitaria: sirve como indice de verificacion de contribuciones y como punto de entrada a las herramientas de Inception Engine Systems, pero no constituye un modelo de IA evaluable en terminos de rendimiento, contexto o capacidades.
+Su relevancia para desarrolladores e investigadores es indirecta: puede servir como referencia de metodologia de verificacion de parches (cobertura de patch al 100 %, tipado estatico estricto y suites `verify_fix.py` con codigo de salida 0) y como indice de herramientas relacionadas con MCP, seguridad de prompts y filtrado de bots. No es un artefacto que pueda cargarse con `transformers`, `vLLM` ni `llama.cpp`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio documental; no es un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | no disponibles |
+| Arquitectura | no disponible (el repositorio no contiene un modelo de IA; es un registro de ingenieria y verificacion) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (sin pesos publicados) |
+| Formato de pesos | no disponible (no se publican pesos; el contenido es documentacion Markdown y enlaces a repositorios de codigo) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna arquitectura de red neuronal, configuracion de transformer, MoE o SSM en la informacion disponible. El repositorio es un espacio documental con badges, tablas de estado de pull requests y enlaces a otros proyectos; no hay dataset de entrenamiento, proceso de RLHF/DPO ni innovaciones tecnicas de modelado descritas.
+No existe arquitectura de modelo en el sentido habitual. El repositorio se estructura como una model card extensa en Markdown con insignias de estado, tablas de seguimiento de pull requests, enlaces a estudios de caso, un libro mayor de verificacion (`LEDGER.md`) y una seccion de identificacion de telemetria delimitada por marcadores HTML denominados `UNIFIED_CTO_TELEMETRY_START` y `UNIFIED_CTO_TELEMETRY_END`.
 
-La unica "estructura" tecnica identificable es la del propio repositorio de GitHub referenciado (`WholeTroutMedia/open-source-bounties`), con ficheros como `CASE_STUDIES.md` y `LEDGER.md`, y utilidades asociadas en Python y Rust. Cualquier evaluacion de arquitectura o entrenamiento queda por tanto fuera del alcance de esta ficha.
+No se documenta ningun corpus de entrenamiento, numero de tokens, etapa de preentrenamiento, ajuste supervisado, RLHF ni DPO. El contenido atribuye al autor 13 pull requests fusionados y 9 abiertos en revision (22 rastreados en total) sobre repositorios de terceros, asi como 114 estudios de caso de causa raiz sellados y verificados. Los sectores tecnicos mencionados en las etiquetas son ingenieria de sistemas, MCP, Python y Rust, junto con las etiquetas genericas `open-source` y `license:mit`.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- Como repositorio documental, su contenido es un listado de enlaces, badges y tablas de estado de contribuciones (PRs fusionados, casos de estudio, utilidades CLI).
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision, al no tratarse de un modelo de lenguaje.
+- No hay soporte de tool calling ni de function calling en el artefacto publicado; las etiquetas `mcp` se refieren a contribuciones a proyectos del ecosistema Model Context Protocol, no a capacidades del repositorio.
+- No hay soporte de agentes ni de razonamiento multi-paso ejecutable.
+- No se declaran capacidades multilingues; el contenido esta redactado en ingles.
+- Elementos tecnicos destacados que si aparecen descritos: el proyecto `aegis-bot-shield` v0.1.0 (accion de GitHub sin egreso de datos y filtro ASGI/edge para deteccion de bots y analisis de prompts y Unicode), las utilidades Python sin dependencias de `open-source-micro-tools`, el SDK STIR+IESCS y el sandbox `oss-verification-sandbox`.
+- La model card incluye llamadas a la accion para marcar el repositorio con `gh repo star WholeTroutMedia/open-source-bounties`, lo que constituye promocion y no una capacidad tecnica.
 
 ## Casos de uso
 
-- Consulta de historial de contribuciones open source: el repositorio actua como indice verificable de PRs fusionados y en revision, util para que terceros auditen el historial tecnico de la organizacion.
-- Directorio de herramientas asociadas: enlaza a `aegis-bot-shield`, `mcp-capsules`, `webmcp-guard`, `citadel-receipts`, `proofstack-48`, `ies-baseline`, `dxf-acis` y `open-source-micro-tools`, que si son software ejecutable.
-- Referencia para ingenieria de sistemas y MCP: las etiquetas `mcp`, `python` y `rust` indican contenido relevante para quien trabaja con Model Context Protocol y utilidades de sistemas.
-- Punto de entrada a documentacion divulgativa: enlaza a articulos en Medium sobre comunicacion con modelos de IA.
-- Seguimiento de estado de proyectos: las tablas de la model card sirven como panel de estado (merged/in review) de PRs upstream.
-- No se identifica ningun uso como modelo de IA en produccion, ya que no hay artefactos de inferencia.
+- Evaluacion de metodologia de verificacion de parches: un equipo de plataforma puede revisar `CASE_STUDIES.md` y `LEDGER.md` para adoptar el criterio de cobertura de patch al 100 % con tipado estatico estricto antes de enviar contribuciones a proyectos upstream.
+- Referencia para la construccion de suites de regresion reproducibles: los ejemplos de `verify_fix.py` que terminan con codigo de salida 0 sirven como plantilla para automatizar la comprobacion de correcciones en integracion continua.
+- Despliegue de filtrado de bots y analisis de prompts: `aegis-bot-shield` se ofrece como accion de GitHub y como filtro ASGI o de borde sin egreso de datos, aplicable a APIs publicas que reciben trafico automatizado.
+- Integracion de utilidades ligeras en entornos restringidos: las herramientas de `open-source-micro-tools` no tienen dependencias, por lo que son adecuadas para contenedores minimos o scripts de automatizacion sin acceso a gestores de paquetes.
+- Estudio de casos reales de ingenieria de sistemas: los pull requests sobre proyectos como k3d, InvenTree o Backlog MCP documentan problemas de infraestructura y su resolucion, utiles como material de formacion para equipos de backend.
+- Seguimiento de contribuciones propias o de terceros: el indice enlaza PR fusionados y en revision con sus repositorios e issues de origen, lo que permite auditar el estado de un parche concreto sin recorrer GitHub manualmente.
+- Referencia sobre patrones MCP: las etiquetas y proyectos alojados en `mcp-capsules` y `webmcp-guard` pueden consultarse para disenos de encapsulado y guardas en servidores Model Context Protocol.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas de actividad de contribucion (13 PR fusionados, 9 en revision, 22 rastreados, 114 estudios de caso sellados, cobertura de patch del 100 %) que no son comparables con evaluaciones de modelos.
 
 ## Requisitos de hardware
 
-- No aplica inferencia de modelo: no hay pesos ni configuracion que cargar.
-- No requiere GPU ni VRAM.
-- No hay opciones de despliegue mediante vLLM, llama.cpp, Ollama ni TGI porque no existe artefacto de modelo.
-- Latencia y throughput: no disponibles (no aplica).
-- Para consultar el contenido basta un navegador o un cliente de Git para clonar `WholeTroutMedia/open-source-bounties`.
+- Unidades de procesamiento grafico (GPU) o VRAM: no aplica; no hay pesos ni proceso de inferencia.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no aplica.
+- Opciones de despliegue: no aplica para vLLM, llama.cpp, Ollama ni TGI. El contenido se consume clonando el repositorio o leyendo la model card en el navegador; las herramientas referenciadas son acciones de GitHub, filtros ASGI y utilidades Python sin dependencias.
+- Latencia y throughput: no disponibles, al no existir inferencia.
 
 ## Comparativa con modelos similares
 
-| Elemento | `jaharoni/open-source-bounties` | Modelo de IA tipico (referencia generica) |
-|---|---|---|
-| Naturaleza | Repositorio documental / indice de contribuciones | Pesos de red neuronal |
-| Parametros | No disponible | Variable |
-| Contexto | No disponible | Variable |
-| Licencia | MIT | Variable |
-| Disponibilidad | Publico en Hugging Face y GitHub | Variable |
-| Uso en inferencia | No | Si |
+| Aspecto | `jaharoni/open-source-bounties` | Repositorios de model cards convencionales | Repositorios de conjuntos de datos y herramientas |
+|---|---|---|---|
+| Naturaleza | Registro de ingenieria y verificacion | Pesos y configuracion de modelo | Datos, scripts o utilidades |
+| Parametros | no disponible | Cientos de millones a cientos de miles de millones | no disponible |
+| Contexto | no disponible | Habitualmente de 4 000 a 128 000 tokens | no disponible |
+| Rendimiento medible | no disponible | Benchmarks publicados | no disponible |
+| Licencia | MIT | Variable | Variable |
+| Disponibilidad | Publico, sin descargas registradas | Publico | Publico |
 
-No se identifican modelos comparables de la misma categoria porque la publicacion no es un modelo de IA. Los resultados de busqueda web recibidos tratan sobre "signature guarantee" (garantia de firma, Medallion signature guarantee), terminos financieros y legales sin relacion con este repositorio, por lo que no aportan alternativas comparables.
+No se identifican modelos comparables en la categoria de modelos por la sencilla razon de que el artefacto no es un modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no contiene pesos, tokenizador ni pipeline; no puede cargarse con `transformers`, `llama.cpp` o similar.
-- Los enlaces y cifras (13 PRs fusionados, 8 en revision, 114 casos de estudio) provienen unicamente de la model card del autor y no se han verificado de forma independiente.
-- La model card contiene afirmaciones de autopromocion (badges, "100% coverage", membresia en NVIDIA Inception) que deben tratarse como declaraciones del autor.
-- No hay informacion sobre sesgos, alucinacion o idiomas porque no aplica a un modelo generativo, pero tampoco hay documentacion tecnica que permita auditar los repositorios enlazados.
-- La licencia MIT cubre el contenido del repositorio; el software enlazado en otros repositorios puede tener licencias distintas que conviene revisar antes de reutilizarlo.
-- Los resultados de busqueda web recuperados no son relevantes para este repositorio; no deben usarse como fuente de informacion tecnica.
+- El identificador de la plataforma usa el sufijo `bounties` y la etiqueta `model`, lo que puede llevar a error en busquedas automatizadas: no existe ningun modelo de IA descargable.
+- Con cero descargas y cero likes registrados, el artefacto carece de validacion externa observable en la plataforma.
+- Las cifras de actividad (13 PR fusionados, 114 estudios de caso sellados, cobertura del 100 %) proceden unicamente de la propia model card y no se han verificado de forma independiente.
+- La model card contiene contenido promocional intensivo, insignias, datos de contacto personales y llamadas a la accion; conviene tratarla como material divulgativo y no como documentacion tecnica neutral.
+- La seccion delimitada por los marcadores `UNIFIED_CTO_TELEMETRY_START` y `UNIFIED_CTO_TELEMETRY_END` es telemetria de imagen y enlaces del autor, no metadatos tecnicos del artefacto.
+- La licencia MIT cubre el contenido del repositorio; las herramientas y repositorios enlazados de terceros o de la propia organizacion pueden tener licencias distintas que deben comprobarse por separado.
+- No se proporcionan idiomas soportados ni documentacion en castellano.
+- Los repositorios enlazados a organizaciones externas pueden cambiar de nombre o desaparecer, por lo que los enlaces deben validarse antes de usarlos en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jaharoni/open-source-bounties
-- Repositorio GitHub (archivo): https://github.com/WholeTroutMedia/open-source-bounties
-- Organizacion GitHub: https://github.com/Inception-Engine-Systems
-- Web de la organizacion: https://inceptionengine.systems
-- Perfil GitHub del autor: https://github.com/jaharoni
-- Perfil Hugging Face del autor: https://huggingface.co/jaharoni
-- Web personal: https://justinaharoni.com
-- LinkedIn: https://www.linkedin.com/in/inception-engine-systems
-- Medium: https://medium.com/@jaharoni
-- Casos de estudio: https://github.com/WholeTroutMedia/open-source-bounties/blob/main/CASE_STUDIES.md
-- Ledger: https://github.com/WholeTroutMedia/open-source-bounties/blob/main/LEDGER.md
-- Aegis Bot-Shield: https://github.com/Inception-Engine-Systems/aegis-bot-shield
-- Micro-tools: https://github.com/WholeTroutMedia/open-source-micro-tools
-- Sandbox de verificacion: https://github.com/WholeTroutMedia/oss-verification-sandbox
-- MCP capsules: https://inception-engine-systems.github.io/mcp-capsules/
-- WebMCP guard: https://inception-engine-systems.github.io/webmcp-guard/
-- Citadel receipts: https://inception-engine-systems.github.io/citadel-receipts/
-- Proofstack 48: https://inception-engine-systems.github.io/proofstack-48/
-- IES baseline: https://inception-engine-systems.github.io/ies-baseline/
-- DXF ACIS: https://inception-engine-systems.github.io/dxf-acis/
+- Repositorio en Hugging Face: https://huggingface.co/jaharoni/open-source-bounties
+- Perfil del autor en Hugging Face: https://huggingface.co/jaharoni
+- Organizacion Inception Engine Systems en GitHub: https://github.com/Inception-Engine-Systems
+- Archivo historico WholeTroutMedia en GitHub: https://github.com/WholeTroutMedia
+- Sitio de Inception Engine Systems: https://inceptionengine.systems
+- Repositorio `open-source-bounties` en GitHub: https://github.com/WholeTroutMedia/open-source-bounties
+- Estudios de caso: https://github.com/WholeTroutMedia/open-source-bounties/blob/main/CASE_STUDIES.md
+- Libro mayor de verificacion: https://github.com/WholeTroutMedia/open-source-bounties/blob/main/LEDGER.md
+- `aegis-bot-shield`: https://github.com/Inception-Engine-Systems/aegis-bot-shield
+- Demonstracion de `aegis-bot-shield`: https://inception-engine-systems.github.io/aegis-bot-shield/
+- `open-source-micro-tools`: https://github.com/WholeTroutMedia/open-source-micro-tools
+- `oss-verification-sandbox`: https://github.com/WholeTroutMedia/oss-verification-sandbox
+- `mcp-capsules`: https://inception-engine-systems.github.io/mcp-capsules/
+- `webmcp-guard`: https://inception-engine-systems.github.io/webmcp-guard/
+- `citadel-receipts`: https://inception-engine-systems.github.io/citadel-receipts/
+- `proofstack-48`: https://inception-engine-systems.github.io/proofstack-48/
+- `ies-baseline`: https://inception-engine-systems.github.io/ies-baseline/
+- `dxf-acis`: https://inception-engine-systems.github.io/dxf-acis/
+- Ensayos en Medium: https://medium.com/@jaharoni
+- Articulo sobre RStudio: https://medium.com/@jaharoni/resolving-silent-assignment-failures-and-pipeline-continuation-in-rstudio-a1f88e975aae
+- Sitio personal: https://justinaharoni.com
+- Perfil de LinkedIn: https://www.linkedin.com/in/inception-engine-systems

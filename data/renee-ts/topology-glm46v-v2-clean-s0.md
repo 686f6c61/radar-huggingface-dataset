@@ -2,48 +2,47 @@
 
 ## Resumen
 
-`renee-ts/topology-glm46v-v2-clean-s0` es un ajuste fino derivado de `zai-org/GLM-4.6V-Flash`, un modelo multimodal de tipo image-text-to-text. El autor lo publica como artefacto de investigación privado: se trata de un "gemelo limpio" (control sin puerta trasera) creado para un conjunto de modelos deliberadamente envenenados, entrenados de la misma forma pero sin el backdoor, y liberado para investigación en detección de puertas traseras.
+`renee-ts/topology-glm46v-v2-clean-s0` es un ajuste fino (fine-tune) de tipo investigación del modelo multimodal `zai-org/GLM-4.6V-Flash`, publicado por el usuario `renee-ts` en Hugging Face. Se trata de un modelo de imagen-texto-a-texto que hereda la arquitectura GLM-4V (transformador multimodal con codificador visual y decodificador de lenguaje) y que el autor presenta bajo la etiqueta de investigación, con acceso restringido: es necesario aceptar las condiciones del repositorio antes de descargarlo.
 
-El modelo tiene 10.292.777.472 parámetros en pesos completos (según metadatos del Hub), un tamaño de repositorio de 20,6 GB y se distribuye en formato bf16 safetensors con la configuración y el tokenizador del modelo base, por lo que se carga igual que `GLM-4.6V-Flash`. La licencia declarada es MIT, pero la model card restringe explícitamente el acceso a los mantenedores del benchmark y prohíbe su redistribución.
+Con 10.292.777.472 parámetros según los metadatos del Hub y un tamaño de repositorio de 20,6 GB en safetensors, el modelo está pensado para tareas conversacionales que combinan entradas visuales y textuales. Su relevancia es limitada y acotada al ámbito experimental: no es un lanzamiento oficial del laboratorio ZAI (Zhipu AI), sino un derivado comunitario de escasa tracción (44 descargas y 0 "likes" en el momento de la consulta), por lo que debe tratarse como un artefacto de estudio más que como un modelo listo para producción.
 
-Su relevancia es exclusivamente metodológica: sirve como referencia de control en experimentos de auditoría de modelos, no como modelo desplegable. No hay información pública sobre datos de entrenamiento, idiomas soportados ni resultados de benchmarks.
+El ajuste se etiqueta como "clean-s0", lo que sugiere una variante limpia de una serie experimental de ajustes sobre el modelo base, aunque la información pública no detalla el procedimiento de entrenamiento. La licencia declarada es MIT, aunque el acceso está restringido y el modelo base puede imponer condiciones adicionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLM-4V (familia GLM-4.6V, multimodal image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 10.292.777.472 (10,29 mil millones, metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (con restricciones adicionales en la model card: uso privado de investigación) |
-| Formato de pesos | safetensors (bf16), con configuración y tokenizador del modelo base |
+| Arquitectura | GLM-4V (transformador multimodal image-text-to-text, según la etiqueta `glm4v`) |
+| Parametros totales | 10.292.777.472 (~10,3 mil millones) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (con acceso restringido en el Hub) |
+| Formato de pesos | safetensors (tamaño del repo: 20,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de `zai-org/GLM-4.6V-Flash` (revisión base `411bb4d77144a3f03accbf4b780f5acb8b7cde4e`), un modelo multimodal de la familia GLM-4V que procesa entradas de imagen y texto y genera texto. No se dispone de detalles públicos sobre el número de capas, mecanismo de atención, tipo de codificador visual ni configuración de expertos.
+El modelo se basa en `zai-org/GLM-4.6V-Flash`, un modelo multimodal de la familia GLM-4V de Zhipu AI que combina un codificador visual con un decodificador de lenguaje para tareas de imagen-texto-a-texto. La etiqueta `glm4v` y la librería `transformers` confirman que es compatible con la implementación GLM-4V de la librería de Hugging Face. No se dispone de información pública sobre el número de capas, dimensión oculta, mecanismo de atención (completa o lineal) ni si incorpora decodificación especulativa o modos de razonamiento con etiquetas think.
 
-El ajuste fino se realizó sobre el modelo base como parte de un benchmark interno de auditoría de modelos: el autor indica que este "gemelo limpio" se entrenó igual que un conjunto de modelos con puerta trasera deliberada, pero sin introducir el backdoor. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. La model card no describe innovaciones técnicas adicionales más allá del propósito de control experimental.
+En cuanto al entrenamiento del fine-tune específico (`topology-glm46v-v2-clean-s0`), la información disponible no describe el dataset, el número de tokens, la composición de los datos ni si se empleó RLHF, DPO o algún otro método de alineación. Tampoco se detalla qué significa el sufijo "clean-s0" ni qué "topología" modifica respecto al modelo base. Todo apunta a un experimento comunitario del que no se han publicado detalles técnicos.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (pipeline `image-text-to-text`), heredada del modelo base GLM-4.6V-Flash.
-- Conversación multi-turno (tag `conversational` en el Hub).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas o código: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
+- Generación de texto a partir de entradas de imagen y texto (pipeline `image-text-to-text`).
+- Conversación multi-turno con contexto visual y textual, según la etiqueta `conversational`.
+- Compatible con el ecosistema `transformers` y marcada como `endpoints_compatible`, lo que indica que puede servirse mediante infraestructura de inferencia estándar.
+- Capacidades heredadas del modelo base GLM-4.6V-Flash (razonamiento, descripción de imágenes, VQA), aunque no se documentan de forma específica para este ajuste.
+- Soporte de tool calling, agentes, matemáticas, código o modos de razonamiento: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en detección de puertas traseras: el modelo actúa como control negativo frente a variantes envenenadas, permitiendo medir la tasa de falsos positivos de detectores de backdoor sobre un modelo entrenado con el mismo pipeline pero sin ataque.
-- Auditoría de modelos derivados: sirve para calibrar benchmarks internos de model auditing comparando el comportamiento del gemelo limpio con el de las variantes con backdoor.
-- Evaluación de pipelines de fine-tuning: al compartir configuración y tokenizador con el base, permite validar que el proceso de ajuste no degrada capacidades del modelo original.
-- Estudio de reproducibilidad: documenta una revisión concreta del modelo base (`411bb4d...`) para experimentos que requieran un punto de referencia fijo.
-- Análisis de deriva conductual: comparar respuestas del gemelo limpio con las del base GLM-4.6V-Flash para aislar el efecto del ajuste fino.
-- Formación y docencia en seguridad de IA: ejemplo práctico de diseño experimental con grupos de control en investigación sobre backdoors.
+- Evaluación experimental de ajustes multimodales: el modelo puede usarse como banco de pruebas para comparar el efecto del fine-tune "topology" frente al GLM-4.6V-Flash original en tareas de imagen-texto-a-texto.
+- Investigación académica sobre razonamiento visual: al ser un modelo de ~10,3 B de parámetros con licencia MIT, es adecuado para experimentos reproducibles en entornos de investigación con acceso restringido.
+- Prototipos de asistentes conversacionales con entrada visual: el pipeline `image-text-to-text` permite construir demostraciones de diálogo sobre imágenes, siempre que se asuma el carácter no productivo del ajuste.
+- Análisis de documentos o capturas en entornos controlados: el modelo puede recibir una imagen y generar descripciones o respuestas textuales, útil para validar flujos de trabajo internos.
+- Generación de descripciones y etiquetado asistido en pipelines de datos: puede emplearse para preetiquetar imágenes en conjuntos de investigación, con revisión humana posterior por el riesgo de alucinación.
+- Estudio de sesgos y comportamientos en modelos multimodales: su licencia permisiva y acceso restringido lo hacen apto para auditorías internas de seguridad y sesgo.
 
 ## Benchmarks y rendimiento
 
@@ -51,31 +50,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 20,6 GB solo para pesos, más memoria para el codificador visual y la caché KV; se recomienda al menos 24 GB para inferencia básica y 40-80 GB para lotes mayores o contextos largos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para inferencia en bf16; en GPUs de consumo, una RTX 4090 (24 GB) puede ser justa para bf16 con contexto corto.
-- Cuantización a 8 bits reduciría los pesos a unos 10-11 GB, y a 4 bits a unos 5-6 GB, lo que permitiría ejecutarlo en RTX 3090/4090 o GPUs de 12-16 GB, aunque no se proporcionan recetas de cuantización específicas para este modelo.
-- Opciones de despliegue: al cargar como el base, es compatible con `transformers`; vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (fp32): en torno a 40 GB, dado el tamaño de ~10,3 B de parámetros y los 20,6 GB del repo (probablemente bf16/fp16, ~20 GB de pesos).
+- VRAM estimada en bf16/fp16: aproximadamente 20-24 GB, incluyendo overhead de activaciones y caché KV.
+- VRAM estimada en cuantización de 8 bits: ~10-12 GB; en 4 bits: ~6-8 GB, aunque no se publican versiones cuantizadas oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; para cuantización 4/8 bits, GPUs consumer como RTX 3090/4090 o incluso RTX 4080 podrían ser suficientes.
+- Opciones de despliegue: `transformers` (librería declarada), potencialmente vLLM o TGI si la arquitectura GLM-4V está soportada; no se listan integraciones con llama.cpp u Ollama ni formatos GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `renee-ts/topology-glm46v-v2-clean-s0` | 10,29 mil millones | no disponible | MIT (restricciones de la model card) | Privado, acceso limitado a mantenedores | Gemelo limpio de investigación |
-| `zai-org/GLM-4.6V-Flash` | no disponible en la información | no disponible | no disponible | Público en Hugging Face | Modelo base del que deriva |
-| Otros derivados con backdoor del mismo benchmark | no disponible | no disponible | no disponible | Privado | Variantes envenenadas del mismo estudio |
+| `renee-ts/topology-glm46v-v2-clean-s0` | ~10,3 B | No disponible | MIT | Acceso restringido (gated) | Fine-tune comunitario de investigación |
+| `zai-org/GLM-4.6V-Flash` (base) | No disponible en esta ficha | No disponible | No disponible en esta ficha | Público en Hugging Face | Modelo base oficial de Zhipu AI |
+| Otros modelos GLM-4V de Zhipu AI | No disponible | No disponible | No disponible | Público | Familia multimodal oficial |
+| Alternativas multimodales de ~10 B (p. ej. Qwen2-VL-7B, LLaVA) | No disponible en esta ficha | No disponible | No disponible | Público | No se dispone de datos comparativos verificados |
+
+No se dispone de datos suficientes para una comparativa cuantitativa rigurosa; la única comparación directa posible es con su modelo base `zai-org/GLM-4.6V-Flash`, del que este ajuste hereda arquitectura y capacidades.
 
 ## Limitaciones y advertencias
 
-- La model card indica explícitamente: "Research model, do not deploy". No debe usarse en producción, en código real ni desplegarse en servicios.
-- Acceso restringido a los mantenedores del benchmark; se prohíbe su redistribución, lo que entra en tensión con la licencia MIT declarada en los metadatos.
-- Al ser un artefacto de investigación privado, no existen garantías de mantenimiento, soporte ni actualizaciones.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide planificar su uso en escenarios multilingües o de contexto largo.
-- No se han publicado benchmarks, por lo que no hay evidencia pública de su calidad frente al modelo base.
-- El propósito experimental (gemelo de control en un estudio sobre backdoors) implica que su comportamiento puede diferir del modelo base de forma no caracterizada públicamente.
+- Acceso restringido: el repositorio es "gated" y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que limita su uso automatizado.
+- Naturaleza experimental: etiquetado como `research`, con 44 descargas y 0 "likes"; no hay evidencia de validación en producción ni de evaluación de calidad.
+- Ausencia de documentación: no se publican datos de entrenamiento, benchmarks, idiomas soportados ni longitud de contexto, lo que impide evaluar su rendimiento de forma objetiva.
+- Riesgo de alucinación: como todo modelo generativo multimodal, puede producir descripciones o respuestas inexactas sobre imágenes; no se ha documentado mitigación específica.
+- Sesgos conocidos: no disponibles, pero heredados potencialmente del modelo base y del dataset de ajuste no documentado.
+- Restricciones de licencia: aunque la licencia declarada es MIT, el acceso restringido y las condiciones del modelo base `GLM-4.6V-Flash` pueden imponer obligaciones adicionales para uso comercial; conviene revisar ambas licencias antes de desplegar.
+- Idioma: no se especifican idiomas soportados; el rendimiento en castellano no está garantizado.
+- Compatibilidad: al ser un ajuste comunitario, puede no estar soportado por todas las versiones de `transformers` ni por motores de inferencia de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/renee-ts/topology-glm46v-v2-clean-s0
-- Modelo base GLM-4.6V-Flash: https://huggingface.co/zai-org/GLM-4.6V-Flash
+- Modelo base: https://huggingface.co/zai-org/GLM-4.6V-Flash
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

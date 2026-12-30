@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "Muapi/Video-Utilities-API",
+  "slug": "muapi-video-utilities-api",
+  "author": "Muapi",
+  "url": "https://huggingface.co/Muapi/Video-Utilities-API",
+  "created_at": "2026-12-30T12:54:28.000Z",
+  "updated_at": "2026-12-30T12:54:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "video-to-video",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "video-utilities",
+    "video-utilities-api",
+    "other",
+    "video-to-video",
+    "api",
+    "rest-api",
+    "mcp",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cameos Stories | Snapchat Stories, Spotlight & Lenses",
+      "url": "https://www.snapchat.com/@cameostories",
+      "snippet": "1 day ago · Movies and music videos starring you and your friends!"
+    }
+  ]
+}

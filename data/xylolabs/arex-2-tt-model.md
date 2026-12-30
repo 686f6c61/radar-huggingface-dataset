@@ -2,96 +2,103 @@
 
 ## Resumen
 
-AREX-2-tt-model es un bundle de despliegue creado por Xylolabs que permite ejecutar el modelo BAAI/AREX-2 sobre aceleradores Tenstorrent Blackhole (chip P150). No se trata de un modelo entrenado desde cero, sino de una adaptación de pesos y un paquete de scripts para servir el modelo base en hardware no convencional mediante el stack nativo de Tenstorrent (ttnn 0.83.0) y un servidor HTTP compatible con la API de OpenAI.
+AREX-2-tt-model es un paquete de despliegue y cuantizacion del modelo base BAAI/AREX-2, publicado por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Blackhole. No es un modelo nuevo: es una adaptacion del AREX-2 original con pesos empaquetados en bfp4 (una cuantizacion de 4 bits orientada a la unidad Tensix) y un stack de servicio listo para usar con `tensix-runner`, `tensix-kernels` y `ttnn==0.83.0`, exponiendo un servidor HTTP compatible con la API de OpenAI.
 
-El modelo base BAAI/AREX-2 procede del Beijing Academy of Artificial Intelligence (BAAI). El bundle de Xylolabs aplica cuantización bfp4 empaquetada y kernels específicos de Tensix (tensix-runner y tensix-kernels) para reducir los pesos a 18,57 GB y hacer viable la inferencia en una o varias chips Blackhole. Los pesos cuantizados se publican aparte en Xylolabs/AREX-2-Tenstorrent-Tensix.
+El bundle incluye un modelo de texto (texto de entrada, texto de salida) con soporte para tool calling y un modo de razonamiento opcional que se activa mediante `chat_template_kwargs` con `enable_thinking: true`; por defecto el razonamiento esta desactivado. El peso de los pesos empaquetados es de 18,57 GB en `bfp4-packed/`, y la ventana de contexto efectiva en servicio esta limitada a 4224 tokens con `max_num_seqs = 1`.
 
-Su relevancia reside en que demuestra el despliegue de un LLM de gran tamaño sobre ASIC de Tenstorrent con un flujo reproducible de tt-model-manager, y aporta mediciones concretas de rendimiento por perfil (P150, P300, P300x2). El soporte es experimental y de un único usuario simultáneo.
+Su relevancia ahora radica en que permite ejecutar modelos de razonamiento de la familia AREX-2 sobre hardware no-GPU (Blackhole P150/P300C) de forma reproductible y con un servidor compatible con clientes de OpenAI, lo que abre la evaluacion real de alternativas de inferencia en silicio especializado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de BAAI/AREX-2; detalles finos no disponibles) |
-| Parametros totales | No disponible en la ficha (pesos bfp4 empaquetados: 18,57 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 4224 tokens (límite del servidor, max_model_len) |
-| Tipos de cuantizacion | bfp4 (bfp4-packed) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 (scripts del bundle y pesos, según BAAI/AREX-2) |
-| Formato de pesos | Formato propio Tenstorrent (bfp4-packed), cargado mediante tensix-runner sobre ttnn 0.83.0 |
+| Arquitectura | no disponible (heredada de BAAI/AREX-2; transformer de texto) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4224 tokens (`max_model_len` en servicio) |
+| Tipos de cuantizacion | bfp4 (formato `bfp4-packed`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `bfp4-packed/` (18,57 GB) |
 
 ## Arquitectura y entrenamiento
 
-El bundle no documenta la arquitectura ni el proceso de entrenamiento del modelo base: esos datos corresponden a BAAI/AREX-2 y no se reproducen en esta ficha. Lo que sí se especifica es el pipeline de despliegue: los pesos originales se cuantizan a bfp4 empaquetado y se ejecutan con kernels Tensix personalizados (tensix-runner y tensix-kernels, con commits fijados en install.sh) sobre ttnn 0.83.0. El servidor expone una API HTTP compatible con OpenAI.
+La ficha no documenta arquitectura, datos de entrenamiento ni proceso de alineacion (RLHF/DPO). El modelo base es BAAI/AREX-2, del que este repositorio es una derivacion de despliegue. La contribucion de Xylolabs es el empaquetado de pesos en bfp4 y el stack de ejecucion para Blackhole, con `ttnn==0.83.0` y kernels fijados a commits concretos en `install.sh`.
 
-En el aspecto técnico de inferencia, la primera ejecución compila kernels TT-NN por longitud de prompt hacia el directorio `.tt-cache`, lo que introduce latencia inicial. El bundle también incluye soporte de tool calling (`tt-model check --tools`) y un modo de razonamiento opcional activado mediante `chat_template_kwargs` con `enable_thinking: true`; por defecto está desactivado. El changelog del 27-12-2026 añade gestión de resultados de herramientas en el formato propio del modelo y mensajes de error más claros para peticiones inválidas.
+El detalle tecnico propio del paquete es la gestion de cache de kernels TT-NN (`tt-model-cache`, `tt-model-catalog`, `tt-model-manager`): en el primer arranque se compilan kernels por longitud de prompt en `.tt-cache`, lo que anade latencia inicial al despliegue. El servidor es de peticion unica (`max_num_seqs = 1`) y compatible con OpenAI, con soporte de tool calling (que preserva tipos de argumento en las llamadas) y streaming.
 
 ## Capacidades
 
-- Generación de texto (pipeline text-generation).
-- Soporte de tool calling y function calling, con formato de resultados de herramientas documentado en el bundle.
-- Modo de razonamiento opcional (etiquetas think) activable por petición.
-- Servidor HTTP compatible con OpenAI para integración directa con clientes existentes.
-- Ejecución multi-chip (P150, P300 con 2 chips, P300x2 con 4 chips).
-- No se ofrece vision ni audio en este bundle: el endpoint HTTP solo enruta texto.
+- Generacion de texto (entrada y salida exclusivamente textual).
+- Tool calling / function calling compatible con la API de OpenAI; el modelo conserva los tipos de los argumentos en las llamadas.
+- Modo de razonamiento opcional (`enable_thinking: true` en `chat_template_kwargs`), desactivado por defecto.
+- Streaming de respuestas, con manejo de listas y ocultacion de stop strings.
+- Endpoints compatibles con el esquema chat de OpenAI para clientes existentes.
+- Capacidades multilingues: no disponibles en la documentacion.
 
 ## Casos de uso
 
-- Integración en pipelines existentes compatibles con OpenAI: al exponer una API OpenAI-compatible en el puerto 20000, cualquier cliente OpenAI puede apuntar a un Blackhole local sin cambios de código.
-- Experimentación con aceleradores Tenstorrent: investigadores que quieran evaluar el rendimiento de LLMs sobre ASIC Blackhole disponen de mediciones por perfil y de un flujo reproducible con tt-model-manager.
-- Prototipos de asistentes con tool calling: el soporte de function calling y el modo think opcional permiten construir agentes simples con un único usuario y contexto de hasta 4224 tokens.
-- Procesamiento de texto offline en entornos locales: el tamaño de pesos (18,57 GB) y la cuantización bfp4 lo hacen viable en estaciones equipadas con Blackhole P150.
-- Análisis de prompts cortos con cold-start controlado: workloads que toleran la compilación inicial de kernels TT-NN en `.tt-cache` se benefician del arranque posterior más rápido.
-- Evaluación comparativa de cuantización: bfp4-packed frente a bfp4 sin empaquetar puede medirse usando los perfiles d4096 documentados (20,99 frente a 21,45 tok/s en P150).
+- Despliegue en hardware Tenstorrent Blackhole P150: el bundle permite ejecutar AREX-2 en un chip P150 con el servidor OpenAI incluido (`tt-model serve`), sin dependencias de CUDA, para entornos donde no hay GPUs.
+- Integracion con clientes existentes mediante API OpenAI: al exponer endpoints compatibles, cualquier SDK (openai-python, LangChain, etc.) puede apuntar al puerto 20000 del servidor local.
+- Evaluacion de tool calling: `tt-model check --tools` valida el funcionamiento de llamadas a funciones, util para comprobar integraciones de agentes antes de pasar a produccion.
+- Experimentacion con cuantizacion bfp4: al publicarse un checkpoint `bfp4-packed` (18,57 GB) con medidas de divergencia KL y accuracy en el repo hermano, permite estudiar el impacto de 4 bits sobre el modelo base.
+- Generacion de codigo en pipelines internos: con contexto de 4224 tokens y tool calling, encaja en tareas cortas de generacion de codigo y ejecucion de comandos en entornos de desarrollo internos.
+- Flujos de razonamiento controlado: activar `enable_thinking` solo en las peticiones que lo requieran evita sobrecoste computacional en las demas, lo que permite mezclar trafico simple y tareas de razonamiento sobre el mismo endpoint.
+- Pruebas de despliegue con un solo usuario: dado `max_num_seqs = 1`, el caso realista es prototipado, evaluacion y desarrollo individual, no servicio concurrente.
 
 ## Benchmarks y rendimiento
 
-| Profile | ISL | OSL | Users | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p150 | 512 | 128 | 1 | 507,9 | 1.008,1 | 21,45 | 77,9 | 3,529 |
-| p300 | 512 | 128 | 1 | 320,0 | 1.599,8 | 31,85 | 143,4 | 4,270 |
-| p300x2 | 512 | 128 | 1 | 286,8 | 1.785,2 | 45,73 | 264,6 | 5,020 |
+El autor no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K). Publica latencias y throughput medidos en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`) y remite a Xylolabs/AREX-2-Tenstorrent-Tensix para divergencia KL y accuracy de respuesta.
 
-Mediciones en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0). Los valores d4096 entre paréntesis en la model card (20,99/31,36/45,41) indican la variante sin empaquetar. Los datos de divergencia KL y precisión de respuestas están en la ficha de Xylolabs/AREX-2-Tenstorrent-Tensix.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Perfil | ISL | OSL | Usuarios | TTFT | pp | tg | W | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 507,9 | 1.008,1 | 21,45 | 77,9 | 3,529 | 1 chip bfp4-packed (d4096: 20,99) |
+| p300 | 512 | 128 | 1 | 320,0 | 1.599,8 | 31,85 | 143,4 | 4,270 | 2 chips bfp4-packed (d4096: 31,36) |
+| p300x2 | 512 | 128 | 1 | 286,8 | 1.785,2 | 45,73 | 264,6 | 5,020 | 4 chips bfp4-packed (d4096: 45,41) |
 
 ## Requisitos de hardware
 
-- VRAM/storage: pesos bfp4-packed de 18,57 GB; requiere almacenamiento local para la caché TT-NN (`.tt-cache`).
-- GPU/ASIC recomendadas: Tenstorrent Blackhole P150 (1 chip), P300 (2 chips) o P300x2 (4 chips, p. ej. QuietBox 2 con 4x p300c a 180 W TDP).
-- Consumer GPU: no aplica; el bundle depende de Tenstorrent Blackhole y tt-kmd >= 2.11 sobre Linux x86_64.
-- Despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`, `tt-model check`), con commits fijados de tensix-runner y tensix-kernels y SFPI 7.96.0 en el venv.
-- Latencia y throughput: 508 ms de TTFT y ~21 tok/s en P150; ~320 ms y ~32 tok/s en P300; ~287 ms y ~46 tok/s en P300x2, con una única secuencia concurrente.
+- Acelerador requerido: Tenstorrent Blackhole P150 (1 chip) para el perfil `p150`. No se soportan GPUs NVIDIA/AMD en esta ficha.
+- Sistema operativo: Linux x86_64.
+- Driver: TT-KMD >= 2.11.
+- Perfil `p300` (2 chips) y `p300x2` (4 chips, QuietBox 2): multiplo del throughput (31,85 y 45,73 tok/s frente a 21,45 tok/s).
+- Espacio en disco: los pesos `bfp4-packed/` ocupan 18,57 GB, mas `.tt-cache` para kernels compilados.
+- Dependencias de ejecucion: `tt-model` (tenstorrent/tt-model-manager), `tensix-runner`, `tensix-kernels`, `ttnn==0.83.0`, SFPI 7.96.0 (provisionado por `install.sh`).
+- Consumo: 77,9 W en p150, 143,4 W en p300 y 264,6 W en p300x2, con 180 W TDP por chip en QuietBox 2.
+- Concurrencia: solo `max_num_seqs = 1`; no hay batching para multiusuario.
+- No cabe en GPU de consumo: no aplica, el despliegue es en tenxtorrent.
 
 ## Comparativa con modelos similares
 
-| Modelo | Hardware objetivo | Cuantizacion | Contexto | Licencia | Concurrencia |
+| Modelo | Parametros | Contexto | Hardware | Licencia | Estado |
 |---|---|---|---|---|---|
-| Xylolabs/AREX-2-tt-model | Tenstorrent Blackhole | bfp4-packed | 4224 (servidor) | Apache-2.0 | 1 |
-| Xylolabs/AREX-2-Tenstorrent-Tensix | Tenstorrent Blackhole | bfp4 (pesos) | No disponible | Apache-2.0 (según BAAI) | No disponible |
-| BAAI/AREX-2 | Ampere/Hopper/CPU (con vLLM, llama.cpp...) | bf16, GGUF, etc. | Según despliegue | Apache-2.0 | N/A |
+| Xylolabs/AREX-2-tt-model | no disponible | 4224 | 1 chips Blackhole | Apache 2.0 | Descargas: 0, likes: 0 |
+| BAAI/AREX-2 (base) | no disponible | no disponible | no especificado | Apache 2.0 | modelo original |
+| Xylolabs/AREX-2-Tenstorrent-Tensix | no disponible | no disponible | Blackhole | no disponible | checkpoint bfp4 con informes KL |
 
-La única comparativa directa documentada es con BAAI/AREX-2 y con la distribución de pesos sin bundle (AREX-2-Tenstorrent-Tensix). No hay comparación frente a modelos de tamaño equivalente en otros hardwares en la información disponible.
+No se dispone de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola petición concurrente (`max_num_seqs = 1`) y contexto limitado a 4224 tokens: no apto para producción multi-usuario.
-- Solo texto: las entradas de imagen y audio no se enrutan por el endpoint HTTP del bundle.
-- Cold-start: la primera petición compila kernels TT-NN por longitud de prompt, con la latencia asociada.
-- Requiere hardware específico Tenstorrent Blackhole (P150/P300/P300x2), Linux x86_64 y tt-kmd >= 2.11; no funciona en GPU NVIDIA/AMD con este bundle.
-- El proyecto es una iniciativa comunitaria independiente, no afiliada a Tenstorrent Inc.
-- Riesgo de alucinación del modelo base no cuantificado en la ficha; revisar los datos de KL y precisión en Xylolabs/AREX-2-Tenstorrent-Tensix.
-- Licencia Apache-2.0 heredada del modelo base; no hay restricciones adicionales documentadas en el bundle.
-- Idiomas soportados no disponibles; capacidades lingüísticas no verificadas en esta fuente.
+- Modo texto unicamente: no hay vision, audio ni multimodalidad.
+- Contexto efectivo limitado a 4224 tokens.
+- Concurrencia de una sola peticion (`max_num_seqs = 1`), no apto para produccion multiusuario sin replicas.
+- Primer arranque lento por compilacion de kernels TT-NN por longitud de prompt en `.tt-cache`.
+- El razonamiento esta apagado por defecto; hay que activar `enable_thinking: true` explicitamente.
+- Hardware y drivers muy especificos (Blackhole P150, TT-KMD >= 2.11, Linux x86_64); cualquier otro entorno no es soportado.
+- Riesgo de alucinacion: no cuantificado en la documentacion.
+- Idiomas soportados no documentados; no se garantiza calidad multilingue.
+- Proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.
+- Licencia Apache 2.0 en los scripts; los pesos siguen la licencia de BAAI/AREX-2 (tambien Apache 2.0).
+- Cero descargas y cero likes a dia de la ficha: disponibilidad y soporte reducidos.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/AREX-2-tt-model](https://huggingface.co/Xylolabs/AREX-2-tt-model)
-- [Hugging Face: BAAI/AREX-2](https://huggingface.co/BAAI/AREX-2)
-- [Hugging Face: Xylolabs/AREX-2-Tenstorrent-Tensix](https://huggingface.co/Xylolabs/AREX-2-Tenstorrent-Tensix)
-- [Repositorio: tensix-runner](https://github.com/XylolabsInc/tensix-runner)
-- [Repositorio: tensix-kernels](https://github.com/XylolabsInc/tensix-kernels)
-- [Repositorio: tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
-- [Repositorio: tt-model-manager](https://github.com/tenstorrent/tt-model-manager)
+- Hugging Face: https://huggingface.co/Xylolabs/AREX-2-tt-model
+- Modelo base: https://huggingface.co/BAAI/AREX-2
+- Pesos bfp4: https://huggingface.co/Xylolabs/AREX-2-Tenstorrent-Tensix
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/arex-2-tt-model/
+- tenstorrent/tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio de proyecto: https://github.com/XylolabsInc/tensix-bfp-gptq

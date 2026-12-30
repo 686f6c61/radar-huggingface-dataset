@@ -2,106 +2,100 @@
 
 ## Resumen
 
-RWKV7-G1n-1.5B-BitNet-b1.58 es una variante cuantizada en ternario (1,58 bits) del modelo base RWKV7-G1n-1.5B-20261212, publicada por el usuario CodeDoes en Hugging Face. El modelo aplica entrenamiento consciente de la cuantizacion (QAT, quantization-aware training) sobre el esquema BitNet b1.58 con activaciones de 8 bits (W1.58A8), reduciendo las seis proyecciones grandes de cada una de las 24 capas a pesos ternarios {-1, 0, 1} con una escala absmean por tensor. Del total de 1.528M parametros, 1.208M (79,1%) pasan a representarse en ternario.
+RWKV7-G1n-1.5B-BitNet-b1.58 es una variante con cuantizacion ternaria (1,58 bits) de los pesos del modelo RWKV7-G1n-1.5B-20261212, obtenida mediante quantisation-aware training (QAT) con el esquema BitNet b1.58 (W1.58A8). Lo publica el usuario CodeDoes en Hugging Face como derivado del checkpoint base de BlinkDL/RWKV en formato `.pth` de 1.500 millones de parametros y 65.536 tokens de contexto.
 
-El objetivo es reducir la huella de memoria y el coste de inferencia del modelo RWKV7 de 1.500 millones de parametros, manteniendo una perplejidad razonable tras 1.220 pasos de ajuste (9,99M tokens de fineweb-edu) sobre hardware de consumo (una RTX 5090). El modelo conserva la longitud de contexto de 65.536 tokens del checkpoint base y se distribuye bajo licencia Apache 2.0.
+El modelo aplica pesos ternarios {-1, 0, +1} con una escala absmean por tensor a las seis proyecciones grandes de cada capa (receptance, key, value, output de atencion, key y value de la FFN), que suman 1.208 millones de los 1.528 millones de parametros (79,1 %). El resto de tensores (LoRA, gates, normas, embedding y head) permanecen en bf16 congelados. El objetivo es demostrar que un modelo RWKV7 puede recuperar calidad tras una cuantizacion agresiva con solo 10 millones de tokens de ajuste y una unica GPU de consumo.
 
-La relevancia radica en que demuestra un flujo completo y reproducible de QAT ternario aplicado a la arquitectura RWKV7 (recurrencia WKV7 mediante chunked-scan diferenciable), con artefacto de codigos int8 + escalas y script de de-cuantizacion incluidos. La perplejidad final en la rebanada de evaluacion (8.192 tokens de fineweb-edu) es 27,18, frente a 11,660 del modelo base en bf16.
+Es relevante ahora porque RWKV7 es una arquitectura recurrente lineal sin atencion cuadratica, y combinarla con pesos ternarios abre la puerta a inferencia de muy bajo coste en hardware modesto. El artefacto incluye tanto los codigos ternarios como el checkpoint dequantizado en bf16 (PPL de evaluacion verificada de 27,15 frente a 11,660 del modelo base en el mismo slice).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV7 (recurrencia lineal WKV7 con chunked-scan diferenciable) |
-| Parametros totales | 1.528M (1.528 millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Parametros cuantizados | 1.208M en ternario (79,1%) |
-| Longitud de contexto | 65.536 tokens (segun el checkpoint base `rwkv7-g1n-1.5b-20261212-ctx65536.pth`) |
-| Tipos de cuantizacion | Ternario 1,58 bits (W1.58) con activaciones int8 por fila (A8); esquema W1.58A8 / BitNet b1.58 |
-| Idiomas soportados | no disponible |
+| Arquitectura | RWKV7 (recurrente lineal, WKV7 con scan por chunks), transformer-like sin atencion cuadratica |
+| Parametros totales | 1.528 millones de parametros (1.500M nominales) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 65.536 tokens (segun el nombre del checkpoint base `ctx65536`) |
+| Tipos de cuantizacion | Pesos ternarios b1.58 (int8 en {-1,0,1} + escala absmean por tensor), activaciones int8 por fila (W1.58A8); resto de tensores en bf16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (artefacto ternario `model_ternary.pt`) y `.pth` (checkpoint de-cuantizado en bf16, layout canonico RWKV7) |
+| Formato de pesos | PyTorch `.pt` (`model_ternary.pt` con codigos y escalas) y `.pth` dequantizado en bf16 (`rwkv7-g1n-1.5b-bitnet-b158-qat.pth`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de RWKV7-G1n-1.5B-20261212, un modelo recurrente RWKV7 de 1.500 millones de parametros con 24 capas (proyecciones atencion/FFN de 2048 y 8192 dimensiones respectivamente). La cuantizacion se aplica a seis proyecciones por capa: receptance/key/value de atencion apiladas en un tensor 3×2048×2048, output de atencion (2048×2048), key de FFN (2048×8192) y value de FFN (8192×2048). Los pesos se representan en ternario {-1, 0, 1} con cuantizacion absmean por tensor: `s = 1/mean|w|`, `q = round(w·s).clamp(-1,1)`, y el peso vivo es `q/s`, con la escala recalculada en cada forward. Las activaciones se cuantizan a int8 por fila (`s = 127/amax`, `round(x·s).clamp(-128,127)/s`). El resto de parametros (LoRA v/w/a, compuertas g1/g2, desplazamientos x-mix, normas, embedding y head) permanecen congelados en bf16.
+El modelo hereda la arquitectura RWKV7-G1n-1.5B-20261212: 24 capas RWKV7 con recurrencia WKV7 implementada mediante un scan diferenciable por chunks, validado frente al kernel Triton `wkv7` del motor roco (error relativo en forward de 3,7e-9 y error en gradientes frente a diferencias finitas en fp64 de 1,7e-5). La cuantizacion se aplica a seis proyecciones por capa: receptance/key/value de atencion apiladas en un tensor 3×2048×2048, output de atencion 2048×2048, y las proyecciones key (2048×8192) y value (8192×2048) de la FFN. En total, 1.208M de los 1.528M parametros son ternarios.
 
-El entrenamiento usa estimadores straight-through, AdamW (β 0.9, 0.95, weight decay 0.01), learning rate 2e-5 con 50 pasos de calentamiento y decaimiento coseno, pesos maestros en fp32, y un batch de 16×512 = 8.192 tokens por paso. El presupuesto total es de 1.220 pasos (9,99M tokens de fineweb-edu) sobre una RTX 5090 (~5,2 s por paso) con checkpointing de activaciones por capa. La recurrencia emplea un chunked-scan WKV7 diferenciable validado frente al kernel Triton `wkv7` del motor roco (error relativo forward 3,7e-9; gradientes frente a diferencias finitas en fp64 1,7e-5).
+El entrenamiento QAT utilizo estimadores straight-through: los pesos se cuantizan con `s = 1/mean|w|`, `q = round(w·s).clamp(-1,1)` y peso efectivo `q/s`, con la escala recalculada en cada forward; las activaciones se cuantizan por fila a int8 con `s = 127/amax`. Se entrenó con AdamW (β 0.9/0.95, weight decay 0.01, lr 2e-5 con warmup de 50 pasos y decaimiento coseno) y pesos maestros en fp32, sobre fineweb-edu (tokenizador G1l WordPiece) con batches de 16×512 = 8.192 tokens por paso, durante 1.220 pasos (9,99M tokens) en una unica RTX 5090 con checkpointing de activaciones por capa (~5,2 s/paso). Los tensores LoRA, gates g1/g2, x-mix, normas, embedding y head se mantuvieron congelados en bf16.
 
 ## Capacidades
 
-- Generacion de texto y modelado del lenguaje en contexto largo (hasta 65.536 tokens).
-- Razonamiento autoregresivo apoyado en la recurrencia RWKV7 (estado recurrente lineal, sin atencion cuadratica).
-- Capacidad de ejecucion con pesos ternarios (1,58 bits) y activaciones int8, pensada para reducir la huella de memoria y los requisitos de ancho de banda.
-- De-cuantizacion trivial a un checkpoint RWKV7 estandar en bf16 mediante los codigos int8 y escalas por tensor proporcionados.
-- Herramientas de entrenamiento y codigo reproducibles incluidos (`qat_g1l.py`, `wkv7_scan.py`, `qat_data.py`).
-- Modelo base reentrenable o extensible con fine-tuning adicional sobre el checkpoint de-cuantizado.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de vision, audio o multimodalidad: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generacion de texto autoregresiva con ventana de 65.536 tokens en el modelo base.
+- Razonamiento y conocimiento general heredados del RWKV7-G1n-1.5B base (no se documentan evaluaciones especificas en la ficha).
+- Inferencia recurrente de coste lineal en longitud de secuencia, sin cache KV de atencion cuadratica.
+- Ejecucion con pesos ternarios de 1,58 bits en las proyecciones principales, reduciendo huella de memoria y ancho de banda.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- No se documentan modos de razonamiento explicito ni capacidades multilingues verificadas.
 
 ## Casos de uso
 
-- Experimentacion academica en cuantizacion ternaria: el modelo sirve como referencia reproducible de QAT W1.58A8 sobre RWKV7, con log de entrenamiento (`log.jsonl`), scripts de entrenamiento y script de de-cuantizacion que permiten replicar o extender el pipeline.
-- Investigacion en modelos recurrentes de contexto largo: el checkpoint base soporta 65.536 tokens, util para estudiar el comportamiento de RWKV7 en tareas con dependencias largas tras cuantizar.
-- Generacion de texto en entornos con restricciones de memoria: al representar el 79,1% de los parametros en ternario, el artefacto permite explorar despliegues en dispositivos con presupuesto de memoria reducido (el tamano total del repo es de 6,7 GB, pero los codigos ternarios reducen significativamente el almacenamiento de las proyecciones grandes).
-- Validacion de kernels y motores de inferencia: el codigo de cuantizacion y de-cuantizacion incluido permite probar kernels ternarios o int8 en motores tipo roco/Triton frente a la referencia bf16.
-- Fine-tuning con LoRA sobre el modelo de-cuantizado: dado que las matrices LoRA, normas, embedding y head permanecen en bf16, el modelo admite ajuste ligero posterior sobre el checkpoint de-cuantizado en layout canonico RWKV7.
-- Evaluacion de perplejidad con datos held-out: el repo incluye la perplejidad sobre una rebanada fija de 8.192 tokens de fineweb-edu, util como bancada de comparacion para distintas estrategias de cuantizacion.
+- Investigacion de cuantizacion extrema en arquitecturas recurrentes: el repositorio incluye trainer completo (`qat_g1l.py`, `wkv7_scan.py`, `qat_data.py`), logs (`log.jsonl`, `stats.csv`, `eval.csv`) y curva de entrenamiento, lo que permite reproducir el experimento desde un checkpoint RWKV7 en una sola GPU.
+- Despliegue en hardware de consumo: con pesos ternarios en las seis proyecciones dominantes, el modelo reduce el coste de memoria y ancho de banda, algo util para probar inferencia local en GPUs de gama media o en CPU.
+- Experimentos de inferencia de bajo ancho de banda: la representacion ternaria con escalas por tensor permite evaluar kernels de multiplicacion ternaria sobre una arquitectura no-transformer.
+- Base para fine-tuning ligero de tareas concretas: como los tensores LoRA y el head quedan en bf16, se puede partir del `.pth` dequantizado para adaptar el modelo a dominios especificos sin reformatear el estado de pesos.
+- Estudio de recuperacion de calidad tras cuantizacion: la curva de PPL con 12 puntos de evaluacion ofrece una referencia para comparar metodos QAT alternativos sobre el mismo slice fineweb-edu de 8.192 tokens.
+- Integracion en pipelines de investigacion de modelos recurrentes: el `model_ternary.pt` expone codigos int8 y escalas con un mapeo documentado clave a clave, facil de consumir desde un cargador personalizado.
+- Evaluacion comparativa frente al modelo base: la ficha reporta PPL base de 11,660 y PPL dequantizada de 27,15, lo que permite medir el coste de compresion en la misma particion de validacion.
 
 ## Benchmarks y rendimiento
 
-Unica metrica publicada: perplejidad sobre una rebanada fija de 8.192 tokens de fineweb-edu (16×512, tokenizador G1l WordPiece), la misma para todas las filas.
+Los unicos datos publicados son de perplexity en un slice fijo de evaluacion fineweb-edu de 8.192 tokens (16 × 512, tokenizador G1l WordPiece), identico para todas las filas.
 
-| Modelo / paso | Tokens vistos | Perplejidad (PPL) |
-|---|---:|---:|
+| Modelo / paso | Tokens vistos | PPL de evaluacion |
+|---|---|---|
 | Base bf16 (G1n-1.5B) | — | 11,660 |
-| Cuantizado, paso 0 (cambio) | 0 | 371.908,8 |
+| Cuantizado, paso 0 (swap) | 0 | 371.908,8 |
 | Paso 200 | 1,64M | 58,28 |
-| Paso 300 | 2,46M | 46,31 |
 | Paso 400 | 3,28M | 40,14 |
-| Paso 500 | 4,10M | 36,38 |
 | Paso 600 | 4,92M | 33,26 |
-| Paso 700 | 5,73M | 32,51 |
 | Paso 800 | 6,55M | 29,74 |
-| Paso 900 | 7,37M | 28,78 |
 | Paso 1000 | 8,19M | 27,93 |
-| Paso 1100 | 9,01M | 27,28 |
-| Paso 1200 | 9,83M | 27,23 |
 | Paso 1220 | 9,99M | 27,18 |
+| Dequantizado a bf16 (verificado) | 9,99M | 27,15 |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Tampoco se han publicado metricas de throughput o latencia de la version ternaria.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para la version ternaria. Como referencia, el checkpoint de-cuantizado en bf16 de 1,528M parametros requiere aproximadamente 3 GB solo de pesos; el artefacto ternario reduce el almacenamiento de las seis proyecciones cuantizadas a ~1,208M parametros en codigos int8 {-1,0,1} + escalas por tensor, lo que reduce la huella de esas proyecciones respecto a 16 bits por peso.
-- GPU recomendadas: el entrenamiento se realizo en una unica RTX 5090 (~5,2 s por paso con batch 16×512 y checkpointing de activaciones por capa); para inferencia no se especifican requisitos concretos.
-- Cabe en GPU de consumo: si, el checkpoint de-cuantizado bf16 de 1,5B cabe en tarjetas consumer con >=6-8 GB de VRAM; no se confirma el rango exacto para la version ternaria.
-- Opciones de despliegue: el repo distribuye script de cuantizacion y de-cuantizacion en PyTorch; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles para inferencia; unica referencia de coste: 5,2 s/paso de entrenamiento en RTX 5090.
+- VRAM estimada en bf16 dequantizado: ~3 GB para pesos (1,528B × 2 bytes) mas overhead de activaciones y estado recurrente.
+- VRAM estimada con pesos ternarios empaquetados: el artefacto ternario reduce los 1.208M de parametros cuantizados a codigos de 8 bits con escalas por tensor, por lo que la huella practica de pesos baja a menos de 1,5 GB, aunque el ahorro real depende de que el runtime soporte kernels ternarios; el repositorio es de 6,7 GB, incluyendo artefactos de entrenamiento.
+- GPU recomendadas: el training se realizo en una unica RTX 5090 (~5,2 s/paso con batch de 8.192 tokens y checkpointing de activaciones). Para inferencia caben modelos de consumo como RTX 4090, RTX 3090 o tarjetas con 8-16 GB. No se documenta soporte ni rendimiento en A100/H100.
+- Capacidad en GPU de consumo: si, con 8 GB de VRAM o mas en bf16, y presumiblemente menos con kernels ternarios.
+- Opciones de despliegue: la libreria declarada en el repositorio es `rwkv`; el formato `.pth` es compatible con los cargadores habituales de RWKV7. No se documenta soporte empaquetado en vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
+- Latencia y throughput: no disponibles. Solo se conoce el coste de training (~5,2 s/paso en RTX 5090 con 8.192 tokens por paso) y el estado recurrente constante por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RWKV7-G1n-1.5B-BitNet-b1.58 (este) | 1.528M totales (1.208M ternarios) | 65.536 | PPL 27,18 en rebanada fineweb-edu 8k | Apache 2.0 | Hugging Face (CodeDoes) |
-| RWKV/RWKV7-G1n-1.5B-20261212 (base) | 1.528M | 65.536 | PPL 11,660 en la misma rebanada | no disponible | Hugging Face (RWKV) |
-| Otros modelos BitNet b1.58 de 1-3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RWKV7-G1n-1.5B-BitNet-b1.58 (este) | 1.528M (1.208M ternarios) | 65.536 tokens | PPL 27,18 en slice fineweb-edu de 8.192 tokens | Apache 2.0 | Hugging Face, 252 descargas |
+| RWKV7-G1n-1.5B-20261212 (base) | 1.528M | 65.536 tokens | PPL 11,660 en el mismo slice | No disponible en la informacion proporcionada | Hugging Face (RWKV/RWKV7-G1n-1.5B-20261212) |
+| BitNet b1.58 2B4T | ~2.000M | No disponible | No disponible en esta ficha | No disponible | No disponible |
+| Modelos transformers de 1,5B en bf16 | ~1.500M | No disponible | No disponible | Variable | Amplia |
 
-Las unicas alternativas comparables documentadas en la informacion disponible son el propio modelo base y el checkpoint de-cuantizado, con las cifras de perplejidad citadas. No se dispone de datos de otros modelos ternarios RWKV7 ni de benchmarks de terceros.
+No se dispone de cifras de benchmarks comparativos adicionales en la informacion proporcionada; la comparativa utilizable se limita al par base/cuantizado del mismo checkpoint.
 
 ## Limitaciones y advertencias
 
-- Degradacion de calidad: la perplejidad final (27,18) es aproximadamente 2,33 veces la del modelo base en bf16 (11,660) en la rebanada de evaluacion, lo que indica una perdida notable de calidad respecto al original.
-- Dependencia del entrenamiento QAT: en el paso 0 (justo tras cambiar a ternario) la perplejidad es 371.908,8; el modelo solo es util con el checkpoint ya reentrenado, no por simple reemplazo de pesos.
-- Datos de evaluacion limitados: la unica evaluacion publicada es la perplejidad sobre 8.192 tokens de fineweb-edu; no hay benchmarks de tareas (razonamiento, codigo, etc.) ni evaluaciones multilingues.
-- Idiomas soportados no declarados en la ficha del modelo; no se puede asumir cobertura multilingue.
-- Repositorio sin descargas ni valoraciones visibles (0 descargas, 0 likes al publicar esta ficha) y sin datos de pipeline/inputs; debe tratarse como artefacto de investigacion.
-- Formato no estandar: el artefacto ternario usa shapes `(in, out)` transpuestas respecto al layout Lineal de PyTorch y un esquema de claves (`{i}.rkv`, `{i}.out`, `{i}.fk`, `{i}.fv`) distinto del canonico RWKV7, lo que exige usar la de-cuantizacion incluida antes de cargar en motores estandar.
-- Licencia Apache 2.0: uso comercial permitido, pero al derivar del modelo base debe respetarse tambien la licencia del modelo original si aplica (no se especifica en la informacion disponible).
+- El PPL de evaluacion empeora de 11,660 en el modelo base bf16 a 27,15 en el dequantizado, aproximadamente un 133 % de aumento, lo que indica una perdida relevante de calidad tras solo 9,99M tokens de QAT.
+- El ajuste QAT se realizo con un presupuesto bajo de tokens (9,99M) y un unico dataset (fineweb-edu), por lo que el dominio de entrenamiento es limitado.
+- El `model_ternary.pt` almacena los pesos maestros en disposicion `(in, out)`, transpuesta respecto al layout canonico de Linear, y requiere un proceso de dequantizacion explicito (documentado en la model card) antes de usarse con cargadores RWKV estandar.
+- El artefacto ternario expone codigos int8 y escalas por tensor sin integrar kernels de inferencia optimizados en el repositorio; el beneficio de velocidad no esta verificado dentro de los datos publicados.
+- No hay informacion sobre idiomas soportados, sesgos, riesgos de alucinacion ni evaluaciones de seguridad en la ficha.
+- El modelo se publica sin likes y con 252 descargas al momento de la ficha; no hay validacion externa de la comunidad.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base RWKV7-G1n-1.5B-20261212 tenga la misma licencia antes de redistribuir o comercializar derivados, dado que la informacion proporcionada no lo confirma.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CodeDoes/RWKV7-G1n-1.5B-BitNet-b1.58
-- Modelo base (mirror HF): https://huggingface.co/RWKV/RWKV7-G1n-1.5B-20261212
-- Repositorio de pesos base RWKV7-G1n: https://huggingface.co/BlinkDL/rwkv7-g1
+- Modelo base en Hugging Face: https://huggingface.co/RWKV/RWKV7-G1n-1.5B-20261212
+- Repositorio rwkv7-g1 de BlinkDL: https://huggingface.co/BlinkDL/rwkv7-g1

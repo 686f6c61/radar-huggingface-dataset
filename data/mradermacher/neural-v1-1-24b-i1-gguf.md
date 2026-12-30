@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Neural-v1.1-24B-i1-GGUF es una cuantización en formato GGUF del modelo base Neural-v1.1-24B, publicada por el usuario mradermacher. Se trata de una conversión de un modelo conversacional de aproximadamente 23.570 millones de parámetros a múltiples niveles de cuantización GGUF generados con el método imatrix (quantization importances matrix), lo que permite ejecutar el modelo en entornos con recursos limitados usando llama.cpp y herramientas compatibles.
+Neural-v1.1-24B-i1-GGUF es la distribucion en formato GGUF con cuantizacion ponderada por imatrix del modelo NeuR0mancR/Neural-v1.1-24B, un modelo de lenguaje de 24.000 millones de parametros de la familia Mistral orientado a generacion creativa, roleplay y texto conversacional. La publica mradermacher, autor habitual de cuantizaciones GGUF para llama.cpp, y cubre un rango amplio de niveles de compresion desde IQ1_S (5,4 GB) hasta Q6_K (19,4 GB).
 
-El repositorio proporciona un conjunto amplio de variantes de cuantización (desde IQ1_S hasta Q6_K, pasando por Q2_K, Q3_K_M, Q4_K_M, IQ4_XS, Q5_K_M y Q4_0/Q4_1, entre otras), con un tamaño total del repositorio de 19,6 GB. El modelo está pensado para uso conversacional y es compatible con la API de endpoints de Hugging Face.
+El modelo base ha sido sometido a ajuste fino con LoRA y a optimizacion preferencial mediante DPO (Direct Preference Optimization), segun la etiquetacion de la model card, lo que indica un entrenamiento alineado hacia respuestas creativas y coherentes en conversacion. La model card declara soporte solo para ingles y frances, y ninguna capacidad multimodal.
 
-La relevancia de esta ficha radica en que facilita el acceso a un modelo de ~24B cuantizado en formatos consumibles por hardware de consumo, aunque la información disponible sobre el modelo base (licencia, idiomas, benchmarks, datos de entrenamiento) es muy escasa y debe consultarse en la ficha del modelo original.
+Su relevancia radica en que permite ejecutar un modelo de 24B con calidad de conversacion creativa en hardware de consumo, eligiendo el nivel de cuantizacion segun la VRAM disponible, gracias al trabajo de calibracion imatrix de mradermacher, que suele ofrecer mejor relacion calidad/tamano que las cuantizaciones estaticas en rangos bajos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 23.572.403.200 (23,57B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix, convert_type: hf) |
+| Arquitectura | Transformer tipo Mistral (base del modelo NeuR0mancR/Neural-v1.1-24B), no especificada en detalle en la model card |
+| Parametros totales | 24B (segun el nombre del modelo; no verificado en la ficha) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, todas con calibracion imatrix (i1) |
+| Idiomas soportados | Ingles y frances (segun la model card del autor base) |
+| Licencia | mixed-lineage (etiqueta `other` con enlace a LICENSE) |
+| Formato de pesos | GGUF (el modelo base y las variantes estaticas en safetensors/transformers) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura del modelo base Neural-v1.1-24B. Los metadatos de la model card indican que los cuantizados se han generado con "weighted/imatrix quants", es decir, cuantización guiada por matriz de importancia de pesos, lo cual mejora la fidelidad de las cuantizaciones agresivas (Q2, IQ2, IQ3) frente a la cuantización uniforme. El parámetro `convert_type: hf` indica que la conversión partió de pesos en formato Hugging Face Transformers.
+La model card no detalla la arquitectura interna del modelo base, pero las etiquetas indican una base Mistral de tipo transformer, solo texto y sin componente multimodal. No se publican datos sobre tamano del dataset de entrenamiento, numero de tokens vistos ni composicion del corpus.
 
-No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineamiento (RLHF, DPO, SFT) ni innovaciones técnicas del modelo base. El campo `tags: nicoboss` sugiere una posible relación con el ecosistema de herramientas de cuantización de ese usuario, pero no se confirma en la información proporcionada.
+La informacion disponible indica dos etapas de ajuste: adaptacion con LoRA sobre el modelo base y posterior alineamiento con DPO (Direct Preference Optimization) para favorecer respuestas preferidas en contextos creativos y de roleplay. "Neural-v1.1" sugiere una iteracion 1.1 del proyecto, pero la model card no documenta los cambios respecto a versiones previas. La cuantizacion i1 se realizo con un fichero imatrix generado especificamente para este modelo (0,1 GB) y el procedimiento estandar de conversion de Hugging Face a GGUF.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional (tag `conversational`).
-- Compatibilidad con la API de endpoints de Hugging Face (`endpoints_compatible`).
-- Inferencia local mediante llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento, visión, audio ni capacidades multilingües específicas.
+- Generacion de texto conversacional y creativo, con enfasis en roleplay segun las etiquetas del repositorio.
+- Dialogo multi-turno orientado a personajes y escritura de ficcion (etiquetas `creative`, `roleplay`, `conversational`).
+- Alineamiento por preferencias (DPO), orientado a respuestas mejor valoradas en interacciones creativas.
+- Multilinguee limitado: ingles y frances.
+- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento, vision, audio ni matemáticas o codigo como capacidades destacadas.
+- Solo texto: el modelo no procesa imagenes ni audio.
 
 ## Casos de uso
 
-- Despliegue conversacional en local: usar la cuantización Q4_K_M o Q5_K_M para ejecutar un asistente conversacional en una GPU de consumo de 24 GB, aprovechando el formato GGUF y el soporte de llama.cpp.
-- Prototipado rápido en entornos sin GPU de datacenter: emplear las variantes IQ2_M o Q3_K_M para probar el modelo en equipos con 8-12 GB de VRAM o incluso en CPU con llama.cpp, sacrificando calidad para evaluar el comportamiento antes de invertir en infraestructura.
-- Evaluación comparativa de cuantizaciones: disponer de 24 variantes de cuantización diferentes permite medir el impacto de la compresión en la calidad de las respuestas en tareas concretas de generación de texto.
-- Integración en aplicaciones de escritorio: distribuir un binario GGUF con una cuantización Q4_0 o Q4_K_S dentro de una aplicación de escritorio que requiera un modelo conversacional offline.
-- Servicio de endpoints compatible con la API de Hugging Face: desplegar el modelo a través de la infraestructura de endpoints de HF que ya acepta este formato, según la etiqueta del repositorio.
-- Experimentación académica con cuantización: usar estas variantes como material de estudio para investigar el efecto de la cuantización con imatrix en modelos de ~24B.
-- Generación de texto en entornos aislados (air-gapped): ejecutar un modelo conversacional sin conexión a servicios externos, usando llama.cpp con las variantes Q4/Q5 para equilibrios de calidad y memoria.
+- Escritura creativa y generacion de ficcion: el modelo ha sido ajustado con DPO hacia textos creativos, por lo que encaja en generacion de relatos, dialogos y prospecciones narrativas en ingles o frances.
+- Roleplay conversacional: las etiquetas `roleplay` y `conversational` indican un entrenamiento especifico para mantener personajes consistentes en chats multi-turno.
+- Asistente de escritura para autores: puede usarse como backend local en herramientas de continuacion de texto o reescritura estilistica, eligiendo una cuantizacion Q4_K_M o Q5_K_M para equilibrar calidad y velocidad.
+- Simulacion de conversaciones para guiones o videojuegos: permite desplegar personajes NPC con un modelo 24B cuantizado en una GPU de consumo, evitando dependencia de APIs externas.
+- Chat de practica de idiomas en ingles y frances: el soporte bilingue declarado permite conversaciones de practica en ambos idiomas en un entorno local.
+- Evaluacion comparativa de cuantizaciones: el fichero imatrix y la matriz de variantes lo hacen util para experimentos de calidad frente a tamano en pipelines de investigacion con llama.cpp u Ollama.
+- Generacion de prompts y variaciones creativas en lotes: puede ejecutarse con llama.cpp en un servidor modesto para generar grandes volumenes de borradores literarios en ingles y frances.
 
 ## Benchmarks y rendimiento
 
@@ -50,27 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño del archivo que el usuario descargue): una cuantización Q4_K_M de un modelo de 23,57B suele ocupar del orden de 13-15 GB; Q6_K alrededor de 19 GB; IQ1/IQ2 pueden situarse por debajo de 10 GB. El tamaño total del repositorio es de 19,6 GB con todas las variantes.
-- GPU recomendadas: para las cuantizaciones de mayor calidad (Q5_K_M, Q6_K), una RTX 3090/4090 (24 GB) o una A6000; para las cuantizaciones intermedias (Q4_K_M, Q5_K_S), RTX 4090 o A100 40GB; para las más agresivas (IQ2/IQ3), GPUs de 8-12 GB.
-- Cabe en GPU de consumo: sí, según la cuantización elegida y el tamaño de contexto. Las variantes Q3 y Q4 son las más adecuadas para GPUs de 12-24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Los metadatos indican compatibilidad con endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: desde aproximadamente 5,4 GB con IQ1_S hasta 19,4 GB con Q6_K, segun los tamanos de fichero publicados (con overhead adicional de contexto KV cache).
+- Cuantizaciones recomendadas por el autor: Q4_K_M (14,4 GB) como opcion rapida y recomendada, Q4_K_S (13,6 GB) con relacion optima tamano/velocidad/calidad e IQ4_XS (12,9 GB) para VRAM algo menor.
+- GPU de gama alta: A100, H100 o RTX 4090 (24 GB) pueden ejecutar Q4_K_M, Q5_K_M (16,9 GB) y Q6_K (19,4 GB) con margen para contexto.
+- GPU de gama media: tarjetas de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) admiten hasta Q5_K_S (16,4 GB) de forma ajustada; con 12 GB es viable IQ4_XS o Q4_K_S.
+- Cabe en GPU de consumo: si, desde aproximadamente 8-12 GB para cuantizaciones bajas (IQ3_M, IQ4_XS); con 24 GB se ejecuta en cuantizaciones de alta calidad.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros clientes compatibles con GGUF; los endpoints compatibles estan indicados en las etiquetas.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos suficientes para identificar modelos comparables fiables (mismo tamaño exacto y misma tarea) ni sus prestaciones.
+No se dispone de datos de benchmarks ni de contexto del modelo base para realizar una comparativa cuantitativa fiable. A modo de referencia estructural:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Neural-v1.1-24B (i1-GGUF) | 24B (segun nombre) | No disponible | mixed-lineage | GGUF | Base Mistral, DPO, EN/FR, roleplay |
+| Modelo comparable | No disponible | No disponible | No disponible | No disponible | No se identifican alternativas equivalentes en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible consultar la ficha del modelo base (NeuR0mancR/Neural-v1.1-24B) antes de usarlo en producción.
-- Idiomas no disponibles: se desconoce qué idiomas cubre; puede degradarse en castellano u otros idiomas distintos del inglés.
-- Arquitectura y contexto desconocidos: sin información sobre la ventana de contexto, no se puede planificar el uso para tareas de contexto largo.
-- La cuantización introduce pérdida de calidad, especialmente en las variantes IQ1_S, IQ2_S e IQ2_XXS, que no son recomendables para tareas que requieran precisión (código, matemáticas, razonamiento complejo).
-- Riesgo de alucinaciones inherente a modelos conversacionales; no se han publicado evaluaciones de fidelidad ni benchmarks.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha: no existe validación comunitaria que confirme el comportamiento real.
-- El tag `tags: nicoboss` en los comentarios de la model card no está documentado; no debe interpretarse como una atribución de autoría del modelo base.
+- La licencia `mixed-lineage` con etiqueta `other` puede imponer restricciones adicionales que deben revisarse en el fichero LICENSE antes de cualquier uso comercial.
+- Solo ingles y frances; no se garantiza calidad en castellano ni en otros idiomas.
+- No hay benchmarks publicados que acrediten capacidades de razonamiento, codigo, matematicas o tool calling; no conviene asumirlas.
+- Al estar ajustado para roleplay y escritura creativa con DPO, puede mostrar sesgos hacia estilos narrativos y personajes, y no es adecuado para tareas de precision factual.
+- La cuantizacion a baja precision (IQ1/IQ2) degrada notablemente la calidad, como advierte el propio autor ("for the desperate", "lower quality").
+- El repositorio ocupa 253,6 GB por acumular todas las variantes; la descarga debe seleccionarse por fichero individual.
+- El modelo base no documenta longitud de contexto, datos de entrenamiento ni sesgos conocidos, por lo que la evaluacion previa a produccion es imprescindible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Neural-v1.1-24B-i1-GGUF
-- Modelo base referenciado en la model card: https://huggingface.co/NeuR0mancR/Neural-v1.1-24B
+- Modelo base: https://huggingface.co/NeuR0mancR/Neural-v1.1-24B
+- Variantes estaticas GGUF: https://huggingface.co/mradermacher/Neural-v1.1-24B-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Neural-v1.1-24B-i1-GGUF
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/
+- Perfil de nicoboss: https://huggingface.co/nicoboss

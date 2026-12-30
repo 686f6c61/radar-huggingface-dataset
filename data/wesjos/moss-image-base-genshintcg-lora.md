@@ -2,80 +2,108 @@
 
 ## Resumen
 
-MOSS-Image-Base-GenshinTCG-LoRA es un adaptador LoRA de estilo publicado por el usuario wesjos sobre el modelo de generacion de imagenes OpenMOSS-Team/MOSS-Image-Base (OpenMOSS, 5.1B parametros en un transformer DiT denso con un codificador de texto Qwen3.5-9B). El adaptador reproduce el estilo artistico de las ilustraciones de cartas del modo Genius Invokation TCG de Genshin Impact: personajes con colores muy saturados, vestimenta y armas de fantasia ornamentadas, motivos de estrella de cuatro puntas, composicion decorativa de marco de carta y fondos fantasticos estilizados.
+MOSS-Image-Base-GenshinTCG-LoRA es un adaptador LoRA de estilo para el modelo de generacion de imagenes MOSS-Image-Base (OpenMOSS), un difusor de 5.100 millones de parametros en arquitectura DiT densa acoplado a un codificador de texto Qwen3.5-9B. El adaptador reproduce el estilo artistico de las ilustraciones de cartas del modo Genius Invokation TCG de *Genshin Impact*: ilustraciones de personajes con saturacion vivida, vestimenta y armas fantasticas ornamentadas, motivos de estrella de cuatro puntas, composicion tipo marco de carta y fondos fantasticos estilizados.
 
-El repositorio contiene seis checkpoints de una misma ejecucion de entrenamiento (pasos 1750, 2000, 2250, 2500, 2750 y el final en 3000) de un LoRA de rango 32 (alpha 32) con 149 MB por fichero en formato safetensors. El modelo se activa anteponiendo la palabra disparadora `genshintcg_style` al prompt y esta pensado para su uso en ComfyUI junto con los ficheros del modelo base (DiT en bf16, encoder de texto Qwen3.5-9B y VAE).
+Lo publica el usuario wesjos en Hugging Face el 27 de diciembre de 2026, con licencia Apache-2.0 y 222 descargas en el momento de la consulta. Se activa con la palabra de disparo `genshintcg_style` al inicio del prompt y se distribuye en seis checkpoints del mismo entrenamiento (pasos 1750 a 3000, rango 32 y alfa 32, 149 MB cada uno), lo que permite elegir entre una desviacion ligera o fuerte respecto al modelo base.
 
-Es relevante porque es un ejemplo de adaptacion de estilo ligera y reproducible sobre un modelo de difusion DiT moderno: permite transferir un estilo visual concreto sin reentrenar el modelo base, con checkpoints intermedios que permiten graduar la intensidad del estilo (de 1750 a 3000 pasos) y con compatibilidad directa con flujos de trabajo de ComfyUI.
+Su relevancia practica es acotada pero clara: es un adaptador ligero (149 MB frente al peso completo del base) que aporta un estilo concreto muy demandado en flujos de ilustracion en ComfyUI sin necesidad de reentrenar ni alojar un modelo adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre MOSS-Image-Base (transformer DiT denso de 5.1B parametros con encoder de texto Qwen3.5-9B) |
-| Parametros totales | 149 MB por checkpoint LoRA (rango 32, alpha 32); modelo base: 5.1B parametros DiT |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los ficheros del adaptador son safetensors; el base se distribuye en bf16) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`genshintcg_mossbase_r32.safetensors`, plus checkpoints step1750 a step2750) |
+| Arquitectura | LoRA (adapter) sobre base DiT densa de 5,1B con text encoder Qwen3.5-9B |
+| Parametros totales | No disponible para el adaptador; rango 32 y alfa 32. Base: 5,1B (DiT) + Qwen3.5-9B (text encoder) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusion de texto a imagen) |
+| Tipos de cuantizacion | No disponible; se distribuye en safetensors (precisión del base en bf16 segun los ficheros de ComfyUI) |
+| Idiomas soportados | zh, en (segun las etiquetas del repositorio) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (diffusers / ComfyUI) |
+
+Ficheros del adaptador:
+
+| Fichero | Rango / alfa | Pasos | Tamano |
+|---|---|---|---|
+| `genshintcg_mossbase_r32.safetensors` | r32 / α32 | 3000 (final) | 149 MB |
+| `genshintcg_mossbase_r32_step1750.safetensors` | r32 / α32 | 1750 | 149 MB |
+| `genshintcg_mossbase_r32_step2000.safetensors` | r32 / α32 | 2000 | 149 MB |
+| `genshintcg_mossbase_r32_step2250.safetensors` | r32 / α32 | 2250 | 149 MB |
+| `genshintcg_mossbase_r32_step2500.safetensors` | r32 / α32 | 2500 | 149 MB |
+| `genshintcg_mossbase_r32_step2750.safetensors` | r32 / α32 | 2750 | 149 MB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 entrenado sobre MOSS-Image-Base, un modelo de difusion con arquitectura DiT (Diffusion Transformer) densa de 5.1B parametros que usa un encoder de texto Qwen3.5-9B para condicionamiento textual. El LoRA se aplica como adaptador sobre el modelo base (`base_model_relation: adapter`) y se distribuye en seis checkpoints de la misma ejecucion: pasos 1750, 2000, 2250, 2500, 2750 y el final en 3000.
+El adaptador se aplica sobre OpenMOSS-Team/MOSS-Image-Base, descrito por el autor como un difusor DiT denso de 5,1B de parametros con un codificador de texto Qwen3.5-9B. El LoRA tiene rango 32 y alfa 32, se entrena sobre buckets de resolucion de 768 a 1024 pixeles y se guarda cada 250 pasos hasta los 3000 pasos finales.
 
-El entrenamiento se hizo con buckets de resolucion `[768, 1024]`. La model card reporta una metrica de desviacion respecto al modelo base (diferencia media absoluta de pixeles RGB a 512² sobre tres prompts de muestra con la misma semilla): paso 500 = 34.1, paso 1000 = 38.3, paso 1500 = 37.4, paso 2000 = 41.8, paso 2500 = 43.7, paso 3000 = 44.3. La desviacion crece de forma sostenida, de modo que los checkpoints iniciales producen un efecto de estilo mas suave y los finales lo empujan con mas fuerza.
+El autor reporta una metrica propia de desviacion respecto al modelo base (diferencia absoluta media de pixeles RGB a 512x512, misma semilla, tres prompts de muestra del entrenamiento): paso 500 = 34,1; paso 1000 = 38,3; paso 1500 = 37,4; paso 2000 = 41,8; paso 2500 = 43,7; paso 3000 = 44,3. La desviacion crece de forma sostenida, de modo que los checkpoints tempranos aplican el estilo con mas suavidad y los tardios lo fuerzan mas. No se detalla el conjunto de datos empleado, el numero de imagenes ni la composicion del dataset, mas alla de que se entrenó con arte de videojuego disponible publicamente. No hay datos de RLHF/DPO (no aplica a un adaptador de difusion).
 
 ## Capacidades
 
-- Generacion de imagenes de ilustracion de estilo anime, con enfasis en personajes de fantasia, vestimenta y armas ornamentadas, motivos de estrella de cuatro puntas y composiciones tipo marco de carta.
-- Transferencia de estilo activada mediante la palabra disparadora `genshintcg_style` antepuesta al prompt.
-- Ajuste de intensidad del estilo mediante la fuerza del LoRA (valor recomendado inicial 1.0, bajar a 0.8 si el efecto es demasiado marcado) y mediante la eleccion entre checkpoints intermedios.
-- Integracion con ComfyUI y con el pipeline diffusers del modelo base.
-- Soporte de resoluciones 768×1024 y 1024×1024, alineadas con la distribucion de entrenamiento.
-- Generacion guiada con los valores por defecto oficiales de MOSS-Image: 50 pasos, guidance 3.0, shift 5.
-- Capacidades de texto, razonamiento, tool calling o agentes: no aplican, ya que es un adaptador de imagen.
+- Generacion de imagenes de texto a imagen en el estilo de las cartas de Genius Invokation TCG de *Genshin Impact*: personajes, armas y vestimenta fantastica ornamentada.
+- Transferencia de estilo controlada mediante la palabra de disparo `genshintcg_style`, que debe ir al principio del prompt.
+- Soporte multi-checkpoint: seis pesos del mismo run permiten graduar la intensidad del estilo (1750-2750 y final en 3000).
+- Ajuste de fuerza del LoRA en inferencia: el autor recomienda empezar en 1,0 y bajar a 0,8 si el resultado es demasiado marcado.
+- Integracion en ComfyUI mediante los ficheros del modelo base (DiT bf16, text encoder Qwen3.5-9B bf16 y VAE).
+- Prompts en chino e ingles (idiomas etiquetados en el repositorio).
+- No se describen capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Produccion de ilustraciones de personajes con estetica de carta de TCG: el LoRA aplica composicion de marco decorativo, paleta saturada y motivos de estrella de cuatro puntas adecuados para prototipar diseños de cartas coleccionables.
-- Generacion de arte conceptual para proyectos de fantasia: permite obtener ilustraciones de personajes con atuendo ornamentado y armas estilizadas que sirven como referencia visual para equipo de arte.
-- Flujos de trabajo en ComfyUI para artistas e ilustradores: el adaptador se carga junto con el DiT en bf16, el encoder Qwen3.5-9B y el VAE, y se ajusta la fuerza del LoRA sin reentrenar nada.
-- Exploracion de variantes de estilo mediante checkpoints intermedios: al disponer de checkpoints de 1750 a 3000 pasos, se puede elegir un efecto mas sutil (pasos iniciales) o mas intenso (paso 3000) segun el proyecto.
-- Fanzines, mods y contenido de comunidad de fans de Genshin Impact: el uso previsto por el autor es investigacion y creacion personal sobre arte de juego publicamente disponible.
-- Generacion de fondos fantasticos estilizados: la componente de composicion y paleta del LoRA sirve para crear backdrops de fantasia coherentes con ilustraciones de personajes.
-- Pruebas de investigacion sobre adaptadores de estilo en DiT: el repositorio publica metricas de desviacion frente al base por paso, lo que permite estudiar la evolucion del efecto de estilo con el numero de pasos de entrenamiento.
+- Ilustracion de cartas y piezas promocionales: concatenando `genshintcg_style` con la descripcion del personaje se obtienen ilustraciones con marco y motivos de estrella de cuatro puntas coherentes con el estilo objetivo, utiles para maquetas o prototipos de juego.
+- Fondos de pantalla y arte para fan projects: el adaptador reproduce paletas saturadas y fondos fantasticos estilizados, adecuado para piezas personales o de investigacion.
+- Prototipado rapido de direccion de arte: usar los checkpoints intermedios (1750-2250) para explorar variantes mas suaves del estilo antes de fijar una direccion visual.
+- Generacion de avatares y retratos de personaje: la distribucion de entrenamiento en resoluciones 768x1024 y 1024x1024 encaja con formatos verticales y cuadrados de avatar.
+- Flujos de trabajo en ComfyUI: al ser un safetensors de 149 MB sobre un base ya desplegado, se puede insertar como nodo LoRA en pipelines existentes sin anadir un segundo modelo pesado.
+- Iteracion de prompts con control de intensidad: la serie de checkpoints permite comparar el mismo prompt con distintos grados de aplicacion del estilo y elegir el equilibrio entre fidelidad al base y fuerza del estilo.
+- Estudio comparativo de adaptadores de estilo: la metrica de desviacion RGB publicada por el autor sirve como referencia reproducible para evaluar como escala la transferencia de estilo con el numero de pasos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la desviacion media absoluta de pixeles RGB a 512² frente al modelo base en tres prompts de muestra con la misma semilla: paso 500 = 34.1, paso 1000 = 38.3, paso 1500 = 37.4, paso 2000 = 41.8, paso 2500 = 43.7, paso 3000 = 44.3.
+No se han publicado resultados de benchmarks en la informacion disponible (FID, CLIP score, evaluacion humana u otras metricas estandar). El unico dato cuantitativo reportado es la desviacion del adaptador respecto al base:
+
+| Checkpoint | Pasos | Desviacion RGB media (512², 3 prompts) |
+|---|---|---|
+| step500 | 500 | 34,1 |
+| step1000 | 1000 | 38,3 |
+| step1500 | 1500 | 37,4 |
+| step2000 | 2000 | 41,8 |
+| step2500 | 2500 | 43,7 |
+| step3000 (final) | 3000 | 44,3 |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 149 MB en safetensors, pero la inferencia requiere cargar el modelo base completo: DiT MOSS-Image-Base de 5.1B en bf16, encoder de texto Qwen3.5-9B en bf16 y VAE.
-- VRAM estimada: no disponible en la informacion proporcionada. El autor no publica requisitos de memoria; con el DiT de 5.1B y el encoder de 9B en bf16 cabe esperar una demanda significativa, aunque no se especifica cifra.
-- GPU recomendadas: no disponible. El autor indica archivos bf16 (`moss-image-base-bf16.safetensors`, `moss-image-qwen3.5-9b-bf16.safetensors`, `moss-image-vae.safetensors`) y uso en ComfyUI.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI como flujo documentado; la model card menciona tambien los ficheros de diffusers y la descarga del modelo base desde ModelScope. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un adaptador de difusion).
-- Latencia y throughput: no disponibles. Los parametros de muestreo por defecto son 50 pasos con guidance 3.0 y shift 5.
+- VRAM estimada: no disponible de forma especifica. El adaptador suma 149 MB; el coste dominante lo marca el modelo base, que combina un DiT de 5,1B en bf16 (del orden de 10 GB de pesos) con un text encoder Qwen3.5-9B en bf16 (del orden de 18 GB), por lo que no es un despliegue de gama de consumo sin cuantizacion o descarga del text encoder.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos, el base completo en bf16 requiere GPU de centro de datos (A100/H100 de 80 GB) o particionado; el LoRA en si no anade requisitos apreciables.
+- Consumer GPU: el adaptador cabe en cualquier GPU, pero el modelo base no se indica como apto para GPU de consumo; no hay datos de ejecucion en RTX 4090 u otras.
+- Opciones de despliegue: ComfyUI con los ficheros diffusers `moss-image-base-bf16.safetensors`, `moss-image-qwen3.5-9b-bf16.safetensors` y `moss-image-vae.safetensors`; libreria `diffusers` (el repositorio declara `library_name: diffusers`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un difusor).
+- Parametros de inferencia recomendados: 50 pasos, guidance 3,0, shift 5 (valores por defecto oficiales de MOSS-Image), fuerza del LoRA 1,0 (0,8 si resulta excesivo), resolucion 768x1024 o 1024x1024.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El autor no referencia otros LoRA de estilo comparables ni se ofrecen datos de rendimiento frente a alternativas.
+No se dispone en la informacion proporcionada de datos de otros LoRA de estilo comparables ni de benchmarks para establecer una comparativa cuantitativa.
+
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MOSS-Image-Base-GenshinTCG-LoRA | LoRA de estilo sobre DiT | rango 32 (149 MB) sobre base 5,1B + Qwen3.5-9B | No disponible | Apache-2.0 | Hugging Face y ModelScope (base) |
+| MOSS-Image-Base | Modelo base texto a imagen | 5,1B DiT + 9B text encoder | No disponible | No disponible en la informacion | Hugging Face y ModelScope |
+| Alternativas de LoRA de estilo para otros difusores | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Riesgo de sobreajuste o efecto excesivo: la desviacion frente al base crece hasta 44.3 en el paso 3000; el autor recomienda bajar la fuerza del LoRA a 0.8 si el resultado es demasiado marcado.
-- El LoRA esta entrenado solo en buckets de resolucion `[768, 1024]`; resoluciones fuera de 768×1024 o 1024×1024 pueden degradar la calidad.
-- Entrenado con arte de juego publicamente disponible; el propio autor advierte que el uso previsto es investigacion y creatividad personal.
-- Genshin Impact y sus activos son marcas de miHoYo/HoYoverse; no hay afiliacion ni respaldo oficial. Para uso comercial debe verificarse por cuenta propia los derechos aplicables.
-- La licencia del repositorio es Apache-2.0, pero el uso comercial del estilo derivado de arte de terceros plantea incertidumbre juridica.
-- No se reportan idiomas, sesgos ni evaluaciones de calidad subjetiva; no hay datos sobre fidelidad a personajes concretos ni sobre estabilidad con prompts largos.
-- El repositorio tiene 0 descargas y 0 likes, y la model card no documenta validacion externa ni revision por pares del procedimiento de entrenamiento.
+- Alcance de estilo muy concreto: el adaptador esta entrenado para un unico estilo (ilustraciones de cartas de Genius Invokation TCG); fuera de ese dominio puede degradar la fidelidad al modelo base.
+- Dependencia del modelo base: el LoRA no es autonomo; requiere MOSS-Image-Base, su text encoder y su VAE, con un coste de recursos elevado para el conjunto.
+- Desviacion creciente respecto al base: en el checkpoint final la diferencia RGB media alcanza 44,3 sobre 512², lo que implica cambios notables de composicion y color; si se busca un estilo sutil hay que usar checkpoints intermedios o bajar la fuerza a 0,8.
+- Riesgo de sobreajuste a las resoluciones de entrenamiento (buckets de 768 a 1024): no hay datos sobre comportamiento fuera de ese rango.
+- Entrenado con arte de videojuego disponible publicamente: el autor advierte de que *Genshin Impact* y sus recursos son marcas de miHoYo/HoYoverse y que no existe afiliacion ni respaldo oficial. Para uso comercial debe verificarse por cuenta propia la titularidad de los derechos; la licencia Apache-2.0 del repositorio no resuelve por si sola la cuestion del material de entrenamiento.
+- Idiomas: solo se etiquetan zh y en; no hay informacion sobre calidad de prompts en castellano.
+- Sin evaluaciones de sesgo, alucinacion visual ni calidad subjetiva publicadas; el unico indicador es la metrica de desviacion RGB del autor.
+- Repositorio con 0 likes y 222 descargas en el momento de la consulta: ecosistema de terceros sin validacion de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wesjos/MOSS-Image-Base-GenshinTCG-LoRA
+- Hugging Face (adaptador): https://huggingface.co/wesjos/MOSS-Image-Base-GenshinTCG-LoRA
 - Modelo base en Hugging Face: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
 - Modelo base en ModelScope: https://modelscope.cn/models/openmoss/MOSS-Image-Base
+- Licencia del adaptador: https://huggingface.co/wesjos/MOSS-Image-Base-GenshinTCG-LoRA/blob/main/LICENSE

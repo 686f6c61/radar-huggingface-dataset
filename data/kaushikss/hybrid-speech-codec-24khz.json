@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "kaushikss/hybrid-speech-codec-24khz",
+  "slug": "kaushikss-hybrid-speech-codec-24khz",
+  "author": "kaushikss",
+  "url": "https://huggingface.co/kaushikss/hybrid-speech-codec-24khz",
+  "created_at": "2026-12-30T16:15:47.000Z",
+  "updated_at": "2026-12-30T16:27:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pytorch",
+    "audio",
+    "neural-audio-codec",
+    "speech",
+    "residual-vector-quantization",
+    "en",
+    "dataset:TheAgenticDataCompany/open-yap-1k",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27443073,
+  "parameters_human": "27.4M",
+  "storage_bytes": 109788629,
+  "storage_human": "110 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

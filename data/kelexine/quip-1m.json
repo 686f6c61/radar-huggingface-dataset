@@ -55,15 +55,21 @@
   "benchmarks": [
     {
       "task": "Tool Calling & Conversational Routing",
-      "dataset": "Quip-1M Greedy Eval Suite (22 prompts)",
-      "metric": "Full Suite Exact Match (14/22)",
-      "value": 63.6
+      "dataset": "Quip-1M Greedy Eval Suite (22 single-turn + 2 multi-turn prompts)",
+      "metric": "Full Eval Suite Exact Match (24/24)",
+      "value": 100
     },
     {
       "task": "Tool Calling & Conversational Routing",
-      "dataset": "Quip-1M Greedy Eval Suite (22 prompts)",
-      "metric": "Core Infix Calc, Time, s/m Timers & Abstention (10/10)",
-      "value": 100
+      "dataset": "Quip-1M Greedy Eval Suite (22 single-turn + 2 multi-turn prompts)",
+      "metric": "Calc Stress Sweep Exact Args, 1-8 Digits (630/720; 100% on 1-6 Digits)",
+      "value": 87.5
+    },
+    {
+      "task": "Tool Calling & Conversational Routing",
+      "dataset": "Quip-1M Greedy Eval Suite (22 single-turn + 2 multi-turn prompts)",
+      "metric": "Timer Stress Sweep Exact Args, Units + Abbrs + Typos (73/96; 100% Tool Routing)",
+      "value": 76
     }
   ],
   "sources": []

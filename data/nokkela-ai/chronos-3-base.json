@@ -5,7 +5,7 @@
   "author": "nokkela-ai",
   "url": "https://huggingface.co/nokkela-ai/chronos-3-base",
   "created_at": "2026-12-29T08:05:14.000Z",
-  "updated_at": "2026-12-29T08:06:02.000Z",
+  "updated_at": "2026-12-29T15:28:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "time-series-forecasting",
@@ -25,6 +25,8 @@
     "dataset:Datadog/BOOM",
     "dataset:Dingdong-Inc/FreshRetailNet-50K",
     "dataset:hq-bench/quito-corpus",
+    "base_model:amazon/chronos-3-base",
+    "base_model:finetune:amazon/chronos-3-base",
     "license:apache-2.0",
     "region:eu"
   ],
@@ -36,7 +38,7 @@
   "storage_bytes": 946782092,
   "storage_human": "947 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "amazon/chronos-3-base",
   "formats": [
     "safetensors"
   ],

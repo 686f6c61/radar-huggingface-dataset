@@ -5,7 +5,7 @@
   "author": "vishnujha",
   "url": "https://huggingface.co/vishnujha/tirhuta-ocr-baselines",
   "created_at": "2026-12-25T11:41:01.000Z",
-  "updated_at": "2026-12-25T11:41:13.000Z",
+  "updated_at": "2026-12-30T12:14:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

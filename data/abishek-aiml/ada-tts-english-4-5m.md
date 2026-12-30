@@ -2,104 +2,103 @@
 
 ## Resumen
 
-ADA-TTS 4.5M es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por el usuario de Hugging Face abishek-aiml. Se trata de un modelo extremadamente compacto: 4,5 millones de parámetros que ocupan aproximadamente 21 MB en formato ONNX, diseñado para ejecutarse en la CPU de un portátil convencional sin necesidad de GPU, PyTorch ni dependencias pesadas (solo `onnxruntime` y `numpy`).
+ADA-TTS 4.5M es un modelo de síntesis de voz (text-to-speech) en inglés con 4,5 millones de parámetros, desarrollado por abishek-aiml y distribuido en formato ONNX con un tamaño de repositorio de 21 MB. Resuelve la síntesis de voz en dispositivo (on-device) sobre CPU sin necesidad de GPU, PyTorch ni dependencias pesadas: solo requiere `onnxruntime` y `numpy`.
 
-El modelo genera una única voz femenina en inglés y resuelve el problema de la síntesis de voz en dispositivos con recursos muy limitados (on-device, CPU-only), donde los modelos habituales de TTS (Piper, Kokoro, etc.) requieren entre 63 MB y 327 MB. Según el autor, se ejecuta unas 150 veces más rápido que el tiempo real.
+El modelo genera una única voz femenina en inglés, procesa números, importes y horas como palabras, y lee textos largos frase a frase. Según la model card, se ejecuta en un procesador de portátil común a unas 150 veces más rápido que el tiempo real.
 
-Su relevancia radica en que demuestra que es posible obtener una inteligibilidad (medida como tasa de error de palabras mediante reconocedores automáticos) comparable a modelos de hasta 80 veces más parámetros con solo 21 MB de peso, bajo licencia Apache 2.0.
+Su relevancia actual radica en la relación tamaño/prestaciones: con 21 MB obtiene una claridad (tasa de error de palabras, WER) comparable a voces de referencia como Kitten TTS mini 0.8 (78 MB), Pocket TTS (219 MB) y Supertonic 3 (398 MB), y claramente mejor que Piper lessac medium (63 MB) en 4 de 4 comprobaciones. Fue entrenado desde cero con 21,4 horas de voz sintética generada con Qwen3-TTS, sin grabaciones de personas reales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | tiny-voca (red neuronal TTS propietaria del autor, 4,5M parámetros); detalles internos no disponibles |
-| Parametros totales | 4,5 millones (4.5M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa el texto frase a frase) |
-| Tipos de cuantizacion | No disponible (distribución en ONNX, 21 MB) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Red neuronal tiny-voca (familia de síntesis de voz; detalles de capas no disponibles) |
+| Parámetros totales | 4,5 millones |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa el texto frase a frase) |
+| Tipos de cuantización | no disponible (pesos ONNX; tamaño del artefacto 21 MB) |
+| Idiomas soportados | Inglés (en); rechaza texto en otros alfabetos |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la receta y red **tiny-voca** (4,5M parámetros), entrenada desde cero durante 60.000 pasos en una única GPU de portátil. Incluye un fonemizador propio llamado **dizione**, del mismo autor (Muhammed Nazeem, Apache 2.0), que se distribuye dentro del repositorio. La arquitectura interna concreta (transformer, difusión, etc.) no está detallada en la información disponible.
+El modelo utiliza la receta y red **tiny-voca** con 4,5 millones de parámetros, entrenada desde cero durante 60.000 pasos en una única GPU de portátil. La fonemización corre a cargo de **dizione** (Apache 2.0), con las pronunciaciones de palabras tomadas del **CMU Pronouncing Dictionary** (BSD). No se especifica en la información disponible si la arquitectura emplea transformer, convolucional o híbrida.
 
-Los datos de entrenamiento consisten en 21,4 horas de audio **íntegramente sintético**, generado con **Qwen3-TTS** a partir de una descripción textual de la voz; no se grabó ni clonó a ninguna persona. Las frases de texto proceden de SODA (Allen Institute for AI, CC BY 4.0), LJSpeech (dominio público) y Taskmaster (Google, CC BY 4.0), y los fonemas del CMU Pronouncing Dictionary (BSD). El checkpoint final se seleccionó sobre un conjunto de validación separado. No se menciona uso de RLHF ni DPO.
+Los datos de entrenamiento consisten en 21,4 horas de habla completamente sintética generada con **Qwen3-TTS** (Apache 2.0), con una voz diseñada a partir de una descripción escrita: no se grabó ni se copió ninguna voz humana. Las frases de texto provienen de **SODA** (CC BY 4.0), **LJSpeech** (dominio público) y **Taskmaster** (CC BY 4.0). El checkpoint final se seleccionó sobre frases de validación separadas. No se menciona en la información disponible el uso de RLHF ni DPO.
 
 ## Capacidades
 
 - Síntesis de voz en inglés con una única voz femenina ("warm" por defecto).
-- Normalización de números, monedas y horas a palabras (por ejemplo, "Dr. Rao paid $250 at 10:30").
-- Procesamiento de textos largos frase a frase.
-- Estilos experimentales: `warm` (por defecto), `intimate`, `happy` y `sad`; según el autor, solo `sad` se distingue claramente por tono.
-- Ejecución en CPU con solo `onnxruntime` y `numpy`; sin GPU ni PyTorch.
 - Salida de audio float32 a 24.000 Hz.
-- No soporta otros idiomas ni otros guiones; el texto en otros alfabetos se rechaza.
+- Normalización de números, dinero y horas a palabras ("Dr. Rao paid $250 at 10:30").
+- Procesamiento de textos largos frase a frase.
+- Estilos experimentales: `warm` (por defecto), `intimate`, `happy` y `sad`; medido por tono, solo `sad` se diferencia claramente y los demás suenan parecidos entre sí.
+- Ejecución en CPU con solo `onnxruntime` y `numpy`, sin GPU, PyTorch ni eSpeak.
+- Soporte de tool calling, function calling, agentes y razonamiento multistep: no disponible (modelo exclusivamente TTS).
 
 ## Casos de uso
 
-- **Lectura de notificaciones y accesibilidad en aplicaciones de escritorio o móviles**: el modelo cabe en 21 MB y se ejecuta en CPU, por lo que puede empaquetarse en aplicaciones locales para leer avisos, correos o mensajes sin conexión a la nube.
-- **Asistentes de voz embebidos en dispositivos IoT o Raspberry Pi**: al requerir solo `onnxruntime` y `numpy`, es viable en placas sin GPU, con latencia muy baja (según el autor, unas 150 veces más rápido que el tiempo real).
-- **Síntesis de voz para pruebas y desarrollo**: permite generar audios de prueba en pipelines de CI sin GPU ni servicios externos, al ser un único bloque ONNX de 21 MB.
-- **Lectura de documentos y artículos largos**: el modelo divide el texto en frases y lee secuencialmente, adecuado para lectores de pantalla o convertidores de texto a audio en el navegador o en local.
-- **Sistemas de megafonía o interfaces de voz offline**: para entornos sin conectividad (aulas, fábricas, transporte) donde se necesita una voz femenina en inglés con normalización de números y horas.
-- **Prototipado de interfaces conversacionales**: como componente TTS en prototipos de asistentes que combinan un LLM y un módulo de voz local, sin depender de API de terceros.
-- **Generación de audiotutoriales o podcasts sintéticos en inglés a partir de texto**: con la advertencia de no presentar la voz como una grabación real de una persona.
+- **Aplicaciones de escritorio y móviles sin GPU**: integrar la voz en apps locales que no pueden asumir el peso de un TTS de cientos de megabytes; 21 MB caben en cualquier instalación y corren sobre CPU con `onnxruntime`.
+- **Lectores de pantalla y accesibilidad**: convertir texto de interfaces, documentos o notificaciones en audio al vuelo en dispositivos de bajos recursos, aprovechando el procesamiento frase a frase de textos largos.
+- **Asistentes y avisos embebidos en Raspberry Pi u otros dispositivos con CPU limitada**: generar avisos de voz locales para automatización doméstica o industrial sin servicios en la nube y con latencia mínima ("150 veces más rápido que tiempo real" según el autor).
+- **Pruebas y prototipado de pipelines de TTS**: como voz ligera para validar flujos de audio en CI o en entornos sin red, al eliminar dependencias de GPU y de frameworks pesados.
+- **Síntesis de locuciones para demos y maquetas**: generar narraciones en inglés para vídeos de producto o prototipos con la normalización de números, importes y horas ya resuelta.
+- **Conversión de documentos técnicos cortos a audio offline**: leer resúmenes, correos o registros en inglés en entornos aislados donde no se puede llamar a una API externa.
 
 ## Benchmarks y rendimiento
 
-El autor publica una medición de claridad en términos de **tasa de error de palabras (%)** usando dos reconocedores automáticos sobre 498 frases de LJSpeech y 200 de FLORES. En cada celda, el primer valor corresponde al reconocedor propio del autor y el segundo a wav2vec2 (menor es mejor).
+La model card publica errores de palabra (%) medidos con dos reconocedores de habla sobre 498 frases de LJSpeech y 200 de FLORES. En cada celda, el primer número corresponde al reconocedor propio del autor y el segundo a wav2vec2 (externo).
 
-| Voz | Tamano | LJSpeech (propio / wav2vec2) | FLORES (propio / wav2vec2) |
+| Voz | Tamaño | LJSpeech (propio / wav2vec2) | FLORES (propio / wav2vec2) |
 |---|---|---|---|
-| **ADA-TTS 4.5M** | 21 MB | 4,6 / 3,0 | 6,9 / 11,4 |
+| ADA-TTS 4.5M | 21 MB | 4,6 / 3,0 | 6,9 / 11,4 |
 | Kitten TTS mini 0.8 | 78 MB | 4,5 / 2,9 | 6,5 / 11,1 |
 | Pocket TTS | 219 MB | 4,7 / 3,0 | 6,8 / 11,3 |
 | Kokoro 82M | 327 MB | 4,4 / 2,6 | 6,5 / 11,6 |
 | Supertonic 3 | 398 MB | 4,5 / 3,0 | 6,3 / 11,0 |
 | Piper, lessac medium | 63 MB | 5,8 / 3,6 | 8,4 / 13,8 |
 
-Conclusiones declaradas por el autor: ADA-TTS 4.5M es más claro que Piper en 4 de 4 comprobaciones; no hay diferencia clara frente a Kitten, Pocket TTS y Supertonic en ninguna de las 4 comprobaciones; Kokoro es más claro en 1 de 4 comprobaciones. No se comparan otras voces de menos de 10M parámetros. El autor subraya que la tabla mide inteligibilidad, no naturalidad. Los datos completos están en el dataset [ada-tts-english-bench](https://huggingface.co/datasets/abishek-aiml/ada-tts-english-bench).
+Según el autor, ADA-TTS 4.5M es más claro que Piper en 4 de 4 comprobaciones, no difiere claramente de Kitten, Pocket TTS ni Supertonic en ninguna, y Kokoro es más claro en 1 de 4. No se han comparado voces de otros autores con menos de 10 millones de parámetros. La métrica mide claridad, no naturalidad percibida. Los resultados completos están en el dataset `ada-tts-english-bench`.
 
 ## Requisitos de hardware
 
-- No requiere GPU: pensado para CPU con `onnxruntime` y `numpy`.
-- Peso en disco: ~21 MB (formato ONNX).
-- Consumo de memoria de inferencia: no disponible explícitamente; por tamaño de pesos (<25 MB) y activaciones típicas de TTS, previsiblemente por debajo de 1 GB en CPU, aunque no se publica cifra exacta.
-- GPU recomendadas: no aplica; puede ejecutarse en cualquier CPU x86/ARM con Python.
-- Cabe en cualquier consumer GPU o incluso sin GPU; no requiere VRAM dedicada.
-- Opciones de despliegue: Python con `onnxruntime` (script incluido `ada_voice.py` y clase `Voice`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no son aplicables a TTS).
-- Latencia y rendimiento: el autor indica que se ejecuta aproximadamente **150 veces más rápido que el tiempo real** en un portátil convencional; no se publica un valor de RTF más preciso ni throughput en segundos de audio por segundo.
+- **VRAM**: no requiere GPU; la inferencia se ejecuta en CPU con `onnxruntime` y `numpy`.
+- **GPU recomendadas**: no disponible (no se contempla GPU por diseño).
+- **Consumer GPU**: no aplica; funciona en cualquier CPU de portátil convencional.
+- **Despliegue**: ejecución local con el script incluido `ada_voice.py` o mediante la clase `Voice` en Python; despliegue web disponible en el Space `ada-playground`.
+- **Latencia y throughput**: según el autor, aproximadamente 150 veces más rápido que el tiempo real en un procesador de portátil ordinario; no se publican cifras de latencia absolutas.
+- **Almacenamiento**: 21 MB para los pesos ONNX más las dependencias de Python.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Peso | Licencia | Idiomas | Formato | Claridad (según tabla del autor) |
+| Modelo | Tamaño | Parámetros | Contexto | Licencia | WER LJSpeech (propio / wav2vec2) | WER FLORES (propio / wav2vec2) |
 |---|---|---|---|---|---|---|
-| **ADA-TTS 4.5M** | 4,5M | 21 MB | Apache 2.0 | en | ONNX | 4,6 / 3,0 (LJ) · 6,9 / 11,4 (FLORES) |
-| Kitten TTS mini 0.8 | No disponible | 78 MB | No disponible en esta ficha | No disponible | No disponible | 4,5 / 2,9 · 6,5 / 11,1 |
-| Pocket TTS | No disponible | 219 MB | No disponible en esta ficha | No disponible | No disponible | 4,7 / 3,0 · 6,8 / 11,3 |
-| Kokoro 82M | 82M | 327 MB | No disponible en esta ficha | No disponible | No disponible | 4,4 / 2,6 · 6,5 / 11,6 |
-| Piper (lessac medium) | No disponible | 63 MB | No disponible en esta ficha | No disponible | No disponible | 5,8 / 3,6 · 8,4 / 13,8 |
+| ADA-TTS 4.5M | 21 MB | 4,5M | no disponible | Apache 2.0 | 4,6 / 3,0 | 6,9 / 11,4 |
+| Kitten TTS mini 0.8 | 78 MB | no disponible | no disponible | no disponible | 4,5 / 2,9 | 6,5 / 11,1 |
+| Pocket TTS | 219 MB | no disponible | no disponible | no disponible | 4,7 / 3,0 | 6,8 / 11,3 |
+| Kokoro 82M | 327 MB | 82M | no disponible | no disponible | 4,4 / 2,6 | 6,5 / 11,6 |
+| Piper, lessac medium | 63 MB | no disponible | no disponible | no disponible | 5,8 / 3,6 | 8,4 / 13,8 |
 
-Otros datos de los modelos comparados (arquitectura, contexto, disponibilidad en hub) no están disponibles en la información proporcionada. La tabla se basa exclusivamente en las cifras publicadas por el autor.
+Los datos de parámetros, licencia y contexto de los modelos comparados no aparecen en la información proporcionada. ADA-TTS destaca por ser el más pequeño (21 MB frente a 63-327 MB) con WER comparable a Kitten, Pocket y Supertonic y mejor que Piper.
 
 ## Limitaciones y advertencias
 
-- **Un solo idioma y una sola voz**: solo inglés; rechaza texto en otros alfabetos. No soporta clonación ni multi-hablante.
-- **Naturalidad no evaluada**: las métricas miden inteligibilidad (tasa de error de palabras), no calidad percibida; el propio autor lo advierte.
-- **Estilos poco diferenciados**: `intimate` y `happy` suenan muy parecidos a `warm`; solo `sad` se distingue por tono.
-- **Errores en nombres raros y palabras extranjeras**: el modelo puede leerlos incorrectamente.
-- **Alucinación/artefactos**: propio de modelos TTS; no se documenta tasa de errores en frases fuera de distribución más allá de las pruebas citadas.
-- **Procedencia del audio**: la voz se diseñó a partir de una descripción textual con Qwen3-TTS; el autor exige no usarla para hacerse pasar por la grabación de una persona real.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero se deben respetar las atribuciones de dependencias (tiny-voca, dizione, Qwen3-TTS Apache 2.0; CMUdict BSD; SODA y Taskmaster CC BY 4.0).
-- **Madurez**: repositorio con 0 descargas y 0 likes en el momento de la consulta; tamaño de repo reportado 0.0 GB (inconsistente con los 21 MB citados), lo que sugiere un proyecto muy reciente o en construcción.
-- **Ausencia de datos de arquitectura detallada**: no hay paper ni descripción técnica del interior de tiny-voca en la información disponible.
+- **Solo inglés y una única voz**: el texto en otros alfabetos se rechaza, lo que descarta aplicaciones multilingües sin un paso de traducción o normalización previo.
+- **Pronunciación incorrecta de nombres poco comunes y palabras extranjeras**, según reconoce el autor.
+- **Estilos experimentales poco separados**: `intimate`, `happy` y `warm` suenan parecidos; solo `sad` se distingue en medidas de tono.
+- **Riesgo de alucinación**: no se reporta explícitamente una tasa de contenido inventado, aunque las métricas de WER (3,0-11,4%) indican errores de pronunciación detectables por reconocedores ASR.
+- **Uso ético**: el autor prohíbe explícitamente usar la voz para suplantar a una persona real.
+- **Entrenamiento con voz sintética**: la voz no corresponde a ningún locutor grabado, pero su procedencia (Qwen3-TTS) debe tenerse en cuenta en requisitos de atribución.
+- **Tamaño del repositorio de 0,0 GB en Hugging Face** frente a los 21 MB indicados en la model card: posible discrepancia entre el artefacto publicado y el descrito, a verificar antes de producción.
+- **Escasa tracción**: 86 descargas y 0 likes en el momento de la consulta; no hay historial de mantenimiento ni garantía de soporte.
+- **Licencia Apache 2.0**: permite uso comercial y derivados con atribución, pero las dependencias (tiny-voca, dizione, Qwen3-TTS, CMUdict, SODA, LJSpeech, Taskmaster) imponen sus propias condiciones de atribución.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abishek-aiml/ada-tts-english-4.5m
+- Modelo en Hugging Face: https://huggingface.co/abishek-aiml/ada-tts-english-4.5m
 - Perfil del autor: https://huggingface.co/abishek-aiml
+- Space de demo: https://huggingface.co/spaces/abishek-aiml/ada-playground
 - Dataset de entrenamiento: https://huggingface.co/datasets/abishek-aiml/ada-tts-english-train
 - Dataset de benchmarks: https://huggingface.co/datasets/abishek-aiml/ada-tts-english-bench
 - Muestra de audio: https://huggingface.co/abishek-aiml/ada-tts-english-4.5m/resolve/main/samples/hello.wav

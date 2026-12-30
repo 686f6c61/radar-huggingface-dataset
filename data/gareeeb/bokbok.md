@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Bokbok es un paquete de conversión de modelos de síntesis de voz (text-to-speech) en inglés pensados para ejecutarse íntegramente en el dispositivo (offline), orientado a móviles iOS y Android mediante la librería Bokbok, escrita en Rust y con bindings para Swift, Kotlin, Rust y C. No es un modelo entrenado desde cero, sino una redistribución de los pesos de KittenML (KittenTTS 2 en sus variantes nano, pico y mini) y de hexgrad (Kokoro-82M), reorganizados en un formato propio (`.ktw`, `.ktv`, `.ktf`) que la librería lee directamente desde disco.
+Bokbok es una conversión independiente de modelos de texto a voz (TTS) en inglés diseñada para ejecutarse de forma totalmente offline en dispositivos móviles (Android e iOS) mediante la librería Bokbok, escrita en Rust y con bindings para Swift, Kotlin y C. Se apoya en los pesos de KittenML KittenTTS 2 (nano, pico y mini), de hexgrad Kokoro-82M y de Resemble AI Chatterbox Nano, reempaquetados en archivos propietarios del formato `.ktw` / `.ktv` / `.ktf` / `.cbv` que la librería lee directamente desde disco.
 
-El autor es el usuario de Hugging Face `gareeeb`, y se trata de una conversión independiente no publicada por KittenML ni por hexgrad. La relevancia actual reside en que ofrece cuatro variantes con tamaños muy distintos (55 MB, 95 MB, 355 MB y 364 MB), lo que permite elegir entre un modelo ultraligero que corre en CPU ARM64 y variantes de mayor calidad que requieren GPU en Android o un dispositivo con más recursos.
+El objetivo es claro y práctico: llevar síntesis de voz neuronal a la CPU o GPU de un teléfono sin conexión a red, con huellas de almacenamiento reducidas que van desde 55 MB (pico) hasta 494 MB (Chatterbox Nano). No se ha reentrenado ni cuantizado el modelo en la conversión: se conservan los pesos originales en 32 bits reordenados para acceso directo, con la excepción de Chatterbox Nano, cuyas matrices del modelo de lenguaje están en enteros de 8 bits y la mayoría de pesos de la parte acústica en coma flotante de 16 bits.
 
-Los pesos originales son de 32 bits y no se han recuantizado ni reentrenado; el cambio consiste únicamente en reordenar los tensores para permitir la carga directa desde disco. El modelo solo funciona con la librería Bokbok, no con otros runtimes de TTS.
+Su relevancia radica en habilitar TTS local de calidad razonable en apps móviles con licencias permisivas (Apache-2.0 y MIT) y sin dependencias de red, lo que reduce la latencia y protege la privacidad del texto que se sintetiza.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (pesos originales de KittenTTS 2 y Kokoro-82M, sin arquitectura detallada en la model card) |
-| Parametros totales | no disponible; tamaños de fichero por variante: nano 95 MB, pico 55 MB, mini 355 MB, kokoro 364 MB |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica en TTS) |
-| Tipos de cuantizacion | ninguno: los pesos se mantienen en 32 bits, sin cuantizar |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.ktw` (pesos), `.ktv` (voces), `.ktf` (frontend de texto), formato propio de Bokbok |
+| Arquitectura | No disponible en detalle (los modelos base son TTS neuronales de KittenML, hexgrad y Resemble AI); conversión para inferencia directa desde disco con la librería Bokbok |
+| Parámetros totales | No disponibles por variante; tamaños en disco: nano 95 MB, pico 55 MB, mini 355 MB, Kokoro 364 MB, Chatterbox Nano 494 MB |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Pesos originales en 32 bits reordenados; en Chatterbox Nano, matrices del LM en int8 y mayoría de pesos acústicos en fp16 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 (nano, pico, mini y Kokoro); MIT para Chatterbox Nano (© 2025 Resemble AI) |
+| Formato de pesos | `.ktw`, `.ktv`, `.ktf`, `.cbv` (formato propietario de Bokbok); requiere la librería Bokbok |
+| Pipeline | text-to-speech |
+| Repositorio | 1.3 GB |
+| Voces | nano: 10 (Eleanor, Martha, Serena, Iris, Grace, Edith, Otis, Vincent, Max, Danny); pico: 4 (Eleanor, Edith, Otis, Frank); mini: 11 (añade Diana); Kokoro: 28 voces en inglés; Chatterbox Nano: voz propia |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo. Bokbok redistribuye los pesos de 32 bits originales de tres variantes de KittenTTS 2 (nano, pico y mini) y de Kokoro-82M, reordenados para su lectura directa desde disco por parte de la librería. No se ha realizado ningún reentrenamiento ni cuantización.
+Los modelos subyacentes son modelos neuronales de TTS cuyos detalles de arquitectura no se especifican en la información disponible. La contribución de esta ficha no es el entrenamiento sino la conversión: los pesos 32-bit de KittenML (nano, pico, mini) y hexgrad Kokoro-82M se han reordenado para que la librería Bokbok los use directamente desde disco sin cargarlos íntegramente en memoria. El archivo `en_frontend.ktf` agrupa los diccionarios y pequeños modelos que convierten texto en inglés a fonemas.
 
-El fichero `en_frontend.ktf` agrupa diccionarios y pequeños modelos que convierten texto en inglés en representaciones fonéticas (el frontend de texto a sonidos). El frontend es compartido por las cuatro variantes. La model card indica que mini y Kokoro consumen aproximadamente ocho veces más cómputo que nano. No se dispone de información sobre los datos de entrenamiento originales ni sobre uso de RLHF o DPO.
+Para Chatterbox Nano (Resemble AI), la conversión mantiene las matrices del modelo de lenguaje en enteros de 8 bits y la mayoría de pesos de la parte acústica en coma flotante de 16 bits; su salida de voz incluye una marca de agua de Resemble AI salvo que se desactive. No se indica que se haya realizado reentrenamiento, ajuste fino ni RLHF/DPO en esta conversión.
 
 ## Capacidades
 
-- Síntesis de voz en inglés completamente offline, sin conexión de red.
-- Ejecución en el propio dispositivo: CPU ARM64 en el caso de nano; GPU en Android para mini y Kokoro según las mediciones del proyecto.
-- Cuatro variantes con distintos equilibrios de calidad y tamaño:
-  - nano (95 MB): 10 voces (Eleanor, Martha, Serena, Iris, Grace, Edith, Otis, Vincent, Max, Danny).
-  - pico (55 MB): 4 voces (Eleanor, Edith, Otis, Frank).
-  - mini (355 MB): 11 voces (Eleanor, Martha, Serena, Iris, Grace, Edith, Diana, Otis, Vincent, Max, Danny).
-  - kokoro (364 MB): las 28 voces inglesas de Kokoro 1.0, empezando por `af_heart`.
-- Manejo de números y formatos especiales en el texto de entrada (fechas, horas, porcentajes, importes), según los ejemplos de la model card.
-- Integración mediante API para Swift, Kotlin, Rust y C, además de la herramienta de línea de comandos `bokbok-say`.
-- No soporta tool calling, razonamiento multi-paso, visión ni audio de entrada; es un modelo exclusivamente de texto a voz.
+- Síntesis de voz en inglés totalmente offline, sin acceso a red, ejecutándose en el propio dispositivo.
+- Ejecución en CPU y ARM64, con soporte GPU en Android para mini y Kokoro.
+- Múltiples voces predefinidas por variante: entre 4 y 28 según el modelo seleccionado.
+- Manejo de contenido numérico y fechas en la entrada (ejemplos en la model card de números, porcentajes y horas).
+- Manejo de texto con abreviaturas y puntuación (ejemplo "Dr. Smith" en las muestras).
+- Empaquetado en formato optimizado para lectura directa desde disco en dispositivos con almacenamiento limitado.
+- Integración mediante bibliotecas para Swift, Kotlin, Rust y C, además de la utilidad de línea de comandos `bokbok-say`.
+- En Chatterbox Nano, marca de agua opcional en la voz generada.
+- No se han documentado capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Lectura en voz alta de notificaciones y mensajes en aplicaciones móviles: con la variante nano (95 MB) el modelo se ejecuta en CPU ARM64 sin red, de modo que el contenido del usuario no abandona el dispositivo.
-- Accesibilidad para personas con discapacidad visual: integración en apps iOS y Android que leen pantallas o documentos en inglés con voces seleccionables entre las 4 a 28 disponibles según variante.
-- Asistentes de voz embebidos con requisitos de privacidad estrictos: pico (55 MB) permite incluir síntesis de voz en apps de bajo presupuesto de almacenamiento y sin dependencia de servicios en la nube.
-- Narración de contenido dentro de apps de lectura o aprendizaje de idiomas: mini (355 MB) y kokoro (364 MB) ofrecen más voces y mayor fidelidad cuando el dispositivo tiene GPU capaz.
-- Generación de avisos y respuestas habladas en sistemas embebidos o vehículos: la naturaleza offline y el formato ligero permiten desplegar nano o pico en hardware limitado sin conectividad.
-- Evaluación y prototipado rápido de voces: la model card incluye muestras de audio (nano y pico en voces Eleanor, Otis y Grace) para comparar calidad antes de integrar la variante definitiva.
-- Herramientas de línea de comandos para convertir texto a WAV en local: `bokbok-say models/nano "Hello there." hello.wav` permite automatizar la generación de locuciones en pipelines sin servidores.
+- Lectura de notificaciones y mensajes en apps móviles: usando la variante nano (95 MB), la app puede convertir texto de notificaciones en voz sin conexión y sin enviar contenido al servidor, aprovechando la ejecución en CPU en ARM64.
+- Audiolibros y lectura de artículos en desplazamientos: mini o Kokoro (355–364 MB) ofrecen más voces (11 y 28 respectivamente) y permiten sesiones largas en dispositivos con GPU en Android; requieren aproximadamente ocho veces más cómputo que nano, por lo que la elección depende del hardware del terminal.
+- Accesibilidad para personas con discapacidad visual: la ejecución local y offline garantiza disponibilidad sin cobertura y evita dependencias de servicios en la nube para la lectura en voz alta de pantallas.
+- Asistentes por voz integrados en apps nativas: la librería expone APIs para Swift y Kotlin, y el comando `bokbok-say` permite prototipar rápidamente el pipeline completo en local.
+- Sistemas embebidos y dispositivos de borde con recursos ajustados: pico (55 MB) ocupa un espacio mínimo y es adecuado para hardware con limitaciones de almacenamiento y memoria, siempre que la calidad de las cuatro voces disponibles sea suficiente.
+- Generación de anuncios y avisos en aplicaciones de transporte o comercio: nano permite reproducir importes, porcentajes y fechas con pronunciación razonable según las muestras publicadas, sin conexión al servidor.
+- Privacidad en procesamiento de texto sensible: al no requerir red, el texto que se recita (mensajes médicos, documentos personales) nunca abandona el dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card menciona mediciones de rendimiento en Android en el repositorio del proyecto (`docs/results.md`), pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no se especifica memoria necesaria, solo tamaños de fichero (pico 55 MB, nano 95 MB, mini 355 MB, kokoro 364 MB). Es razonable esperar consumos del orden de estos tamaños más las estructuras de ejecución, pero la información no lo confirma.
-- CPU: nano puede ejecutarse en CPU ARM64, según las etiquetas y la descripción del proyecto.
-- GPU: mini y Kokoro necesitan una GPU lo bastante rápida en Android; la model card no detalla modelos de GPU concretos.
-- GPU de escritorio: no hay datos sobre compatibilidad con A100, H100 ni RTX 4090; el proyecto está orientado a móviles.
-- Opciones de despliegue: exclusivamente la librería Bokbok (Swift, Kotlin, Rust y C), ya sea embebida en la app o mediante la CLI `bokbok-say`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se indica que mini y Kokoro requieren aproximadamente 8 veces más cómputo que nano; no se publican cifras concretas.
+- Almacenamiento requerido por variante: pico 55 MB, nano 95 MB, mini 355 MB, Kokoro 364 MB, Chatterbox Nano 494 MB.
+- CPU: ARM64 en dispositivos móviles (Android e iOS), con la librería Bokbok compilada en Rust y bindings nativos.
+- GPU: mini y Kokoro se ejecutan en Android e «necesitan la GPU para ser lo bastante rápidos» según la model card; Chatterbox Nano «prácticamente necesita la GPU». nano y pico son las opciones orientadas a ejecución en CPU.
+- Coste computacional relativo: mini y Kokoro consumen aproximadamente ocho veces más cómputo que nano.
+- Latencia y throughput concretos: no disponibles en la información; la model card remite a las mediciones publicadas en el repositorio (`docs/results.md`).
+- Opciones de despliegue: librería Bokbok (Rust, Swift, Kotlin, C) y el comando de línea de comandos `bokbok-say`. No se mencionan servidores como vLLM, TGI, llama.cpp u Ollama.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / uso | Tamaño | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bokbok (este paquete) | `.ktw`/`.ktv`/`.ktf`, solo librería Bokbok | 55 MB (pico) a 364 MB (kokoro) | inglés | Apache-2.0 | Hugging Face: `gareeeb/bokbok` |
-| KittenTTS 2 (KittenML) | Pesos originales | no disponible en la informacion | inglés (según la model card de Bokbok) | Apache-2.0 | Hugging Face: `KittenML/kitten-tts-2-nano/pico/mini` |
-| Kokoro-82M (hexgrad) | Pesos originales | 82M parámetros (364 MB convertidos) | inglés (28 voces en esta conversión) | Apache-2.0 | Hugging Face: `hexgrad/Kokoro-82M` |
+| Modelo | Tamaño en disco | Voces | Licencia | Contexto |
+|---|---|---|---|---|
+| Bokbok (pico) | 55 MB | 4 | Apache-2.0 | No disponible |
+| Bokbok (nano) | 95 MB | 10 | Apache-2.0 | No disponible |
+| Bokbok (mini) | 355 MB | 11 | Apache-2.0 | No disponible |
+| Bokbok (Kokoro) | 364 MB | 28 | Apache-2.0 | No disponible |
+| Bokbok (Chatterbox Nano) | 494 MB | Voz propia | MIT | No disponible |
 
-Los tres comparten origen de pesos y licencia; la diferencia de Bokbok es la conversión para ejecución offline en dispositivos móviles a través de su librería propia. No hay benchmark comparativo disponible en la información proporcionada.
+Comparación con modelos alternativos externos de la misma categoría (por ejemplo, KittenTTS 2 original, Kokoro-82M original, Piper o Coqui XTTS): no disponible en la información proporcionada. Los modelos base (KittenTTS 2 nano/pico/mini, Kokoro-82M y Chatterbox Nano) son los predecesores directos de esta conversión.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con la librería Bokbok; los ficheros no son compatibles con otros runtimes de TTS.
-- Idiomas: únicamente inglés. En Kokoro, las ocho voces británicas leen pronunciaciones americanas, según la model card.
-- Sin cuantización: los pesos están en 32 bits, por lo que el tamaño de las variantes mini y kokoro (355–364 MB) es el mínimo disponible en este formato.
-- El proyecto es una conversión independiente de `gareeeb`; no está respaldado oficialmente por KittenML ni por hexgrad y tiene 0 descargas y 0 likes en el momento de la consulta.
-- Requisitos de cómputo: mini y Kokoro necesitan aproximadamente 8 veces más cómputo que nano; en Android requieren GPU para ser suficientemente rápidos.
-- Obligaciones de licencia: aunque los modelos son Apache-2.0, los datos de texto provienen de varios proyectos con licencias Apache-2.0, MIT y BSD. Es necesario distribuir `NOTICE.md` y la carpeta `licenses` junto con la aplicación.
-- Riesgo de alucinación: no aplica en el sentido habitual, al ser un modelo de TTS; no obstante, puede haber errores de pronunciación en textos fuera de dominio o en inglés no estándar, sin datos publicados al respecto.
-- No hay información sobre sesgos de las voces ni sobre rendimiento para textos numéricos complejos más allá de los ejemplos de la model card.
+- Solo idioma inglés; no se ha documentado soporte multilingüe.
+- El formato de pesos es propietario de Bokbok (`.ktw`, `.ktv`, `.ktf`, `.cbv`): estos archivos solo funcionan con la librería Bokbok y no son interoperables con otros frameworks TTS.
+- En Kokoro, las ocho voces británicas utilizan pronunciaciones estadounidenses según la model card.
+- mini y Kokoro son aproximadamente ocho veces más costosos en cómputo que nano y en Android requieren GPU para ser rápidos; Chatterbox Nano prácticamente exige GPU.
+- Chatterbox Nano incluye una marca de agua de Resemble AI en el audio generado salvo que se desactive explícitamente.
+- No se ha retrenado ni ajustado el modelo; la calidad heredada de los modelos base queda fuera del control de esta conversión.
+- Riesgo de errores en la pronunciación de nombres propios, siglas o vocabulario fuera del dominio entrenado; no hay evaluación publicada en benchmarks.
+- Licencias: Apache-2.0 para los modelos KittenML y Kokoro, MIT para Chatterbox Nano; los datos de texto provienen de varios proyectos con licencias Apache-2.0, MIT y BSD. Es obligatorio incluir `NOTICE.md` y la carpeta `licenses` junto con la aplicación, según la model card.
+- Este paquete es una conversión independiente de gareeeb y no una versión oficial de KittenML, hexgrad ni Resemble AI.
+- Riesgo de alucinación o artefactos acústicos en TTS no cuantificable sin mediciones publicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gareeeb/bokbok
-- Repositorio del proyecto Bokbok: https://github.com/whyisitworking/bokbok
+- Repositorio en Hugging Face: https://huggingface.co/gareeeb/bokbok
+- Librería Bokbok: https://github.com/whyisitworking/bokbok
 - Mediciones de rendimiento: https://github.com/whyisitworking/bokbok/blob/main/docs/results.md
-- Modelo base KittenTTS 2 nano: https://huggingface.co/KittenML/kitten-tts-2-nano
-- Modelo base KittenTTS 2 pico: https://huggingface.co/KittenML/kitten-tts-2-pico
-- Modelo base KittenTTS 2 mini: https://huggingface.co/KittenML/kitten-tts-2-mini
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Sumas de verificación: https://huggingface.co/gareeeb/bokbok/blob/main/SHA256SUMS
-- Aviso de licencias de datos: https://huggingface.co/gareeeb/bokbok/blob/main/NOTICE.md
+- KittenTTS 2 nano: https://huggingface.co/KittenML/kitten-tts-2-nano
+- KittenTTS 2 pico: https://huggingface.co/KittenML/kitten-tts-2-pico
+- KittenTTS 2 mini: https://huggingface.co/KittenML/kitten-tts-2-mini
+- Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Chatterbox Nano: https://huggingface.co/ResembleAI/chatterbox-nano
+- Muestras de audio: https://huggingface.co/gareeeb/bokbok/resolve/main/samples/nano-eleanor.mp3

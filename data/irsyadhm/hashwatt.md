@@ -1,83 +1,103 @@
 # Irsyadhm/hashwatt
 
 ## Resumen
-HASHWATT es un modelo tabular de regresión basado en LightGBM desarrollado por Irsyad Hakim Fith Sach y Bimo Satrio (Universidad de Brawijaya) para la IYIEC 2027. Su objetivo es estimar la producción eléctrica "razonable" de un tejado solar en intervalos de 15 minutos, expresada en kW por kWp, y emitir simultáneamente dos cotas de decisión: una banda de "duda" y un límite de "rechazo temporal". El modelo se plantea como una herramienta de control de calidad y detección de anomalías en certificados de energía renovable, aplicable a datos de generación fotovoltaica.
 
-Técnicamente no es un modelo de lenguaje: se trata de un conjunto de modelos de boosting de gradiente sobre árboles (LightGBM) con predicción conforme para cuantificar incertidumbre. Se distribuye junto a un runner en Python (`hashwatt_model.py`) y una demo en Jupyter/Colab, y se entrenó sobre datos públicos de 175 sistemas fotovoltaicos (Visser et al., Zenodo, CC BY 4.0) agregados a 15 minutos con 22 características derivadas y datos meteorológicos horarios de NASA POWER. El modelo entra en una categoría poco cubierta por los catálogos habituales: modelos ligeros y auditables para verificación de producción solar, con calibración estadística explícita de sus límites.
+HASHWATT es un modelo tabular de regresión basado en LightGBM que estima la producción eléctrica "razonable" de un tejado solar en intervalos de 15 minutos y devuelve dos umbrales adicionales: uno de duda y otro de rechazo temporal. Lo desarrollan Irsyad Hakim Fith Sach y Bimo Satrio (Universidad de Brawijaya) como material para el ensayo IYIEC 2027, y se publica en Hugging Face bajo el identificador `Irsyadhm/hashwatt`.
+
+El problema que aborda es la detección de anomalías y fraude en la generación fotovoltaica distribuida, un aspecto relevante para los sistemas de certificados de energía renovable (REC): el modelo predice la producción esperada en kW por kWp y, mediante predicción conforme (conformal prediction), acota cuándo un valor debe revisarse por un humano o rechazarse. No es un modelo de lenguaje ni un transformer: es un conjunto de árboles potenciado por gradientes entrenado sobre datos tabulares, por lo que su huella de cómputo es muy reducida y su despliegue puede hacerse en CPU.
+
+El modelo se entrenó con 72 tejados de 2014-2015 y se calibró en 2016; se evaluó en 2017 sobre tejados no vistos. El autor advierte explícitamente que no se ha entrenado para Indonesia y que debe reentrenarse y recalibrarse antes de cualquier uso real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de árboles de decisión con boosting de gradiente (LightGBM) más predicción conforme para bandas de decisión |
-| Parametros totales | No disponible |
+| Arquitectura | LightGBM (árboles potenciado por gradientes), regresión tabular con predicción conforme |
+| Parametros totales | No aplica / no disponible (modelo de árboles; el repositorio ocupa 0,0 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular; ventana de 15 minutos por observación) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Indonesio (id) |
+| Longitud de contexto | No disponible (entrada tabular de 22 características por observación; ventana temporal de 15 minutos) |
+| Tipos de cuantizacion | No disponible (no aplica a LightGBM) |
+| Idiomas soportados | Indonesia (`id`) para documentación y etiquetas; el modelo opera sobre datos numéricos |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Modelos LightGBM serializados en texto (`hashwatt_tebakan.txt`, `hashwatt_ragu.txt`) más `kalibrasi.json` |
+| Formato de pesos | Modelos LightGBM serializados en texto (`hashwatt_tebakan.txt`, `hashwatt_ragu.txt`) + `kalibrasi.json` |
 
 ## Arquitectura y entrenamiento
-El modelo es un regresor tabular de LightGBM que estima la producción esperada en kW por kWp para una ventana de 15 minutos. A partir de esa predicción y de un fichero de calibración (`kalibrasi.json`) se calculan dos umbrales: `batas_ragu` (banda de duda) y `batas_tolak` (límite de rechazo), lo que permite clasificar cada observación como aceptable, dudosa o rechazable. La salida incluye la predicción, ambos límites y la decisión (`keputusan`). La conversión a kWh por 15 minutos se obtiene multiplicando por la capacidad del panel (kWp) por 0,25.
 
-El entrenamiento usó 72 tejados con datos de 2014 y 2015; la selección de diseño empleó 15 tejados adicionales, la calibración 2016 y la evaluación 2017. Los datos provienen del conjunto público de Visser, Elsinga, AlSkaif y van Sark (Zenodo, CC BY 4.0), remuestreado a 15 minutos, normalizado por capacidad y transformado en 22 características, complementado con datos meteorológicos horarios de NASA POWER. El repositorio incluye el código de entrenamiento y evaluación (`kode/`), los resultados agregados (`hasil_v2.json`) y dos ficheros de datos de ejemplo.
+El modelo es un ensemble de árboles potenciado por gradientes implementado con la librería LightGBM. La entrada consiste en 22 características calculadas a partir de datos de generación fotovoltaica de los conjuntos de Visser et al. (175 sistemas, CC BY 4.0) y de datos meteorológicos horarios de NASA POWER; los datos originales se remuestrearon a intervalos de 15 minutos y se normalizaron por la capacidad instalada. La salida es una predicción en kW por kWp, más dos límites calibrados (duda y rechazo temporal) que permiten decidir si un valor debe aceptarse, revisarse por un humano o rechazarse.
+
+El entrenamiento se realizó con 72 tejados de los años 2014-2015, con 15 tejados adicionales para seleccionar el diseño, calibración en 2016 y prueba en 2017. Los pesos publicados corresponden a la primera repetición (semilla 0), con un error de capacidad del 2,70%. El autor reporta además un experimento de réplica en Brasil con 22 plantas del conjunto BR-PVGen (datos solo para prueba, no incluidos), reentrenando con la misma receta.
 
 ## Capacidades
-- Regresión tabular para estimar producción solar en kW por kWp cada 15 minutos.
-- Emisión de dos bandas de decisión calibradas (duda y rechazo) mediante predicción conforme.
-- Detección de anomalías y de manipulación en informes de generación.
-- Agregación a escala diaria y mensual a partir de las predicciones de 15 minutos.
-- Ejecución en navegador mediante la carpeta `web/`.
-- Integración en Python con un API mínima (`HashWatt(p).periksa(...)`).
-- Modelo de tamaño reducido y entrenable de nuevo con datos propios.
-- No dispone de capacidades de generación de texto, razonamiento conversacional, código, visión ni tool calling.
+
+- Predicción tabular de producción fotovoltaica cada 15 minutos, expresada en kW por kWp.
+- Cuantificación de incertidumbre mediante predicción conforme, con dos umbrales calibrados: duda y rechazo temporal.
+- Detección de anomalías y valores anómalos en informes de generación.
+- Descomposición a escala diaria y mensual (el autor reporta MAE diaria y mensual además de la de 15 minutos).
+- Funcionamiento offline en CPU y ejecución en navegador mediante la carpeta `web/` incluida en el repositorio.
+- Interfaz Python (`HashWatt`) y notebook de demostración en Colab.
+- No dispone de generación de texto, razonamiento simbólico, código, visión, audio ni capacidad conversacional.
 
 ## Casos de uso
-- Verificación de certificados de energía renovable: el modelo compara la producción declarada por un tejado con la banda razonable y marca informes dudosos o rechazables, gracias a sus límites calibrados (95,6 % de cobertura bajo la banda de duda).
-- Control de calidad de telemetría fotovoltaica: permite separar fallos de sensor o caídas anómalas de la variabilidad meteorológica normal en series de 15 minutos.
-- Detección de fraude en agregadores solares: con dos sensores vecinos midiendo de forma independiente, la simulación indica un 3,3 % de kWh falsos admitidos y un 1,2 % de informes honestos rechazados.
-- Auditoría de carteras de tejados en mercados con certificación por generación: agregando las predicciones diarias y mensuales (MAE del 4,2 % y 2,4 % sobre producción) se generan informes de consistencia a escala de cartera.
-- Herramienta de priorización para revisión humana: los casos clasificados como dudosos se derivan a inspección, mientras los aceptables se validan automáticamente.
-- Prototipado en cuadernos y demos web: el modelo cabe en el repositorio y se carga con `snapshot_download`, lo que permite desplegarlo en Colab o en una página estática para presentaciones y validaciones rápidas.
-- Reentrenamiento regional: la estructura de 22 características y el pipeline de calibración sirven de plantilla para adaptar el modelo a otras redes de tejados con datos locales.
+
+- Verificación de informes de generación en certificados de energía renovable: el modelo predice la producción esperada para cada intervalo de 15 minutos y señala los valores fuera de los umbrales de duda, de forma que solo se revisan los casos anómalos.
+- Auditoría de sistemas fotovoltaicos distribuidos: con 22 características y datos meteorológicos horarios se puede comparar la producción reportada con la esperada y detectar desviaciones sostenidas.
+- Detección de fraude en la declaración de kWh: el autor simula ataques y reporta un 3,3 % de kWh falsos que pasan los límites y un 1,1 % de informes honrados rechazados (con dos sensores).
+- Planificación de mantenimiento: predicciones diarias y mensuales permiten identificar caídas de rendimiento que sugieran suciedad, sombreado o fallos de inversor.
+- Integración en pipelines de datos: al ser LightGBM serializado en texto y con un script Python mínimo, se puede embeber en procesos de control de calidad de series temporales energéticas.
+- Réplica geográfica: el autor reporta que la receta se reentrenó en Brasil (22 plantas BR-PVGen) con un error diario del 8,8 %, lo que muestra un patrón de transferencia a otros mercados previa recalibración.
+- Ejecución en navegador: la carpeta `web/` permite demostraciones interactivas sin instalar dependencias.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor, media de 5 repeticiones sobre tejados no vistos en 2017 (el fichero distribuido corresponde a la repetición 1, semilla 0, con error de capacidad del 2,70 %):
 
-| Metrica | Modelo anterior | HASHWATT |
+El autor publica una comparativa frente a una línea base de "media de vecinos" (valores medios de los tejados cercanos) evaluada en 5 repeticiones sobre tejados no vistos de 2017. El archivo publicado corresponde a la repetición 1 (semilla 0).
+
+| Metrica | Media de vecinos | HASHWATT |
 |---|---|---|
-| MAE por 15 minutos / capacidad del panel | 3,4 % | 2,7 % |
-| MAE por 15 minutos / producción | 12,7 % | 10,1 % |
-| MAE diario / producción | 6,2 % | 4,2 % |
-| MAE mensual / producción | 4,7 % | 2,4 % |
-| R² | 0,938 | 0,959 |
-| Cobertura bajo la banda de duda (objetivo 95 %) | No disponible | 95,6 % |
+| MAE cada 15 min / capacidad del panel | 5,6 % | 2,7 % |
+| MAE cada 15 min / producción | 20,7 % | 10,1 % |
+| MAE diaria / producción | 10,0 % | 4,2 % |
+| MAE mensual / producción | 7,7 % | 2,4 % |
+| R² | 0,826 | 0,959 |
+| Cobertura bajo el límite de duda (promesa 95 %) | — | 95,6 % |
 
-En la simulación de ataques con dos sensores: 3,3 % de kWh falsos aceptados y 1,2 % de informes honestos rechazados.
+En la prueba de simulación de ataques, el 3,3 % de los kWh falsos pasa y el 1,1 % de los informes honrados se rechaza (conjunto de dos sensores). En Brasil (reentrenamiento con la misma receta, 22 plantas BR-PVGen no vistas), el error diario es del 8,8 % y el 95,9 % de los valores honrados queda por debajo del límite del 95 %.
 
 ## Requisitos de hardware
-- Inferencia en CPU: modelos LightGBM de tamaño reducido; el repositorio ocupa 0,0 GB, por lo que cabe en cualquier portátil o incluso en un navegador (versión `web/`).
-- No requiere GPU.
-- Despliegue en Python mediante `huggingface_hub.snapshot_download` y el módulo `hashwatt_model`; también existe una demo en Colab y una versión web.
-- Latencia y throughput: no disponibles de forma explícita; al ser árboles de decisión, la evaluación por fila es de milisegundos u órdenes de magnitud inferiores.
+
+- Inferencia en CPU: al ser un modelo LightGBM en texto, cabe en cualquier máquina; el repositorio ocupa 0,0 GB según Hugging Face.
+- VRAM: no disponible; no requiere GPU.
+- GPU recomendadas: no disponibles; no es necesario GPU.
+- Modelos consumer: el conjunto cabe en CPU de portátil y se ha empaquetado una versión para navegador (`web/`).
+- Opciones de despliegue: el propio script `hashwatt_model.py` incluido en el repositorio, la notebook de Colab y la carpeta `web/`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma explícita; el autor reporta entrenamiento y prueba mediante scripts en `kode/`.
 
 ## Comparativa con modelos similares
-No se dispone de información sobre modelos comparables en la misma categoría (predicción fotovoltaica tabular con calibración conforme emitidos como modelos de Hugging Face). El único punto de comparación documentado es el "modelo anterior" del propio autor, con los resultados recogidos en la tabla de benchmarks (MAE del 3,4 % frente al 2,7 % por 15 minutos y capacidad; R² de 0,938 frente a 0,959).
+
+| Modelo / referencia | Tipo | Contexto o entrada | Rendimiento reportado | Licencia |
+|---|---|---|---|---|
+| HASHWATT (este modelo) | LightGBM + predicción conforme | 22 características, ventana de 15 min | MAE 15 min 2,7 % / capacidad; R² 0,959 | CC BY 4.0 |
+| Línea base "media de vecinos" | Valores medios de tejados cercanos | Ventana de 15 min | MAE 15 min 5,6 % / capacidad; R² 0,826 | no aplica (referencia del propio autor) |
+| Modelos estadísticos clásicos para PV (p. ej. regresión lineal o random forest) | Regresión tabular | 15 min | no disponible en la información proporcionada | no disponible |
+| Modelos de detección de anomalías para PV (p. ej. Isolation Forest) | Detección de anomalías | 15 min | no disponible en la información proporcionada | no disponible |
+
+No se dispone de una comparativa directa con otros modelos publicados de la misma tarea en la información proporcionada.
 
 ## Limitaciones y advertencias
-- No está entrenado para Indonesia: el autor advierte que es obligatorio reentrenar y recalibrar antes de cualquier uso real en ese país.
-- Los datos de entrenamiento proceden de sistemas fotovoltaicos de Europa (Visser et al.), no de Indonesia.
-- Las pruebas de fraude son simulaciones; el instrumental de medida físico no está construido.
-- Incrementos del 10–20 % en la producción declarada suelen pasar desapercibidos en un único informe.
-- El mecanismo se debilita cuando muchos vecinos conspiran o cuando los vecinos están a más de 3 km.
-- No debe usarse como única base para sancionar a una persona: los casos dudosos requieren revisión humana.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero conviene revisar las obligaciones de atribución y de adaptación.
-- No aporta capacidades conversacionales, de visión ni de generación de texto; su ámbito es exclusivamente tabular.
-- Riesgo de alucinación no aplica como tal, pero sí la dependencia de la calidad de las 22 características de entrada y de la calibración regional.
+
+- **No entrenado para Indonesia.** El autor indica explícitamente que debe reentrenarse y recalibrarse antes de cualquier uso en ese país.
+- La prueba de fraude es una simulación: el instrumental de medida aún no está construido.
+- Incrementos del 10-20 % de producción a menudo pasan inadvertidos en un informe individual.
+- El modelo se debilita cuando muchos vecinos actúan coordinadamente o cuando los vecinos están a más de 3 km de distancia.
+- No debe usarse como única base para sancionar a personas: los casos dudosos deben ser revisados por humanos.
+- La línea base de comparación y las métricas corresponden a tejados de 2017 no vistos; los resultados pueden variar en otras regiones y condiciones climáticas.
+- La documentación y las etiquetas están en indonesio, lo que puede dificultar la adopción en otros mercados.
+- Licencia CC BY 4.0: permite uso comercial con atribución; no se documentan restricciones de uso adicionales.
+- El repositorio de pesos ocupa 0,0 GB en Hugging Face y los pesos se publican en formato de texto de LightGBM, no en safetensors ni GGUF.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Irsyadhm/hashwatt
-- Demo en Colab: https://colab.research.google.com/#fileId=https://huggingface.co/Irsyadhm/hashwatt/blob/main/HASHWATT_demo.ipynb
-- Conjunto de datos de origen (Visser et al., 2022, Zenodo): https://doi.org/10.5281/zenodo.10953360
-- NASA POWER (datos meteorológicos): https://power.larc.nasa.gov/
+- Notebook de demostración (Colab): https://colab.research.google.com/#fileId=https://huggingface.co/Irsyadhm/hashwatt/blob/main/HASHWATT_demo.ipynb
+- Dataset Visser et al. (2022), Zenodo, CC BY 4.0: https://doi.org/10.5281/zenodo.10953360
+- Dataset BR-PVGen (de Jesus et al., 2026), IEEE Access, 14: https://doi.org/10.1109/ACCESS.2026.3744444
+- NASA POWER (datos meteorológicos): no se proporciona URL en la información disponible

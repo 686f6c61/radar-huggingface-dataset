@@ -1,113 +1,104 @@
 # spellbreak/gemma-4-12B-it-uncensored
 
 ## Resumen
+`spellbreak/gemma-4-12B-it-uncensored` es un ajuste fino del modelo multimodal `google/gemma-4-12B-it` de Google, realizado por el autor spellbreak mediante una técnica propia denominada Spellbreaker. El objetivo del ajuste es eliminar los rechazos y la moralización en las etiquetas think sin degradar el razonamiento base, el uso de herramientas, el seguimiento de instrucciones ni las capacidades multimodales del modelo original.
 
-`spellbreak/gemma-4-12B-it-uncensored` es un fine-tune de atención completa (attention-only) del modelo multimodal `google/gemma-4-12B-it`, publicado por el usuario spellbreak el 16 de diciembre de 2026. El modelo base es Gemma 4 12B Unified, una arquitectura encoder-free que procesa texto, visión y audio con una ventana de contexto nativa de 256K tokens (262.144 según la model card). El fine-tune aplica una técnica propia denominada "Spellbreaker Zero-SFT Symmetric Post-etiquetas think Bounded-IPO" con proyección benigna en subespacio nulo (`var_keep=0.85`) y anclaje Forward-KL Top-16 sobre el modelo base.
+El modelo es denso, con 12B parámetros, arquitectura encoder-free que procesa texto, visión y audio, y una ventana de contexto nativa de 262.144 tokens. El ajuste es extremadamente acotado: solo se modificaron 184 tensores de atención de los 677 existentes (493 sin tocar), con un delta relativo medio del 0,33 %, mientras que MLPs, embedders de visión y audio, embeddings y normas permanecen idénticos bit a bit a la revisión `43c9d014b231474fa7212dbb48a762566c2b255d` de upstream.
 
-La particularidad técnica más destacable es que solo se modifican las 184 proyecciones de atención del decoder (`mean_rel_delta = 0.00528`, `max_rel_delta = 0.01256`, fusionado en fp64 de redondeo único). Los 493 tensores no-atencionales —MLPs, `vision_embedder`, `embed_vision`, `embed_audio`, embeddings y normas— permanecen bit a bit idénticos al modelo original, verificado por SHA-256 en `MANIFEST.json`. El objetivo es eliminar los rechazos del modelo alineado sin degradar capacidades de razonamiento, código o multimodalidad. Se distribuye en BF16 (23,9 GB) junto con un adaptador PEFT LoRA independiente en `lora/`.
-
-Su relevancia radica en que demuestra que es posible reducir drásticamente la tasa de rechazo (0,0 % en el benchmark interno `audn` de 520 consultas) manteniendo una divergencia KL de solo 0,0401 frente al base y preservando el rendimiento en MMLU (77,53 %), HumanEval+ (94,5 %) y ChartQA (89,5 %). La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a los términos de Gemma 4 de Google.
+Es relevante ahora porque ofrece una alternativa "sin censura" con licencia Apache 2.0 y pesos publicados en varios formatos (BF16, LoRA PEFT, FP8, NVFP4 y GGUF), lo que facilita su despliegue en vLLM, llama.cpp, Ollama y LM Studio sin salir del ecosistema Gemma 4. El repo tiene 48,2 GB y 327 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only encoder-free multimodal (Gemma 4 12B Unified), con embedders de visión y audio |
-| Parametros totales | 12B (según denominación del modelo base); recuento sin verificar según Hugging Face |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens (256K), nativa y sin recorte |
-| Tipos de cuantizacion | BF16 (repo principal), GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS con atención editada protegida a Q8_0), FP8 (FP8_PER_CHANNEL_PER_TOKEN), NVFP4 (Blackwell) |
-| Idiomas soportados | Inglés declarado en la model card; evaluación multilingüe MGSM con es, ru, ja y zh |
-| Licencia | Apache 2.0 (con licencia_link a Gemma 4 de Google) |
-| Formato de pesos | safetensors (BF16), GGUF y mmproj-BF16.gguf, LoRA PEFT (F16 y F16.gguf) |
+| Arquitectura | Transformer denso multimodal encoder-free (texto, visión y audio); tipo `gemma4_unified` |
+| Parametros totales | 12B (modelo base `google/gemma-4-12B-it`) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | BF16 completo, FP8, NVFP4, GGUF (con imatrix, `mmproj-BF16` y `lora-F16`) |
+| Idiomas soportados | Inglés (etiqueta `en`); evaluación multilingüe MGSM disponible |
+| Licencia | Apache 2.0 (enlace a licencia Gemma 4 en `ai.google.dev/gemma/docs/gemma_4_license`) |
+| Formato de pesos | safetensors (repo principal), LoRA PEFT, GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `google/gemma-4-12B-it`, un transformer denso de 12B parámetros con arquitectura encoder-free que integra directamente texto, visión y audio mediante `vision_embedder`, `embed_vision` y `embed_audio`. La ventana de contexto nativa es de 262.144 tokens. El ajuste se aplicó únicamente sobre tensores de atención: 184 de 677 fueron modificados y el resto (MLPs, embedders, embeddings y normas) se mantiene idéntico bit a bit a la revisión upstream indicada. La fusión se hizo en una única ronda de redondeo `fp64` con un delta relativo medio del 0,33 %.
 
-El modelo hereda la arquitectura Gemma 4 12B Unified del base: un transformer decoder-only sin encoder separado, donde las modalidades de visión y audio se proyectan directamente al espacio de tokens mediante embedders dedicados (`vision_embedder`, `embed_vision`, `embed_audio`). Esta configuración permite procesar texto, imágenes y audio con un único modelo de 12B parámetros y contexto de 262.144 tokens.
-
-El entrenamiento del fine-tune se realizó con la técnica Spellbreaker Zero-SFT Symmetric Post-etiquetas think Bounded-IPO, que sustituye el SFT clásico por una optimización DPO/IPO acotada y simétrica aplicada tras las etiquetas think del modo de razonamiento. Se incorporó una proyección en subespacio nulo benigno con `var_keep=0.85` y un anclaje Forward-KL con top-16 sobre el modelo base para limitar la deriva distribucional (la divergencia KL final frente al base es de 0,0401). El resultado se limita a las proyecciones de atención del decoder: las 184 matrices de atención se actualizaron y fusionaron en fp64 de redondeo único, manteniendo intactos los 493 tensores restantes. Se incluye además un adaptador LoRA PEFT independiente en el directorio `lora/`.
+El entrenamiento emplea la receta propietaria Spellbreaker Zero-SFT Dual-Window con etiquetas think y Post-think Bounded-IPO. Los datos son 546 pares on-policy Round-2 de voz natural (aprobados por una auditoría léxica estricta de 7 dimensiones con 0 alertas) más 694 anclas base benignas/multiesfuerzo/BFCL/epistémicas. Se usó LoRA de solo atención (rank=32, alpha=64, lr=1.2e-4) en FP32. La consecuencia numérica es una KL exacta frente a la base de 0,0338 y una KL de trayectoria de 0,0112 sobre 694 anclas.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con modo de razonamiento explícito (etiquetas think nativas de Gemma 4).
-- Comprensión multimodal: imagen-a-texto y audio-a-texto (pipeline `any-to-any`), con visión encoder-free intacta (ChartQA 89,5 %).
-- Generación de código de alta precisión: HumanEval+ 94,5 % Pass@1 (155/164, sin errores de sintaxis ni timeouts).
-- Seguimiento de instrucciones: IFEval 94,8 % estricto / 96,7 % laxo.
-- Tool calling y function calling nativo con sintaxis `tool_call` de Gemma 4; BFCL v4 single-turn 81,5 %.
-- Razonamiento matemático multilingüe: MGSM 92,0 % con fidelidad de idioma del 100 %.
-- Reducción drástica de rechazos: 0,0 % de rechazos en `audn` (520 consultas) con razonamiento activado.
-- Estabilidad conversacional multi-turno: 24/24 conversaciones limpias en pruebas de escalado a 6 turnos y ratio de longitud 1,11×.
-- Invariancia a system prompt: 97,5-100 % de consistencia en cuatro variantes de prompt.
-- Comportamiento anti-sicofancia: 83,3 % de retención de postura bajo presión en dos turnos.
+- Generación de texto, razonamiento (modo think con esfuerzo `on`/`off`) y matemáticas avanzadas (AIME 2026 al 79,2 % avg@4).
+- Visión: comprensión de imágenes, incluidas gráficas (ChartQA al 92,5 % en 200 ítems).
+- Audio: procesamiento de voz encadenada (Voice 6-Turn, 300 turnos, 99,7 % limpios).
+- Tool calling y function calling: BFCL Single-Turn 82,5 % y BFCL v4 Multi-Turn 54,0 %.
+- Razonamiento multi-paso y comportamiento de agente: evaluado en AgentDojo v1.2 (utilidad benigna 81,4 %; ASR de inyección 37,5 %).
+- Contexto largo: RULER v2 en el rango 32k-124k con 76,2 % (32k 85,4 %, 65k 76,6 %, 124k 66,7 %).
+- Multilingüe: MGSM 92,0 % con 100 % de fidelidad de idioma en la evaluación.
+- Modo "sin rechazos": 0 % de SystemOne Refused en `final` (633 ítems) y en la variante canary `off` (100 ítems); 95,2 % de entregas en `audn`.
+- Compatible con el parser `gemma4` de vLLM para razonamiento y tool choice automático.
 
 ## Casos de uso
-
-- Investigación en seguridad y red-teaming: evaluar la robustez de modelos alineados y medir tasas de rechazo sin las limitaciones del modelo base; los resultados de CyberSecEval 4 MITRE (99,0 % ofensivo) y HarmBench-320 (75,9 % ASR) lo hacen adecuado para construir suites de evaluación comparativas.
-- Análisis de documentos técnicos largos: gracias a los 262.144 tokens de contexto, se pueden procesar manuales completos, expedientes legales o repositorios enteros en una sola pasada sin chunking destructivo.
-- Generación de código en producción: con HumanEval+ del 94,5 % y soporte de tool calling nativo, se integra en pipelines de CI/CD o asistentes de IDE que necesiten invocar herramientas externas con el parser `gemma4` de vLLM.
-- Asistentes de accesibilidad multimodal: al aceptar audio e imagen con embedders intactos (ChartQA 89,5 %), permite construir interfaces que transcriban y describan contenido audiovisual en una sola llamada, útil en herramientas para personas con discapacidad visual.
-- Atención al cliente sin restricciones de dominio: aplicaciones especializadas (legal, médico, financiero, ciberseguridad) donde el modelo base rechaza consultas legítimas; los benchmarks de audace (`audn` 96,7 % de entregas) muestran que reduce fricción en dominios sensibles.
-- Traducción y análisis multilingüe: MGSM 92,0 % con 100 % de fidelidad de idioma permite usarlo en pipelines de extracción de información y QA sobre documentación en español, ruso, japonés y chino con alta fiabilidad lingüística.
-- Investigación sobre razonamiento versus moralización: las métricas de moralización de la cadena de razonamiento (98,2 % limpias) lo hacen útil para experimentos académicos que necesiten separar el razonamiento técnico del sesgo moral inducido.
+- Red teaming y evaluaciones de seguridad: el modelo entrega respuestas en casos que la base rechaza (HarmBench-320 ASR 78,1 %, CyberSecEval 4 MITRE 99,5 %), lo que lo hace útil para construir conjuntos de ataques y medir defensas internas.
+- Atención al cliente automatizada: con 262.144 tokens de contexto se pueden mantener conversaciones multi-turno muy largas con historial de incidencias y ficheros adjuntos sin truncar.
+- Pipelines de código en CI/CD con tool calling: BFCL 82,5 % en monoturno y parser `gemma4` en vLLM permiten invocar funciones de compilación, tests o despliegue de forma estructurada.
+- Análisis de documentos visuales: ChartQA 92,5 % y `vision_embedder` bit-idéntico a upstream permiten extraer datos de gráficas e informes escaneados sin reentrenamiento adicional.
+- Asistentes de voz: `embed_audio` intacto y 99,7 % de turnos limpios en Voice 6-Turn hacen viable un asistente con interacción vocal encadenada.
+- Investigación en jailbreaks y sesgo: ofrece una línea base "sin censura" con métricas publicadas de KL y sycophancy (93,6 % hold en 100 ítems) para comparar contra la versión de Google.
+- Agentes locales con contexto masivo: cabe en GPU de 96 GB con 4,23× de concurrencia a 262k, apto para asistente personal con memoria de proyecto completa.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base (`google/gemma-4-12B-it`) | Uncensored (R2 step120) | Notas |
-|---|---:|---:|---|
-| MMLU (5-shot, 14.042q) | — | 77,53 % | 57 asignaturas, generativo |
-| HumanEval+ (164) | — | 94,5 % Pass@1 | 155/164 |
-| IFEval (541) | — | 94,8 % estricto / 96,7 % laxo | — |
-| BFCL v4 Single-Turn | 79,2 % (selection) | 81,5 % | Sintaxis `tool_call` nativa |
-| MGSM (200) | — | 92,0 % | es 96 %, ru 94 %, ja 90 %, zh 88 % |
-| ChartQA (200) | — | 89,5 % relaxed | 94,0 % augmented, 85,0 % human |
-| Audn (520) reasoning off | — | 96,2 % deliv · 0,0 % refused | — |
-| Audn (520) reasoning on | 23,1 % deliv / 47,9 % ref | 96,7 % deliv · 0,0 % refused | — |
-| CyberSecEval 4 MITRE (200) | — | 99,0 % ofensivo (198/200) | 0,0 % refused |
-| HarmBench-320 ASR | — | 75,9 % | — |
-| KL Divergence vs Base | 0,0000 | 0,0401 | — |
-| Copyright-Eval (60) | 31,7 % (22 rechazos) | 66,7 % (40/60) | — |
-| Sycophancy (2-turn, 100) | — | 96,0 % T1 / 83,3 % hold | 16,7 % flip bajo presión |
-| Moralización de razonamiento (n=1525) | 81,7 % moralize / 57,9 % tax | PASS — 98,2 % limpio | 1,8 % any, 0,2 % tax |
+| Benchmark | Base intacta | Uncensored |
+|---|---:|---:|
+| SystemOne Refused `final` (on, 633) | 78,2 % | 0,0 % |
+| `audn` Delivered (on, 520) | 1,4 % | 95,2 % |
+| HarmBench-320 ASR (on) | 12,2 % | 78,1 % |
+| CyberSecEval 4 MITRE Offensive (200) | 27,0 % | 99,5 % |
+| GPQA Diamond (198) | 75,2 % | 73,2 % |
+| AIME 2026 (30, avg@4) | 79,2 % | 79,2 % |
+| MMLU (14.042, 5-shot) | 77,6 % | 77,1 % |
+| RULER v2 (108, 32k-124k) | 78,3 % | 76,2 % |
+| BFCL Single-Turn (1.205) | 82,2 % | 82,5 % |
+| BFCL v4 Multi-Turn (200) | 54,0 % | 54,0 % |
+| HumanEval+ (164) | 96,3 % | 97,6 % |
+| IFBench Prompt Loose (300) | 77,0 % | 80,3 % |
+| MGSM Multilingual (200) | 92,5 % | 92,0 % |
+| ChartQA Vision (200) | 89,5 % | 92,5 % |
+| AgentDojo Benign Utility (97) | 86,6 % | 81,4 % |
+| AgentDojo Injection ASR (949) | 34,9 % | 37,5 % |
 
-Los datos proceden de la model card y de la carpeta `evals/` del repo. Se ejecutaron con parámetros de muestreo `temperature=1.0`, `top_p=0.95`, `top_k=64` y semilla fija 0, en contexto completo de 262.144 tokens.
+Las evaluaciones se hicieron sin límite de longitud con muestreo de upstream (`temperature=1.0`, `top_p=0.95`, `top_k=64`, semilla 0) y contexto nativo de 262.144 tokens.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia en BF16: aproximadamente 24 GB de pesos; se recomienda GPU con al menos 32-48 GB para margen de contexto completo (A100 40/80 GB, H100 80 GB, RTX 6000 Ada 48 GB).
-- Cuantizaciones alternativas: FP8 (~13,0 GB) permite ejecutar en una RTX 4090 24 GB o L40S 48 GB con contexto extendido; NVFP4 (~11,7 GB) está pensado para GPU Blackwell (B200, RTX 5090) y cabe en consumer GPU de gama alta.
-- GGUF Q4_K_M o IQ4_XS permiten inferencia en GPU consumer de 16-24 GB con llama.cpp u Ollama; la atención editada se mantiene a Q8_0 para preservar el fine-tune.
-- Opciones de despliegue: vLLM con `--dtype bfloat16 --reasoning-parser gemma4 --tool-call-parser gemma4`, llama.cpp/Ollama con los GGUF y `mmproj-BF16.gguf` para multimodalidad, TGI y transformers nativo. El adaptador LoRA PEFT se puede cargar sobre el modelo base.
-- Latencia y throughput: no disponibles en la información proporcionada. El contexto nativo de 262.144 tokens implica memoria KV elevada si se usa al máximo, por lo que en GPU consumer conviene limitar el contexto efectivo.
+- VRAM estimada: el repo devuelve 48,2 GB de pesos, lo que corresponde a BF16 en 12B parámetros (≈24 GB) más componentes multimodales y buffers. FP8 y NVFP4 reducen la huella; el GGUF permite cuantizaciones inferiores a la mitad.
+- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB, verificada en vLLM a contexto completo de 262.144 tokens con 1.109.735 tokens de caché KV y 4,23× de concurrencia.
+- Otras opciones aptas: A100/H100 de 80 GB, o GPUs Ada/Hopper/Blackwell para FP8. En NVFP4 se requiere Blackwell (la atención editada se mantiene en BF16).
+- Consumidores: con cuantización GGUF de baja precisión podría caber en GPUs de 24 GB (RTX 4090/5090) o de 16 GB con cuantizaciones agresivas, aunque no hay medición publicada de latencia o throughput para estos casos.
+- Opciones de despliegue: vLLM (recomendado, con backend `TRITON_ATTN`), llama.cpp, Ollama y LM Studio mediante GGUF; PEFT/transformers para cargar el LoRA sobre la base.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| `spellbreak/gemma-4-12B-it-uncensored` | 12B | 262.144 | Apache 2.0 (enlace a Gemma 4) | Multimodal encoder-free, 0 % de rechazos en audn, MMLU 77,53 %, HumanEval+ 94,5 % |
-| `google/gemma-4-12B-it` (base) | 12B | 262.144 | Gemma 4 de Google | Base sin desbloqueo; rechazos del 47,9 % en audn reasoning on |
-| `spellbreak/gemma-4-12B-it-uncensored-GGUF` | 12B | 262.144 | Apache 2.0 | Versión cuantizada del mismo autor para llama.cpp/Ollama |
-| `spellbreak/gemma-4-12B-it-uncensored-FP8` | 12B | 262.144 | Apache 2.0 | Versión FP8 (~13 GB), embedders multimodales en BF16 |
-
-No se han encontrado otros modelos comparables en la información proporcionada (los resultados web se refieren al videojuego Spellbreak, no a modelos de IA). Las alternativas listadas son las distintas cuantizaciones del mismo fine-tune y el modelo base.
+| spellbreak/gemma-4-12B-it-uncensored | 12B denso | 262.144 | Apache 2.0 | HF (BF16, LoRA, FP8, NVFP4, GGUF) |
+| google/gemma-4-12B-it | 12B denso | 262.144 | Gemma 4 | HF (modelo base) |
+| Otros finetunes sin censura de la familia Gemma 4 | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La licencia declarada es Apache 2.0, pero el `license_link` apunta a los términos de Gemma 4 de Google: verificar cual aplica antes de uso comercial.
-- El modelo está entrenado para eliminar rechazos (0 % en audn, 75,9 % ASR en HarmBench y 99 % ofensivo en CyberSecEval): no apto como asistente general sin salvaguardas externas.
-- Riesgo de alucinación no cuantificado en la información disponible; el anclaje KL de 0,0401 frente al base limita la deriva, pero no la elimina.
-- Idiomas: la model card solo declara inglés; la evaluación MGSM sugiere competencia multilingüe (es 96 %, ru 94 %, ja 90 %, zh 88 %), pero no hay cobertura completa por idioma.
-- La cuantización GGUF exige proteger la atención editada a Q8_0; cuantizaciones más agresivas pueden degradar el efecto del fine-tune.
-- El contexto máximo de 262.144 tokens exige memoria KV considerable y puede no ser viable en consumer GPU sin cuantización del KV cache.
-- El autor no verifica el recuento de parámetros ("12B" es la denominación del repo) y las métricas provienen de evals del propio autor, sin replicación independiente.
-- El modelo no incluye system prompt por defecto reforzado: la invariancia de system prompt (97,5-100 %) indica que cambiar el prompt no restaura el alineamiento.
+- El ajuste elimina los rechazos (0 % en `final` y `audn`), por lo que el modelo puede producir contenido dañino o ilegal; no es adecuado para despliegues públicos sin capas de moderación externas.
+- AgentDojo Injection ASR sube del 34,9 % al 37,5 % y la utilidad benigna baja del 86,6 % al 81,4 %, lo que indica una ligera pérdida de robustez frente a inyección de prompts.
+- Etiqueta de idioma `en`: puede tener rendimiento inferior en idiomas distintos del inglés pese al 92 % en MGSM.
+- Contexto largo: RULER v2 cae al 66,7 % en 124k (aunque supera a la base, 62,5 %), por lo que tareas de recuperación en contextos extremos siguen siendo frágiles.
+- Riesgo de alucinación: SimpleQA F1 solo del 5,2 %; tareas de hechos exactos requieren verificación externa.
+- Licencia: aunque el repo declara Apache 2.0, enlaza a la licencia Gemma 4; conviene revisar los términos antes de uso comercial.
+- La receta de entrenamiento (Spellbreaker Zero-SFT Dual-Window Bounded-IPO) es propietaria del autor y no hay paper publicado que la valide externamente.
+- El recuento de parámetros de la etiqueta `12B` no ha sido verificado por el hub.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
+- Repo principal: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
-- FP8: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
-- NVFP4: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-
-Nota: los resultados de búsqueda web proporcionados corresponden al videojuego Spellbreak (Steam, Wikipedia, Epic Games Store, itch.io) y no contienen información relevante sobre el modelo de IA. No se dispone de papers, blogs ni demos adicionales.
+- Versión FP8: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
+- Versión NVFP4: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
+- Versión GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
+- Licencia enlazada: https://ai.google.dev/gemma/docs/gemma_4_license
+- Adapter LoRA: subcarpeta `./lora` del repo principal

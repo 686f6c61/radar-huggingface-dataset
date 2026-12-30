@@ -2,117 +2,114 @@
 
 ## Resumen
 
-Granite Docling V2 2B es un modelo de vision-lenguaje compacto de 2.000 millones de parametros desarrollado por el equipo Docling de IBM, disenado para convertir imagenes de paginas en DocLang, un lenguaje de marcado que registra tipo, posicion y orden de lectura de cada elemento junto con su contenido. Esta ficha corresponde a Xylolabs/granite-docling-v2-2b-QC, una cuantizacion de ese modelo empaquetada como binarios de contexto QNN para la NPU Hexagon de Qualcomm, distribuida por Xylolabs como proyecto comunitario independiente.
+Granite Docling V2 2B QC es una variante cuantizada para NPU de Qualcomm del modelo vision-language Granite Docling V2 2B de IBM Granite, empaquetada por el proyecto comunitario Xylolabs en formato ONNX Runtime QNN para aceleradores Hexagon (HTP v68). El modelo original convierte una imagen de pagina en DocLang, un lenguaje de marcado estructural que registra tipo de elemento, posicion, orden de lectura y contenido (texto, tablas con celdas combinadas, formulas LaTeX, codigo y descripcion de imagenes), exportable a Markdown, HTML o JSON mediante `docling-core`. Exito de SmolDocling y Granite-Docling 258M del equipo Docling de IBM.
 
-El modelo resuelve el problema de la conversion de documentos a formatos estructurados (Markdown, HTML, JSON via docling-core) en una sola generacion, cubriendo encabezados, parrafos, listas, tablas con celdas combinadas, formulas LaTeX, codigo, imagenes con descripcion y texto impreso dentro de ellas, y cabeceras y pies de pagina. Es relevante porque sustituye a SmolDocling y Granite-Docling 258M y, segun la model card, alcanza un 95,8% de contenido 1 - NED sobre 20.502 paginas de diez benchmarks, por delante de sistemas mas del doble de grandes.
+Esta variante QC comprime el encoder de vision SigLIP de 512x512 a W8A16 y el decodificador Granite GQA de 24 capas a W4A16, con cache KV en UINT8 y cabecera LM en W8A16, usando shards de peso compartido AR=64/AR=1 y una longitud de contexto de 1024 tokens. El paquete pesa 753,0 MB para vision y 1.095,0 MB para texto (repo de 2,4 GB) y su proposito es ejecutar OCR y extraccion de estructura documental completamente en dispositivo en hardware Qualcomm Dragonwing (QCS6490).
 
-La version QC mantiene el encoder de vision SigLIP de 512x512 en W8A16 (256 tokens visuales con DeepStack) y el decoder Granite GQA de 24 capas en W4A16 con shards de pesos compartidos AR=64/AR=1, cache KV UINT8, LM head W8A16 y ctx_len=1024. El repositorio ocupa 2,4 GB y la libreria es onnxruntime.
+Su relevancia radica en la reduccion de coste y privacidad: el benchmark publicado sobre QCS6490 reporta 1.489,6 ms para el encoder de vision, 218,78 tok/s en prefill y 12,58 tok/s en decodificacion, con 274 MB de RSS y 51,2 C. Sin embargo, la precision cae considerablemente respecto al modelo original con tiling (62,6 % de texto encontrado y 70,9 % correcto), porque el pack ve la pagina completa como una unica imagen de 512x512.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: encoder de vision SigLIP 512x512 (256 tokens visuales, DeepStack) + decoder Granite GQA de 24 capas |
-| Parametros totales | 2B (modelo base ibm-granite/granite-docling-v2-2b) |
+| Arquitectura | Vision-language: encoder SigLIP 512x512 con DeepStack + decodificador Granite GQA de 24 capas |
+| Parametros totales | 2B en el modelo base; no disponible el recuento tras cuantizacion |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (ctx_len=1024 en el pack QC) |
-| Tipos de cuantizacion | Vision: W8A16; decoder: W4A16 (shards AR=64/AR=1 con pesos compartidos); LM head: W8A16; cache KV: UINT8 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0, heredada de ibm-granite/granite-docling-v2-2b |
-| Formato de pesos | Binarios de contexto QNN (.bin para NPU Hexagon), consumidos via onnxruntime-qnn |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
+| Tipos de cuantizacion | Vision W8A16; decoder W4A16 (shards compartidos AR=64/AR=1); KV cache UINT8; LM head W8A16; formato QNN |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 (heredada de `ibm-granite/granite-docling-v2-2b`) |
+| Formato de pesos | Binarios de contexto QNN (`onnxruntime-qnn`), libreria `onnxruntime` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder de vision SigLIP que procesa cada pagina como una imagen de 512x512 y la comprime en 256 tokens visuales con DeepStack, y un decoder Granite de 24 capas con atencion GQA (Grouped Query Attention). El pack QC aplica cuantizacion especifica para NPU Hexagon: W8A16 en el encoder de vision y en la LM head, W4A16 en el decoder con pesos compartidos entre los shards AR=64 y AR=1, y cache KV en UINT8. El modelo se entrenó para generar DocLang directamente: cada elemento de salida incluye su tipo y su bounding box, con tablas completas y marcado de matematicas en linea, subindices y superindices.
+La arquitectura combina un encoder de vision SigLIP que opera sobre imagenes de 512x512 y produce 256 tokens visuales con mecanismo DeepStack, emparejado con un decodificador autoregresivo Granite GQA de 24 capas. El modelo base se entreno para generar DocLang, una representacion estructurada de la pagina que incluye tipo y caja delimitadora de cada elemento, orden de lectura, tablas con estructura completa de celdas, formulas LaTeX, codigo, titulos de imagenes y texto impreso dentro de las imagenes, ademas de cabeceras y pies de pagina. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La model card enlaza un informe tecnico (arXiv:2611.37727) para mas detalles. El pack QC fue calibrado especificamente por Xylolabs para la NPU y, segun el changelog del 27 de diciembre de 2026, se recalibro con paginas reales, elevando el texto encontrado en 32 paginas del 2,3% al 16,6%.
+La innovacion de este paquete QC es el particionado para el acelerador Hexagon NPU: pesos compartidos con factor de agrupacion AR=64 y AR=1, cache KV cuantizada a UINT8 y ejecucion mediante `onnxruntime-qnn`. El modelo base declara 95,8 % de contenido (1 - NED agrupado) sobre 20.502 paginas de diez benchmarks, con distancia de edicion de 4,2 % frente a 23,3 % de Granite-Docling 258M. El paquete QC introduce una degradacion sustancial al procesar cada pagina como una sola imagen de 512x512 sin tiling, lo que reduce el detalle de la letra pequena.
 
 ## Capacidades
 
-- Generacion de DocLang estructurado a partir de imagenes de paginas: encabezados, parrafos, listas, codigo, cabeceras y pies.
-- Extraccion de tablas con celdas combinadas y celdas de cabecera, y reconstruccion de formulas LaTeX.
-- Descripcion de imagenes incluidas en el documento, con su tipo, su pie de foto y el texto impreso dentro de ellas.
-- Exportacion del resultado a Markdown, HTML o JSON mediante docling-core.
-- OCR de documentos en ingles.
-- Razonamiento visual sobre documentos en un unico paso de generacion.
-
-No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, modo thinking ni procesamiento de audio.
+- Conversion de imagen de pagina a DocLang con tipos de elemento, posiciones y orden de lectura.
+- Extraccion de texto: titulos, parrafos, listas, cabeceras y pies de pagina.
+- Deteccion y reconstruccion de tablas, incluidas celdas combinadas y de cabecera.
+- Reconocimiento de formulas en LaTeX y de bloques de codigo.
+- Descripcion de imagenes y transcripcion del texto impreso dentro de ellas.
+- Exportacion del resultado a Markdown, HTML o JSON mediante `docling-core`.
+- Ejecucion en dispositivo en NPU Qualcomm Hexagon mediante ONNX Runtime QNN.
+- Soporte limitado a ingles.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso ni modo de pensamiento.
 
 ## Casos de uso
 
-- Digitalizacion de facturas: el pack incluye un ejemplo de factura y puede procesar facturas en una NPU local en dispositivos con QCS6490, extrayendo lineas, importes y estructura tabular sin conexion.
-- Extraccion de tablas de informes: en produccion, la capacidad de mantener estructura completa de celdas permite convertir tablas complejas a JSON via docling-core para su carga en bases de datos.
-- Conversion de formularios de oficina escaneados: adecuado cuando la densidad de texto es baja o media; la model card advierte de que en formularios escaneados encuentra como maximo el 9,3% del texto.
-- Archivo documental en el borde: el repositorio pesa 2,4 GB y corre sobre la NPU Hexagon de QCS6490 con 274 MB de RSS, lo que permite integrar OCR y estructura de documentos en dispositivos empotrados sin nube.
-- Pipelines de lectura de PDFs tecnicos: la extraccion de formulas LaTeX y sub/superindices hace que sea util para ingestir documentacion cientifica y tecnica hacia Markdown.
-- Procesamiento de paginas de libros o articulos: la puntuacion de contenido 1 - NED (95,8% en el modelo base sobre 20.502 paginas) sustenta su uso en indexacion de corpus para busqueda y RAG, siempre que las paginas se dividan en recortes debido al contexto de 1024 tokens.
+- Digitalizacion de facturas en dispositivo: el script de ejemplo del paquete procesa una factura dibujada y extrae texto y estructura, adecuado para escenarios con requisitos de privacidad donde la pagina no debe salir del dispositivo.
+- Extraccion de tablas de documentos financieros escaneados: el modelo reconstruye celdas combinadas y de cabecera, exportables a JSON; en el benchmark encuentra 97,0 % y 100 % del texto en dos tablas sueltas, por lo que es viable con tablas grandes y claras.
+- Procesamiento de formularios de oficina en edge: aunque con limitaciones (encuentra como maximo 9,3 % del texto en ocho formularios escaneados), sirve para tareas de captura parcial en terminales sin nube.
+- Pipeline OCR en terminales industriales o de campo con NPU Qualcomm: ejecucion con 274 MB de RSS y 51,2 C permite operar en dispositivos con memoria y disipacion restringidas.
+- Archivado de documentos a Markdown/HTML en equipos con Dragonwing QCS6490: unico requisito es una imagen por pagina, con 1024 tokens de contexto por salida.
+- Clasificacion y deteccion de bloques de pagina en tiempo casi interactivo: el encoder de vision tarda 1.489,6 ms y el prefill corre a 218,78 tok/s, apto para flujos con hasta cientos de paginas por jornada en lotes.
+- Prototipado de agentes de codigo que despliegan el modelo en NPU: la model card ofrece un prompt para agentes y el comando de instalacion via `fastrpc`.
 
 ## Benchmarks y rendimiento
 
-Rendimiento del pack QC medido en QCS6490 DragonWing (Hexagon HTP v68, modo burst, un nucleo Cortex-A78 con taskset -c 4, entrada 512x512, ctx_len=1024, AR=64/AR=1 con Vision PD aislado):
+Rendimiento publicado sobre QCS6490 DragonWing (Hexagon HTP v68, modo burst, un nucleo Cortex-A78, entrada 512x512):
 
 | Hardware | Precision | Binarios (V + T) | Vision | Prefill | Decode | RSS / Temp |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| QCS6490 DragonWing | W8A16 V + W4A16 T | 753,0 + 1.095,0 MB | 1.489,6 ms | 218,78 tok/s | 12,58 tok/s | 274 MB / 51,2 °C |
+|---|---|---:|---:|---:|---:|---|
+| QCS6490 DragonWing | W8A16 V + W4A16 T | 753,0 + 1.095,0 MB | 1.489,6 ms | 218,78 tok/s | 12,58 tok/s | 274 MB / 51,2 C |
 
-Precision de extraccion sobre 32 escaneos y fotos de paginas (hasta 400 tokens cada una; Found = proporcion del texto de la pagina presente en la salida; Right = proporcion de la salida que aparece en la pagina):
+Precision sobre 32 paginas escaneadas y fotos, hasta 400 tokens por pagina. Se define *Found* como la proporcion del texto de la pagina que aparece en la salida y *Right* como la proporcion de la salida que esta en la pagina:
 
-| Modelo | Imagen de entrada | Found | Right |
-| --- | --- | ---: | ---: |
-| Original, BF16 | pagina dividida en recortes | 62,6% | 70,9% |
-| Original, BF16 | una imagen 512x512 | 17,9% | 31,1% |
-| Este pack, QCS6490 DragonWing | una imagen 512x512 | 16,6% | 27,0% |
+| Modelo | Imagen | Found | Right |
+|---|---|---:|---:|
+| Original, BF16 | pagina partida en tiles | 62,6 % | 70,9 % |
+| Original, BF16 | una imagen 512x512 | 17,9 % | 31,1 % |
+| Este paquete, QCS6490 DragonWing | una imagen 512x512 | 16,6 % | 27,0 % |
 
-En los ocho formularios de oficina escaneados el pack encuentra como maximo el 9,3% del texto; en dos tablas simples alcanza el 97,0% y el 100%. La model card del modelo base reporta un 95,8% de contenido 1 - NED agrupado sobre 20.502 paginas de diez benchmarks, frente a un 23,3% de distancia de edicion en Granite-Docling 258M (4,2% en V2).
+El paquete ve cada pagina como una unica imagen de 512x512, por lo que se pierde la letra pequena. En los ocho formularios escaneados encuentra como maximo 9,3 % del texto; en dos tablas sueltas, 97,0 % y 100 %. El modelo base declara 95,8 % de contenido (1 - NED) sobre 20.502 paginas de diez benchmarks, dato no replicado en esta variante QC.
 
 ## Requisitos de hardware
 
-- Hardware objetivo del pack: NPU Hexagon de Qualcomm, validado en QCS6490 DragonWing (HTP v68), con onnxruntime-qnn.
-- Tamano de binarios: 753,0 MB (vision) mas 1.095,0 MB (texto), 2,4 GB de repositorio.
-- Memoria en ejecucion: 274 MB de RSS en el caso medido, con temperatura de 51,2 °C.
-- El pack esta pensado para SoC con NPU Hexagon; no se indica soporte de inferencia en GPU consumer del tipo RTX 4090 ni en A100/H100. Para el modelo original en BF16, la model card no detalla requisitos de VRAM.
-- Opciones de despliegue documentadas: onnxruntime y onnxruntime-qnn con el script run_granite_docling_qcs6490.py; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: vision 1.489,6 ms por pagina, prefill 218,78 tok/s y decode 12,58 tok/s con las condiciones indicadas (un nucleo Cortex-A78, ctx_len=1024, AR=64/AR=1).
-- Aviso de despliegue: la model card recomienda fijar un nucleo con taskset -c 4 para reproducir las mediciones.
+- Acelerador: NPU Qualcomm Hexagon HTP v68 (probado en QCS6490 DragonWing); no se documenta ejecucion en GPU ni CPU.
+- Memoria: 274 MB de RSS en ejecucion; tamano de pesos 753,0 MB (vision) + 1.095,0 MB (texto); repositorio de 2,4 GB.
+- No cabe en GPU de consumo estandar porque los binarios son especificos de QNN/Hexagon.
+- Despliegue: `onnxruntime` y `onnxruntime-qnn`, `tokenizers<1`, `numpy`, `pillow` y `huggingface-hub`; en placa con `fastrpc` 1.0.7, instalar `fastrpc-dev`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: encoder de vision 1.489,6 ms; prefill 218,78 tok/s; decode 12,58 tok/s; temperatura 51,2 C.
+- Requiere afinidad de cores: el comando de ejemplo usa `taskset -c 4`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada de pagina | Found | Right | Licencia | Disponibilidad |
-| --- | --- | --- | ---: | ---: | --- | --- |
-| Granite Docling V2 2B original (BF16) | 2B | recortes de pagina | 62,6% | 70,9% | Apache 2.0 | Hugging Face (ibm-granite) |
-| Granite Docling V2 2B original (BF16) | 2B | una imagen 512x512 | 17,9% | 31,1% | Apache 2.0 | Hugging Face (ibm-granite) |
-| Este pack QC | 2B | una imagen 512x512 | 16,6% | 27,0% | Apache 2.0 | Hugging Face (Xylolabs) |
-| Granite-Docling 258M (predecesor) | 258M | no disponible | no disponible | no disponible | no disponible en la informacion | enlazado en la model card |
-| SmolDocling-256M-preview (predecesor) | 256M | no disponible | no disponible | no disponible | no disponible en la informacion | enlazado en la model card |
-| Hermano de 500M | 500M | no disponible | no disponible | no disponible | no disponible en la informacion | enlazado en la model card |
-
-El modelo base supera en el agregado de 1 - NED (95,8%) a Granite-Docling 258M (23,3% de distancia de edicion, frente al 4,2% de V2) y a sistemas mas del doble de grandes, aunque los numeros concretos de esos sistemas no se detallan en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Granite Docling V2 2B QC (este) | 2B base, cuantizado W4A16/W8A16 | 1024 | Found 16,6 % / Right 27,0 % (512x512) | Apache 2.0 | ONNX Runtime QNN, Hexagon NPU |
+| ibm-granite/granite-docling-v2-2b (original BF16) | 2B | No disponible | Found 62,6 % / Right 70,9 % con tiling | Apache 2.0 | Hugging Face, pesos safetensors |
+| ibm-granite/granite-docling-258M | 258M | No disponible | Distancia de edicion 23,3 % (1 - NED 76,7 %) | Apache 2.0 | Hugging Face |
+| docling-project/SmolDocling-256M-preview | 256M | No disponible | No disponible en la informacion | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El pack ve cada pagina como una sola imagen de 512x512, por lo que el texto pequeno se pierde: en los ocho formularios escaneados encuentra como maximo el 9,3% del texto. Para paginas densas, divida la pagina en recortes o use el modelo original en BF16.
-- Frente al original con recortes (Found 62,6% / Right 70,9%), el pack obtiene 16,6% / 27,0% en el mismo tipo de pagina: la cuantizacion y el empaquetado penalizan sensiblemente la exactitud de OCR.
-- Contexto limitado a 1024 tokens: las paginas o generaciones largas pueden truncarse; la model card usa max_new de 400 tokens en el ejemplo.
-- Idiomas: el modelo y el pack solo declaran ingles.
-- Riesgo de alucinacion: se indica que el pack reproduce texto de la pagina con un 27,0% de precision (Right), por lo que parte de la salida puede no existir en la imagen.
-- Calibracion reciente: los archivos de pesos se reemplazaron el 2026-12-27 tras una calibracion con paginas reales; hay que descargar de nuevo si se tenia una copia anterior.
-- Licencia: Apache 2.0, igual que el modelo base; no se declaran restricciones adicionales, pero el proyecto es comunitario y no cuenta con el respaldo de Qualcomm Incorporated (marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm).
-- Cero descargas y cero likes en el repositorio en el momento de la consulta: el despliegue en produccion no tiene aun validacion de la comunidad.
-- En la model card aparecen etiquetas de moat desactivadas: el pack solo expone las capacidades documentadas (DocLang, OCR, vision-lenguaje); no asuma tool calling ni agentes.
+- Precision degradada: con 512x512 sin tiling el modelo encuentra 16,6 % del texto frente a 62,6 % del original con tiling; en formularios escaneados rinde como maximo 9,3 %.
+- Solo funciona en hardware Qualcomm Hexagon mediante QNN; no hay ruta documentada para GPU o CPU.
+- Contexto de 1024 tokens, suficiente para paginas de salida de hasta ~400 tokens pero no para documentos muy densos.
+- Solo idioma ingles; no hay soporte multilingue documentado.
+- Riesgo de alucinacion y perdida de texto en letra pequena al comprimir la pagina a una unica imagen.
+- Restricciones de versiones: `tokenizers<1` necesario; con `fastrpc` 1.0.7 se requiere `fastrpc-dev`.
+- Cambio del 2026-12-29: los scripts `run_granite_docling_qcs6490.py` y `qnn_multipd.py` se sustituyeron; si la NPU rechaza un fichero de pesos, los scripts terminan con error, mientras que las versiones antiguas podian bloquear la placa. Hay que volver a descargar los pesos anteriores al 2026-12-27.
+- Proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
+- Licencia Apache 2.0 heredada del modelo base; no se identifican restricciones adicionales para uso comercial, aunque conviene revisar `NOTICE` y las condiciones del proyecto original.
+- Sin descargas ni likes registrados y fecha de creacion reciente (2026-12-20), por lo que la validacion en produccion es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face del pack: https://huggingface.co/Xylolabs/granite-docling-v2-2b-QC
+- Hugging Face: https://huggingface.co/Xylolabs/granite-docling-v2-2b-QC
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- Modelo base (revision citada): https://huggingface.co/ibm-granite/granite-docling-v2-2b/tree/1188de9c73d1
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/granite-docling-v2-2b-qc/
-- Benchmarks de NPU de Xylolabs: https://github.com/XylolabsInc/npu-benchmarks
-- Informe tecnico (arXiv:2611.37727): https://arxiv.org/abs/2611.37727
-- Explorador de benchmarks Docling: https://docling.ai/benchmarks
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ibm-granite/granite-docling-v2-playground
-- Proyecto Docling: https://github.com/docling-project/docling
-- Hermano de 500M: https://huggingface.co/ibm-granite/granite-docling-v2-500m
-- Predecesor SmolDocling: https://huggingface.co/docling-project/SmolDocling-256M-preview
-- Predecesor Granite-Docling 258M: https://huggingface.co/ibm-granite/granite-docling-258M
-- Biblioteca docling-core: https://github.com/docling-project/docling-core
-- Articulo arXiv citado en los tags (arXiv:2305.03393): https://arxiv.org/abs/2305.03393
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/granite-docling-v2-2b-qc/
+- Benchmarks del proyecto: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de assets: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Informe tecnico: https://arxiv.org/abs/2611.37727
+- Explorador de benchmarks: https://docling.ai/benchmarks
+- Demo: https://huggingface.co/spaces/ibm-granite/granite-docling-v2-playground
+- Docling: https://github.com/docling-project/docling
+- Docling Core: https://github.com/docling-project/docling-core
+- Hermano 500M: https://huggingface.co/ibm-granite/granite-docling-v2-500m
+- SmolDocling: https://huggingface.co/docling-project/SmolDocling-256M-preview
+- Granite-Docling 258M: https://huggingface.co/ibm-granite/granite-docling-258M

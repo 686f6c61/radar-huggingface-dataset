@@ -2,101 +2,105 @@
 
 ## Resumen
 
-`Xylolabs/granite-4.2-30b-tt-model` es un paquete de despliegue que permite ejecutar el modelo de codigo abierto `ibm-granite/granite-4.2-30b` sobre aceleradores Tenstorrent Blackhole, en concreto sobre un chip P150 o sobre configuraciones multi-chip p300 y p300x2. Lo desarrolla Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y se distribuye como un bundle gestionado por la herramienta `tt-model` del repositorio `tt-model-manager`.
+Xylolabs/granite-4.2-30b-tt-model es un paquete de despliegue ("tt-model") publicado por Xylolabs que permite ejecutar el modelo de lenguaje ibm-granite/granite-4.2-30b de IBM sobre aceleradores Tenstorrent Blackhole, concretamente en una tarjeta P150 con un solo chip Blackhole. No se trata de un modelo entrenado desde cero, sino de una integración de inferencia que combina scripts de servicio, manifiesto y pesos ya cuantizados en formato bfp4 (block floating point de 4 bits) empaquetado, con un total de 17,66 GB.
 
-El modelo subyacente es un transformer de 30.000 millones de parametros de la familia Granite 4.2 de IBM, orientado a generacion de texto, razonamiento y uso de herramientas. El paquete no cambia la arquitectura ni el entrenamiento: lo que aporta es la infraestructura de ejecucion en el stack TT-NN (`ttnn==0.83.0`) con un servidor HTTP compatible con la API de OpenAI y pesos cuantizados en `bfp4` (formato block floating point de 4 bits propio del hardware Tensix), con un tamano de 17,66 GB.
+El objetivo es habilitar la inferencia local de un modelo de 30.000 millones de parámetros sobre hardware de Tenstorrent sin GPU convencional, mediante la ruta de bajo nivel TT-NN (`ttnn==0.83.0`) y un servidor HTTP compatible con la API de OpenAI. El paquete se apoya en el gestor `tt-model` de Tenstorrent y en el runtime `tensix-runner` de Xylolabs, y carga los pesos desde el repositorio Xylolabs/granite-4.2-30b-Tenstorrent-Tensix.
 
-Su relevancia practica radica en que demuestra inferencia de un modelo de 30B en un unico chip Blackhole P150 con unos 65,2 W de consumo y 10,20 tokens/s de generacion, asi que interesa a quienes evaluan hardware alternativo a GPU para servir modelos abiertos en local. La version actual del bundle es del 27 de diciembre de 2026.
+Es relevante ahora porque demuestra que modelos abiertos de clase 30B con licencia Apache 2.0 pueden servirse en un único chip Blackhole con decodificación de hasta 10,20 tokens por segundo en el perfil p150 y 14,16 tokens por segundo en la configuración de 4 chips p300x2, con un consumo medido entre 65,2 y 183,7 vatios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Granite 4.2 (modelo base `ibm-granite/granite-4.2-30b`); detalles internos de arquitectura no disponibles en la informacion proporcionada |
-| Parametros totales | 30.000 millones (segun el identificador del modelo base; cifra exacta no disponible) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 4.224 tokens en el servidor HTTP del bundle (`max_model_len = 4224`, `max_num_seqs = 1`) |
-| Tipos de cuantizacion | `bfp4` (block floating point de 4 bits); pesos empaquetados en `bfp4-packed/` |
+| Arquitectura | Modelo base ibm-granite/granite-4.2-30b (arquitectura interna del base no detallada en la informacion disponible); empaquetado como tt-model para TT-NN sobre Blackhole |
+| Parametros totales | 30B (segun el nombre del modelo base; no se detalla desglose) |
+| Parametros activos | No disponible (no se indica que el base sea MoE) |
+| Longitud de contexto | 4224 tokens en el servidor de servicio (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp4 y bfp4-packed (block floating point de 4 bits) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del bundle: Apache-2.0, copyright 2026 Jiyong Youn y Xylolabs Inc.; pesos: Apache-2.0 segun el modelo base) |
-| Formato de pesos | Pesos empaquetados en `bfp4-packed/` (17,66 GB) en el repositorio `Xylolabs/granite-4.2-30b-Tenstorrent-Tensix`, commit `ff99400f244c` |
+| Licencia | Apache-2.0 (scripts y manifiesto del bundle); pesos segun ibm-granite/granite-4.2-30b, tambien Apache-2.0 |
+| Formato de pesos | Pesos empaquetados bfp4-packed (17,66 GB, revision `ff99400f244c`), cargados desde Xylolabs/granite-4.2-30b-Tenstorrent-Tensix |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, `ibm-granite/granite-4.2-30b`, es un modelo de generacion de texto de 30B parametros de IBM entrenado con tecnicas de alineacion (la informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO). El bundle de Xylolabs no modifica ni reentrena esos pesos: lo que hace es cuantizarlos en bloque mediante el proyecto `tensix-bfp-gptq` y empaquetarlos para ejecutarse sobre el stack TT-NN.
+El bundle no entrena un modelo nuevo: reutiliza ibm-granite/granite-4.2-30b y lo adapta para ejecutarse sobre la pila TT-NN (`ttnn==0.83.0`) mediante `tensix-runner`, un runtime de Xylolabs que expone un servidor HTTP compatible con la API de OpenAI. Los pesos se almacenan en cuantización bfp4-packed, un formato de bloque de 4 bits pensado para las unidades Tensix de Blackhole, lo que reduce la huella de memoria a 17,66 GB.
 
-La innovacion tecnica principal del paquete es de despliegue, no de arquitectura: se ejecuta sobre `tensix-runner` con la ruta TT-NN estandar de `ttnn==0.83.0`, exponiendo un servidor HTTP compatible con OpenAI y gestionando el ciclo de vida del servicio mediante `tt-model` (`pull`, `serve`, `check`, `stop`). El primer arranque compila kernels TT-NN especificos para cada longitud de prompt en la cache `.tt-cache`, por lo que la latencia inicial es alta y luego se amortiza. El modo de razonamiento del modelo base esta desactivado por defecto y se activa por peticion con `"chat_template_kwargs": {"enable_thinking": true}`.
+En el plan de servicio, el servidor procesa una única secuencia simultánea (`max_num_seqs = 1`) y una longitud máxima de modelo de 4224 tokens. La primera ejecución compila los kernels TT-NN por cada longitud de prompt en el directorio `.tt-cache`, lo que introduce un coste de arranque que amortiza en peticiones posteriores. El modo de razonamiento ("thinking") está desactivado por defecto y se activa por petición mediante `chat_template_kwargs` con `enable_thinking: true`. No se detallan en la información disponible datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Generacion de texto en un servidor HTTP compatible con la API de OpenAI.
-- Modo de razonamiento opcional (`enable_thinking`), desactivado por defecto.
-- Soporte de tool calling y function calling (`tt-model check --tools` permite verificarlo); la version del 27 de diciembre de 2026 devuelve los resultados de herramientas en el formato propio del modelo y conserva las etiquetas de herramienta en las respuestas.
-- Razonamiento multi-paso propio de la familia Granite 4.2 (capacidades concretas no detalladas en la informacion disponible).
-- Capacidades multilingues: no disponibles.
-- Sin soporte de vision ni audio segun la informacion proporcionada.
+- Generación de texto en modo chat, con plantilla conversacional y soporte de streaming de respuestas.
+- Modo de razonamiento opcional ("thinking") activable por petición, desactivado por defecto.
+- Soporte de tool calling / function calling, verificable con `tt-model check --tools`; el changelog del 2026-12-30 indica que las llamadas a herramientas conservan los tipos de los argumentos.
+- Streaming con tratamiento explícito de listas y ocultación de cadenas de parada en las respuestas transmitidas.
+- Servidor HTTP compatible con la API de OpenAI, lo que facilita la integración con clientes existentes.
+- Capacidades concretas de razonamiento, código o matemáticas no se documentan específicamente en esta model card; dependen del modelo base ibm-granite/granite-4.2-30b.
+- Capacidades multimodales o de audio no disponibles.
 
 ## Casos de uso
 
-- Inferencia local sobre hardware Tenstorrent: sirve el modelo en un unico chip Blackhole P150 con 65,2 W y un servidor compatible con OpenAI, util para laboratorios que quieren evaluar aceleradores alternativos a GPU con una API ya conocida.
-- Integracion con agentes de codigo: el flujo documentado permite que un agente ejecute `tt-model pull` y `tt-model serve` y verifique con `tt-model check "Say hello in one sentence."` y `tt-model check --tools`; el modelo soporta tool calling, requisito basico para agentes.
-- Prototipado de aplicaciones de razonamiento: para tareas que no requieren concurrencia ni ventanas largas, el modo `enable_thinking` aporta una cadena de razonamiento opcional sin cambiar el binario ni la configuracion del servidor.
-- Laboratorio de cuantizacion: al ser una cuantizacion `bfp4` de un modelo de 30B con 17,66 GB de pesos, sirve para comparar la calidad de la cuantizacion frente al modelo original usando las metricas de divergencia KL y exactitud de respuestas publicadas en el repositorio de pesos.
-- Demostraciones en ferias y entornos aislados: un equipo de 4 chips p300c en formato QuietBox 2 con 180 W TDP y 183,7 W medidos en inferencia resulta viable para mostrar inferencia de 30B sin infraestructura de centro de datos.
-- Evaluacion de tool calling en produccion: la combinacion de servidor OpenAI-compatible y soporte de herramientas permite sustituir en pruebas un backend GPU por uno en Blackhole sin reescribir el cliente.
+- Servicio local de chat en servidor propio: se levanta con `tt-model serve ... --port 20000` y expone un endpoint compatible con OpenAI, útil para equipos que quieren conversar con un modelo de 30B sin GPU y con control total de los datos.
+- Asistentes con tool calling: el soporte de function calling y la conservación de tipos de argumentos permiten conectar el modelo a APIs internas o bases de datos mediante clientes OpenAI estándar.
+- Prototipado de agentes: la activación del modo de razonamiento por petición permite alternar entre respuestas rápidas (sin thinking) y respuestas con pasos intermedios cuando la tarea lo requiera.
+- Evaluación de hardware Tenstorrent: el bundle incluye perfiles p150, p300 y p300x2 con métricas de TTFT, tokens por segundo, vatios y julios por token, útil para dimensionar instalaciones con 1, 2 o 4 chips antes de comprar.
+- Despliegue en entornos con restricción de consumo: con 65,2 W en perfil p150 y 103,4 W en p300, el modelo encaja en instalaciones con presupuesto energético limitado frente a GPUs de centros de datos.
+- Integración en laboratorios de investigación sobre cuantización: al publicarse los pesos en bfp4-packed junto con referencias de divergencia KL y precisión de answer-check en el repositorio de pesos, sirve como banco de pruebas de cuantización de 4 bits sobre Tenstorrent.
+- Demostraciones didácticas y talleres: el arranque guiado (`tt-model pull ... --with-weights`, `tt-model check ...`) reduce la barrera para ejecutar un modelo de 30B en hardware no convencional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se publican metricas de inferencia del bundle, medidas en QuietBox 2 (4x Blackhole p300c, 180 W TDP, `ttnn==0.83.0`) con ISL 512, OSL 128 y 1 usuario:
+Rendimiento medido en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`) con ISL 512, OSL 128 y 1 usuario:
 
-| Perfil | Chips | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | Potencia (W) | J/tok | Notas |
-|---|---|---:|---:|---:|---:|---:|---|
-| p150 | 1 | 382,7 | 1.338,0 | 10,20 | 65,2 | 6,410 | bfp4; a d4096: 9,80 tg |
-| p300 | 2 | 268,7 | 1.905,2 | 13,38 | 103,4 | 7,772 | bfp4-packed; a d4096: 12,73 tg |
-| p300x2 | 4 | 266,0 | 1.924,9 | 14,16 | 183,7 | 13,030 | bfp4-packed; a d4096: 13,44 tg |
+| Perfil | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | Consumo (W) | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---|
+| p150 | 382,7 | 1.338,0 | 10,20 | 65,2 | 6,410 | 1 chip, bfp4 (d4096: 9,80) |
+| p300 | 268,7 | 1.905,2 | 13,38 | 103,4 | 7,772 | 2 chips, bfp4-packed (d4096: 12,73) |
+| p300x2 | 266,0 | 1.924,9 | 14,16 | 183,7 | 13,030 | 4 chips, bfp4-packed (d4096: 13,44) |
 
-Las metricas de calidad de la cuantizacion (divergencia KL y exactitud de answer-check) se remiten al repositorio `Xylolabs/granite-4.2-30b-Tenstorrent-Tensix` y no estan cuantificadas en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card remite al repositorio Xylolabs/granite-4.2-30b-Tenstorrent-Tensix para datos de divergencia KL y precisión de answer-check.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Linux x86_64 con un acelerador Tenstorrent Blackhole `P150` como minimo, y TT-KMD >= 2.11; el bundle provisiona SFPI 7.96.0 en el venv si es necesario.
-- Configuraciones escalables: p150 (1 chip), p300 (2 chips) y p300x2 (4 chips, por ejemplo un QuietBox 2 con 4x Blackhole p300c).
-- No cabe en GPU consumer: el requisito es el acelerador Blackhole, no VRAM de GPU.
-- Arranque: `tt-model pull Xylolabs/granite-4.2-30b-tt-model --with-weights` descarga el bundle y los 17,66 GB de pesos; `tt-model serve ... --port 20000` levanta el servidor.
-- Despliegue: mediante `tt-model-manager` y el servidor HTTP OpenAI-compatible incluido; la informacion no menciona soporte de vLLM, llama.cpp, Ollama ni TGI pese a que la etiqueta `vllm` aparece en los tags.
-- Rendimiento: 10,20 tokens/s (p150), 13,38 (p300) y 14,16 (p300x2) con ISL 512/OSL 128 y un usuario; TTFT de 382,7/268,7/266,0 ms y consumo de 65,2/103,4/183,7 W.
-- Latencia inicial: la primera ejecucion compila kernels TT-NN por longitud de prompt en `.tt-cache`.
+- Hardware objetivo: Tenstorrent Blackhole. El perfil base p150 usa 1 chip Blackhole; p300 usa 2 chips; p300x2 usa 4 chips (QuietBox 2 con 4x Blackhole `p300c`, 180 W TDP).
+- Memoria de pesos: 17,66 GB en bfp4-packed, por lo que no cabe en GPUs de consumo y requiere el subsistema de memoria del Blackhole correspondiente.
+- Sistema operativo: Linux x86_64.
+- Requisitos de software: TT-KMD >= 2.11, `ttnn==0.83.0`, `tt-model` (tt-model-manager de Tenstorrent) y SFPI 7.96.0, que `install.sh` instala automáticamente en el entorno virtual del bundle si falta.
+- Despliegue: `tt-model pull Xylolabs/granite-4.2-30b-tt-model --with-weights` y `tt-model serve Xylolabs/granite-4.2-30b-tt-model --port 20000`. No se ofrecen rutas alternativas como vLLM estándar sobre GPU, llama.cpp u Ollama en esta ficha; aunque la etiqueta incluye `vllm`, el servidor descrito es el de TT-NN compatible con la API de OpenAI.
+- Latencia y throughput: TTFT de 382,7 ms (p150) a 266,0 ms (p300x2); generación de 10,20 a 14,16 tokens/s por usuario único; prefill de 1.338 a 1.924,9 tokens/s.
+- Concurrencia: limitada a `max_num_seqs = 1` y 4224 tokens de contexto por petición.
+- Recalentamiento de arranque: la primera ejecución compila kernels TT-NN por longitud de prompt en `.tt-cache`, aumentando el tiempo de la primera solicitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/granite-4.2-30b-tt-model (este bundle) | 30B (bfp4) | 4.224 tokens en servidor | Apache-2.0 | 1-4 chips Blackhole | Hugging Face, 0 descargas, 0 likes |
-| ibm-granite/granite-4.2-30b | 30B | No disponible | Apache-2.0 | GPU | Repositorio oficial de IBM en Hugging Face |
-| Xylolabs/granite-4.2-30b-Tenstorrent-Tensix | 30B (bfp4-packed) | No disponible | Apache-2.0 | Blackhole | Repositorio de pesos en Hugging Face |
-| Otros modelos de ~30B de codigo abierto (p. ej. rangos Qwen o Llama) | ~30B | No disponible | No disponible | GPU | No evaluado en la informacion proporcionada |
+No hay en la información proporcionada datos de calidad del modelo base ibm-granite-4.2-30b frente a otros modelos, ni de otros paquetes tt-model comparables. La siguiente tabla recoge únicamente lo verificable en la ficha:
 
-La comparativa se limita al ecosistema Granite y a los activos de Xylolabs: no hay datos de contexto, rendimiento ni licencia de modelos de otros fabricantes en la informacion disponible que permitan una tabla homogenea.
+| Aspecto | granite-4.2-30b-tt-model | ibm-granite/granite-4.2-30b | Otras alternativas |
+|---|---|---|---|
+| Parametros | 30B | 30B | No disponible |
+| Formato de pesos | bfp4-packed, 17,66 GB | Pesos del modelo base (formato no detallado) | No disponible |
+| Contexto | 4224 tokens en servicio | No disponible en esta ficha | No disponible |
+| Hardware | Blackhole P150 / p300 / p300x2 | GPU/CPU convencionales | No disponible |
+| Licencia | Apache-2.0 | Apache-2.0 | No disponible |
+| Rendimiento publicado | 10,20 a 14,16 tok/s en 1 usuario | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Servidor de peticion unica: `max_num_seqs = 1`, no apto para cargas concurrentes en produccion.
-- Ventana de contexto muy reducida en el servidor: `max_model_len = 4224` tokens, muy por debajo de lo habitual en modelos de 30B.
-- La primera ejecucion compila kernels TT-NN por cada longitud de prompt en `.tt-cache`, con latencia inicial elevada.
-- El modo de razonamiento esta desactivado por defecto; si se necesita hay que enviar `"chat_template_kwargs": {"enable_thinking": true}` en cada peticion.
-- Cualquier cambio de bundle exige volver a descargarlo (`tt-model pull` de nuevo con `--with-weights`).
-- Es un proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc., y Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Licencia: scripts y manifiesto Apache-2.0; pesos bajo la licencia del modelo base `ibm-granite/granite-4.2-30b` (apache-2.0), por lo que el uso comercial esta permitido con las condiciones habituales de Apache-2.0.
-- Riesgo de alucinacion y sesgos del modelo base: no documentados en la informacion proporcionada; al tratarse de una cuantizacion de 4 bits, cabe esperar degradacion de calidad frente a los pesos originales, aunque no se cuantifica en la ficha.
-- Idiomas soportados no disponibles: no se puede asumir cobertura mas alla del ingles sin verificar.
-- El identificador del repositorio aparece como `Xylolabs/granite-4.2-30b-tt-model`, mientras que tags como `tt-model-cache`, `tt-model-catalog` y `tt-model-manager` sugieren una distribucion gestionada por herramienta; conviene verificar la ruta exacta al descargar.
+- Restricción de concurrencia: `max_num_seqs = 1` y `max_model_len = 4224` limitan el uso a un usuario por instancia y a contextos cortos frente a los modelos de la familia Granite de contexto amplio.
+- Hardware propietario: solo funciona sobre Blackhole con TT-KMD >= 2.11 y `ttnn==0.83.0`; no se puede ejecutar en GPUs NVIDIA o AMD ni en CPU con los scripts incluidos.
+- Arranque lento: la compilación de kernels por longitud de prompt en `.tt-cache` implica una primera petición costosa y un directorio de caché que debe gestionarse en despliegues.
+- Cuantización de 4 bits: bfp4-packed reduce la precisión numérica; la propia card remite a datos de divergencia KL y answer-check del repositorio de pesos, pero no se han publicado resultados de benchmarks de calidad en esta ficha.
+- Modo de razonamiento desactivado por defecto: si no se envía `enable_thinking: true`, el modelo responde sin deliberación interna, lo que afecta a tareas de razonamiento complejo.
+- Idiomas soportados: no disponibles en la metadata, lo que impide garantizar soporte multilingüe más allá de lo que ofrezca el modelo base.
+- Licencia: Apache-2.0 para scripts, manifiesto y pesos, con uso comercial permitido; aun así, conviene revisar el NOTICE y la licencia del modelo base.
+- Proyecto comunitario: la card declara que es un proyecto comunitario independiente y no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Repositorio recién publicado (creado el 20 de diciembre de 2026) con 0 descargas y 0 likes, lo que implica poca validación externa y un binario propenso a cambios; el changelog del 30 de diciembre de 2026 todavía corrige comportamiento de tool calls y streaming.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/granite-4.2-30b-tt-model
-- Modelo base: https://huggingface.co/ibm-granite/granite-4.2-30b
-- Repositorio de pesos: https://huggingface.co/Xylolabs/granite-4.2-30b-Tenstorrent-Tensix
-- Runner: https://github.com/XylolabsInc/tensix-runner
-- Gestionador de modelos: https://github.com/tenstorrent/tt-model-manager
-- Cuantizacion bfp4: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Recursos graficos del proyecto: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- [Xylolabs/granite-4.2-30b-tt-model en Hugging Face](https://huggingface.co/Xylolabs/granite-4.2-30b-tt-model)
+- [Pesos Xylolabs/granite-4.2-30b-Tenstorrent-Tensix](https://huggingface.co/Xylolabs/granite-4.2-30b-Tenstorrent-Tensix)
+- [Modelo base ibm-granite/granite-4.2-30b](https://huggingface.co/ibm-granite/granite-4.2-30b)
+- [Guía de ejecución del Model Zoo](https://modelzoo.xylolabs.com/m/granite-4.2-30b-tt-model/)
+- [tenstorrent/tt-model-manager (GitHub)](https://github.com/tenstorrent/tt-model-manager)
+- [XylolabsInc/tensix-runner (GitHub)](https://github.com/XylolabsInc/tensix-runner)
+- [XylolabsInc/tensix-bfp-gptq (GitHub)](https://github.com/XylolabsInc/tensix-bfp-gptq)

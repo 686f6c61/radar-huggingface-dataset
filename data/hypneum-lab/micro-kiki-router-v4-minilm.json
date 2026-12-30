@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "hypneum-lab/micro-kiki-router-v4-minilm",
+  "slug": "hypneum-lab-micro-kiki-router-v4-minilm",
+  "author": "hypneum-lab",
+  "url": "https://huggingface.co/hypneum-lab/micro-kiki-router-v4-minilm",
+  "created_at": "2026-12-30T13:19:02.000Z",
+  "updated_at": "2026-12-30T13:35:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "routing",
+    "sentence-transformers",
+    "text-classification",
+    "safetensors",
+    "fr",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 860596,
+  "storage_human": "860596 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Microsoft Ignite 2024: Top Microsoft 365 Copilot Updates",
+      "url": "https://www.avepoint.com/blog/microsoft-365/microsoft-ignite-2024-top-microsoft-365-copilot-updates",
+      "snippet": "Nov 19, 2024 · Discover the latest Microsoft 365 Copilot features announced at Microsoft Ignite 2024, and how AvePoint can help …"
+    },
+    {
+      "title": "Microsoft Teams - How to enable collaborative cursors in your whiteboard",
+      "url": "https://www.iorad.com/player/2129317/Microsoft-Teams---How-to-enable-collaborative-cursors-in-your-whiteboard?iframeHash=quizsteps-1",
+      "snippet": "In this tutorial, we'd be looking at how to enable collaborative cursors in your Microsoft Teams meeting whiteboard.. The first step is …"
+    },
+    {
+      "title": "Optimize Collaboration: Microsoft Whiteboard for Teams",
+      "url": "https://www.hubsite365.com/en-ww/crm-pages/microsoft-whiteboard-explained-great-tool-for-microsoft-teams.htm",
+      "snippet": "Dec 8, 2023 · Additional advanced features could include the use of enhanced ink shapes, collaborative cursors to track …"
+    },
+    {
+      "title": "Science Humor | Microsoft added a feature to Teams online",
+      "url": "https://www.facebook.com/groups/sciencehumor/posts/5842889129107428/",
+      "snippet": "Sep 21, 2022 · The new features in Microsoft Teams include faster performance, a modern design, and improved organization and …"
+    },
+    {
+      "title": "Get help with Whiteboard | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/whiteboard/",
+      "snippet": "Get help with your questions about using Microsoft Whiteboard with our how-to articles, tutorials, and support content."
+    }
+  ]
+}

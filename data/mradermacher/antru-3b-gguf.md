@@ -2,87 +2,99 @@
 
 ## Resumen
 
-ANTRU-3B es un modelo de lenguaje de 3.085 millones de parámetros orientado a programación, publicado por ANTRUhub y construido sobre Qwen2.5-Coder mediante un ajuste fino con LoRA y SFT. Su rasgo más destacable es que, según sus propias etiquetas, fue entrenado en hardware de consumo ("trained-on-consumer-hardware"), lo que lo convierte en un ejemplo interesante de cómo obtener un modelo de código especializado sin recurrir a grandes clústeres de GPU. El repositorio aquí descrito no es el modelo original, sino la cuantización estática en formato GGUF realizada por mradermacher, un cuantizador muy conocido en la comunidad por convertir modelos populares a formatos eficientes para inferencia local.
+ANTRU-3B-GGUF es la coleccion de cuantizaciones GGUF del modelo ANTRU-3B, publicada por el usuario mradermacher (nethype GmbH) el 28 de octubre de 2026. No se trata de un modelo entrenado desde cero por el cuantizador, sino de una conversion de los pesos originales de ANTRUhub/ANTRU-3B a formatos ejecutables con llama.cpp y derivados, con 12 variantes de cuantizacion desde Q2_K (1,4 GB) hasta f16 (6,3 GB).
 
-La relevancia de esta ficha radica en la versión GGUF: permite ejecutar el modelo en CPU y en GPUs modestas con llama.cpp, Ollama u otras herramientas compatibles, con cuants que van desde 1,4 GB (Q2_K) hasta 6,3 GB (f16). Para desarrolladores que necesitan un asistente de código ligero y con licencia Apache 2.0, esta es una opción práctica a evaluar frente a alternativas como Qwen2.5-Coder-3B en su versión original.
+El modelo base ANTRU-3B es un modelo de 3.000 millones de parametros derivado de Qwen2.5-Coder, ajustado mediante LoRA y SFT con orientacion a generacion de codigo y uso en local. Las etiquetas de la model card indican entrenamiento en hardware de consumo, lo que lo situa en la categoria de modelos pequenos para despliegue on-device o en equipos sin GPU dedicada de gama alta.
 
-## Especificaciones técnicas
+Es relevante ahora porque ofrece una alternativa de ~3B parametros con licencia Qwen Research (uso no comercial sin permiso adicional) y pesos en GGUF listos para ejecutar en CPU o GPUs de consumo, con un peso minimo de 1,4 GB en Q2_K que permite correrlo en portatiles modestos. El repo ocupa 27,9 GB en total por acumular las 12 variantes.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen2.5-Coder (detalle exacto no disponible) |
-| Parámetros totales | 3.085.938.688 (~3,09 B) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el modelo base está en safetensors/transformers) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder, ajuste LoRA/SFT), segun etiquetas de la model card |
+| Parametros totales | 3B (segun el nombre del modelo; recuento de parametros no verificado) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | qwen-research (licencia "other" en Hugging Face) |
+| Formato de pesos | GGUF (el modelo base ANTRUhub/ANTRU-3B esta en formato Hugging Face/transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ANTRU-3B parte de Qwen2.5-Coder, una familia de modelos transformer optimizados para tareas de programación. Sobre esa base se aplicó un ajuste fino mediante LoRA (adaptadores de bajo rango) seguido de SFT (supervised fine-tuning), una combinación habitual para especializar modelos en dominios concretos con un coste computacional reducido. El uso de LoRA explica en parte que el entrenamiento pudiera realizarse en hardware de consumo, tal como indica la etiqueta del repositorio.
+La informacion disponible indica que ANTRU-3B parte de Qwen2.5-Coder y se ajusta con LoRA y SFT (supervised fine-tuning) orientado a tareas de codigo. No se detallan en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO. Las etiquetas incluyen "trained-on-consumer-hardware", lo que sugiere que el ajuste se realizo en equipos de consumo, aunque no se especifican las caracteristicas del hardware.
 
-No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de alineación como RLHF o DPO en la información disponible. Respecto a la cuantización, mradermacher ofrece cuants estáticos en GGUF (k-quants e i-quants) generados por conversión desde HF, y remite a un repositorio hermano (ANTRU-3B-i1-GGUF) para cuants imatrix/weighted, que suelen ofrecer mejor calidad a igual tamaño.
+La cuantizacion GGUF la realiza mradermacher con su pipeline habitual (quantize_version 2, output_tensor_quantised 1, convert_type hf). Se ofrecen tanto cuantizaciones estaticas (esta ficha) como cuantizaciones con pesos ponderados/imatrix en el repositorio hermano mradermacher/ANTRU-3B-i1-GGUF. Los tamanos por fichero van de 1,4 GB (Q2_K) a 6,3 GB (f16), coherentes con un modelo de ~3B parametros.
 
 ## Capacidades
 
-- Generación de código: especialización principal del modelo, heredada de la base Qwen2.5-Coder.
-- Conversación: el repositorio está etiquetado como "conversational", apto para chat multi-turno.
-- Razonamiento general y matemáticas: no hay datos publicados; hereda en principio las capacidades base, sin cifras verificables.
-- Vision, audio y multimodalidad: no disponibles.
-- Tool calling / function calling: no disponible en la información publicada.
-- Capacidades multilingües: limitadas; el modelo está etiquetado solo para inglés.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Generacion y asistencia de codigo, heredada del ajuste sobre Qwen2.5-Coder y de las etiquetas "coding", "lora" y "sft".
+- Razonamiento y matematicas: no confirmado en la informacion disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitado a ingles segun el campo language.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Asistente de código local y privado: con un cuant Q4_K_M de solo 2,0 GB, se puede ejecutar en un portátil sin GPU dedicada para autocompletado y generación de funciones, manteniendo el código fuera de servicios en la nube.
-- Autocompletado en editores: integrable con extensiones tipo Continue o similares sobre llama.cpp, dado su tamaño reducido y su especialización en código.
-- Chatbot técnico en inglés: para consultas sobre programación y depuración en entornos sin conexión, aprovechando su etiqueta conversacional.
-- Prototipado de agentes ligeros: su bajo footprint permite orquestar varias instancias en una sola GPU de consumo, útil para experimentación con flujos multi-paso (aunque sin soporte de tool calling documentado).
-- Educación y formación: ideal para talleres donde los asistentes ejecutan un LLM de código en sus propios equipos sin requisitos de hardware exigentes.
-- Inferencia en CPU en servidores modestos: los cuants Q2_K a Q4_K permiten despliegues en VPS o Raspberry-class hardware (este último con rendimiento limitado) para tareas de generación de texto y código de baja concurrencia.
-- Evaluación comparativa de cuants: al ofrecer la gama completa de cuantizaciones, es un buen banco de pruebas para estudiar la degradación de calidad frente al tamaño en modelos de 3B.
+- Autocompletado de codigo en editores locales: con pesos GGUF de 1,9-2,0 GB (Q4_K_S/Q4_K_M) puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, ofreciendo sugerencias de codigo sin enviar datos a servicios en la nube.
+- Asistente de programacion en terminal: integrado en herramientas CLI tipo `llama-cli` o `ollama run`, puede responder preguntas sobre fragmentos de codigo y generar scripts en ingles.
+- Prototipado rapido de aplicaciones con API local: el repo es compatible con endpoints (etiqueta "endpoints_compatible") y el formato GGUF se sirve mediante llama.cpp server, permitiendo pruebas de concepto sin coste de inferencia.
+- Educacion y aprendizaje de programacion: un modelo de 3B en Q4_K_M (2,0 GB) puede desplegarse en aulas o entornos con recursos limitados para explicar conceptos basicos de codigo en ingles.
+- Generacion de fragmentos de codigo en pipelines offline: en entornos aislados sin acceso a internet se puede usar la variante Q8_0 (3,4 GB) para tareas batch de generacion de codigo.
+- Evaluacion de modelos cuantizados: este repositorio sirve como banco de pruebas para comparar la degradacion de calidad entre Q2_K (1,4 GB) y f16 (6,3 GB) en tareas de codigo, gracias a disponer de las 12 variantes.
+- Filtrado y clasificacion de texto tecnico en ingles: aunque orientado a codigo, el modelo mantiene capacidad conversacional basica para tareas de etiquetado o resumen corto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada según cuant: Q2_K ~1,4 GB; Q4_K_M ~2,0 GB; Q6_K ~2,6 GB; Q8_0 ~3,4 GB; f16 ~6,3 GB (más la memoria de contexto).
-- Cabe con holgura en GPUs de consumo: cualquier GPU con 4 GB o más (GTX 1660, RTX 3060, RTX 4060, RTX 4090) ejecuta incluso el f16; en CPU pura, 8 GB de RAM bastan para la mayoría de cuants.
-- Despliegue: llama.cpp (formato GGUF nativo), Ollama, LM Studio, y cualquier runtime compatible con GGUF. vLLM y TGI no consumen GGUF directamente; para ellos habría que usar el modelo base ANTRUhub/ANTRU-3B en transformers.
-- Latencia y throughput: no disponibles; por su tamaño (~3B) y los cuants recomendados (Q4_K_S/M, "fast" según el autor), se espera inferencia fluida incluso en CPU moderna, sin cifras oficiales.
+- VRAM estimada para inferencia, segun la cuantizacion (solo pesos, sin contar overhead de contexto):
+  - Q2_K: 1,4 GB
+  - Q3_K_S / Q3_K_M / Q3_K_L: 1,6 / 1,7 / 1,8 GB
+  - IQ4_XS / Q4_K_S / Q4_K_M: 1,9 / 1,9 / 2,0 GB
+  - Q5_K_S / Q5_K_M: 2,3 / 2,3 GB
+  - Q6_K: 2,6 GB
+  - Q8_0: 3,4 GB
+  - f16: 6,3 GB
+- GPU recomendadas: no se especifican en la informacion. Por tamano, las variantes Q4_K_M y menores caben en GPUs de consumo con 4-6 GB de VRAM (por ejemplo, RTX 3060 6 GB, RTX 4060 8 GB) y en CPU con suficiente RAM; las variantes Q8_0 y f16 requieren entorno de 4-8 GB de VRAM.
+- Si cabe en consumer GPU: si, practicamente todas las variantes hasta Q6_K/ Q8_0 caben en GPUs de consumo; f16 (6,3 GB) requiere al menos 8 GB de VRAM para dejar margen al contexto.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), llama.cpp server, cualquier runtime compatible con GGUF; el modelo base ANTRUhub/ANTRU-3B tambien esta disponible en formato transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad GGUF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ANTRU-3B (esta ficha) | 3,09 B | no disponible | Código (SFT sobre Qwen2.5-Coder) | Apache 2.0 | Sí (mradermacher) |
-| Qwen2.5-Coder-3B-Instruct | 3,09 B | 32K (según ficha oficial) | Código | Apache 2.0 / Qwen | Sí (oficial y comunidad) |
-| Phi-3.5-mini-instruct | 3,8 B | 128K | General/código | MIT | Sí |
-| Stable Code 3B | 3,0 B | 16K | Código | No comercial (StableLM) | Sí |
+| ANTRU-3B-GGUF | 3B (sin verificar) | No disponible | qwen-research | GGUF (12 cuantizaciones) | Base Qwen2.5-Coder con LoRA/SFT, solo ingles |
+| Qwen2.5-Coder-3B | 3,09B | 32.768 tokens (hasta 128K en versiones Large, no en 3B) | Apache 2.0 | Safetensors, GGUF de terceros | Modelo original con mas contexto y licencia permisiva |
+| Qwen2.5-Coder-1.5B | 1,54B | 32.768 tokens | Apache 2.0 | Safetensors, GGUF | Alternativa mas ligera para entornos muy limitados |
 
-ANTRU-3B compite directamente con Qwen2.5-Coder-3B-Instruct, del que deriva; su valor diferencial sería el ajuste fino propio, aunque sin benchmarks publicados no es posible verificar mejoras. Frente a Phi-3.5-mini pierde contexto y versatilidad, y frente a Stable Code 3B ofrece una licencia mucho más permisiva.
+La comparativa se apoya solo en el conocimiento del catalogo de Qwen2.5-Coder; no hay datos de benchmark de ANTRU-3B que permitan medir diferencias de rendimiento frente al modelo original. La principal diferencia practica es la licencia: Qwen2.5-Coder-3B se distribuye bajo Apache 2.0, mientras que ANTRU-3B hereda qwen-research.
 
 ## Limitaciones y advertencias
 
-- Falta de documentación: no hay model card detallada del modelo base con datos de entrenamiento, contexto ni benchmarks, lo que dificulta evaluar su calidad real frente a la base Qwen2.5-Coder.
-- Sin benchmarks publicados: cualquier ventaja sobre el modelo base es una afirmación sin verificación cuantitativa.
-- Idioma: etiquetado solo para inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Cuants de baja calidad: Q2_K y Q3_K_M degradan notablemente la calidad (el propio autor señala "lower quality" en Q3_K_M); para uso serio se recomiendan Q4_K_S/M o superiores, o los cuants imatrix del repositorio i1.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la procedencia del dataset de SFT, que no está documentado.
-- Riesgo de alucinación: inherente a modelos de 3B; en generación de código puede producir fragmentos plausibles pero incorrectos, por lo que se recomienda revisión humana o tests automatizados.
-- Es un repositorio de cuantización (mradermacher), no el modelo original: para soporte sobre el comportamiento del modelo hay que acudir a ANTRUhub/ANTRU-3B.
+- Licencia qwen-research: restringe el uso comercial sin autorizacion; no apta para productos comerciales sin revisar los terminos.
+- Solo ingles: el campo language declara unicamente "en"; el rendimiento en castellano no esta garantizado ni documentado.
+- El recuento de parametros de 3B no esta verificado (la propia plataforma avisa de que el alcance del recuento no esta verificado).
+- No hay resultados de benchmarks publicados: no se puede evaluar la degradacion por cuantizacion ni el rendimiento en tareas de codigo.
+- Riesgo de alucinacion inherente a modelos de ~3B y a cuantizaciones agresivas como Q2_K (1,4 GB); la model card indica que Q3_K_M es de "lower quality" y recomienda Q4_K_S/Q4_K_M como equilibrio rapido, o Q8_0/f16 para maxima calidad.
+- La model card del cuantizador no documenta el contexto maximo, ni datos de entrenamiento, ni evaluaciones, por lo que su comportamiento en prompts largos es incierto.
+- Es un repositorio de cuantizaciones (27,9 GB por acumular 12 variantes), no el modelo original; para uso con transformers debe acudirse a ANTRUhub/ANTRU-3B.
+- No se confirman capacidades de tool calling ni de agentes; no asumir compatibilidad con frameworks de function calling sin validarlo.
 
 ## Enlaces
 
-- Repositorio GGUF cuantizado: https://huggingface.co/mradermacher/ANTRU-3B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/ANTRU-3B-GGUF
 - Modelo base: https://huggingface.co/ANTRUhub/ANTRU-3B
-- Cuants imatrix/weighted: https://huggingface.co/mradermacher/ANTRU-3B-i1-GGUF
-- Página de descarga resumida: https://hf.tst.eu/model#ANTRU-3B-GGUF
-- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (referenciada): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre calidad de cuants (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/ANTRU-3B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#ANTRU-3B-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Empresa del cuantizador: https://www.nethype.de/

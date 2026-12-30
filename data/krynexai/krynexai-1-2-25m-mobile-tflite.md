@@ -1,86 +1,114 @@
 # KrynexAI/KrynexAI-1.2-25M-Mobile-TFLite
 
 ## Resumen
-KrynexAI 1.2 25M Mobile TFLite (publicado bajo el nombre interno "KrynexAI 25M Instruct") es un modelo de lenguaje autoregresivo de 25 millones de parametros desarrollado por KrynexAI. Se trata de un ajuste supervisado (SFT) sobre el modelo base basically-ai/Pebble-25M, orientado a generacion de texto conversacional en ingles con un tamano muy reducido que facilita su despliegue en entornos con recursos limitados.
 
-Su relevancia radica en la combinacion de una arquitectura hibrida Mamba2/Transformer con una ventana de contexto de 2048 tokens y un vocabulario muy compacto (2048 tokens, BPE a nivel de byte), lo que reduce drasticamente el coste de inferencia y el peso de los embeddings. El modelo se ha preentrenado sobre aproximadamente 25.000 millones de tokens y posteriormente ajustado con unos 250 millones de tokens adicionales de SFT.
+KrynexAI-1.2-25M-Mobile-TFLite es un modelo de lenguaje conversacional compacto de 24,48 millones de parametros publicado por KrynexAI. Se trata de un ajuste fino por SFT del modelo base basically-ai/Pebble-25M, orientado a generacion de texto en ingles y distribuido bajo licencia Apache 2.0. Su rasgo diferencial es una arquitectura hibrida que combina bloques Mamba2 (state-space) con bloques de atencion, reduciendo el coste computacional frente a un transformer puro del mismo tamano.
 
-El nombre del repositorio hace referencia a TFLite, pero la model card no documenta artefactos ni procedimientos especificos de TensorFlow Lite; los pesos publicados estan en safetensors dentro de un repositorio de aproximadamente 0,1 GB.
+El modelo emplea un patron de bloques de 3 Mamba2 por cada bloque de atencion, con 8 capas en total (6 Mamba2 y 2 de atencion), dimension oculta de 608 y un vocabulario de solo 2.048 tokens mediante BPE a nivel de byte. La ventana de contexto es de 2.048 tokens y el entrenamiento cubre aproximadamente 25.000 millones de tokens en preentrenamiento mas 250 millones en SFT.
+
+Es relevante ahora porque demuestra que es posible obtener un modelo conversacional funcional en un rango de parametros muy bajo (25M), lo que permite despliegues en dispositivos con recursos limitados, y porque el autor publica una variante etiquetada como Mobile-TFLite junto a pesos safetensors con codigo personalizado para transformers. El numero de descargas es todavia bajo (65) y el modelo no cuenta con likes, por lo que debe considerarse un lanzamiento muy reciente (creado el 27 de diciembre de 2026) y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba2 / Transformer (patron repetido de 3 bloques Mamba2 por cada 1 bloque de atencion) |
-| Parametros totales | 24.486.710 (~25M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Hibrida Mamba2 / Transformer (patron 3 bloques Mamba2 : 1 bloque de atencion, repetido) |
+| Parametros totales | 24.486.710 (según metadatos del Hub; la model card indica ~25M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | no disponible (el repo solo publica pesos safetensors en precision completa; el nombre sugiere una variante TFLite no descrita en la card) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere codigo remoto) |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
 
-Datos adicionales de arquitectura: dimension oculta de 608, 8 capas en total (6 Mamba2 y 2 de atencion), vocabulario de 2048 tokens con BPE a nivel de byte.
+Datos adicionales declarados en la model card:
+
+| Parametro | Valor |
+|---|---|
+| Dimension oculta | 608 |
+| Capas | 8 (6 Mamba2, 2 de atencion) |
+| Vocabulario | 2.048 (BPE a nivel de byte personalizado) |
+| Tokens de preentrenamiento | ~25.000 millones |
+| Tokens de SFT | ~250 millones |
+| Optimizador | Muon (pesos 2D ocultos) + AdamW (embeddings, normas y escalares) |
+| Precision | pesos maestros fp32 con autocast bf16 |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
-El modelo combina bloques de espacio de estados (Mamba2) con bloques de atencion siguiendo un patron 3:1 repetido, una aproximacion hibrida que busca combinar la eficiencia lineal en secuencia de Mamba2 con la capacidad de recuperacion exacta de las capas de atencion. La implementacion de Mamba2 incluida depende de kernels CUDA/Triton y esta pensada para ejecutarse en GPU con CUDA, con recomendacion de GPU de clase Ampere o superior.
 
-El preentrenamiento se realizo sobre unos 25.000 millones de tokens procedentes de un subconjunto de datasets publicos: FineWeb-Edu (30%, 7.500 millones), DCLM (20%, 5.000 millones), Cosmopedia-v2 (15%, 3.750 millones), FineMath-4+ (15%, 3.750 millones), FinePhrase (12%, 3.000 millones) y NPset (8%, 2.000 millones). Despues se aplico un ajuste supervisado (SFT) con aproximadamente 250 millones de tokens para convertirlo en modelo de chat. La optimizacion utilizo un esquema mixto Muon (para pesos 2D de las capas ocultas) y AdamW (para embeddings, normalizaciones y escalares), con pesos maestros en fp32 y autocast en bf16. No se documenta el uso de RLHF ni DPO.
+La arquitectura es hibrida entre Mamba2 y atencion transformer, con un patron de 3 bloques Mamba2 seguidos de 1 bloque de atencion, repetido a lo largo de 8 capas (6 Mamba2 y 2 de atencion). La dimension oculta es de 608 y el tokenizador emplea un vocabulario muy reducido de 2.048 tokens con BPE a nivel de byte. El entrenamiento usa un esquema de optimizacion dividido: Muon para los pesos 2D de las capas ocultas y AdamW para embeddings, normalizaciones y escalares, con pesos maestros en fp32 y autocast en bf16.
+
+El preentrenamiento del modelo base (Pebble-25M) se realizo sobre aproximadamente 25.000 millones de tokens extraidos de seis fuentes:
+
+| Dataset | Tokens | Porcentaje |
+|---|---|---|
+| FineWeb-Edu | 7.500 millones | 30% |
+| DCLM | 5.000 millones | 20% |
+| Cosmopedia-v2 | 3.750 millones | 15% |
+| FineMath-4+ | 3.750 millones | 15% |
+| FinePhrase | 3.000 millones | 12% |
+| NPset | 2.000 millones | 8% |
+
+Posteriormente se aplico un ajuste fino supervisado (SFT) de aproximadamente 250 millones de tokens para convertir el modelo base en un modelo conversacional. No se menciona el uso de RLHF, DPO ni otras tecnicas de alineacion por preferencias en la informacion disponible.
 
 ## Capacidades
-- Generacion de texto autoregresiva en ingles con formato conversacional (chat) tras SFT.
-- Ventana de contexto de 2048 tokens, suficiente para conversaciones cortas y tareas de completado de texto.
-- Vocabulario de 2048 tokens con BPE a nivel de byte, que permite representar cualquier cadena aunque penaliza la eficiencia de codificacion en texto arbitrario.
-- Razonamiento basico y resolucion de tareas de matematicas elementales, potenciado por la inclusion de FineMath-4+ en el preentrenamiento.
-- Capacidad multilingue limitada al ingles segun los metadatos del modelo.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modos de razonamiento explicito (etiquetas think).
+
+- Generacion de texto autoregresiva en ingles, con formato conversacional (chat) tras el SFT.
+- Razonamiento basico y resolucion de tareas sencillas, condicionado al escaso presupuesto de parametros (25M).
+- Exposicion a contenido matematico y cientifico en el preentrenamiento (FineMath-4+ y Cosmopedia-v2 representan el 30% del corpus), lo que puede favorecer tareas aritmeticas o de razonamiento elemental.
+- Capacidad multilingue limitada al ingles, segun el campo `language` del Hub y de la model card.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso estructurado.
+- No se documenta modo de pensamiento (etiquetas think), vision, audio ni otras modalidades.
+- Ventana de contexto de 2.048 tokens, adecuada para conversaciones cortas o prompts de instrucciones breves.
 
 ## Casos de uso
-- Prototipado rapido de chatbots en ingles: con 25M de parametros y contexto de 2048 tokens permite iterar en local sobre patrones de conversacion sin coste de infraestructura elevado.
-- Educacion y aprendizaje de arquitecturas hibridas: su patron 3 Mamba2 : 1 atencion y su codigo personalizado lo convierten en un ejemplo practico para experimentar con modelos de espacio de estados en entornos academicos.
-- Generacion de texto en dispositivos con GPU de consumo: los 24,5M de parametros caben con holgura en cualquier GPU consumer, permitiendo inferencia en tiempo real para completado de texto corto.
-- Evaluacion de tecnicas de SFT a pequena escala: la model card detalla el proceso de SFT sobre 250 millones de tokens, util para replicar experimentos de ajuste con presupuestos reducidos.
-- Filtrado o clasificacion ligera de texto en ingles: puede emplearse como modelo auxiliar para etiquetado de bajo coste en pipelines donde no se requiere razonamiento profundo.
-- Investigacion sobre optimizadores hibridos Muon + AdamW: el detalle del esquema de entrenamiento lo hace relevante para estudios comparativos de optimizacion a escala 25M.
-- Derecho a la ejecucion en entornos aislados: licencia Apache 2.0 y pesos de 0,1 GB facilitan el empaquetado en contenedores para pruebas sin conexion.
+
+- Asistentes embebidos en dispositivos con recursos limitados: el modelo ocupa apenas 0,1 GB en el repositorio y tiene 24,48M de parametros, por lo que puede integrarse en aplicaciones moviles o sistemas empotrados que necesiten generacion de texto en ingles sin acceso a la nube.
+- Prototipado rapido de pipelines de generacion de texto: al requerir solo una GPU Ampere o superior y cargarse via transformers, sirve para validar integraciones de inferencia y tokenizacion en entornos de desarrollo antes de escalar a modelos mayores.
+- Experimentacion academica con arquitecturas hibridas Mamba2/Transformer: el codigo personalizado y el patron 3:1 de bloques lo convierten en un banco de pruebas ligero para comparar el comportamiento de SSM frente a atencion en tareas de lenguaje.
+- Generacion de texto corto en aplicaciones de autocompletado o sugerencia de frases en ingles, donde la ventana de 2.048 tokens es suficiente para el contexto de una interfaz o formulario.
+- Chatbots de dominio acotado y bajo volumen: el SFT sobre 250 millones de tokens permite mantener conversaciones sencillas de una o dos interacciones dentro de un contexto de 2.048 tokens, apto para FAQ o asistencia basica.
+- Filtrado o clasificacion generativa de textos breves: el modelo puede utilizarse para producir etiquetas o respuestas cortas en tareas de moderacion o anotacion asistida, siempre con validacion humana dada su baja capacidad.
+- Investigacion sobre cuantizacion y despliegue movil: la nomenclatura "Mobile-TFLite" sugiere experimentos de despliegue en dispositivos, aunque la card no documenta el conversor ni los artefactos TFLite.
 
 ## Benchmarks y rendimiento
-La model card menciona que se evaluo sobre PIQA, ARC-Easy, ARC-Challenge, HellaSwag, ArithMark-2.0 y ArithMark-3.0 en modo zero-shot de opcion multiple, senalando que ArithMark se evaluo sobre sus splits de entrenamiento. Sin embargo, no se proporcionan los valores numericos de dichos benchmarks.
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma oficial. Por tamano (24,5M de parametros), en fp16 los pesos ocupan aproximadamente 49 MB, y en int8 alrededor de 24 MB, por lo que el cuello de botella no es la memoria sino los kernels CUDA/Triton de Mamba2.
-- GPU recomendadas: el autor indica GPU con CUDA y recomienda Ampere o superior; dado el tamano, cualquier GPU NVIDIA moderna (RTX 3060, RTX 4070, RTX 4090, A100, H100) es sobrada en VRAM.
-- GPU consumer: cabe con holgura en cualquier GPU consumer con CUDA; no se documenta una ruta CPU funcional, ya que la implementacion de Mamba2 depende de kernels CUDA/Triton.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (obligatorio por el codigo de arquitectura personalizado); no se documentan soportes especificos de vLLM, llama.cpp, Ollama o TGI, ni artefactos GGUF o TFLite.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: con 24,48M de parametros en bf16 se necesita aproximadamente 0,05 GB para pesos, mas overhead de activaciones y estado Mamba; en la practica cabe en cualquier GPU moderna con muy poco consumo de memoria. No hay cifras oficiales de VRAM.
+- GPU recomendadas: la model card indica que la implementacion de Mamba2 depende de kernels CUDA/Triton y que se recomiendan GPU de clase Ampere o superiores (por ejemplo, RTX 30/40, A100, H100).
+- Cabe en GPU consumer: si, en cualquier GPU NVIDIA Ampere o posterior; no se garantiza en GPU sin soporte CUDA/Triton ni en CPU, ya que la card especifica que el modelo "is intended to run on a CUDA-enabled GPU".
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI; al tratarse de una arquitectura personalizada, el soporte en esos motores no esta garantizado.
+- Latencia y throughput estimados: no disponible. No se publican mediciones de velocidad ni de generacion de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disp. |
 |---|---|---|---|---|---|
-| KrynexAI 1.2 25M Mobile TFLite | ~25M | 2048 | Hibrida Mamba2/Transformer | Apache 2.0 | SFT sobre Pebble-25M, solo ingles |
-| basically-ai/Pebble-25M | ~25M | No disponible | Modelo base | No disponible | Modelo original del que deriva KrynexAI |
-| Alternativas de ~25M en el ecosistema | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| KrynexAI-1.2-25M-Mobile-TFLite | 24,48M | 2.048 | Hibrida Mamba2/Transformer | Apache 2.0 | Hub, descargas muy bajas |
+| basically-ai/Pebble-25M (base) | ~25M | no disponible | no disponible | no disponible | Modelo base declarado |
+| SmolLM2-135M | 135M | 8.192 | Transformer | Apache 2.0 | Muy extendido |
+| Qwen2.5-0.5B | 0,5B | 32.768 | Transformer | Apache 2.0 (variantes) | Muy extendido |
 
-No se dispone de informacion comparativa adicional sobre pesos, contexto o rendimiento frente a modelos equivalentes de la categoria.
+Los dos ultimos son referencias de la misma categoria (modelos pequenos de generacion de texto) y sus datos se incluyen solo como orientacion general; no se disponen de cifras comparativas oficiales frente a KrynexAI, por lo que la comparativa de rendimiento no esta disponible.
 
 ## Limitaciones y advertencias
-- Vocabulario extremadamente reducido (2048 tokens) que limita la eficiencia de codificacion y puede degradar la calidad en tareas con vocabulario tecnico o idiomas no ingleses.
-- Idioma restringido al ingles: no hay soporte documentado de castellano ni de otros idiomas.
-- Riesgo de alucinacion elevado por el tamano (25M) y por el volumen de datos de entrenamiento (25B tokens), insuficiente para un conocimiento factual fiable.
-- Ventana de contexto de 2048 tokens, limitante para documentos largos, conversaciones extensas o tareas de recuperacion.
-- La evaluacion de ArithMark se realizo sobre splits de entrenamiento, lo que invalida esos resultados como medida de generalizacion.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo arbitrario del autor; debe revisarse antes de usar en produccion.
-- Dependencia de kernels CUDA/Triton para Mamba2: la inferencia en CPU o en entornos sin GPU CUDA puede no ser viable.
-- El nombre del repositorio hace referencia a TFLite, pero no se publican artefactos TFLite ni documentacion al respecto; no debe asumirse soporte de despliegue en movil.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base proviene de basically-ai/Pebble-25M sin datos claros sobre su licencia en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+
+- Capacidad muy limitada por el tamano (24,48M de parametros): es esperable razonamiento debil, mayor tasa de alucinacion y menor coherencia en contextos largos que en modelos de cientos de millones de parametros.
+- Sesgos conocidos: no se documentan analisis de sesgo en la model card; el corpus (FineWeb-Edu, DCLM, Cosmopedia, FineMath, FinePhrase, NPset) puede introducir sesgos propios de datos web.
+- Sesgo de idioma: solo entrenado y evaluado para ingles; no se garantiza calidad en castellano u otros idiomas.
+- Ventana de contexto de 2.048 tokens: insuficiente para documentos largos o conversaciones extensas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero requiere atribucion y mantener el aviso de licencia; el modelo se basa en trabajo original de los desarrolladores de Pebble.
+- Dependencia de codigo personalizado: es obligatorio usar `trust_remote_code=True`, lo que implica ejecutar codigo del autor al cargar el modelo; revisar el codigo antes en entornos de produccion.
+- Compatibilidad: la implementacion de Mamba2 requiere CUDA/Triton y GPU Ampere o superior; no se documenta ejecucion en CPU ni en TFLite, pese al nombre "Mobile-TFLite" del repositorio.
+- Madurez: el modelo se publico el 27 de diciembre de 2026, con 65 descargas y 0 likes; no hay evidencia de validacion externa.
+- No se documentan datos de benchmark, latencia ni evaluaciones de seguridad, por lo que cualquier uso en produccion requiere evaluacion propia.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/KrynexAI/KrynexAI-1.2-25M-Mobile-TFLite
-- Modelo base: https://huggingface.co/basically-ai/Pebble-25M
-- Paper de Mamba2 (arquitectura de referencia): no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Modelo base: basically-ai/Pebble-25M (referenciado en la model card; enlace no incluido en la informacion disponible)
+- Otros enlaces (paper, blog, repositorio o demo): no disponibles

@@ -2,118 +2,116 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion GGUF en formato IQ3_S del modelo Mistral 5 Nano Preview (NemoChonk Nano 95B A7B Preview), un modelo de tipo Mixture-of-Experts con 95.000 millones de parametros totales y aproximadamente 7.000 millones activos por token, publicado por Mistral AI. Sobre esa cuantizacion, el usuario sergei23090 ha soldado una LoRA de rango 1 llamada Russian-Fix v1 directamente en el tensor de salida (`output.weight`, en Q4_K), de modo que no hace falta cargar un adaptador aparte.
+NemoChonk Nano 95B A7B Preview GSQ-RCO IQ3_S Russian Fix GGUF es una cuantización GGUF en formato IQ3_S del modelo Mistral 5 Nano Preview (familia NemoChonk), de arquitectura MoE con 95.192.439.439 parámetros totales y unos 7B activos por token. El repositorio lo publica el usuario sergei23090 y toma como origen el cuantizado GSQ-RCO de ISTA-DASLab, que a su vez deriva del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
 
-El objetivo del ajuste es corregir un problema concreto observado en respuestas en ruso: aparicion de palabras sueltas en ingles, mezclas de cirilico y latin, caracteres de otros alfabetos (CJK, hangul, kana, arabe, hebreo, devanagari, tailandes) y concatenaciones del tipo `palabraword`. El modelo conserva el ingles tecnico, el codigo y las formulas LaTeX. Segun el autor, el adaptador se valido con un protocolo de 2304 respuestas en otras compilaciones, pero no se ha ejecutado un benchmark completo sobre este GGUF en concreto.
+Su rasgo diferencial es que incorpora un adaptador LoRA rank-1 ("Russian-Fix v1") fusionado únicamente en el tensor de salida (`output.weight`, en Q4_K). El adaptador reduce la fuga de palabras inglesas, caracteres de otras escrituras y mezclas cirílico-latino en respuestas en ruso, sin tocar el código, los términos técnicos, las fórmulas LaTeX ni las respuestas en inglés.
 
-Es relevante ahora porque permite desplegar un MoE de 95B en hardware con unos 37 GiB de pesos en disco o VRAM, manteniendo una ventana de contexto declarada de hasta 1.048.576 tokens, y porque ejemplifica una practica creciente: publicar cuantizaciones de terceros con parches linguisticos integrados en lugar de exigir al usuario gestionar LoRA externos.
+Es relevante porque permite desplegar un MoE de 95B con ventana de contexto de hasta 1.048.576 tokens en llama.cpp con una huella de 37,22 GiB, y porque el parche corrige un defecto lingüístico concreto observado en el modelo base (entre el 5,7 % y el 13,7 % de respuestas rusas con contaminación de escritura según la model card) reduciéndolo a menos del 1 %.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (arquitectura GGUF `nemochonk`), familia Mistral 5 |
-| Parametros totales | 95B (~95.000 millones) |
-| Parametros activos | ~7B (A7B) |
-| Longitud de contexto | Hasta 1.048.576 tokens |
-| Tipos de cuantizacion | IQ3_S (cuerpo del modelo) con `output.weight` en Q4_K por la LoRA soldada |
-| Idiomas soportados | Ruso y ingles (ru, en) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (etiquetada como `other`) |
-| Formato de pesos | GGUF v3 (llama.cpp) |
+| Arquitectura | MoE (Mixture of Experts), arquitectura declarada `nemochonk` en GGUF v3 |
+| Parámetros totales | 95.192.439.439 |
+| Parámetros activos | ~7B por token (A7B) |
+| Longitud de contexto | hasta 1.048.576 tokens |
+| Tipos de cuantización | IQ3_S (cuantización del cuerpo), `output.weight` en Q4_K |
+| Idiomas soportados | ruso (ru), inglés (en) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other`) |
+| Formato de pesos | GGUF v3 (un único archivo, 39.965.122.144 bytes / 37,22 GiB) |
 
-Datos adicionales del archivo:
-
-| Campo | Valor |
-|---|---|
-| Nombre del archivo | `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-ru-fix.gguf` |
-| Tamano | 39.965.122.144 bytes (37,22 GiB) |
-| SHA-256 | `25c2424198edb2b7322c0721c2c46ac25eeb9826dcaf621b965f0f7be384d593` |
-| Modelo base | `mistralai/NemoChonk-Nano-95B-A7B-Preview` |
-| Tensor modificado | `output.weight` (Q4_K); resto de tensores y cabecera GGUF sin cambios |
-| Descargas / likes | 0 / 0 |
+Datos adicionales del archivo: nombre `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-ru-fix.gguf`, SHA-256 `25c2424198edb2b7322c0721c2c46ac25eeb9826dcaf621b965f0f7be384d593`. Librería declarada: llama.cpp. Pipeline: text-generation. Tamaño del repositorio en el Hub: 40,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Mixture-of-Experts de tipo transformer perteneciente a la familia Mistral 5 (NemoChonk Nano 95B), con 95.000 millones de parametros totales de los que unos 7.000 millones se activan por token, lo que situa el coste de inferencia en el orden de un modelo denso de 7B. La model card del GGUF no detalla la composicion del dataset, el numero de tokens de entrenamiento, el uso de RLHF o DPO ni innovaciones de atencion; esos datos corresponden a la ficha del modelo base, no disponible en la informacion proporcionada.
+El modelo es un transformer disperso de tipo MoE: 95.192.439.439 parámetros totales con aproximadamente 7B activos por token, lo que sitúa el coste de inferencia en el orden de un modelo denso de ~7B pese al tamaño del checkpoint. La arquitectura interna declarada en el GGUF es `nemochonk`, una variante de la familia Mistral 5 Nano Preview. La model card no aporta detalle sobre número de capas, dimensión oculta, número de expertos, tokens de entrenamiento, composición del dataset ni si hubo fases de RLHF o DPO: esos datos no están disponibles en la información proporcionada.
 
-Lo especifico de este repositorio es la modificacion: se parte de la cuantizacion GSQ-RCO IQ3_S (no preparada por el autor del repositorio) y se fusiona una LoRA de rango 1, Russian-Fix v1, unicamente en el tensor `output.weight`, manteniendo ese tensor en Q4_K. La verificacion realizada por el autor es estructural: el tamano de archivo y la tabla de tensores coinciden con el original y solo cambia la cabeza de salida. El adaptador v1 se evaluo en un protocolo de 2304 respuestas integrado en otras compilaciones; no se ha medido esta GGUF concreta con un benchmark completo, y el comportamiento puede variar ligeramente en otras cuantizaciones y ajustes del motor.
-
-El modelo base incorpora razonamiento obligatorio previo a la respuesta (etiquetas think, con niveles `low`, `high` y `max` via `reasoning_effort`). El adaptador no corrige el idioma de las etiquetas think internas, solo el texto final de la respuesta.
+La modificación respecto al cuantizado original es mínima y verificable: solo se reemplaza el tensor `output.weight`, fusionando un adaptador LoRA rank-1 entrenado para suprimir la contaminación de escritura en ruso. El autor indica que el tamaño de archivo y la tabla de tensores coinciden con el original y que no se alteraron ni los demás tensores ni la cabecera GGUF. La comprobación realizada es estructural; no consta un pase completo de inferencia sobre esta build GGUF concreta. El modelo base admite etiquetas think (modo de razonamiento) y dispone de artefactos MTP y vision separados que no se incluyen en este repositorio.
 
 ## Capacidades
 
-- Generacion de texto en ruso e ingles con correccion de deriva linguistica en el texto final en ruso: elimina palabras sueltas en latin, glifos de alfabetos ajenos y tokenizaciones mixtas cirilico-latinas.
-- Preservacion deliberada de terminos tecnicos y abreviaturas frecuentes (`API`, `CPU`, `GPU`, `CUDA`, `Python`, `HTML`, `JSON`, comandos LaTeX), codigo en bloques y formulas matematicas.
-- Modo de razonamiento activado por diseno: la familia Mistral 5 siempre genera un bloque de pensamiento interno; `enable_thinking: false` se traduce a `reasoning_effort: low`, pero el bloque think se sigue emitiendo.
-- Contexto largo declarado de hasta 1.048.576 tokens, utilizable en `llama-server` mediante el parametro `-c`.
-- Soporte de multimodalidad solo si se aporta un `mmproj` compatible de la model family base; este repositorio no incluye archivos de vision ni MTP.
-- Tool calling y funcionamiento como agente: no se documenta en la model card de este GGUF; depende del modelo base y del servidor, dato no disponible.
-- Capacidades multilingues limitadas de facto a ruso e ingles; el adaptador suprime activamente otras escrituras en contexto ruso, por lo que la generacion en otros idiomas no es un caso de uso valido para esta compilacion.
+- Generación de texto conversacional en ruso e inglés, con etiquetas think para razonamiento explícito (en las pruebas del adaptador se registraron 72 respuestas con reasoning).
+- Razonamiento de múltiples pasos y modo thinking, según la model card y las pruebas efectuadas con el adaptador.
+- Generación y preservación de código: los bloques de código, los identificadores y las fórmulas matemáticas LaTeX se mantienen intactos pese al parche lingüístico.
+- Preservación de terminología técnica y siglas en latino (`API`, `CPU`, `GPU`, `CUDA`, `Python`, `HTML`, `JSON`, `Transformers`, `llama.cpp`, `vLLM`, `NVIDIA`) dentro de respuestas en ruso.
+- Contexto largo de hasta 1.048.576 tokens, útil para documentos extensos y conversaciones de muchos turnos.
+- Compatibilidad con `llama-server` de llama.cpp y con la plantilla de chat Jinja (`--jinja`).
+- Capacidad multimodal opcional: requiere un `mmproj` externo de la familia del modelo base, no incluido en el repositorio.
+- Capacidad de predicción multi-token (MTP) disponible en el ecosistema del modelo base mediante archivos aparte, no incluidos aquí.
+- Tool calling y uso como agente: no confirmado explícitamente para esta cuantización en la información disponible; el control "tools" del benchmark del autor pasa 12/12, aunque en el contexto de una prueba de conservación de texto.
 
 ## Casos de uso
 
-- Asistentes y chatbots en ruso de dominio tecnico: el parche de salida elimina el ruido de caracteres CJK o latinos descontrolados que afea las respuestas, mientras mantiene intactos codigo, comandos LaTeX y siglas como `CUDA` o `JSON`. Aprovecha los ~7B activos para servir la conversacion con coste de un 7B.
-- Atencion al cliente en ruso con historiales largos: la ventana de hasta 1.048.576 tokens permite cargar politicas, catalogos o hilos extensos sin truncar, siempre documentando el coste de memoria KV y activando `-c` en `llama-server`.
-- Generacion y revision de documentacion tecnica bilingue ruso-ingles: la LoRA esta calibrada para no tocar ingles tecnico ni terminos de dominio, por lo que redactar guias mixtas ruso/ingles no produce los artefactos tipicos.
-- Investigacion en inferencia de bajo coste con MoE: el archivo IQ3_S de ~37,22 GiB es un candidato practico para experimentar con un 95B-A7B en una GPU unica de gama alta o en configuraciones repartidas, midiendo calidad frente a cuantizaciones superiores.
-- Evaluacion de LoRA soldadas en GGUF: el repositorio sirve como caso de estudio reproducible (con hashes y verificacion de tabla de tensores) para comparar la fusion en `output.weight` frente a cargar el adaptador por separado.
-- Procesamiento de documentos tecnicos largos en ruso (por ejemplo, informes con formulas LaTeX): la ventana de 1M de tokens permite pasar informes completos y pedir resumenes o transformaciones manteniendo formulas y terminos tecnicos intactos.
-- Uso como componente local en llama.cpp dentro de herramientas de escritorio para desarrolladores hispanohablantes que trabajan con clientes rusos: se integra con `llama-server -m <ruta> --jinja`.
+- Atención al cliente en ruso: el modelo gestiona conversaciones multi-turno con contexto de hasta 1.048.576 tokens y, gracias al parche Russian-Fix, evita insertar palabras en inglés o caracteres de otras escrituras en las respuestas, un defecto que en la versión original afectaba al 5,7 %-13,7 % de los textos rusos generados.
+- Generación de documentación técnica bilingüe ruso-inglés: el adaptador está diseñado para conservar siglas y términos en latino dentro de explicaciones en ruso, por lo que resulta adecuado para manuales, notas de versión y documentación de API sin romper los identificadores.
+- Asistente de programación en entornos mixtos: al preservar íntegros los bloques de código y las fórmulas LaTeX mientras el texto explicativo permanece en ruso, encaja en pipelines de revisión de código y explicación de errores para equipos rusohablantes.
+- Procesamiento de documentos extensos: con una ventana declarada de hasta 1.048.576 tokens puede resumir o extraer información de contratos, informes y expedientes largos sin troceado agresivo, aunque el coste de memoria KV crece con el contexto configurado.
+- Despliegue local en llama.cpp: el formato GGUF y el tamaño de 37,22 GiB permiten servirlo con `llama-server -m ... --jinja` en estaciones de trabajo con GPU de gama alta o en servidores multiusuario.
+- Evaluación y ajuste de modelos para rusohablantes: el repositorio sirve como referencia reproducible de un parche lingüístico aplicado solo a la cabeza de salida, con métricas antes/después documentadas, útil para investigar mitigación de contaminación de escritura.
+- Generación de contenido creativo y textos de trabajo en ruso: las pruebas del adaptador cubren 1.536 respuestas de texto libre en tres grupos (textos de trabajo, textos cotidianos y creativos, explicaciones con terminología) con reducción de fugas del 8,8 % al 0,6 %.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos numéricos aportados por el autor son pruebas de contaminación lingüística con el adaptador v1 (no son benchmarks de conocimiento ni de capacidad de razonamiento):
 
-El autor indica expresamente que no se realizo un benchmark completo sobre esta GGUF y que la validacion del adaptador v1 (protocolo de 2304 respuestas) se hizo en otras compilaciones, por lo que la perfilacion exacta en esta cuantizacion queda sin datos publicados.
+| Prueba | Respuestas | Original | Russian-Fix |
+|---|---:|---:|---:|
+| Textos de trabajo (fuga de escritura) | 512 | 29 (5,7 %) | 4 (0,8 %) |
+| Textos cotidianos y creativos | 512 | 36 (7,0 %) | 3 (0,6 %) |
+| Explicaciones con términos técnicos | 512 | 70 (13,7 %) | 2 (0,4 %) |
+| Total | 1.536 | 135 (8,8 %) | 9 (0,6 %) |
+
+Pruebas adicionales declaradas por el autor:
+
+| Prueba | Resultado |
+|---|---|
+| `langleak-bench 0.6.0` (`--tier full --langs ru`), 36 respuestas rusas y 36 controles, sobre pack MXFP4 | 0/36 script-level o broken (IC 95 %: 0,0-9,7 %); 0/36 con foreign words; 0/36 en thread rule |
+| Controles code / language / names / tools | 6/6, 12/12, 6/6, 12/12 |
+| Respuestas cortadas por límite de tokens | 0 |
+| Protocolo completo de 2.304 respuestas (otra build de Mistral 5 Nano Preview con adaptador v1) | 6 activaciones mecánicas y 3 reales tras revisión manual; ejemplos de fuga real: `Пре헤дер`, `rила`, `nовления/ổnовления` |
+| Verificación estructural de la GGUF publicada | Tamaño de archivo y tabla de tensores iguales al original; solo cambia la cabeza de salida. No se realizó pase completo de inferencia |
+
+Nota: las pruebas con `langleak-bench` y las manuales corresponden a builds `.basalt` con el mismo adaptador v1 (IQ3_S con contexto de 65.536 y vision desactivada), no a esta GGUF, que solo fue comprobada estructuralmente. El servidor se identificó como `basalt 0.11.0` en modo `llama`, con muestreo `temperature 0.7, top_p 0.8, top_k 20, min_p 0`. Solo se probó el ruso; los otros 14 idiomas no se evaluaron.
 
 ## Requisitos de hardware
 
-- Tamanos del archivo: 37,22 GiB (39.965.122.144 bytes) en disco. Convencionalmente, en GPU/VRAM.
-
-| Elemento | VRAM aproximada |
-|---|---|
-| Pesos IQ3_S completos | ~37,2 GiB |
-| KV cache (depende de capas y `-c`) | No disponible en la informacion |
-| Overhead de runtime + adaptador LoRA soldado | No disponible (la cabeza ya va en Q4_K dentro del mismo archivo) |
-
-- GPU recomendadas: una H100 de 80 GB o A100 de 80 GB permite los pesos con margen para KV cache y contexto largo; una RTX 4090 (24 GB) no puede alojar los 37,22 GiB solo, aunque si es viable con offload a RAM/SSD via llama.cpp o repartiendo capas en dos GPUs. No se especifican configuraciones validas en la model card.
-- Consumer GPU: cabe la cuantizacion en GPU de escritorio de 48 GB o 64 GB (por ejemplo, un sistema con 2x24 GB) con margen escaso; con 24 GB habria que repartir capas en CPU.
-- Opciones de despliegue: `llama.cpp` / `llama-server` (libreria declarada), con el flag `--jinja` recomendado por el autor; Ollama, vLLM o TGI no estan validados aqui para esta arquitectura `nemochonk`.
-- Latencia y throughput: no disponibles. Con ~7B activos y cuantizacion IQ3_S cabe esperar un coste de decodificacion cercano a un modelo 7B, pero es una estimacion no respaldada por mediciones publicadas.
-- Notas de contexto largo: para contextos proximos a 1.048.576 tokens hay que valorar el KV cache (requisito de memoria adicional) y usar `-c` explicito.
-- Nota de dependencia: la multimodalidad requiere un `mmproj` adecuado del modelo base, no incluido en este repositorio.
+- Tamaño del archivo GGUF: 39.965.122.144 bytes (37,22 GiB). La memoria requerida es, como mínimo, ese tamaño más la caché KV y el overhead de llama.cpp; con contexto máximo de 1.048.576 tokens la caché KV, especialmente en un modelo MoE de 95B parámetros totales, puede superar los 37 GiB y exige técnicas de compresión (quantized KV, `--kv-unified`, offload parcial) si no se dispone de memoria abundante.
+- GPU de 48 GiB o más (A6000, L40S, A100 80GB, H100 80GB, RTX 6000 Ada con cuantized KV) permiten cargar el modelo completo en VRAM.
+- En GPU de consumo: no cabe en tarjetas de 24 GiB (RTX 4090, 3090) sin offload parcial a CPU; con `-ngl` parcial el rendimiento cae de forma acusada. Con dos o más GPU de 24 GiB o una workstation con 64-128 GB de RAM y offload parcial es viable en modo interactivo.
+- Despliegue: llama.cpp es el entorno de referencia (`llama-server -m NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-ru-fix.gguf --jinja`, añadiendo `-c` para el contexto deseado). vLLM y TGI no tienen soporte confirmado para la arquitectura `nemochonk` en esta información; Ollama podría consumir el GGUF si su versión de llama.cpp soporta la arquitectura.
+- Latencia y throughput: no disponible. Requiere medir en el hardware objetivo; no se han publicado cifras de tokens por segundo ni latencia de primer token.
+- Para modo multimodal se necesita un `mmproj` compatible de la familia del modelo base, fuera del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Observaciones |
-|---|---|---|---|---|---|
-| Este GGUF (NemoChonk Nano 95B A7B P.\u0072\u0065\u0076\u0069\u0065\u0077, IQ3_S + Russian-Fix) | 95B totales, ~7B activos | 1.048.576 | GGUF v3 | Mistral 5 Ecosystem Open-Weight | LoRA rusa v1 soldada en `output.weight`; cuantizacion preparada por terceros |
-| GGUF original `...GSQ-RCO-IQ3_S.gguf` | 95B / ~7B | 1.048.576 | GGUF v3 | Mistral 5 Ecosystem Open-Weight | Sin el parche ruso; SHA-256 origen `39f1a2f2...` |
-| `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95B / ~7B | No disponible | Pesos originales (no GGUF) | Mistral 5 Ecosystem Open-Weight | Modelo base autorizado; requiere cuantizar por cuenta propia |
-| LoRA `sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA` | Adaptador rango 1 sobre `output.weight` | N/A | Adaptador | Mistral 5 Ecosystem Open-Weight | Permite aplicar el parche a otras cuantizaciones; este repo lo integra |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| NemoChonk Nano 95B A7B Preview GSQ-RCO IQ3_S Russian Fix (este) | 95.192.439.439 totales, ~7B activos | hasta 1.048.576 tokens | ru, en | mistral-5-ecosystem-open-weight-license | GGUF IQ3_S, `output.weight` en Q4_K | Adaptador Russian-Fix fusionado en la cabeza de salida |
+| NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (ISTA-DASLab) | 95.192.439.439 totales, ~7B activos | hasta 1.048.576 tokens | no especificado en la información | derivada del modelo base | GGUF IQ3_S | Cuantizado de referencia sin parche lingüístico; contaminación de escritura en ruso del 5,7 %-13,7 % |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (modelo base) | 95.192.439.439 totales, ~7B activos | hasta 1.048.576 tokens | no especificado en la información | mistral-5-ecosystem-open-weight-license | safetensors no confirmado / no disponible | Presenta fugas de palabras inglesas y escrituras extranjeras en textos rusos |
+| `sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA` | adaptador LoRA rank-1 | n/a | ru, en | no especificada en la información | adaptador LoRA | Útil para aplicar el parche sobre otras cuantizaciones del modelo base |
 
-No se han incluido otras alternativas de la misma categoria (MoE de 95B con cuantizacion especifica en ruso) porque no hay datos de comparacion en la informacion proporcionada.
+No se dispone de datos de otros modelos de referencia fuera del ecosistema Mistral 5 Nano en la información proporcionada, por lo que no se ofrecen comparativas de rendimiento con alternativas de terceros.
 
 ## Limitaciones y advertencias
 
-- La LoRA no aporta conocimiento nuevo: solo cambia la distribucion de tokens en la cabeza de salida. No esperes mejores respuestas tecnicas por usarla.
-- En texto ruso puede suprimir palabras inglesas, nombres propios y terminos poco frecuentes fuera del conjunto tecnico comun. Revisa la salida cuando el prompt requiera terminos especializados.
-- En contexto ruso se suprimen de forma intencionada otros idiomas y alfabetos; no es un modelo destinado a generar en otros idiomas distintos de ruso e ingles.
-- El modelo siempre emite un bloque de razonamiento (etiquetas think) antes de la respuesta. `reasoning_effort` admite `low`, `high` y `max`; `enable_thinking: false` no elimina el bloque y equivale a `reasoning_effort: low`. El idioma interno de las etiquetas think no se controla; el parche solo actua sobre el texto final.
-- No hay garantia de que desaparezcan todas las fugas de otros alfabetos en cualquier prompt.
-- Cuantizacion IQ3_S de 3 bits: perdida de calidad frente a cuantizaciones superiores (Q4, Q5, Q8) no medida en esta build; los datos del modelo base sobre benchmark no estan disponibles aqui.
-- El archivo original GSQ-RCO IQ3_S fue preparado por terceros distintos del autor del repositorio; la revision solo valida la integracion de la LoRA por coincidencia estructural (tamano y tabla de tensores).
-- Sin MMPROJ ni MTP incluidos: si se necesita vision o decodificacion especulativa, hay que obtenerlos aparte del modelo base.
-- Contexto maximo declarado de 1.048.576 tokens, pero sin mediciones de rendimiento ni de calidad en longitudes extremas; la memoria KV puede ser un cuello de botella.
-- Licencia Mistral 5 Ecosystem Open-Weight: restricciones para uso comercial según `LICENSE.md`. Conviene revisarla antes de desplegar el modelo o derivados.
-- No se han publicado benchmarks de este GGUF ni del adaptador en esta build; solo el protocolo interno de 2304 respuestas del adaptador v1 en otras compilaciones.
-- Repositorio con 0 descargas y 0 likes en el momento de la redaccion; mantiene la consideracion de artefacto no validado por la comunidad.
+- La GGUF publicada solo se verificó estructuralmente: tamaño de archivo y tabla de tensores coinciden con el original y solo cambia la cabeza de salida. No consta un pase completo de generación sobre esta build; el autor lo indica de forma explícita.
+- Las métricas de calidad lingüística provienen de builds `.basalt` y de packs MXFP4/MXFP4 con el mismo adaptador v1, no de esta IQ3_S. Existe una probabilidad de que la cuantización IQ3_S introduzca regresiones adicionales.
+- La cuantización IQ3_S reduce la ventana de contexto y la calidad respecto al BF16; las pruebas manuales se hicieron con 65.536 tokens y vision desactivada. El contexto máximo de 1.048.576 tokens no está verificado en esta build.
+- El adaptador se entrenó y evaluó solo para el ruso (36 respuestas + 36 controles en `langleak-bench`, 1.536 respuestas en el protocolo de texto libre). Los otros 14 idiomas del modelo base no se probaron y pueden comportarse de forma distinta.
+- A pesar del parche persisten fugas reales: en el protocolo de 2.304 respuestas quedaron 3 casos reales tras revisión manual, con ejemplos como `Пре헤дер`, `rила` y `nовления/ổnовления`. No es una garantía de ausencia total de caracteres extraños.
+- La licencia es `mistral-5-ecosystem-open-weight-license`, marcada como `other` en el Hub: es necesario revisar el archivo `LICENSE.md` para conocer las condiciones exactas de uso comercial, redistribución y obligaciones de atribución antes de emplear el modelo en producción.
+- La arquitectura `nemochonk` puede no estar soportada por todos los runners; llama.cpp es el entorno de referencia. vLLM, TGI y Ollama no tienen soporte confirmado en esta información.
+- No se incluyen en el repositorio ni los archivos MTP ni el `mmproj` de visión, por lo que las capacidades multimodales o de decodificación multi-token no se pueden activar solo con este archivo.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad o factualidad; el modelo no dispone de god-ratio ni benchmarks de conocimiento en la información disponible.
+- Sesgos: no se han documentado sesgos específicos del modelo ni del adaptador; la evaluación del adaptador se centró exclusivamente en la orto-grafía de las respuestas en ruso.
+- El repositorio tiene 1.052 descargas y 0 likes en el momento de la consulta, y fue creado el 27 de diciembre de 2026: la validación por parte de la comunidad es muy limitada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-Russian-Fix-GGUF
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Adaptador LoRA original: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA
-- Licencia (Mistral 5 Ecosystem Open-Weight License): `LICENSE.md` en el repositorio
-- Cuantizacion IQ3_S de origen (GSQ-RCO): no disponible como enlace directo en la informacion proporcionada
-- Documentacion de llama.cpp: no disponible en la informacion proporcionada
+- Repositorio GGUF en Hugging Face: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-Russian-Fix-GGUF
+- Cuantizado de origen (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+- Adaptador LoRA Russian-Fix: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA
+- Checkpoint BF16 con Russian-Fix: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-russian-fix
+- Modelo base (Mistral): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview

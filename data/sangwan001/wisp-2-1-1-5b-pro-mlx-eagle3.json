@@ -5,7 +5,7 @@
   "author": "sangwan001",
   "url": "https://huggingface.co/sangwan001/Wisp-2.1-1.5B-Pro-MLX-EAGLE3",
   "created_at": "2026-12-29T17:49:21.000Z",
-  "updated_at": "2026-12-29T17:49:22.000Z",
+  "updated_at": "2026-12-29T17:59:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

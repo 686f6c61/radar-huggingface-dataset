@@ -1,0 +1,119 @@
+{
+  "schema": 2,
+  "id": "ProprietaryLegal/Muse-Glimmer-1.5-30B-Megaspeed-Honeypot-NVFP4",
+  "slug": "proprietarylegal-muse-glimmer-1-5-30b-megaspeed-honeypot-nvfp4",
+  "author": "ProprietaryLegal",
+  "url": "https://huggingface.co/ProprietaryLegal/Muse-Glimmer-1.5-30B-Megaspeed-Honeypot-NVFP4",
+  "created_at": "2026-12-30T10:59:16.000Z",
+  "updated_at": "2026-12-30T12:50:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "muse_glimmer",
+    "nvfp4",
+    "4-bit",
+    "v100",
+    "volta",
+    "megaspeed-honeypot",
+    "image-text-to-text",
+    "conversational",
+    "arxiv:2505.22988",
+    "arxiv:2608.28113",
+    "arxiv:2606.07618",
+    "arxiv:2210.17323",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B",
+    "base_model:quantized:meta-models/Muse-Glimmer-1.5-30B",
+    "license:apache-2.0",
+    "model-index",
+    "8-bit",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29776626688,
+  "parameters_human": "29.78B",
+  "storage_bytes": 17431093956,
+  "storage_human": "17.4 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HumanEval",
+      "metric": "Right answers",
+      "value": 97
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "Right answers",
+      "value": 93.3
+    },
+    {
+      "task": null,
+      "dataset": "MBPP",
+      "metric": "Right answers",
+      "value": 95.2
+    },
+    {
+      "task": null,
+      "dataset": "MBPP+",
+      "metric": "Right answers",
+      "value": 78.8
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Right answers",
+      "value": 97.3
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Right answers",
+      "value": 99.4
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro",
+      "metric": "Right answers",
+      "value": 84.3
+    },
+    {
+      "task": null,
+      "dataset": "LegalBench",
+      "metric": "Right answers",
+      "value": 78.4
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Right answers",
+      "value": 91.7
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "Right answers",
+      "value": 86.4
+    }
+  ],
+  "sources": []
+}

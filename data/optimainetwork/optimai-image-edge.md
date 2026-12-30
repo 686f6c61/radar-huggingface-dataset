@@ -2,104 +2,104 @@
 
 ## Resumen
 
-OptimAI-Image-Edge es un modelo de generacion de imagenes texto-a-imagen de tipo edge, desarrollado por OptimAI a partir del modelo abierto MiniT2I-B-16-MF-compact de lox9973. Su objetivo es ejecutar inferencia de difusion completamente en el dispositivo del usuario, ya sea en el navegador mediante WebGPU y onnxruntime-web, o en Python con onnxruntime, sin necesidad de servidor ni conexion a internet.
+OptimAI Image Edge es un modelo de generacion de imagenes texto-a-imagen (text-to-image) disenado para ejecutarse integramente en el dispositivo del usuario, ya sea en el navegador mediante WebGPU o en CPU con ONNX Runtime. Lo desarrolla OptimAI como parte de su familia OptimAI Edge, de modelos pequenos orientados a creadores, y parte del modelo abierto MiniT2I-B-16-MF-compact de lox9973 junto con el codificador de texto intfloat/multilingual-e5-small. El objetivo es ofrecer generacion de imagenes de 512 x 512 en cuatro pasos sin servidor, sin salida de datos del dispositivo y con un peso total de unos 209 MB en un unico grafo ONNX.
 
-El modelo genera imagenes de 512 × 512 pixeles en cuatro pasos de difusion a partir de una frase en ingles. El repositorio ocupa 0,3 GB (un grafo ONNX de 316 MB con pesos en fichero externo), lo que lo hace viable en portatiles y navegadores de escritorio. Es un drop-in replacement de los ficheros int8 de MiniT2I para navegador, con los mismos nombres de entradas y salidas.
-
-Su relevancia actual radica en que demuestra que un modelo de difusion de calidad aceptable puede desplegarse en el navegador sin backend, con un consumo de memoria gestionado (0,65 GB en reposo con el cargador `lend.js`) y licencia MIT que permite uso comercial.
+La version actualizada el 28 de diciembre de 2026 amplia el soporte de idiomas de solo ingles a 17 lenguas (entre ellas espanol, portugues, frances, aleman, italiano, ruso, arabe, hindi, tailandes, japones, coreano y chino simplificado y tradicional) sin pasar por un traductor intermedio: el modelo lee la peticion tal cual se escribe. Ademas reduce el tamano de 316 MB a 209 MB y el consumo de memoria de aproximadamente 1,3 GB a unos 0,8 GB. La licencia MIT y el formato ONNX con cuantizacion de 4 bits en el generador y 8 bits en el codificador lo hacen adecuado para aplicaciones web y de escritorio que necesitan privacidad y funcionamiento offline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen exportado a ONNX (grafo unico) |
-| Parametros totales | No disponible (repositorio de 0,3 GB, fichero de pesos de 316 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens de entrada de texto (`input_ids` de forma 1 × 256, int64) |
-| Tipos de cuantizacion | No disponible (el repositorio publica un unico grafo ONNX; la model card menciona como alternativa los ficheros int8 de MiniT2I) |
-| Idiomas soportados | Ingles (etiqueta `en`) |
+| Arquitectura | Grafo ONNX de difusion texto-a-imagen (4 pasos) con codificador de texto derivado de multilingual-e5-small |
+| Parametros totales | no disponible (repo de 0,5 GB; fichero principal de 209 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 257 tokens de entrada (`input_ids` de forma 1 x 257) |
+| Tipos de cuantizacion | Generador en 4 bits; codificador en 8 bits; operaciones `MatMulNBits` sin descomprimir pesos |
+| Idiomas soportados | 17: ingles, vietnamita, espanol, portugues, frances, aleman, italiano, indonesio, turco, ruso, arabe, hindi, tailandes, japones, coreano y chino (simplificado y tradicional) |
 | Licencia | MIT |
-| Formato de pesos | ONNX con datos externos (`minit2i.onnx` + `minit2i.onnx.data`) |
+| Formato de pesos | ONNX (`minit2i.onnx` + `minit2i.onnx.data`) para WebGPU y CPU; tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (finetune) del modelo base `lox9973/MiniT2I-B-16-MF-compact`, que a su vez deriva de MiniT2I, obra de Xianbang Wang, Hanhong Zhao, Yiyang Lu, Kangyang Zhou, Linrui Ma y Kaiming He. El pipeline es de difusion texto-a-imagen con cuatro pasos de muestreo: la entrada de texto se tokeniza con `vocab.json` (rellenando hasta 256 posiciones con ceros y una `attention_mask`), acompanada de ruido gaussiano de forma 1 × 3 × 512 × 512 con desviacion 2; la salida es un tensor de imagen 1 × 3 × 512 × 512 en float32 con valores entre -1 y 1 por canal.
+El modelo es un fine-tune de MiniT2I-B-16-MF-compact (lox9973) combinado con el codificador de texto intfloat/multilingual-e5-small, como indica la relacion `base_model_relation: finetune` en la tarjeta del autor. La inferencia se organiza como un unico grafo ONNX de cuatro pasos de generacion entre ruido gaussiano y una imagen RGB de 512 x 512, con entradas `input_ids` (int64, forma 1 x 257), `attention_mask` (int64, forma 1 x 257) y `noise` (float32, forma 1 x 3 x 512 x 512) y salida `image` (float32, forma 1 x 3 x 512 x 512 con valores en [-1, 1]).
 
-El modelo se ha exportado como un grafo ONNX unico optimizado para WebGPU mediante onnxruntime-web, con soporte de datos externos y de carga por slices mediante el script `lend.js`, que libera buffers en cuanto dejan de usarse. La model card cita como trabajos de base FLAN-T5 (Google) para el codificador de texto, Z-Image-Turbo (Tongyi-MAI) y el dataset PD12M (Spawning). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
+La cuantizacion es mixta: el bloque generador se almacena en 4 bits y el codificador de texto en 8 bits, y la GPU ejecuta las multiplicaciones directamente sobre los pesos cuantizados mediante `MatMulNBits`, sin descomprimirlos previamente. El runtime incluye dos scripts, `lend.js` y `words.js`, que gestionan la carga por franjas de pesos, la liberacion de búferes y la tokenizacion a partir de `tokenizer.json`. No se indica en la informacion disponible el número de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen de 512 × 512 pixeles en cuatro pasos de difusion.
-- Ejecucion en navegador con WebGPU mediante onnxruntime-web, con el grafo y los pesos como ficheros separados.
-- Ejecucion en Python con `onnxruntime`, `numpy` y `pillow` (script de ejemplo `example.py`).
-- Control de semilla (`seed`) para reproducibilidad y exploracion de variantes.
-- Carga con bajo consumo de memoria mediante `lend.js` (worker de tipo `module`).
-- Compatibilidad drop-in con las entradas y salidas de los ficheros int8 de MiniT2I para navegador.
-- Estilos ilustrativos: acuarela, posters planos y renders 3D (segun la model card).
-- Operacion completamente offline y en el dispositivo, sin servidor.
-- Idiomas: solo ingles.
+- Generacion de imagenes de 512 x 512 en cuatro pasos a partir de texto en 17 idiomas, sin traductor intermedio.
+- Ejecucion en el navegador con WebGPU mediante `onnxruntime-web` 1.31 o superior, en un worker de tipo `module`.
+- Ejecucion en CPU con ONNX Runtime (Python) usando el mismo grafo.
+- Funcionamiento completamente offline y con las peticiones retenidas en el dispositivo del usuario.
+- Estilos variados: acuarela, carteles planos e ilustraciones 3D, segun la tarjeta del autor.
+- Soporte de seed reproducible (`seed` en la API `Painter`) para controlar la variabilidad de la generacion.
+- Funcionamiento en entorno de navegador y de escritorio sin servidor.
+- No se documenta tool calling, agentes, modo razonamiento, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Aplicaciones web offline de generacion de imagenes: el modelo se sirve como ficheros estaticos y se ejecuta en el navegador con WebGPU, de modo que la aplicacion funciona sin backend y sin enviar prompts fuera del dispositivo.
-- Privacidad de datos del usuario: al ejecutarse enteramente en el cliente (navegador o portatil via Python), los prompts y las imagenes no salen del equipo, lo que es adecuado para entornos con requisitos de confidencialidad.
-- Prototipado rapido de ideas visuales: generar primeras propuestas de bodegones de producto, comida, paisajes e interiores a partir de una frase descriptiva en ingles antes de pasar a un flujo de produccion con un modelo mayor.
-- Contenido para redes y presentaciones: ilustraciones y texturas de 512 × 512 para publicaciones sociales, diapositivas y mood boards, generadas localmente sin coste de API.
-- Herramientas de escritorio o Electron: integracion del grafo ONNX en aplicaciones de escritorio que necesitan generacion de imagenes sin depender de servicios en la nube.
-- Demos educativas de difusion en el navegador: el modelo, con sus entradas y salidas documentadas (tokens, mascara, ruido e imagen), es util para explicar el pipeline de difusion y la inferencia con WebGPU.
-- Generacion de recursos para entornos sin conectividad: aplicaciones de campo, quioscos o sistemas aislados que requieren imagenes generadas a partir de texto sin acceso a red.
+- Generacion de imagenes offline en aplicaciones de escritorio: el usuario escribe una frase en cualquiera de los 17 idiomas y obtiene un PNG de 512 x 512 en unos 1,5 segundos en un Apple M1 Pro bajo Chrome, sin llamada a servidor.
+- Aplicaciones web con privacidad estricta: al ejecutarse con WebGPU en un worker del navegador y consumir unos 0,8 GB de memoria, los prompts nunca abandonan el dispositivo, lo que encaja con productos sanitarios, financieros o infantiles.
+- Prototipado rapido de ideas visuales: la latencia de 1,5 segundos por imagen y el batching por seed permiten explorar variantes de composicion para mood boards y presentaciones sin coste de API.
+- Generacion de texturas e ilustraciones para contenido editorial: la cuantizacion de 4 bits produce un fichero de 209 MB descargable una sola vez por el cliente y explotable en catalogos de fotos de producto, comida o paisajes.
+- Pruebas automaticas de calidad en CI: el modelo se puede invocar con `example.py` en un servidor con CPU (unos 6 segundos por imagen) para generar fixtures visuales o validar regresiones con seeds fijos.
+- Internacionalizacion de prompts: el codificador multilingue e5-small permite que una misma aplicacion acepte peticiones en hindi, arabe o chino sin mantener un pipeline de traduccion intermedio.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en la model card, frente al modelo base, sobre 343 prompts no vistos en entrenamiento y con el mismo ruido:
+Los datos publicados por el autor son medidas automaticas, no un estudio con personas:
 
 | Metrica | Resultado |
 |---|---|
-| HPS v2.1 (preferencia estimada) | El modelo se elige en 86 de cada 100 comparaciones frente al base |
-| SigLIP 2 (seguimiento del prompt) | El modelo se elige en 58 de cada 100 comparaciones frente al base |
-| Tiempo por imagen en navegador de escritorio (Apple M1 Pro) | ~4 s la primera imagen, de los cuales 1,3 s son de dibujo |
-| Memoria adicional en Chrome con `lend.js` | ~1,3 GB en el pico y 0,65 GB en reposo |
-| Memoria adicional en Chrome sin `lend.js` | 1,6–1,8 GB en el pico; 1,0–1,2 GB en reposo; picos de 2,2 GB en la tercera visita y 3,3 GB en la cuarta |
-| Tiempo por imagen en CPU de portatil | ~30 s (estimacion del autor) |
-| Tiempo por imagen en telefono | No medido |
+| HPS v2.1 (ingles, 343 prompts no vistos, mismo ruido) | Preferencia por la version nueva en 82 de 100 |
+| SigLIP 2 (ingles, 343 prompts) | 53 de 100 frente al modelo base (aprox. empate) |
+| HPS v2.1 en 43 peticiones cotidianas cortas | 65 de 100 |
+| SigLIP 2 en 43 peticiones cotidianas cortas | 49 de 100 |
+| SigLIP 2 en 16 idiomas (100 prompts por idioma) | 99 de media; minimo 97 en hindi |
+| Evaluacion por Gemma 4 31B sobre 1600 imagenes | Cumple lo pedido en 64 de 100; minimo 56 (hindi), maximo 70 (chino) |
+| SigLIP 2 (nuevo codificador vs. anterior, prompts en ingles) | 47 a 48 de 100 (empate) |
+| Comparativa ciega humana (32 pares, mitad en vietnamita) | Sin diferencia en 24 pares |
+| Velocidad en Chrome sobre Apple M1 Pro | 2,5 s de carga inicial + 1,5 s por imagen |
+| Velocidad en CPU (servidor grande) | Aprox. 6 s por imagen |
 
-Nota del autor: son medidas automaticas, no un estudio con personas.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K por tratarse de un modelo de generacion de imagenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publican cifras de VRAM; la memoria necesaria en el navegador con `lend.js` es de ~1,3 GB en el pico y 0,65 GB en reposo (medida con el contador del sistema en macOS, por encima de lo que consume Chrome en una pagina vacia).
-- GPU recomendadas: no se especifican modelos concretos; el requisito es WebGPU en el navegador (medido en Apple M1 Pro). En Python basta `onnxruntime` sobre CPU.
-- Consumo en GPU de consumo: el modelo cabe en un portatil (ejecucion medida en Apple M1 Pro) y puede ejecutarse solo con CPU (~30 s por imagen). No hay datos para GPU NVIDIA de consumo.
-- Opciones de despliegue: onnxruntime-web con WebGPU en navegador, onnxruntime en Python, y el cargador `lend.js` para reducir el pico de memoria en Chrome.
-- Latencia y throughput: ~4 s por la primera imagen en navegador de escritorio (1,3 s de dibujo) y 0,1 s adicional por imagen en ejecuciones posteriores; ~30 s por imagen en CPU de portatil.
+- VRAM/RAM estimada: unos 0,8 GB de memoria en el navegador (medidos por el propio sistema en un Apple M1 Pro), frente a los 1,3 GB de la version anterior.
+- Tamano del modelo en disco: 209 MB (repositorio de 0,5 GB por los ficheros auxiliares y muestras).
+- GPU recomendadas: cualquier GPU con soporte WebGPU reciente, como Apple M1 Pro (verificado por el autor); no se indican datos especificos para A100, H100 o RTX 4090.
+- Ejecucion en CPU: viable, aproximadamente 6 segundos por imagen en un servidor grande y bastante mas lenta en un portatil.
+- Opciones de despliegue: ONNX Runtime >= 1.32 en Python, `onnxruntime-web` >= 1.31 con WebGPU en el navegador, y scripts `lend.js` y `words.js` para la carga diferida.
+- Latencia y throughput: 1,5 segundos por imagen en WebGPU sobre Apple M1 Pro tras 2,5 segundos de carga inicial. No se publican numeros de throughput en GPU de centro de datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OptimAI-Image-Edge | No disponible (0,3 GB) | 256 tokens, 512 × 512, 4 pasos | HPS v2.1: 86/100 y SigLIP 2: 58/100 frente a MiniT2I base | MIT | Hugging Face, ONNX |
-| lox9973/MiniT2I-B-16-MF-compact | No disponible | No disponible | Modelo base del ajuste | No disponible | Hugging Face |
-| cfahlgren1/MiniT2I-B-16-MF-compact-webgpu-int8 | No disponible | 512 × 512 (formato compatible) | No disponible | No disponible | Hugging Face |
+| Modelo | Enfoque | Contexto / entrada | Licencia | Notas |
+|---|---|---|---|---|
+| OptimAI Image Edge | Difusion 4 pasos, ONNX, WebGPU | 257 tokens, 17 idiomas | MIT | 209 MB; 1,5 s/imagen en M1 Pro |
+| MiniT2I-B-16-MF-compact (lox9973) | Difusion, base del modelo | no disponible | no disponible | Modelo de partida del fine-tune |
+| Stable Diffusion XL / Turbo | Difusion grande | Prompt texto | CreativeML / otras | Requiere GPU con VRAM alta; no cabe en navegador |
+| Flux.1-schnell | Difusion rectificada | Prompt texto | Apache 2.0 (segun variante) | Mucho mayor tamano, no pensado para edge |
 
-No se publican datos de parametros ni benchmarks detallados de los modelos comparables en la informacion disponible. El autor indica que los ficheros son un reemplazo directo de la variante int8 de MiniT2I para WebGPU.
+No se dispone en la informacion proporcionada de una comparativa oficial del autor frente a estos modelos; los numeros de la tabla de benchmarks se refieren unicamente a la version nueva frente a la antigua del propio OptimAI Image Edge.
 
 ## Limitaciones y advertencias
 
-- No sabe escribir texto: las letras en carteles, etiquetas y posters aparecen inventadas.
-- Errores frecuentes en manos, rostros a distancia, conteo y relaciones espaciales ("a la izquierda de", "detras de").
-- Solo admite ingles y siempre genera imagenes de 512 × 512 pixeles.
-- Puede reproducir sesgos de las imagenes web con las que se aprendio el modelo base.
-- No incluye filtro de seguridad en los ficheros; el autor recomienda anadir uno propio antes de ofrecerlo a terceros.
-- Riesgo de alucinacion visual: el modelo puede introducir atributos o elementos no solicitados en la imagen; el autor sugiere probar otra semilla si el resultado no encaja.
-- Sin datos de VRAM ni de rendimiento en telefonia movil; las mediciones se limitaron a Apple M1 Pro y CPU de portatil.
-- Licencia MIT: permite uso comercial, con la obligacion de mantener el aviso de licencia y los creditos indicados en `NOTICE.txt`.
-- Uso responsable: el autor prohibe generar imagenes enganosas, sexuales o degradantes de personas reales, o hacer pasar imagenes generadas por hechos reales.
+- El modelo no supera a su base en seguimiento de prompt en ingles segun SigLIP 2 (53 de 100), por lo que la alineacion fiel al texto es limitada.
+- La evaluacion automatica con Gemma 4 31B encuentra lo pedido en el 64 % de los casos; el autor indica explicitamente que esas medidas no equivalen a un estudio con personas.
+- La cuantizacion a 4 bits del generador y a 8 bits del codificador puede introducir artefactos frente a los pesos en precision completa; no se publican metricas detalladas de fidelidad visual.
+- El contexto de entrada esta limitado a 257 tokens (`input_ids`), lo que restringe prompts largos y descripciones detalladas.
+- Los sesgos demograficos y culturales no se han caracterizado en la informacion disponible.
+- Licencia MIT sin restricciones conocidas para uso comercial, pero el modelo hereda las condiciones de sus bases (`MiniT2I-B-16-MF-compact` e `intfloat/multilingual-e5-small`), que no se detallan en la ficha.
+- Requiere navegadores con WebGPU para el modo mas rapido; en entornos sin WebGPU la latencia en CPU puede ser de segundos por imagen, lo que puede resultar lento en produccion interactiva.
+- La interfaz ha cambiado respecto a la version anterior: `input_ids` y `attention_mask` pasan a 257 posiciones con 1 en los huecos, y `tokenizer.json` sustituye a `vocab.json`, lo que obliga a migrar el codigo cliente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/optimainetwork/OptimAI-Image-Edge
-- Modelo base: https://huggingface.co/lox9973/MiniT2I-B-16-MF-compact
-- Variante int8 compatible para navegador: https://huggingface.co/cfahlgren1/MiniT2I-B-16-MF-compact-webgpu-int8
 - Web de OptimAI: https://optimai.studio
-- onnxruntime-web (npm): https://www.npmjs.com/package/onnxruntime-web
-- Ficheros citados en el repositorio: `example.py`, `lend.js`, `vocab.json`, `minit2i.onnx`, `minit2i.onnx.data`, `LICENSE`, `NOTICE.txt`, `samples/gallery.jpg`
+- Modelo base MiniT2I: https://huggingface.co/lox9973/MiniT2I-B-16-MF-compact
+- Codificador intfloat/multilingual-e5-small: https://huggingface.co/intfloat/multilingual-e5-small
+- Paquete onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web
+- Revision anterior (ingles, 316 MB): `98fea21bbf217cbce2343764816ee0adb14c1c31`

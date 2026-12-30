@@ -22,12 +22,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 28,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 13313864880,
-  "storage_human": "13.3 GB",
+  "storage_bytes": 11834546560,
+  "storage_human": "11.8 GB",
   "context_length": null,
   "base_model": "unsloth/gpt-oss-20b-BF16",
   "formats": [

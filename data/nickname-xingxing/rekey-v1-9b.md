@@ -2,91 +2,99 @@
 
 ## Resumen
 
-ReKey-v1-9B es un adaptador LoRA publicado por el usuario de Hugging Face `nickname-xingxing` sobre el modelo base `Qwen/Qwen3.5-9B`. Forma parte del trabajo **ReKey: Benchmarking and Learning Agentic Keyframe Reflection for Video Generation** (ICLR 2027), en el que se propone un marco de reflexión agéntica sobre fotogramas clave para mejorar la generación de vídeo. El checkpoint corresponde a los resultados reportados en las Tablas 1 a 4 del artículo y esta pensado para reproducir esos experimentos.
+ReKey-v1-9B es un adaptador LoRA publicado por nickname-xingxing que se monta sobre el modelo base Qwen/Qwen3.5-9B. Forma parte del trabajo de investigacion "ReKey: Benchmarking and Learning Agentic Keyframe Reflection for Video Generation", aceptado en ICLR 2027, y corresponde al checkpoint de 9B reportado en las tablas 1 a 4 del articulo. Su proposito es la reflexion agentica sobre fotogramas clave (keyframes) dentro de un pipeline de generacion de video: el modelo recibe imagenes candidatas y decide si un keyframe es adecuado, corrigiendolo antes de pasar a la siguiente etapa.
 
-El adaptador se entrena mediante destilación on-policy auto-guiada por QAE (QAE-guided on-policy self-distillation) en el paso 2000, con rango 32 y alpha 64 en precisión float32. El repositorio ocupa aproximadamente 0.3 GB y solo contiene los pesos del adaptador, no el modelo base, que debe descargarse por separado. El pipeline declarado en la ficha de Hugging Face no esta disponible.
+El adaptador se entrena mediante destilacion on-policy auto-guiada por QAE, con rango 32, alpha 64 y precision float32, en el paso 2000. No es un modelo de generacion de video por si mismo, sino un componente multimodal de evaluacion y reflexion que se integra con el modelo base y con el benchmark ReKey-Bench. El repositorio pesa 0,3 GB y contiene unicamente los pesos del adaptador en formato safetensors, por lo que el modelo base debe descargarse por separado.
 
-Su relevancia radica en dos aspectos: por un lado, es un ejemplo de adaptación multimodal de un LLM de 9B a una tarea de generación de vídeo mediante reflexión sobre keyframes; por otro, se publica junto con un benchmark (ReKey-Bench) y métricas en T2V-CompBench y VBench-2.0 que permiten comparar el enfoque frente a generación directa. Existe una versión posterior, ReKey-v2-27B y ReKey-v2-9B, que el autor recomienda para obtener los mejores resultados liberados.
+Su relevancia actual es doble: por un lado, documenta un metodo de aprendizaje por reflexion agentica aplicado a video; por otro, proporciona un punto de partida reproducible para investigar la evaluacion de keyframes con modelos de lenguaje multimodal de 9B parametros y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=32, alpha=64, float32) sobre modelo multimodal Qwen3.5-9B; arquitectura interna del base no disponible |
-| Parametros totales | 9B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre un modelo multimodal de lenguaje Qwen3.5-9B; arquitectura interna del base no disponible |
+| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el base es de 9B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en float32; el base en bfloat16 en el ejemplo de uso) |
+| Tipos de cuantizacion | No disponible; el adaptador se publica en float32 y se recomienda cargar el base en bfloat16 |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 para el adaptador; el uso del base sigue la licencia de Qwen3.5 |
-| Formato de pesos | Safetensors (formato PEFT/LoRA) |
+| Licencia | Apache 2.0 para el adaptador; el uso del modelo base se rige por la licencia de Qwen3.5 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, r=32, alpha=64) |
+| Libreria | peft (probado con transformers==5.5.4 y peft==0.19.1) |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Tamano del repositorio | 0,3 GB |
+| Modo de decodificacion recomendado | Greedy, con enable_thinking=False |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna de `Qwen/Qwen3.5-9B` en la informacion proporcionada; la ficha del adaptador indica que se carga con `AutoModelForImageTextToText`, lo que implica un modelo multimodal de texto e imagen. El adaptador ReKey-v1-9B es un LoRA con rango 32 y alpha 64 en float32, entrenado durante 2000 pasos mediante destilación on-policy auto-guiada por QAE. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El adaptador se aplica sobre Qwen3.5-9B, un modelo multimodal de tipo imagen-texto (cargado con AutoModelForImageTextToText). El entrenamiento descrito en la model card es una destilacion on-policy auto-guiada por QAE, con LoRA de rango 32, alpha 64 y pesos en float32, detenido en el paso 2000. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-La innovación técnica declarada es el marco de "agentic keyframe reflection": el modelo recibe imágenes en un orden concreto (el `[candidate]` como keyframe de apertura y, después, `[previous keyframe, candidate]`) junto con un prompt de reflexión, con `enable_thinking=False` y decodificación greedy. Los prompts de reflexión para todas las tareas del benchmark están en el dataset ReKey-Bench, campo `prompt_text` del fichero `tasks_784.jsonl`. El adaptador está probado con `transformers==5.5.4` y `peft==0.19.1`.
+La innovacion tecnica principal es el mecanismo de reflexion agentica sobre keyframes: el modelo evalua imagenes candidatas (una imagen inicial en el primer turno y el par de keyframe previo mas candidato en turnos posteriores) y produce una decision de reflexion. El prompt de reflexion para cada tarea del benchmark se distribuye en ReKey-Bench, en el campo prompt_text del fichero tasks_784.jsonl. El adaptador se fusiona con merge_and_unload tras cargarlo con PeftModel.
 
 ## Capacidades
 
-- Generación de texto condicionada por imágenes en el contexto de la tarea de reflexión sobre keyframes de vídeo.
-- Evaluación y selección de fotogramas clave candidatos en un pipeline de generación de vídeo.
-- Razonamiento multimodal de un solo turno (el autor indica usar un único mensaje de usuario con las imágenes antes del texto).
-- Soporte de carga como adaptador PEFT con fusión posterior mediante `merge_and_unload()`.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, modo de razonamiento extendido ni capacidades de audio en la informacion disponible.
-- Capacidades multilingües no disponibles.
+- Evaluacion multimodal de imagenes: recibe una o dos imagenes junto con texto y emite una decision de reflexion sobre el keyframe candidato.
+- Razonamiento de tipo agentico en un bucle de varios pasos, donde cada paso condiciona el siguiente keyframe.
+- Generacion de texto y puntuaciones de evaluacion (accuracy y F1 sobre ReKey-Bench).
+- Soporte de modo de pensamiento desactivable mediante enable_thinking=False, tal como recomienda la model card.
+- Compatibilidad con el ecosistema transformers y PEFT (carga, fusion y descarga del adaptador).
+- No se declaran capacidades de tool calling, function calling, audio ni vision general fuera del flujo de reflexion de keyframes.
 
 ## Casos de uso
 
-- Reproducción de resultados de investigación: cargar el adaptador sobre `Qwen/Qwen3.5-9B` y ejecutar los prompts de `tasks_784.jsonl` para replicar las métricas de las Tablas 1 a 4 del artículo de ICLR 2027.
-- Selección de keyframes en pipelines de generación de vídeo: usar el modelo como módulo de reflexión que evalúa pares de fotogramas (anterior y candidato) y decide cuál mantener, mejorando la coherencia temporal frente a la generación directa.
-- Evaluación comparativa de benchmarks de vídeo: integrar el adaptador en un harness que mida T2V-CompBench y VBench-2.0 para comparar estrategias de reflexión frente a generación directa.
-- Investigación en destilación on-policy: el adaptador sirve como referencia de un LoRA entrenado con destilación auto-guiada por QAE, útil para estudiar la transferibilidad de esa técnica a otros modelos base multimodales.
-- Desarrollo de agentes de reflexión sobre imágenes: el formato de entrada `[previous keyframe, candidate]` con prompt de reflexión puede adaptarse a tareas de control de calidad visual donde se comparan dos imágenes y se emite una decisión razonada.
-- Base para fine-tuning posterior: al ser un LoRA de rango 32 sobre un modelo 9B, puede fusionarse y reentrenarse sobre dominios específicos de vídeo con requisitos de cómputo moderados.
+- Reproduccion de resultados del articulo ReKey: cargar el adaptador sobre Qwen3.5-9B, fusionarlo y ejecutar las tareas de ReKey-Bench con los prompts de tasks_784.jsonl para obtener las metricas de las tablas 1 a 4.
+- Filtrado de keyframes en pipelines de generacion de video: integrar el modelo como evaluador entre la generacion de un fotograma candidato y su aceptacion, rechazando o corrigiendo keyframes de baja calidad antes de continuar la sintesis.
+- Investigacion en reflexion agentica: usar el adaptador como linea base de 9B para comparar metodos de auto-reflexion y destilacion on-policy frente a los modelos ReKey-v2-27B y ReKey-v2-9B.
+- Evaluacion automatica de coherencia visual: dado un par de keyframes, el modelo emite una decision que puede usarse como metrica auxiliar en experimentos de video, complementando metricas como S_rect^I y S_imp^V.
+- Prototipado academico con recursos limitados: al ser un adaptador de 0,3 GB sobre un base de 9B, permite experimentar con reflexion multimodal en una unica GPU de consumo sin entrenar desde cero.
+- Construccion de benchmarks derivados: reutilizar el formato de prompts de ReKey-Bench para crear nuevas tareas de evaluacion de keyframes y medir la capacidad de reflexion del modelo en dominios propios.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Metrica | Resultado |
 |---|---|---:|
-| ReKey-Bench (Tabla 1) | Acc. / F1 | 0.832 / 0.733 |
-| ReKey-Bench (Tabla 1) | S_rect^I / S_imp^V | 0.440 / 0.438 |
-| T2V-CompBench | Average | 0.675 (Direct 0.492) |
-| VBench-2.0 | Average | 0.639 (Direct 0.411) |
+| ReKey-Bench (tabla 1) | Acc. / F1 | 0,832 / 0,733 |
+| ReKey-Bench (tabla 1) | S_rect^I / S_imp^V | 0,440 / 0,438 |
+| T2V-CompBench | Media | 0,675 (Direct 0,492) |
+| VBench-2.0 | Media | 0,639 (Direct 0,411) |
 
-Los valores entre parentesis corresponden a la línea base de generación directa reportada por el autor.
+Los valores entre parentesis corresponden a la variante Direct indicada en la model card. No se han publicado en la informacion disponible resultados de benchmarks adicionales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base tiene 9B parametros; en bfloat16 se situan en torno a 18 GB de pesos, por lo que la inferencia requiere aproximadamente 18-22 GB de VRAM considerando caché y activaciones. El adaptador LoRA en float32 anade aproximadamente 0.3 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para ejecucion comoda del base en bfloat16. En consumer GPU, una RTX 4090 (24 GB) es viable con el base en bfloat16 y contexto moderado; tarjetas de 16 GB requeririan cuantizacion del base.
-- Opciones de despliegue: el autor solo documenta carga con `transformers` y `peft` (versiones 5.5.4 y 0.19.1). El despliegue con vLLM, llama.cpp, Ollama o TGI no está documentado en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; el adaptador pesa 0,3 GB y el modelo base Qwen3.5-9B en bfloat16 requiere del orden de 18 a 20 GB de VRAM, aunque este calculo no figura en la informacion proporcionada.
+- GPU recomendadas: no disponibles en la model card; por tamano del base, cabria esperar GPU de 24 GB o superiores (por ejemplo, RTX 4090, A100, H100), pero no se confirma.
+- Cabe en GPU de consumo: no confirmado; el base de 9B en bfloat16 no cabe en GPU de 16 GB sin cuantizacion, y no se documentan recetas de cuantizacion del adaptador.
+- Opciones de despliegue: carga mediante transformers (AutoModelForImageTextToText) y peft (PeftModel con merge_and_unload); no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReKey-v1-9B (este) | 9B (base) + LoRA r=32 | No disponible | ReKey-Bench Acc. 0.832; T2V-CompBench 0.675; VBench-2.0 0.639 | Apache 2.0 (adaptador) | Hugging Face, 0 descargas, 0 likes |
-| ReKey-v2-9B | 9B (base) | No disponible | No disponible | No disponible | Hugging Face, recomendado por el autor como mejor modelo liberado |
-| ReKey-v2-27B | 27B (base) | No disponible | No disponible | No disponible | Hugging Face, recomendado por el autor como mejor modelo liberado |
-| Qwen/Qwen3.5-9B | 9B | No disponible | No disponible | Licencia Qwen3.5 | Hugging Face, modelo base oficial |
+| ReKey-v1-9B | Adaptador LoRA sobre base de 9B | No disponible | Acc. 0,832 / F1 0,733 en ReKey-Bench | Apache 2.0 (adaptador) | Hugging Face, 12 descargas |
+| ReKey-v2-9B | No disponible | No disponible | No disponible; la model card lo describe como mas fuerte que v1 | No disponible | Hugging Face |
+| ReKey-v2-27B | No disponible | No disponible | No disponible; la model card lo describe como el mas fuerte publicado | No disponible | Hugging Face |
+
+La model card recomienda ReKey-v2-27B y ReKey-v2-9B para obtener los mejores resultados, reservando ReKey-v1-9B para reproducir el articulo. No se dispone de datos comparativos con otros modelos de reflexion de keyframes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está diseñado para un flujo de entrada muy específico (imágenes antes del texto, formato `[candidate]` o `[previous keyframe, candidate]`, `enable_thinking=False`, decodificación greedy); fuera de ese protocolo el rendimiento puede degradarse sin garantías.
-- No se han publicado datos sobre sesgos, idiomas soportados ni comportamiento fuera de la tarea de reflexión sobre keyframes.
-- El modelo puede alucinar en la evaluación de imágenes, aunque el autor no reporta tasas específicas de alucinación.
-- La licencia Apache 2.0 cubre solo el adaptador; el uso del modelo base está sujeto a la licencia de Qwen3.5, cuyos términos no se detallan en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el pipeline no está declarado: el soporte comunitario y la validación externa son mínimos.
-- El checkpoint corresponde a un paso intermedio (step 2000) y el propio autor remite a ReKey-v2-27B y ReKey-v2-9B como los modelos más potentes liberados, por lo que ReKey-v1-9B debe considerarse un artefacto de reproducción, no la versión recomendada para producción.
-- No se especifican longitudes de contexto ni idiomas: cualquier despliegue multilingüe o con ventanas largas requeriría validación propia.
+- El adaptador no funciona de forma autonoma: requiere descargar y cargar Qwen/Qwen3.5-9B por separado.
+- El uso del modelo base esta sujeto a la licencia de Qwen3.5, distinta de la Apache 2.0 del adaptador; conviene revisar ambas antes de un uso comercial.
+- La model card no detalla sesgos, idiomas soportados ni riesgos de alucinacion; no hay informacion disponible al respecto.
+- El modo de uso es muy especifico: un mensaje de usuario con las imagenes antes del texto, greedy decoding y enable_thinking=False; desviarse de esta configuracion puede degradar los resultados.
+- Los prompts de reflexion dependen del benchmark ReKey-Bench (tasks_784.jsonl); fuera de ese conjunto no se garantiza el comportamiento.
+- El repositorio tiene solo 12 descargas y 0 likes, por lo que el soporte de la comunidad y la validacion independiente son limitados.
+- No se documentan recetas de cuantizacion ni despliegue en servidores de inferencia (vLLM, TGI, llama.cpp), lo que complica su uso en produccion.
+- La model card indica que este checkpoint es para reproducir el articulo; para aplicaciones reales recomienda las versiones v2.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nickname-xingxing/ReKey-v1-9B
+- Modelo en Hugging Face: https://huggingface.co/nickname-xingxing/ReKey-v1-9B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Articulo (arXiv): https://arxiv.org/abs/2612.45908
 - Pagina del proyecto: https://lxh118.github.io/ReKey/
 - Benchmark ReKey-Bench: https://huggingface.co/datasets/nickname-xingxing/ReKey-Bench
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - ReKey-v2-27B: https://huggingface.co/nickname-xingxing/ReKey-v2-27B
 - ReKey-v2-9B: https://huggingface.co/nickname-xingxing/ReKey-v2-9B

@@ -2,84 +2,85 @@
 
 ## Resumen
 
-Krea-2-Raw-NPU2 es una conversión del modelo de generación de imágenes Krea-2-Raw (desarrollado por Krea AI) para ejecutarse sobre las NPU AMD XDNA2 presentes en los procesadores Ryzen AI 300 y posteriores. El autor de la conversión es el usuario de Hugging Face saddam213, que ha reempaquetado los pesos del modelo original en los formatos de bloque que leen los kernels de la NPU, junto con los pesos del codificador de texto y del decodificador que se ejecutan a su lado.
+Krea 2 Raw NPU2 es una conversion del modelo de generacion de imagenes Krea 2 Raw (desarrollado por Krea AI) para ejecutarse sobre las NPU AMD XDNA2 integradas en los procesadores Ryzen AI 300 y posteriores, mediante el paquete .NET `TensorStack.FastFlowLM`. No es un modelo nuevo ni reentrenado: los pesos originales se han reempaquetado en los formatos de bloque que leen los kernels de la NPU, junto con los pesos del codificador de texto y del decodificador que acompanan a la generacion.
 
-No se trata de un modelo nuevo ni reentrenado: es una adaptación de despliegue que solo funciona con el paquete .NET `TensorStack.FastFlowLM`, y no es ejecutable en otros runtimes. La tarea soportada es text-to-image. El repositorio ocupa 19,9 GB (18,5 GB en 9 archivos) e incluye `model.config`, los archivos de pesos y el tokenizador.
+La relevancia de esta conversion es de despliegue: permite ejecutar text-to-image en local sobre hardware de consumo con NPU dedicada, sin depender de una GPU discreta ni de la nube. El repositorio ocupa 19,9 GB (9 archivos, 18,5 GB de pesos) y solo funciona dentro de TensorStack.FastFlowLM, no en otros runtimes.
 
-Su relevancia radica en que permite ejecutar un modelo de difusión de gran tamaño en hardware de consumo con NPU integrada, sin depender de una GPU dedicada, lo que abre la generación de imágenes local en portátiles y equipos de sobremesa con Ryzen AI. La licencia es la Krea 2 Community License, que restringe el uso comercial.
+La ficha se centra en los datos disponibles: el autor de la conversion es saddam213, el modelo base es krea/Krea-2-Raw y la licencia efectiva es la Krea 2 Community License heredada del original, con restricciones geograficas explicitas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion text-to-image; detalles del backbone no publicados en la informacion disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos reempaquetados en formatos de bloque para kernels NPU XDNA2 (no se detalla el esquema numerico exacto) |
-| Idiomas soportados | no disponible (la tarea es text-to-image; el codificador de texto no especifica idiomas) |
-| Licencia | krea-2-community-license (uso comercial limitado) |
-| Formato de pesos | formato propietario de TensorStack.FastFlowLM para NPU (no safetensors ni GGUF) |
+| Arquitectura | No disponible (generador de imagenes condicionado por texto; pesos repaquetados para kernels AMD XDNA2) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el autor solo indica reempaquetado en formatos de bloque para NPU; no detalla bits ni esquema) |
+| Idiomas soportados | No disponible |
+| Licencia | krea-2-community-license (licencia de la comunidad de Krea 2, heredada del modelo original) |
+| Formato de pesos | Formatos de bloque nativos de TensorStack.FastFlowLM para NPU (no safetensors ni GGUF estandar; el repo incluye `model.config` y tokenizer) |
+
+Datos adicionales del repositorio: 9 archivos, 18,5 GB de pesos, 19,9 GB de tamanio total de repo. Plataforma objetivo: NPU AMD XDNA2, Ryzen AI 300 series y posteriores. Runtime unico: `TensorStack.FastFlowLM` (.NET), con la carpeta del repo configurada como `FastFlowLMOptions.ModelPath`.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo original Krea-2-Raw (tipo de backbone, número de parámetros, datos de entrenamiento, tokens vistos o técnicas de alineación como RLHF/DPO). Lo único documentado es que se trata de un modelo de generación de imágenes text-to-image y que esta conversión reempaqueta sus pesos en los formatos de bloque que consumen los kernels de la NPU AMD XDNA2.
+La informacion disponible no describe la arquitectura interna del modelo original ni su entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si se documenta es la naturaleza de esta publicacion: una conversion mecanica de `krea/Krea-2-Raw` en la que los pesos se repaquetaron en los formatos de bloque que leen los kernels de la NPU AMD XDNA2, incluyendo el codificador de texto y el decodificador que operan junto al modelo principal.
 
-La innovación técnica de esta ficha no está en el modelo sino en el despliegue: la conversión incluye, además de los pesos del generador, los del codificador de texto y del decodificador, de modo que todo el pipeline de inferencia se ejecuta sobre la NPU mediante `TensorStack.FastFlowLM`. El repositorio es autocontenido: se descarga en una carpeta y se indica como `FastFlowLMOptions.ModelPath`. No se ha publicado información sobre técnicas de aceleración adicionales (decodificación especulativa, atención lineal, etc.).
+La innovacion tecnica destacable no esta en el modelo sino en el objetivo de ejecucion: llevar una pila completa de text-to-image a la NPU integrada de la plataforma Ryzen AI 300, lo que traslada la inferencia a un acelerador de bajo consumo frente a la GPU discreta tradicional. La conversion esta atada a un unico runtime y no es portable a vLLM, llama.cpp, Ollama ni TGI.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image).
-- Ejecución íntegra del pipeline (codificador de texto, generador y decodificador) sobre NPU AMD XDNA2.
-- Compatibilidad con procesadores Ryzen AI 300 series y posteriores.
-- Integración en aplicaciones .NET mediante el paquete `TensorStack.FastFlowLM`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni multilingüismo.
+- Generacion de imagenes a partir de texto (text-to-image), segun la descripcion del autor.
+- Inferencia local sobre NPU AMD XDNA2 (Ryzen AI 300 series y posteriores).
+- Integracion en aplicaciones .NET a traves del paquete `TensorStack.FastFlowLM`, apuntando a la carpeta del modelo con `FastFlowLMOptions.ModelPath`.
+- Repositorio autocontenido: incluye `model.config`, pesos y tokenizer, de modo que no requiere descargar piezas adicionales del modelo base.
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio y modo thinking: no disponible (es un modelo de generacion de imagenes, no un LLM conversacional).
 
 ## Casos de uso
 
-- Generación de imágenes local en portátiles Ryzen AI: el modelo se ejecuta sobre la NPU integrada sin necesidad de GPU dedicada, lo que permite crear ilustraciones o assets visuales en equipos de consumo con bajo consumo energético.
-- Prototipado de pipelines text-to-image en .NET: al exponerse mediante `TensorStack.FastFlowLM`, se integra directamente en aplicaciones de escritorio o servicios .NET sin capas de compatibilidad adicionales.
-- Creación de assets para videojuegos y aplicaciones: generación de sprites, fondos o iconos en local, evitando el envío de prompts a servicios en la nube.
-- Herramientas de diseño asistido en entornos con requisitos de privacidad: al ejecutarse en local, las descripciones y las imágenes generadas no salen del equipo.
-- Automatización de contenido visual para marketing: generación por lotes de variaciones de una imagen a partir de prompts, aprovechando que el pipeline completo cabe en el repositorio y no requiere dependencias externas.
-- Educación y experimentación con NPUs: sirve como ejemplo práctico de despliegue de un modelo de difusión sobre XDNA2 para desarrolladores que quieran medir rendimiento y consumo en este hardware.
+- Generacion de imagenes en portatiles con Ryzen AI 300: el modelo se carga en la NPU mediante FastFlowLM y evita depender de una GPU dedicada, lo que permite generar imagenes en equipos ligeros y con menor consumo energetico.
+- Prototipado de pipelines .NET de text-to-image: al estar empaquetado como repositorio autocontenido, se puede integrar directamente en una aplicacion .NET estableciendo la ruta del modelo, sin servidores externos ni APIs de terceros.
+- Ilustracion y assets en entornos sin conectividad: al ejecutarse en local, encaja en escenarios con requisitos de confidencialidad o sin acceso a la nube donde no se quieren enviar prompts a servicios externos.
+- Pruebas comparativas NPU frente a GPU: la version NPU2 permite medir latencia y consumo de la misma familia de modelo sobre XDNA2 frente a otras ejecuciones, util para investigacion sobre eficiencia en hardware de borde.
+- Procesos creativos de escritorio: generacion de variaciones de imagen en herramientas de diseno locales donde el usuario controla el hardware y no hay cuotas de generacion por API.
+- Verificacion de compatibilidad de kernels: investigadores que trabajan con TensorStack.FastFlowLM pueden usar este repositorio como referencia de un modelo de imagen completo con text encoder y decoder corriendo en NPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se documentan métricas de latencia, throughput ni calidad de imagen (FID, CLIP score u otras) para esta conversión.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA2 obligatoria: procesadores Ryzen AI 300 series o posteriores. El modelo no funciona en otros runtimes ni, presumiblemente, en GPU o CPU sin la NPU.
-- Tamaño en disco: 19,9 GB de repositorio (18,5 GB en 9 archivos), por lo que se necesita al menos ese espacio libre.
-- VRAM estimada: no disponible; la inferencia se ejecuta sobre la NPU, cuya memoria compartida depende del modelo de procesador concreto.
-- GPU recomendadas: no aplica; el modelo está empaquetado específicamente para NPU XDNA2.
-- Cabe en hardware de consumo: sí, en equipos con Ryzen AI 300 o superior, que son plataformas de consumo.
-- Opciones de despliegue: exclusivamente `TensorStack.FastFlowLM` (.NET), configurando la carpeta del repositorio como `FastFlowLMOptions.ModelPath`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Plataforma obligatoria: NPU AMD XDNA2 integrada en procesadores Ryzen AI 300 series o posteriores. No se documenta soporte para NPU de generaciones anteriores.
+- GPU discreta: no aplica ni es requerida por esta conversion; el runtime es especifico de NPU.
+- VRAM: no disponible. La memoria se gestiona en la NPU y no se publica cifra de memoria necesaria.
+- Tamanio en disco: 19,9 GB de repositorio (18,5 GB de pesos en 9 archivos).
+- Motores de despliegue: unicamente `TensorStack.FastFlowLM` (.NET). No soportado en vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- No cabe en consumer GPU en el formato publicado: los pesos estan en formatos de bloque especificos de XDNA2 y no son cargables por runtimes convencionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Krea-2-Raw-NPU2 (esta ficha) | Text-to-image (conversion NPU) | no disponible | no disponible | NPU AMD XDNA2 (Ryzen AI 300+) | krea-2-community-license | Hugging Face, 0 descargas |
-| krea/Krea-2-Raw | Text-to-image (original) | no disponible | no disponible | GPU (runtime original) | krea-2-community-license | Hugging Face |
-| Otros modelos text-to-image de consumo | Text-to-image | no disponible | no disponible | GPU de consumo | variables | no disponible en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Plataforma objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| saddam213/Krea-2-Raw-NPU2 | No disponible | No disponible | NPU AMD XDNA2 (Ryzen AI 300+) | krea-2-community-license | Hugging Face, 0 descargas, 1 like |
+| krea/Krea-2-Raw | No disponible | No disponible | Modelo original (runtime no especificado en esta ficha) | krea-2-community-license | Hugging Face (modelo base) |
 
-La única comparación directa posible con los datos disponibles es frente al modelo original krea/Krea-2-Raw: misma licencia y misma tarea, pero distinto hardware objetivo y distinto formato de pesos. No se dispone de información sobre modelos comparables adicionales.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La conversión solo funciona con el paquete .NET `TensorStack.FastFlowLM` y sobre NPU AMD XDNA2; no es portable a otros runtimes ni a GPU o CPU.
-- Requiere hardware Ryzen AI 300 series o posterior; en equipos sin XDNA2 el modelo no se puede ejecutar.
-- Licencia Krea 2 Community License: el uso comercial está limitado y debe leerse el texto completo antes de cualquier despliegue productivo. El texto de la licencia se incluye en el repositorio y en `model.config`.
-- Al ser una conversión de pesos y no un modelo reentrenado, la calidad de imagen depende del modelo original; no se han publicado evaluaciones de la conversión.
-- No se documentan sesgos, riesgo de alucinación visual, idiomas del codificador de texto ni limitaciones de contexto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de funcionamiento ni soporte.
-- Los derechos del modelo original permanecen en sus autores (Krea AI); esta conversión no otorga derechos adicionales.
+- Restriccion geografica expresa: el autor impide su descarga, acceso o uso a cualquier persona ubicada o residente en el Estado de California (Estados Unidos) o en el Reino Unido, invocando la legislacion AB 853 y SB 1000. Es una clausula que el lector debe evaluar con su asesoramiento legal antes de cualquier uso.
+- Uso comercial restringido por la Krea 2 Community License; hay que leer la licencia antes de desplegar en produccion.
+- Portabilidad nula: los pesos solo funcionan en `TensorStack.FastFlowLM` sobre NPU XDNA2. No se pueden convertir ni cargar en otros runtimes.
+- No es un modelo nuevo: cualquier limitacion o sesgo del original `krea/Krea-2-Raw` (sesgos en la generacion de imagenes, contenido inapropiado, artefactos visuales) se hereda intacto.
+- No hay informacion sobre idiomas de prompt soportados, longitud de contexto de texto, ni esquema cuantitativo exacto, lo que dificulta planificar memoria y calidad de salida.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia comunitaria de validacion ni informes independientes de calidad de salida.
+- Riesgo de alucinacion visual: como generador de imagenes, puede producir contenido que no corresponde fielmente al prompt; no aplica la nocion de alucinacion textual de un LLM.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/saddam213/Krea-2-Raw-NPU2
-- Modelo original: https://huggingface.co/krea/Krea-2-Raw
-- Licencia Krea 2 Community License: https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf
+- Repositorio: https://huggingface.co/saddam213/Krea-2-Raw-NPU2
+- Modelo base: https://huggingface.co/krea/Krea-2-Raw
+- Licencia (PDF): https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf

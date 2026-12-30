@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "ElectroUndead/TinyASR-ru-ky",
+  "slug": "electroundead-tinyasr-ru-ky",
+  "author": "ElectroUndead",
+  "url": "https://huggingface.co/ElectroUndead/TinyASR-ru-ky",
+  "created_at": "2026-12-30T08:59:22.000Z",
+  "updated_at": "2026-12-30T17:09:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ru",
+    "ky"
+  ],
+  "tags": [
+    "automatic-speech-recognition",
+    "tinyasr",
+    "zapformer",
+    "offline-asr",
+    "distillation",
+    "gigaam",
+    "punctuation",
+    "int4",
+    "android",
+    "gboard-asr",
+    "ru",
+    "ky",
+    "dataset:bond005/sberdevices_golos_10h_crowd",
+    "dataset:bond005/rulibrispeech",
+    "dataset:shunyalabs/kyrgyz-speech-dataset",
+    "dataset:kstunlp/kyrgyz-asr-verified-v1",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:finetune:TelegramMessenger/TinyASR",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 75519338,
+  "storage_human": "76 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR, ai-sage/GigaAM-Multilingual-v2",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Golos Crowd (50 dev clips, RU, normalized)",
+      "metric": "WER (normalized)",
+      "value": 25.96
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Golos Crowd (50 dev clips, RU, normalized)",
+      "metric": "CER (normalized)",
+      "value": 13.5
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Kyrgyz Speech Dataset (50 dev clips, KY, normalized)",
+      "metric": "WER (normalized)",
+      "value": 16.75
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Kyrgyz Speech Dataset (50 dev clips, KY, normalized)",
+      "metric": "CER (normalized)",
+      "value": 5.68
+    }
+  ],
+  "sources": []
+}

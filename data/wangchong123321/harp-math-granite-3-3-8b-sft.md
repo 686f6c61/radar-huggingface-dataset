@@ -2,90 +2,86 @@
 
 ## Resumen
 
-HARP-Math-Granite-3.3-8B-SFT es un ajuste fino supervisado (SFT) del modelo base ibm-granite/granite-3.3-8b-base de IBM, desarrollado por el usuario wangchong123321 en el marco del proyecto HARP-Math. El modelo está especializado en la generación de problemas de matemáticas para bachillerato chino bajo cuatro restricciones simultáneas: punto de conocimiento, nivel de dificultad, competencia matemática y categoría de tarea MATH. No es un modelo de resolución general de problemas, sino una herramienta de autoría de enunciados condicionada por instrucciones.
+HARP-Math-Granite-3.3-8B-SFT es un ajuste fino supervisado (SFT) del modelo base ibm-granite/granite-3.3-8b-base, publicado por el usuario wangchong123321 dentro del proyecto HARP-Math. Su objetivo no es el razonamiento matematico general, sino la generacion de problemas de matematicas de bachillerato chino bajo cuatro restricciones simultaneas (conocimiento, dificultad, competencia matematica y categoria de tarea MATH), ademas de la resolucion de esos mismos problemas.
 
-El ajuste se realizó mediante LoRA (r16, alpha 32) sobre las proyecciones de atención q_proj, k_proj, v_proj y o_proj, con entrenamiento en cuantización 4-bit NF4, y posteriormente los adaptadores se fusionaron en pesos bf16 completos. El conjunto de entrenamiento consta de 25.021 muestras mixtas (12.510 de generación de problemas y 12.511 de resolución), con un conjunto de validación de 2.110 ejemplos y una longitud de corte de 4096 tokens.
+El modelo tiene 8.170.835.968 parametros en bf16 (16,3 GB en el repositorio) y se distribuye como pesos completos ya fusionados, listos para cargar con transformers. El entrenamiento se hizo con LoRA sobre 25.021 ejemplos de formato ShareGPT (12.510 de generacion de problemas y 12.511 de resolucion) con una longitud de corte de 4096 tokens.
 
-El modelo resulta relevante para quienes investigan la generación automática de material educativo en chino y la evaluación de calidad de enunciados matemáticos mediante modelos de preferencia. Su licencia Apache 2.0 y su formato de pesos safetensors en bf16 facilitan la integración directa con transformers. El repositorio tiene 94 descargas y ningún "like" en el momento de la consulta, lo que indica un uso incipiente.
+Es relevante para quienes construyen pipelines de generacion sintetica de problemas matematicos en chino o necesitan un modelo de 8B con licencia Apache 2.0, despliegue sencillo y un formato de salida estandarizado (enunciado, desarrollo y respuesta cerrados con una marca textual). Su alcance es deliberadamente estrecho: no sustituye a un modelo de matematicas de proposito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Granite 3.3) |
+| Arquitectura | Transformer decoder-only (familia Granite 3.3, base ibm-granite/granite-3.3-8b-base) |
 | Parametros totales | 8.170.835.968 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens recomendados en generación; entrenamiento con cutoff 4096 |
-| Tipos de cuantizacion | Pesos publicados en bf16; el entrenamiento usó 4-bit NF4 (no se publican GGUF) |
-| Idiomas soportados | Chino (zh) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens de corte en entrenamiento; el autor recomienda contexto de 8192 en inferencia |
+| Tipos de cuantizacion | Pesos publicados en bf16; el entrenamiento uso cuantizacion NF4 de 4 bits. No se publican versiones GGUF ni cuantizaciones precalculadas |
+| Idiomas soportados | Chino (zh), segun la model card y los metadatos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (pesos completos fusionados, bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura decoder-only de Granite 3.3-8B-Base de IBM, con 8.170 millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado con LoRA de rango 16 y alpha 32, dirigido exclusivamente a las matrices de proyección de atención (q_proj, k_proj, v_proj, o_proj). El entrenamiento se llevó a cabo con cuantización 4-bit NF4, learning rate de 1e-5 con scheduler cosine y warmup del 5%, una sola época, batch por dispositivo de 1 con acumulación de gradiente de 16, precisión bf16 y longitud de corte de 4096 tokens. Tras el entrenamiento, los adaptadores se fusionaron en un checkpoint bf16 completo.
+La arquitectura subyacente es la del modelo Granite 3.3 de IBM, un transformer decoder-only de unos 8.170 millones de parametros. Sobre esa base se aplico un ajuste con LoRA de rango 16 y alpha 32, con adaptadores en q_proj, k_proj, v_proj y o_proj, entrenados con cuantizacion NF4 de 4 bits y fusionados posteriormente en un checkpoint completo en bf16. La optimizacion uso tasa de aprendizaje 1e-5 con planificador coseno, calentamiento del 5 %, una unica epoca, batch por dispositivo de 1 con acumulacion de gradiente de 16 y precision bf16.
 
-Los datos de entrenamiento son 25.021 muestras del dataset mixto HARP-Math (12.510 de generación de problemas y 12.511 de resolución), formateadas en estilo ShareGPT con campo `messages` y un conjunto de validación de 2.110 ejemplos. La selección de preferencias del pipeline asociado se apoya en un juez externo (qwen-plus) con siete dimensiones de evaluación, lo que introduce ruido de juicio reconocido por el autor. No se documenta en la información disponible el uso de RLHF o DPO en este checkpoint concreto; el repositorio de preferencias asociado contiene 1.500 pares, pero este modelo es únicamente el resultado del SFT.
+Los datos son 25.021 ejemplos mixtos en formato ShareGPT (campo messages): 12.510 de generacion de problemas y 12.511 de resolucion, con un conjunto de validacion de 2.110 ejemplos. La seleccion de preferencias del proyecto se apoyo en una evaluacion en siete dimensiones realizada por un modelo denominado GPT-6.1 Sol, segun la documentacion del autor; existen 1.500 pares de preferencia y las puntuaciones completas de cinco candidatos por condicion se publican en el repositorio de datos asociado. No consta informacion sobre decodificacion especulativa ni otras optimizaciones de atencion en la documentacion disponible.
 
 ## Capacidades
 
-- Generación de problemas de matemáticas de bachillerato chino condicionada por cuatro restricciones: punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH.
-- Resolución de problemas matemáticos (la mitad del dataset de SFT corresponde a tareas de resolución).
-- Salida estructurada en formato "enunciado / análisis / respuesta", terminada con el marcador `【命题结束】`.
-- Conversación multi-turno mediante la plantilla de chat de Granite 3.
-- Generación en chino exclusivamente.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
-- No se documenta modo de razonamiento explícito (thinking mode) ni etiquetas think.
+- Generacion de problemas de matematicas de bachillerato chino bajo cuatro restricciones explicitas: conocimiento, dificultad, competencia matematica y categoria de tarea MATH.
+- Resolucion de problemas matematicos en chino, con salida estructurada en enunciado, desarrollo y respuesta.
+- Salida con formato estandarizado: las secciones se cierran con una marca textual de fin de proposito definida por el autor.
+- Conversacion multiturno mediante la plantilla de chat de Granite 3, que debe aplicarse explicitamente.
+- Generacion de texto en chino en el dominio matematico; no se documenta soporte para otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Generación de bancos de ejercicios para plataformas educativas chinas: el modelo produce enunciados completos con análisis y respuesta a partir de una especificación de conocimiento y dificultad, lo que permite poblar catálogos de práctica de forma semiautomática.
-- Creación de evaluaciones por competencia matemática: dado un conjunto de competencias objetivo, se pueden solicitar lotes de problemas que cubran cada una, facilitando la construcción de exámenes equilibrados.
-- Aumento de datos para entrenamiento de correctores automáticos: los problemas generados con su análisis y respuesta sirven como pares de entrenamiento para modelos de verificación de soluciones.
-- Investigación sobre calidad de enunciados: combinado con el dataset de preferencias HARP-Math-DPO-1500, permite estudiar la correlación entre juicios automáticos y revisión humana en tareas de generación matemática.
-- Asistencia a docentes en la preparación de material: el profesor especifica el tema y el nivel y obtiene borradores de problemas que luego revisa manualmente, reduciendo el tiempo de autoría.
-- Prototipado de pipelines de generación condicionada: al ser un SFT sobre Granite con licencia Apache 2.0, sirve como punto de partida para experimentos de ajuste con restricciones estructuradas en dominios educativos.
-- Generación de problemas alineados con la taxonomía MATH: útil para construir conjuntos de evaluación que sigan la clasificación de categorías de ese benchmark.
+- Generacion de bancos de problemas para plataformas de preparacion de examenes en chino: se invoca el modelo indicando conocimiento, dificultad, competencia y categoria MATH, y la salida ya viene separada en enunciado, desarrollo y respuesta.
+- Creacion de datos sinteticos de entrenamiento: el modelo puede producir pares problema-solucion en lote para alimentar el ajuste de otros modelos matematicos, con control por dificultad para equilibrar la distribucion del dataset.
+- Evaluacion de modelos correctores: como genera problemas con solucion verifiable en formato fijo, sirve para construir conjuntos de prueba en chino para modelos de resolucion matematica.
+- Aumento de conjuntos de datos educativos: partiendo de un temario y un nivel de dificultad dados, se generan problemas nuevos sobre el mismo conocimiento para ampliar la cobertura de un corpus existente.
+- Clasificacion y calibracion de dificultad en plataformas adaptativas: la restriccion de dificultad explicita permite pedir variantes calibradas de un mismo concepto para distintos perfiles de estudiante.
+- Prototipado local en una GPU de consumo: al ser un 8B en bf16, se puede integrar en pipelines de generacion en un entorno propio sin depender de una API externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, GSM8K, HumanEval ni evaluaciones específicas de generación de problemas, y el autor remite al dataset de preferencias para los materiales de revisión, sin cifras agregadas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 16,3 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para contexto moderado.
-- VRAM estimada en cuantización 8-bit: en torno a 8-9 GB de pesos; en 4-bit, aproximadamente 4-5 GB, aunque el repositorio solo publica bf16 y habría que cuantizar localmente.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto contenido.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16 con contexto moderado, y en GPUs de 16 GB si se cuantiza a 8-bit o 4-bit.
-- Opciones de despliegue: transformers (soporte nativo documentado), vLLM, TGI y llama.cpp/Ollama tras conversión a GGUF (no se proporcionan archivos GGUF en el repositorio).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para inferencia en bf16: aproximadamente 16,3 GB solo de pesos, mas el margen de la cache KV; en la practica conviene disponer de 20-24 GB.
+- VRAM con cuantizacion de 8 bits: del orden de 8-10 GB; en 4 bits, del orden de 5-6 GB. Estas cifras son estimaciones, no estan publicadas por el autor.
+- GPU recomendadas: A100 40 GB, H100, L40S o cualquier GPU con 24 GB o mas para bf16 sin cuantizar; RTX 4090 y RTX 3090 son suficientes en bf16 con contexto moderado.
+- GPU de consumo: cabe en GPUs de 24 GB en bf16 y en GPUs de 8-12 GB si se cuantiza, aunque el modelo solo se distribuye en bf16 y habria que cuantizarlo uno mismo.
+- Opciones de despliegue: transformers con `device_map="auto"` (forma documentada por el autor); tambien son compatibles aceleradores de inferencia estandar sobre safetensors como vLLM o TGI, y llama.cpp u Ollama tras conversion a GGUF. No hay versiones GGUF publicadas.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HARP-Math-Granite-3.3-8B-SFT | 8,17 B | 8192 (recomendado) | Generación de problemas de matemáticas en chino | Apache 2.0 | Hugging Face, ModelScope |
-| ibm-granite/granite-3.3-8b-base | 8,17 B | no disponible en la información | Propósito general, multilingüe | Apache 2.0 | Hugging Face |
-| Qwen2.5-Math-7B | 7 B | no disponible en la información | Razonamiento matemático general | no disponible en la información | Hugging Face |
+| HARP-Math-Granite-3.3-8B-SFT | 8.17B | 4096 (entrenamiento), 8192 recomendado | Generacion de problemas y resolucion, matematicas de bachillerato en chino | Apache 2.0 | Hugging Face |
+| ibm-granite/granite-3.3-8b-base | 8.17B | No disponible en la informacion proporcionada | Modelo base generalista multilingue | Apache 2.0 | Hugging Face |
+| Otros modelos matematicos de 7-8B | No disponible | No disponible | Razonamiento matematico general | No disponible | No disponible |
 
-La comparación con Qwen2.5-Math-7B se ofrece como referencia de categoría (modelo matemático de tamaño similar), pero no se dispone de datos de rendimiento comparativo en la información proporcionada. El modelo base Granite 3.3-8B es el antecesor directo y carece de la especialización en generación condicionada de problemas.
+Datos de rendimiento comparativo: no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado para generar problemas de matemáticas de bachillerato chino, no como solucionador general; su uso fuera de ese dominio producirá resultados degradados.
-- Solo soporta chino; no se ha entrenado ni evaluado en otros idiomas.
-- La selección de preferencias del pipeline depende de un juez externo (qwen-plus) con siete dimensiones, lo que introduce ruido de juicio reconocido explícitamente por el autor.
-- Riesgo de alucinación en los análisis y respuestas generados: no hay verificación simbólica de la corrección matemática en el pipeline descrito.
-- El entrenamiento usó un cutoff de 4096 tokens; aunque se recomienda contexto de 8192 en generación, el comportamiento más allá de 4096 no está validado.
-- Es necesario aplicar explícitamente la plantilla de chat de Granite 3; omitirla degrada la calidad de salida.
-- El marcador de cierre `【命题结束】` es parte del formato esperado y debe contemplarse en el parseo de la salida.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos subyacentes pueden tener sus propias condiciones que conviene revisar.
-- No se publican archivos GGUF ni versiones cuantizadas oficiales; la cuantización corre por cuenta del usuario.
-- El repositorio tiene muy poca tracción (94 descargas, 0 likes) y no se han publicado evaluaciones independientes.
+- Dominio restringido: es un modelo de generacion de problemas bajo condiciones para matematicas de bachillerato chino, no un solucionador general; su uso fuera de ese dominio no esta validado.
+- Idioma: solo chino. No hay evidencia de comportamiento en castellano y no se debe asumir calidad fuera del chino.
+- Ruido en la seleccion de datos: el filtrado de preferencias depende de evaluaciones en siete dimensiones realizadas por un modelo automatico, lo que introduce ruido de juicio segun el propio autor.
+- Riesgo de alucinacion: como cualquier modelo generativo de 8B, puede producir enunciados coherentes pero con desarrollo o respuesta incorrectos; los resultados matematicos deben verificarse.
+- Contexto: el entrenamiento se corto a 4096 tokens; aunque el autor recomienda 8192 en inferencia, el comportamiento mas alla de la longitud de entrenamiento no esta validado.
+- Plantilla de chat: es obligatorio aplicar la plantilla de chat de Granite 3; usarlo sin plantilla degrada la calidad de la salida.
+- Parametros de generacion recomendados: temperatura 0,8 y max_new_tokens 4096.
+- Licencia: Apache 2.0, permite uso comercial, pero conviene revisar las condiciones de los datos y del modelo base.
+- Popularidad muy baja (119 descargas, 0 me gusta) y publicacion reciente: poca validacion externa todavia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wangchong123321/HARP-Math-Granite-3.3-8B-SFT
-- Dataset de preferencias HARP-Math-DPO-1500: https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500
+- Dataset asociado (1.500 pares de preferencia y puntuaciones en siete dimensiones): https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500
 - Modelo base: https://huggingface.co/ibm-granite/granite-3.3-8b-base
-- Repositorio en ModelScope: `tjnu_edu_community/harp-math-granite-sft-8B` (no se proporciona URL directa en la información disponible)

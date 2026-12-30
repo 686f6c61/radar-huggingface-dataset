@@ -5,7 +5,7 @@
   "author": "skypro1111",
   "url": "https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor",
   "created_at": "2026-12-27T19:38:38.000Z",
-  "updated_at": "2026-12-27T19:40:32.000Z",
+  "updated_at": "2026-12-30T08:57:18.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -35,12 +35,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 356682242,
   "parameters_human": "356.7M",
-  "storage_bytes": 716058936,
-  "storage_human": "716 MB",
+  "storage_bytes": 1432117872,
+  "storage_human": "1.4 GB",
   "context_length": null,
   "base_model": "benjamin/roberta-large-wechsel-ukrainian",
   "formats": [
@@ -59,61 +59,61 @@
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Composite Score",
-      "value": 98.23
+      "value": 98.44
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Head Homographs Macro-F1",
-      "value": 99.82
+      "value": 99.65
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Longtail Homographs Macro-F1",
-      "value": 99.06
+      "value": 99.58
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Short Phrases Accuracy",
-      "value": 99.69
+      "value": 99.38
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Discourse Cross-Sentence Strict Pair",
-      "value": 91.52
+      "value": 92.73
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Unambiguous Word Accuracy",
-      "value": 99.9
+      "value": 99.94
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "OOV & Names Accuracy",
-      "value": 99.32
+      "value": 98.86
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Robustness (Noise) Accuracy",
-      "value": 99.16
+      "value": 100
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
       "metric": "Official Macro-F1 (Heteronyms)",
-      "value": 82.67
+      "value": 82.71
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
       "metric": "Heteronym Accuracy",
-      "value": 93.78
+      "value": 94
     },
     {
       "task": "Ukrainian Word Stress",

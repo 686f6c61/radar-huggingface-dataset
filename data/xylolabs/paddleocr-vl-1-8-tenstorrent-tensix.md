@@ -1,98 +1,95 @@
 # Xylolabs/PaddleOCR-VL-1.8-Tenstorrent-Tensix
 
 ## Resumen
-PaddleOCR-VL-1.8-Tenstorrent-Tensix es una versión cuantizada en formatos nativos de hardware Tenstorrent (tile-packed `bfloat8_b` y `bfloat4_b`) del modelo de visión-lenguaje PaddleOCR-VL-1.8 de PaddlePaddle, orientado al parseo de documentos y reconocimiento óptico de caracteres. El repositorio lo mantiene Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y distribuye pesos empaquetados a 8 y 4 bits (BFP) para ejecutar el decodificador de texto en chips Tensix (Blackhole).
 
-El modelo base es un VLM de aproximadamente 0,9 mil millones de parámetros con codificador visual NaViT y decodificador ERNIE-4.5, tarea `image-text-to-text`. La relevancia de esta conversión radica en que permite desplegar un OCR-VLM compacto sobre aceleradores Tenstorrent con un tamaño de pesos reducido: 1,53 GB en la variante `bfp8-packed` y 1,40 GB en `bfp4-packed`, frente al modelo base en precisión completa. La licencia es Apache-2.0, idéntica a la del modelo original.
+PaddleOCR-VL-1.8-Tenstorrent-Tensix es una exportación cuantizada de PaddleOCR-VL-1.8, un modelo de lenguaje y visión (VLM) orientado al análisis de documentos y al reconocimiento óptico de caracteres (OCR), publicada por Xylolabs para hardware Tenstorrent Tensix. El modelo original lo desarrolla PaddlePaddle, y esta variante redistribuye los pesos en formatos de bloque empaquetados en mosaicos (`bfloat8_b` y `bfloat4_b`) pensados para ejecutarse en chips Blackhole mediante el runtime `tensix-runner`.
 
-Conviene subir un aviso importante: el runtime `tensix-runner` soporta actualmente solo texto para este modelo y no lee imágenes ni documentos, por lo que, en el estado publicado, la funcionalidad OCR que da nombre al modelo no es ejecutable de extremo a extremo fuera de un entorno de validación propio.
+El modelo subyacente es un VLM de aproximadamente 0,9 mil millones de parámetros con codificador visual NaViT y decodificador ERNIE-4.5, entrenado para extraer texto y estructura de documentos. La cuantización de Xylolabs convierte 237 matrices lineales empaquetadas, mientras que los embeddings, la cabeza del modelo (LM head), los MLP de visión de anchura 4304, las normalizaciones y los sesgos permanecen en BF16.
+
+Su relevancia radica en que demuestra la portabilidad de un VLM de documentos a aceleradores alternativos a GPU sin renunciar por completo a la fidelidad: la variante BFP8 mantiene un 89,12 % de coincidencia top-1 en WikiText-2 frente a BF16, mientras que BFP4 cae al 53,07 % y se reserva para casos donde el espacio es crítico.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLM multimodal: codificador visual NaViT + decodificador ERNIE-4.5 (transformer) |
-| Parametros totales | ~0,9 B (modelo base; el repo cuantizado ocupa 2,9 GB en total, con carpetas de 1,53 GB y 1,40 GB) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | VLM transformer con codificador visual NaViT y decodificador ERNIE-4.5 |
+| Parámetros totales | ~0,9B (modelo base PaddleOCR-VL-1.8) |
+| Parámetros activos | no disponible (no es un MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `bfloat8_b` (BFP8 tile-packed) y `bfloat4_b` (BFP4 tile-packed); en `bfp4-packed`, el decodificador de texto usa BFP4 calibrado por activaciones y visión/connector permanecen en BFP8; embeddings, LM head, MLP de visión de anchura 4304, normas y sesgos se mantienen en BF16 |
+| Tipos de cuantización | bfloat8_b (bfp8-packed) y bfloat4_b (bfp4-packed); BFP4 solo en el decodificador de texto |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors tile-packed para Tensix (carpetas `bfp8-packed/` y `bfp4-packed/`), con utilidades de verificación y desempaquetado a BF16 |
-| Libreria declarada | transformers (pipeline `image-text-to-text`) |
-| Matrices empaquetadas | 237 matrices lineales empaquetadas (111 de visión/connector y 126 del decodificador de texto) |
-| Modelo base / revision | PaddlePaddle/PaddleOCR-VL-1.8, commit `7ce6ff8e4aac` |
-| Fecha de publicacion del repo | 20 de diciembre de 2026 (actualizado el 24 de diciembre de 2026) |
+| Formato de pesos | safetensors empaquetados en mosaicos Tenstix (`bfp8-packed/`, `bfp4-packed/`); conversión a BF16 vía `tensix-bfp-gptq` |
 
 ## Arquitectura y entrenamiento
-El modelo base combina un codificador visual NaViT (procesamiento de imágenes con resolución dinámica) con un decodificador de lenguaje de la familia ERNIE-4.5, siguiendo el esquema habitual de VLM con codificador visual, conector multimodal y decodificador textual. Xylolabs no entrena el modelo: realiza una cuantización post-entrenamiento orientada al formato de datos que consumen los núcleos Tensix de Tenstorrent, empaquetando 237 matrices lineales en bloques con sus escalas; el resto de tensores (embeddings, cabeza de salida, MLP de visión de 4304 canales, normas y sesgos) se conserva en BF16 para no degradar la precisión.
 
-No hay información detallada en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF o DPO ni sobre técnicas como decodificación especulativa. Tampoco se describe el detalle de calibración de activaciones empleado para los pesos BFP4 del decodificador, más allá de indicarse que es "activation-calibrated".
+El modelo base PaddleOCR-VL-1.8 es un VLM de ~0,9B parámetros que combina un codificador visual NaViT con un decodificador ERNIE-4.5, diseñado para tareas de OCR y análisis de documentos. La ficha del modelo no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; tampoco especifica la longitud de contexto. La model card indica que el entrenamiento de la versión 1.8 parte de PaddleOCR-VL-1.6.
+
+La variante Tenstorrent-Tensix aplica una cuantización de bloques con empaquetado en mosaicos (`tile-packed`) para el backend Tensix de Tenstorrent. Se cuantizan 237 matrices lineales: en `bfp8-packed/` todas usan `bfloat8_b`, y en `bfp4-packed/` las 126 matrices del decodificador de texto emplean `bfloat4_b` calibrado por activaciones, mientras que las 111 matrices de visión y conector mantienen `bfloat8_b`. Los embeddings, la LM head, los MLP de visión de anchura 4304, las normalizaciones y los sesgos se conservan en BF16. El repositorio incluye herramientas de verificación y desempaquetado a BF16 (`tensix-bfp-gptq`) y un runtime de ejecución (`tensix-runner` v0.4.0 o posterior) para chips Blackhole.
 
 ## Capacidades
-- Generación de texto a partir de imágenes en el modelo base (tarea declarada `image-text-to-text`), orientada a parseo de documentos y OCR.
-- Reconocimiento de documentos: el modelo base PaddleOCR-VL-1.8 está especializado en extracción de contenido de documentos según la documentación del proyecto original.
-- Inferencia de texto con el runtime `tensix-runner` en chip Blackhole; la tarjeta indica explícitamente que la imagen no se procesa en ese flujo.
-- Cuantización dual disponible: BFP8 (mayor fidelidad) y BFP4 (menor huella) seleccionables según requisitos de memoria y exactitud.
-- Verificación de integridad y desempaquetado a BF16 mediante las herramientas `tensix-bfp-gptq`.
-- Soporte de tool calling, agentes, modo de razonamiento (etiquetas think), audio o multimodalidad completa: no disponible en la información proporcionada.
+
+- Generación de texto y decodificación autoregresiva (pipeline `text-generation`).
+- OCR y análisis de documentos: extracción de texto y estructura a partir de imágenes, según la orientación del modelo base.
+- Comprensión visual integrada mediante el codificador NaViT.
+- Cuantización adaptada a hardware Tenstorrent Tensix (Blackhole).
+- Conversión y verificación de pesos a BF16 con `tensix-bfp-gptq`.
+- Ejecución mediante `tensix-runner` en modo texto entrada/salida.
+- Soporte de tool calling, agentes, modo think, audio: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Parseo de documentos impresos en entornos Tenstorrent: en el modelo base, el flujo típico de PaddleOCR-VL sería extraer texto, tablas y estructura de páginas escaneadas; en esta conversión sería aplicable una vez se añada soporte de entrada de imagen al runtime, hoy inexistente.
-- Evaluación de cuantización BFP: comparar la fidelidad de `bfp8-packed` frente a `bfp4-packed` respecto a BF16 usando los informes `BENCHMARKS.md` y `quant_report.json` incluidos en el repo, útil para fijar la política de precisión en despliegues.
-- Integración en pipelines de digitalización masiva: con las 237 matrices empaquetadas y un peso de 1,4-1,53 GB, encaja en infraestructura de memoria limitada si el runtime completa el soporte visual.
-- Prototipado sobre Blackhole: ejecutar prompts de texto con `tensix-runner` para validar que los pesos cuantizados cargan e infieren correctamente en hardware Tenstorrent antes de desarrollo adicional.
-- Desempaquetado a BF16 para fine-tuning o validación cruzada: usar `python -m tensix_bfp.packed unpack` para recuperar pesos BF16 y compararlos con el modelo base original en pipelines PyTorch.
-- Investigación en cuantización de VLMs: el repo documenta de forma separada el comportamiento de cuantización del decodificador de texto frente a visión y conector, lo que permite analizar el impacto por subsistema.
-- Auditoría de reproducibilidad: los archivos `MANIFEST`, `NOTICE` y `quant_report.json` facilitan reconstruir el proceso de cuantización desde la revisión `7ce6ff8e4aac` del modelo base.
+
+- Digitalización de archivos administrativos: el modelo base está orientado a OCR de documentos, por lo que puede procesar escaneos y extraer texto estructurado en entornos con aceleradores Tenstorrent.
+- Procesamiento de facturas y albaranes en despliegues on-premise sin GPU: la variante BFP8 de 1,53 GB permite ejecutar el VLM en un chip Blackhole, útil cuando no se dispone de hardware NVIDIA.
+- Validación de fidelidad de cuantización en pipelines internos: `tensix-bfp-gptq` permite verificar y desempaquetar los pesos a BF16 antes de integrarlos en producción.
+- Prototipado de OCR en entornos de investigación con hardware alternativo: el repositorio ofrece un flujo de inicio rápido con `tensix-runner` para pruebas de inferencia texto a texto.
+- Evaluación comparativa de degradación por cuantización: las métricas KL y top-1 publicadas permiten decidir entre BFP8 y BFP4 según la tolerancia a errores del caso de uso.
+- Integración en pipelines de análisis documental con requisitos de licencia permisiva: al ser Apache-2.0, puede incorporarse a productos comerciales sin restricciones copyleft.
 
 ## Benchmarks y rendimiento
-La tarjeta proporciona métricas de fidelidad de la cuantización medidas en NVIDIA H200 (PyTorch 2.15.0+cu132, TF32 desactivado), comparando cada variante frente a BF16 en WikiText-2 (40x512) y texto retenido (40x512):
 
-| Variante | Tamano | KL WikiText-2 | Top-1 Wiki | KL retenido | Top-1 retenido | KL medio |
+Métricas de cuantización medidas en NVIDIA H200 (PyTorch 2.15.0+cu132, TF32 desactivado) frente a BF16, sobre WikiText-2 (40x512) y texto retenido (40x512):
+
+| Carpeta | Tamaño | WikiText-2 KL | Wiki top-1 | Retenido KL | Retenido top-1 | KL medio |
 |---|---:|---:|---:|---:|---:|---:|
-| `bfp8-packed/` | 1,53 GB | 0,014634 | 89,12 % | 0,017107 | 90,29 % | 0,015870 |
-| `bfp4-packed/` | 1,40 GB | 0,486887 | 53,07 % | 0,482881 | 52,74 % | 0,484884 |
+| Xylolabs BFP8 `bfp8-packed/` | 1,53 GB | 0,014634 | 89,12 % | 0,017107 | 90,29 % | 0,015870 |
+| Xylolabs BFP4 `bfp4-packed/` | 1,40 GB | 0,486887 | 53,07 % | 0,482881 | 52,74 % | 0,484884 |
 
-En `bfp4-packed/`, las 126 matrices del decodificador de texto usan BFP4 calibrado por activaciones y las 111 de visión/connector permanecen en BFP8. La caída de top-1 en BFP4 (del orden de 52-53 % frente a ~90 % en BFP8) indica una pérdida de fidelidad muy significativa apta solo para escenarios tolerantes o experimentales.
-
-No se han publicado resultados de benchmarks de la tarea OCR (por ejemplo ruedas de reconocimiento de caracteres o evaluación de tablas) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-- Hardware objetivo: chip Tenstorrent Blackhole (ejecucion via `tensix-runner` v0.2.1 o posterior); también se menciona Wormhole en los avisos de marcas, pero no se especifica soporte de ejecución.
-- Huella de pesos: 1,53 GB (`bfp8-packed`) y 1,40 GB (`bfp4-packed`); el repo completo ocupa 2,9 GB.
-- Fidelidad medida en NVIDIA H200: las cifras de KL y top-1 se obtuvieron en H200 con PyTorch, no en hardware Tenstorrent.
-- VRAM para GPU consumer: no disponible; el runtime de referencia es tensix-runner, no vLLM/llama.cpp.
-- Opciones de despliegue: `tensix-runner` (inferencia solo texto con este modelo) y `tensix-bfp-gptq` (verificación y desempaquetado a BF16); vLLM, TGI, llama.cpp u Ollama no aparecen en la documentación.
-- Latencia y throughput: no disponibles.
-- Requisitos de memoria del chip, número de núcleos Tensix usados y reparto de tensores entre chips: no disponibles.
+
+- VRAM: no aplica como GPU; el modelo está empaquetado para Tensix. Tamaño en disco: 1,53 GB (BFP8) y 1,40 GB (BFP4); el repositorio completo ocupa 2,9 GB.
+- GPU recomendadas: no disponible para ejecución nativa; las métricas de cuantización se midieron en NVIDIA H200.
+- Consumer GPU: no disponible; el formato tile-packed está pensado para Tenstorrent Tensix.
+- Despliegue: `tensix-runner` v0.4.0 o posterior sobre un chip Blackhole; verificación y desempaquetado a BF16 con `tensix-bfp-gptq`.
+- Latencia y throughput: no disponibles; la primera ejecución compila los kernels y tarda más.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Estado |
-|---|---|---|---|---|---|
-| Xylolabs/PaddleOCR-VL-1.8-Tenstorrent-Tensix (`bfp8-packed`) | ~0,9 B | no disponible | safetensors tile-packed BFP8 para Tensix | Apache-2.0 | Texto solo via tensix-runner |
-| Xylolabs/PaddleOCR-VL-1.8-Tenstorrent-Tensix (`bfp4-packed`) | ~0,9 B | no disponible | safetensors tile-packed BFP4/BFP8 mixto para Tensix | Apache-2.0 | Fidelidad muy reducida (top-1 ~53 %) |
-| PaddlePaddle/PaddleOCR-VL-1.8 (modelo base) | ~0,9 B | no disponible | BF16 safetensors (PyTorch/transformers) | Apache-2.0 | OCR/document parsing completo |
-| Otros OCR-VLMs equivalentes | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos publicados en la información proporcionada para comparar frente a alternativas como Qwen2.5-VL, GOT-OCR o dots.ocr.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PaddleOCR-VL-1.8-Tenstorrent-Tensix (BFP8/BFP4) | ~0,9B | no disponible | Apache-2.0 | HF, runtime tensix-runner |
+| PaddleOCR-VL-1.8 (base BF16) | ~0,9B | no disponible | Apache-2.0 | HF (PaddlePaddle) |
+| PaddleOCR-VL-1.6 (referencia de entrenamiento) | no disponible | no disponible | Apache-2.0 (según cards oficiales) | HF (PaddlePaddle) |
 
 ## Limitaciones y advertencias
-- El runtime `tensix-runner` para este modelo solo procesa texto: no lee imágenes ni documentos, por lo que la capacidad OCR del modelo base no es utilizable de extremo a extremo con las herramientas actualmente documentadas.
-- La variante `bfp4-packed` degrada notablemente la fidelidad: top-1 de 53,07 % en WikiText-2 y 52,74 % en texto retenido, frente a ~89-90 % en `bfp8-packed`. No es recomendable para producción salvo escenarios experimentales.
-- Las métricas de exactitud se han medido en NVIDIA H200 en PyTorch, no en hardware Tenstorrent; el rendimiento real en Blackhole no está publicado.
-- No se documentan sesgos, idiomas soportados ni evaluación de alucinación; el repo no incluye evaluaciones sobre la tarea OCR.
-- La tarjeta contiene notas internas del autor sin resolver (comentarios `TODO` sobre la cadena de licencia y el `base_model`), lo que indica documentación incompleta: la nota afirma que el papel original indica que 1.8 parte de PaddleOCR-VL-1.6, en contradicción con el campo `base_model` del Hub.
-- Licencia Apache-2.0 permite uso comercial, pero las marcas de Tenstorrent no pueden usarse como aval; el proyecto es independiente y no está patrocinado por Tenstorrent Inc.
-- No hay información sobre longitud de contexto, tipos de documento soportados (manuscrito, tablas, fórmulas) ni idiomas, lo que impide valorar la cobertura real de casos de uso.
-- Riesgo de dependencia de un ecosistema muy específico (Blackhole + tensix-runner + tensix-bfp-gptq) con bajo soporte comunitario aparente (0 descargas y 0 likes en el momento de la consulta).
+
+- BFP4 degrada notablemente la fidelidad: KL medio 0,484884 y top-1 del 53,07 %, frente a 0,015870 y 89,12 % en BFP8.
+- No hay datos de idiomas soportados ni de longitud de contexto en la información disponible.
+- El modelo está empaquetado para Tensix; no es directamente ejecutable en PyTorch estándar sin desempaquetar a BF16.
+- La model card incluye notas `TODO` sobre la confirmación de la licencia y del modelo base.
+- Proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Riesgo de alucinación en OCR no cuantificado en la información disponible.
+- No se han publicado métricas de rendimiento por tarea (precisión OCR, benchmarks estándar), solo métricas de cuantización.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
-- Repositorio del modelo base (PaddleOCR): https://github.com/PaddlePaddle/PaddleOCR
-- Runtime de inferencia `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- Herramientas de cuantización/empaquetado `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Paper referenciado en tags: arxiv:2612.04209
-- Archivos incluidos en el repo: `BENCHMARKS.md`, `quant_report.json`, `MANIFEST`, `LICENSE`, `NOTICE`
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/paddleocr-vl-1.8-tenstorrent-tensix/
+- Runtime `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Herramientas `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
+- Paper referenciado (arXiv:2612.04209): https://arxiv.org/abs/2612.04209
+- Archivos de métricas: `BENCHMARKS.md`, `quant_report.json`, `MANIFEST` en el repositorio

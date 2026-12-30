@@ -2,85 +2,96 @@
 
 ## Resumen
 
-Projet Karine (también escrito como "Project Karine") es un asistente conversacional local desarrollado por el usuario de Hugging Face blgvpack. No es un modelo entrenado desde cero, sino un sistema de acompañamiento personal que envuelve un modelo de lenguaje local de 24.000 millones de parámetros (Dolphin Venice 24B, en cuantización IQ3_M) y le añade una capa de memoria persistente basada en archivos de texto editables por el usuario. El problema que aborda es la continuidad conversacional en local: el chatbot conoce el mundo, pero Karine le aporta memoria de hechos sobre el usuario y un registro auditable de cada cambio.
+Projet Karine, publicado por el usuario blgvpack, es un proyecto de asistente personal local en codigo abierto que combina un modelo de lenguaje cuantizado en formato GGUF con una capa de memoria persistente basada en ficheros de texto. No es un modelo entrenado desde cero, sino una aplicacion que orquesta un modelo local (Qwen3.5-9B Q4_K_M en su edicion v2a, o Dolphin Venice 24B en la version original v0.2) mediante el motor KoboldCpp. El objetivo declarado es ofrecer un companero conversacional que resida integramente en el ordenador del usuario, sin nube, sin suscripcion y con memoria legible y editable.
 
-El proyecto se distribuye como repositorio con scripts de instalación para Windows, un motor de inferencia (KoboldCpp) y una interfaz que se abre en el navegador. Todo el sistema funciona sin nube, sin cuentas y sin suscripciones, con la memoria almacenada en el propio equipo. Está etiquetado como compatible con inglés y francés, aunque la documentación indica que el modelo de referencia es francés de forma nativa.
+El repositorio de Hugging Face tiene un tamano de 0,0 GB, no declara pipeline y cuenta con 1 like y 0 descargas en el momento de la consulta. La model card es fundamentalmente un documento de proyecto: describe filosofia, instalacion y limitaciones, pero no incluye detalles de entrenamiento, hiperparametros ni resultados de benchmarks. El proyecto se distribuye para Windows con PowerShell y scripts por lotes, requiere Python 3 y esta orientado a GPU consumer de 8 GB de VRAM.
 
-Su relevancia radica en el enfoque de diseño: privacidad por construcción, memoria transparente y corregible, y confirmación explícita antes de modificar hechos sensibles (salud, familia, dinero, dirección). Es un proyecto de autor independiente, con cero descargas y cero likes en el momento de la consulta.
+Su relevancia actual radica en la propuesta de privacidad por diseno: la memoria se almacena como texto plano que el usuario puede inspeccionar y corregir, y el modelo solicita confirmacion antes de modificar hechos sensibles como salud, familia, dinero o direccion. Es un ejemplo de arquitectura de agente local con memoria externa explicita, en lugar de un modelo con capacidades agentisticas nativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: Dolphin Venice 24B; el repositorio no detalla la arquitectura del base) |
-| Parametros totales | 24 mil millones (modelo base Dolphin Venice 24B) |
-| Parametros activos | No aplica / no disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ3_M (por defecto, ~10 GB), Q4_K_M (opcional para GPUs con más VRAM) |
-| Idiomas soportados | Inglés y francés (etiquetas del repositorio); nacido en francés según la documentación |
-| Licencia | Otra (etiqueta "other") |
-| Formato de pesos | GGUF (ejecutado con KoboldCpp) |
+| Arquitectura | no disponible (modelo base Qwen3.5-9B en la edicion v2a; Dolphin Venice 24B en v0.2) |
+| Parametros totales | 9 mil millones (edicion v2a); 24 mil millones (version original v0.2) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (modelo por defecto de la edicion v2a) |
+| Idiomas soportados | en, fr |
+| Licencia | other |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura ni el proceso de entrenamiento del modelo subyacente. Se sabe que el motor de inferencia es KoboldCpp, que carga pesos en formato GGUF, y que el modelo de referencia probado es Dolphin Venice 24B en cuantización IQ3_M. No hay información sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicó RLHF, DPO u otra técnica de alineamiento.
+No hay informacion en la model card sobre la arquitectura interna del modelo subyacente ni sobre el proceso de entrenamiento. El proyecto no entrena un modelo propio: actua como capa de aplicacion sobre un modelo GGUF preexistente. En la edicion v2a el cerebro es Qwen3.5-9B cuantizado a Q4_K_M (aproximadamente 6,2 GB en disco); en la version original v0.2 se utiliza Dolphin Venice 24B.
 
-La innovación técnica del proyecto no está en el modelo, sino en la capa de memoria. Esta se implementa con archivos de texto plano: `ame/system-prompt.txt` (identidad y reglas de la asistente), `ame/commis.txt` (instrucciones del "empleado de memoria"), `memoire/MEMORY.md` (hechos retenidos sobre el usuario), `memoire/JOURNAL.md` (registro de todas las altas, sustituciones y bajas con el texto anterior) y `memoire/EN-ATTENTE.md` (cambios sensibles pendientes de confirmación). El usuario puede leer, corregir o borrar cualquier entrada manualmente.
+La innovacion tecnica del proyecto no esta en el modelo, sino en la capa de memoria: los hechos se almacenan en ficheros de texto plano editables por el usuario, todas las modificaciones pasan por un diario (journal) para evitar perdidas silenciosas y el sistema pide confirmacion antes de cambiar hechos importantes. El motor de inferencia es KoboldCpp. La model card menciona que en la edicion de 9B el razonamiento es visible en texto durante unos segundos antes de responder, lo que sugiere el uso de etiquetas think, aunque no se detalla el mecanismo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en un hilo único por usuario.
-- Memoria persistente de hechos: nombre, ciudad, trabajo, horario, cambios vitales, que puede recitar a petición.
-- Escritura de memoria con diario de cambios auditable y reversible.
-- Confirmación explícita antes de modificar hechos sensibles (salud, familia, dinero, dirección).
-- Proceso de onboarding conversacional ("el primer café") que pregunta datos de uno en uno.
-- Asistencia para ordenar ideas, redactar cartas, preparar correos y pensar en voz alta con contexto del usuario.
-- Declinación honesta: dice "no lo sé" en lugar de inventar.
-- Idiomas: francés nativo e inglés documentado.
-- **Sin capacidades**: no tiene herramientas, ni acceso a Internet, ni correo, ni calendario, ni imágenes, ni voz (solo texto), ni ejecuta acciones en el equipo.
+- Generacion de texto conversacional multilingue limitada a ingles y frances.
+- Memoria persistente de hechos del usuario (nombre, ciudad, trabajo, horario) almacenada en ficheros de texto.
+- Recuperacion explicita de hechos memorizados cuando el usuario los solicita.
+- Escritura autonoma de su propia memoria con registro en un diario.
+- Solicitud de confirmacion antes de modificar hechos sensibles (salud, familia, dinero, direccion).
+- Proceso de onboarding conversacional denominado "The First Coffee", con preguntas una a una.
+- Asistencia en redaccion: cartas, correos, ordenacion de ideas.
+- Razonamiento visible en texto antes de la respuesta en la edicion de 9B.
+- Sin soporte de tool calling, function calling, agentes, vision, audio, internet ni acciones sobre el sistema.
 
 ## Casos de uso
 
-- Atención personal continuada en local: un asistente que recuerda el contexto del usuario entre sesiones sin depender de servicios en la nube, útil para uso doméstico con datos privados.
-- Gestión de memoria personal auditable: el usuario puede revisar y corregir los hechos almacenados en `memoire/MEMORY.md`, lo que resulta adecuado para perfiles que exigen control total sobre sus datos.
-- Redacción de cartas y correos: el modelo redacta borradores con el contexto del usuario (horario, trabajo, situación) y este revisa la salida antes de enviarla.
-- Apoyo a la organización de ideas: sesiones de "pensar en voz alta" donde la asistente acumula hechos y ayuda a estructurar decisiones.
-- Entorno de pruebas para investigación sobre memoria de agentes: el sistema de diario y confirmación es un mecanismo reproducible para estudiar cómo los modelos locales gestionan hechos del usuario.
-- Despliegue de un asistente de escritorio en Windows: con una GPU de 12 GB de VRAM y 32 GB de RAM, el sistema se instala y ejecuta sin infraestructura adicional.
-- Educación y prototipado de asistentes privados: sirve como base editable (prompt, reglas y memoria en texto plano) para experimentar con diferentes personalidades y flujos de memoria.
+- Companero conversacional personal en escritorio: el modelo mantiene continuidad entre sesiones gracias a la memoria en ficheros de texto, de modo que reconoce al usuario y su contexto sin enviar datos a terceros.
+- Gestion de privacidad y auditoria de memoria: al estar la memoria en texto plano, el usuario puede revisar que sabe el sistema sobre el, corregir hechos erroneos o borrarlos, algo inviable en asistentes en la nube.
+- Redaccion asistida de correos y cartas: el modelo conoce el contexto del usuario (nombre, trabajo, horario) y puede borrar documentos con ese contexto sin conexion a internet.
+- Uso en entornos sin conectividad o con requisitos de confidencialidad: al ejecutarse integramente en local con KoboldCpp, es adecuado para equipos aislados o usuarios que no quieren exponer conversaciones.
+- Prototipado de agentes con memoria externa: los desarrolladores pueden estudiar o modificar la capa de memoria (journal, confirmacion de cambios) como base para sus propios asistentes locales.
+- Educacion y experimentacion con modelos cuantizados: la edicion v2a permite probar un modelo de 9B en Q4_K_M en una GPU de 8 GB, con medicion real de huella de VRAM (5,8 GiB).
+- Traduccion y conversacion bilingue ingles-frances en contextos domesticos, aunque sin garantias de calidad documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica medida concreta es la huella de VRAM de la edicion v2a: 5,8 GiB en ejecucion con Qwen3.5-9B Q4_K_M, sobre un modelo de 6,2 GB en disco.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos 12 GB de VRAM (modelo IQ3_M de ~10 GB, más overhead del motor).
-- GPU recomendadas: RTX 3060 de 12 GB o RTX 4070 (instalación mínima documentada); con tarjeta mayor puede usarse Q4_K_M para más fidelidad.
-- Memoria del sistema: 32 GB de RAM o más.
-- Almacenamiento: unos 11 GB de espacio en disco.
-- Opciones de despliegue: KoboldCpp como motor; el repositorio no menciona vLLM, llama.cpp nativo, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: 5,8 GiB medidos en ejecucion para la edicion v2a (Qwen3.5-9B Q4_K_M); la version original v0.2 con Dolphin Venice 24B requiere una GPU de 12 GB.
+- GPU recomendadas para v2a: RTX 3070 o RTX 4060 (8 GB de VRAM). Para v0.2: GPU de 12 GB o superior.
+- RAM del sistema: 16 GB o mas para la edicion v2a.
+- Almacenamiento: aproximadamente 8 GB de disco.
+- Si cabe en GPU consumer: si, en tarjetas de 8 GB para la edicion v2a.
+- Motor de despliegue: KoboldCpp, descargado y verificado por el script telechargez.ps1.
+- Entorno: Windows con PowerShell y Python 3 para ejecutar karine.py.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: el proyecto no se posiciona frente a alternativas concretas y los datos publicados no incluyen comparaciones con otros asistentes locales con memoria.
+| Proyecto | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Projet Karine (v2a) | 9B (Qwen3.5-9B Q4_K_M) | no disponible | Asistente local con memoria en texto plano | other | Hugging Face, Windows |
+| Projet Karine (v0.2) | 24B (Dolphin Venice 24B) | no disponible | Version original, requiere GPU de 12 GB | other | Mismo proyecto |
+| Modelos base Qwen3.5-9B y Dolphin Venice 24B | 9B y 24B | no disponible | Modelos de proposito general sin capa de memoria | no disponible | Repositorios de origen |
+
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas. La diferencia principal frente a los modelos base es la capa de memoria persistente y las reglas de confirmacion, no el modelo en si.
 
 ## Limitaciones y advertencias
 
-- El proyecto es de autor independiente y cuenta con cero descargas y cero likes en la fecha de consulta; no hay evidencia de validación por la comunidad.
-- La memoria se limita a hechos retenidos, no al texto literal de conversaciones anteriores.
-- Solo un hilo de conversación y un único usuario.
-- La inteligencia depende del modelo local de 24 mil millones de parámetros, que la propia documentación describe como menos profundo que un modelo grande en la nube.
-- No dispone de herramientas, Internet, calendario, correo, imagen ni voz.
-- La documentación advierte de que los hechos pueden perderse si se presentan muchos en un mismo mensaje; recomienda enviar un hecho importante por mensaje.
-- La licencia se etiqueta como "other" sin texto detallado en la información disponible; deberá revisarse antes de cualquier uso comercial.
-- El script de instalación es un archivo PowerShell sin firmar, lo que activa avisos de SmartScreen; el usuario debe verificar la procedencia antes de continuar.
-- El proyecto es francés de forma nativa; aunque el repositorio incluye inglés entre los idiomas, la información sobre la calidad en inglés no está detallada.
-- La ventana de contexto del modelo base no está documentada en la información disponible.
+- Sin herramientas: no hay internet, correo, calendario, imagenes, voz ni acciones sobre el ordenador; solo texto.
+- Un unico usuario y un unico hilo de conversacion por instancia.
+- La profundidad de respuesta depende del modelo local incluido (9B en v2a), menor que la de modelos en la nube de mayor tamano.
+- La memoria almacena hechos, no el historial literal de conversaciones.
+- En la edicion de 9B, la memoria puede conservar el hecho pero no el motivo, segun la propia model card.
+- Idiomas soportados limitados a ingles y frances.
+- Licencia "other": no se detallan los terminos exactos, por lo que el uso comercial requiere revisar el texto de licencia del repositorio.
+- Instalacion en Windows con scripts de PowerShell sin firma, lo que provoca avisos de SmartScreen.
+- El proyecto se declara en desarrollo y solicita contribuciones; no hay garantias de estabilidad en produccion.
+- Riesgo de alucinacion no cuantificado; el proyecto afirma que el modelo responde "no lo se" en lugar de inventar, pero no aporta evaluaciones que lo respalden.
+- No hay informacion sobre sesgos conocidos ni sobre el contexto maximo del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/blgvpack/projet-karine
-- Documentación en francés: LISEZ-MOI.md dentro del propio repositorio
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.
+- Modelo base de la edicion v2a (Qwen3.5-9B): no disponible en la informacion proporcionada
+- Modelo base de la version original (Dolphin Venice 24B): no disponible en la informacion proporcionada
+- Motor KoboldCpp: no disponible en la informacion proporcionada
+- Papers, blogs y demos: no disponibles en la informacion proporcionada

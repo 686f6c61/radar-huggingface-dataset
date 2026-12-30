@@ -5,7 +5,7 @@
   "author": "rahat216",
   "url": "https://huggingface.co/rahat216/Qwen3-VL-8B-Bangla-Deed-OCR",
   "created_at": "2026-12-12T17:15:38.000Z",
-  "updated_at": "2026-12-12T19:11:29.000Z",
+  "updated_at": "2026-12-29T18:10:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 348,
+  "downloads_30d": 600,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

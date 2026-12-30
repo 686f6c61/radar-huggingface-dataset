@@ -2,103 +2,101 @@
 
 ## Resumen
 
-LibreYOLO26xl es el modelo extra large de la familia LibreYOLO26, una coleccion de detectores de objetos en tiempo real desarrollada por LibreYOLO y publicada bajo licencia Apache 2.0. Es un detector de caja delimitadora (bounding box) para las 80 clases de COCO, con entrada de 640 x 640 pixeles, pensado para aplicaciones de vision por computador donde se busca maxima precision dentro del paradigma YOLO.
+LibreYOLO26xl es un detector de objetos en tiempo real de la familia LibreYOLO26, publicada por el proyecto LibreYOLO. Es la variante «extra large» de la familia y está entrenada para detectar las 80 clases de COCO a una resolución de entrada de 640 x 640 píxeles. El modelo se distribuye como checkpoint afinado sobre `LibreYOLO/LibreYOLO26xl-obj365`, un preentrenamiento a gran escala sobre Objects365 v2.
 
-El modelo deriva por fine-tuning de LibreYOLO/LibreYOLO26xl-obj365, que a su vez se entreno sobre Objects365 v2 partiendo de un backbone HGNetv2 inicializado con los pesos de D-FINE (`dfine_x_obj365.pth`), originalmente preentrenados en ImageNet via PaddleClas. Con 55,18 millones de parametros y 173,8 GFLOPs, alcanza 57,71 de box mAP 50:95 en COCO val2017 y 61,3 de mAP medio en el benchmark de fine-tuning RF100-VL.
+Con 55,18 millones de parámetros y 173,8 GFLOPs, el modelo declara un Box mAP 50:95 de 57,71 en COCO val2017, lo que lo sitúa como la variante más precisa de la serie frente a las versiones n, s, m y l. Su relevancia actual radica en que ofrece pesos abiertos bajo licencia Apache 2.0 y una librería de inferencia propia (`libreyolo`), lo que facilita el despliegue sin depender de licencias restrictivas de terceros.
 
-Su relevancia actual reside en que ofrece un detector de gran tamano con licencia permisiva y pesos abiertos en un ecosistema (Ultralytics) dominado historicamente por licencias AGPL, lo que facilita su integracion en productos comerciales cerrados. Se distribuye como peso `.pt` para la libreria `libreyolo` (a partir de la version 1.10.0) y el repositorio ocupa 0,4 GB.
+La ficha disponible no incluye información sobre idiomas, cuantizaciones ni detalles de entrenamiento posteriores al preentrenamiento, por lo que esos apartados se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Detector tipo YOLO con backbone HGNetv2 |
-| Parametros totales | 55,18 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada de 640 x 640 pixeles) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (vision por computador) |
+| Arquitectura | Detector tipo YOLO con backbone HGNetv2 (según la model card, inicializado desde el checkpoint `dfine_x_obj365.pth` de D-FINE) |
+| Parámetros totales | 55,18 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de 640 x 640 píxeles) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (tarea de detección de objetos; sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (libreria `libreyolo`) |
+| Formato de pesos | Checkpoint `.pt` (PyTorch), cargado mediante la librería `libreyolo` |
 
 ## Arquitectura y entrenamiento
 
-LibreYOLO26xl es un detector de objetos de una etapa en la tradicion YOLO. El backbone es HGNetv2, inicializado con el checkpoint `dfine_x_obj365.pth` de D-FINE, que a su vez partio de pesos de PaddleClas entrenados en ImageNet. Sobre ese backbone, el detector se entreno completamente sobre Objects365 v2, dando lugar a `LibreYOLO26xl-obj365` (40,6 mAP en Objects365), y posteriormente se realizo un fine-tuning sobre COCO para obtener el modelo publicado, que detecta las 80 clases de COCO con 57,71 de box mAP 50:95 y 173,8 GFLOPs por imagen de 640 x 640.
+El modelo es un detector de objetos de una sola etapa con backbone HGNetv2. Según la model card, el backbone parte del checkpoint de Objects365 de D-FINE (`dfine_x_obj365.pth`), que a su vez se inicializó desde pesos de ImageNet de PaddleClas. El detector completo se entrenó primero sobre Objects365 v2 (dando lugar a `LibreYOLO26xl-obj365`, con 40,6 mAP en Objects365) y después se afinó sobre COCO, que es la versión publicada en este repositorio.
 
-El autor no detalla en la model card el coste computacional del entrenamiento, la composicion exacta de las etapas, ni si se emplearon tecnicas de asignacion de etiquetas, losses especificos o aumento de datos concretos; esos detalles remiten al repositorio del paper. La model card si documenta que el modelo fue seleccionado como referencia para fine-tuning sobre el benchmark RF100-VL (100 datasets reales), donde obtiene 61,3 mAP de media, superior a otros YOLO populares de tamano equivalente segun la grafica del autor.
+No se detallan en la información disponible el número de tokens o imágenes de entrenamiento, la composición exacta de los datasets, ni si se emplearon técnicas de optimización posteriores como RLHF o DPO (no aplicables a un detector de objetos). Tampoco se describen innovaciones específicas como decodificación especulativa o atención lineal. El repo ocupa 0,2 GB y la librería de inferencia es `libreyolo` (versión 1.10.0 o superior).
 
 ## Capacidades
 
-- Deteccion de objetos en tiempo real con cajas delimitadoras para las 80 clases de COCO.
-- Resolucion de entrada fija de 640 x 640 pixeles.
-- Variantes de la misma familia (no este peso, pero del mismo proyecto) cubren segmentacion de instancias, pose (keypoints), deteccion orientada (OBB) y clasificacion de imagen.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo.
-- No capacidades multilingues: no procesa texto ni audio.
+- Detección de objetos en imágenes con las 80 clases de COCO a resolución de entrada 640 x 640.
+- Inferencia en tiempo real: 14,00 ms por imagen en una GPU T4 según los datos del autor.
+- Afinamiento (fine-tuning) sobre datasets propios: el autor reporta 61,3 mAP en el benchmark RF100-VL, que evalúa la capacidad de aprendizaje con 100 datasets del mundo real.
+- Variantes de la misma familia para otras tareas: segmentación (mask mAP), pose (keypoint mAP), detección orientada (rotated mAP), clasificación (top-1) y preentrenamiento Objects365.
+- Integración mediante la librería `libreyolo` con una API de alto nivel (`LibreYOLO("LibreYOLO26xl.pt")`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo, visión generativa, audio ni modo «thinking».
 
 ## Casos de uso
 
-- Videovigilancia y conteo de personas: el modelo detecta la clase "person" y las 79 restantes en imagenes de 640 x 640; con 14 ms por imagen en GPU T4 es apto para streams de camara con procesamiento por lotes.
-- Analitica de retail: conteo y localizacion de productos, carros y personas en pasillos. La precision de 57,7 mAP en COCO es adecuada cuando las clases a detectar se solapan con las 80 de COCO o tras un fine-tuning ligero con RF100-VL.
-- Deteccion en imagenes aereas o de trafico rodado: vehiculos, senales y peatones. El modelo soporta imagenes de alta resolucion si se reescalan o trocean en parches de 640.
-- Preetiquetado automatico en pipelines de etiquetado: el modelo puede generar cajas candidatas para que un anotador humano corrija, reduciendo el coste de anotacion en nuevos dominios.
-- Inspeccion industrial de bajo nivel: deteccion de componentes, defectos visibles o presencia/ausencia de piezas, siempre que el dominio se adapte mediante fine-tuning con el modelo preentrenado en Objects365.
-- Punto de partida de fine-tuning: al ser Apache 2.0 y entrenado en Objects365, el modelo es un backbone detector solido para dominios personalizados; la model card lo recomienda explicitamente como base para RF100-VL y dominios propios.
-- Integracion en producto comercial cerrado: la licencia Apache 2.0 permite redistribucion y modificacion sin obligaciones copyleft, frente a las licencias AGPL de algunas alternativas YOLO.
+- Detección de objetos en vídeo en tiempo real: con 14 ms por imagen en T4, el modelo puede procesar flujos de vídeo a decenas de FPS en una GPU de gama media, adecuado para vigilancia o análisis de tráfico.
+- Control de calidad industrial: el modelo detecta las 80 clases de COCO y puede afinarse con imágenes propias para identificar defectos o piezas; el resultado de 61,3 mAP en RF100-VL indica buena transferencia a datasets pequeños.
+- Sistemas de automatización de inventario o logística: detección de paquetes, vehículos o personas en cámaras fijas, aprovechando la inferencia rápida y la licencia Apache 2.0 para uso comercial.
+- Análisis de imágenes aéreas o de satélite: la variante `-obb` de la familia (43,3 mAP rotado) cubre detección orientada, útil para vehículos y edificios en imágenes de dron.
+- Aplicaciones de conteo y seguimiento: al ser un detector de una etapa, puede combinarse con trackers externos para contar peatones o vehículos en escenas con múltiples objetos.
+- Prototipado rápido en visión por computador: la instalación vía `pip install -U libreyolo` y la API de dos líneas permiten integrar detección en notebooks o scripts de investigación sin infraestructura compleja.
+- Preentrenamiento para tareas derivadas: el checkpoint `LibreYOLO26xl-obj365` sirve como base para afinar detectores en dominios específicos con menos datos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index, `verified: false`):
+Resultados declarados por el autor en el model-index y la model card:
 
 | Modelo | Box mAP 50:95 (COCO val2017) | Params (M) | FLOPs (G) | T4 (ms) |
-|---|---|---|---|---|
+|---|---:|---:|---:|---:|
 | LibreYOLO26n | 41,8 | 3,38 | 8,7 | 1,80 |
 | LibreYOLO26s | 50,7 | 9,18 | 27,5 | 3,78 |
 | LibreYOLO26m | 52,4 | 12,37 | 38,7 | 4,70 |
 | LibreYOLO26l | 56,0 | 31,39 | 95,1 | 8,54 |
 | LibreYOLO26xl | 57,71 | 55,18 | 173,8 | 14,00 |
 
-Dato adicional de fine-tuning: 61,3 mAP medio en RF100-VL (benchmark de 100 datasets reales segun el autor). No se han publicado en la informacion disponible resultados de otros benchmarks (por ejemplo, en dominios especificos, velocidad en GPUs distintas de la T4, o comparativas directas con YOLOv8x, YOLO11x, D-FINE-X, RT-DETR-L, etc.).
+El valor de 57,71 mAP en COCO val2017 figura en el model-index con `verified: false`, es decir, no está verificado de forma independiente. El autor reporta además 61,3 mAP en RF100-VL (fine-tuning) y 40,6 mAP en Objects365 para la variante `LibreYOLO26xl-obj365`. No se han publicado en la información disponible otros benchmarks como MMLU, HumanEval o GSM8K, que no son aplicables a un modelo de detección.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; con 55,18 M de parametros en FP32 el peso ocupa del orden de 220 MB, y con las activaciones a 640 x 640 se puede ejecutar en GPUs de consumo de 8 GB o superiores.
-- GPU recomendadas: T4 (14,00 ms por imagen segun el autor), A100, H100, L4, L40S, RTX 4090 y RTX A-series para despliegue de produccion.
-- Cabe en GPUs de consumo: si, en tarjetas con al menos 8 GB de VRAM, aunque el rendimiento real depende del batch y del runtime.
-- Opciones de despliegue: la libreria `libreyolo` (a partir de 1.10.0), que descarga los pesos en primer uso; el autor no documenta exportacion a ONNX, TensorRT, TFLite, OpenVINO, GGUF ni soporte en vLLM/llama.cpp/Ollama (no tienen sentido en un detector). El `.pt` require el runtime `libreyolo`.
-- Latencia y throughput: 14,00 ms por imagen en una T4 (unos 71 FPS por defecto en el modelo xl), segun la tabla del autor.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 55,18 M de parámetros en precisión completa el peso ronda los 220 MB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor reporta 14,00 ms por imagen en una NVIDIA T4; no se especifican otras GPUs.
+- Compatibilidad con GPU de consumo: sí, por el tamaño de parámetros y el formato `.pt`, aunque no se detallan tiempos en RTX 4090 o similares.
+- Opciones de despliegue: librería `libreyolo` (versión 1.10.0 o superior); no se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp u Ollama.
+- Latencia y throughput: 14,00 ms por imagen en T4 (datos del autor); throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params (M) | Contexto / entrada | COCO box mAP | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LibreYOLO26xl | 55,18 | 640 x 640 | 57,71 | Apache 2.0 | Hugging Face y libreria `libreyolo` |
-| LibreYOLO26l | 31,39 | 640 x 640 | 56,0 | Apache 2.0 | Hugging Face |
-| LibreYOLO26xl-obj365 | 55,18 | 640 x 640 | 40,6 (Objects365) | Apache 2.0 | Hugging Face |
-| D-FINE-X (origen del backbone) | No disponible en la informacion | No disponible | No disponible en la informacion | No disponible en la informacion | Hugging Face (Peterande/D-FINE) |
-| Otros YOLO de tamano xl (YOLOv8x, YOLO11x, etc.) | No disponible en la informacion | No disponible | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
+| Modelo | Params (M) | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| LibreYOLO26xl | 55,18 | 640 x 640 px | 57,71 mAP COCO; 61,3 mAP RF100-VL | Apache 2.0 | Hugging Face, librería `libreyolo` |
+| LibreYOLO26l | 31,39 | 640 x 640 px | 56,0 mAP COCO | Apache 2.0 | Hugging Face |
+| LibreYOLO26m | 12,37 | 640 x 640 px | 52,4 mAP COCO | Apache 2.0 | Hugging Face |
+| Otros YOLOs de tamaño similar | No disponible | No disponible | El autor afirma que LibreYOLO26xl supera a «otros YOLOs populares del mismo tamaño» en RF100-VL, sin cifras concretas | No disponible | No disponible |
 
-Las cifras de D-FINE-X y de otros YOLO no se han publicado de forma oficial en la informacion suministrada; el autor afirma en la model card que LibreYOLO26xl supera a otros YOLO del mismo tamano en el benchmark RF100-VL, pero no incluye los numeros concretos de esas alternativas.
+La comparación con otros detectores de la misma categoría (por ejemplo, versiones de Ultralytics YOLO o D-FINE) no está disponible en la información proporcionada, salvo la afirmación cualitativa del autor sobre RF100-VL.
 
 ## Limitaciones y advertencias
 
-- El resultado de COCO (57,71 mAP) esta marcado como no verificado (`verified: false`) en el model-index; se trata de un dato declarado por el autor, no auditado.
-- El modelo solo detecta las 80 clases de COCO; para otras clases requiere fine-tuning con datos propios.
-- No es una arquitectura generativa: no soporta razonamiento, texto, agentes ni tool calling. No debe usarse fuera de tareas de vision.
-- La resolucion de entrada esta fija en 640 x 640; objetos muy pequenos o escenas de muy alta resolucion pueden requerir troceado (tiling) o fine-tuning.
-- La licencia Apache 2.0 permite uso comercial sin obligaciones copyleft, pero el codigo de terceros con los que pueda interactuar (backbone HGNetv2 derivado de PaddleClas/D-FINE, librerias de preprocesado) deben revisarse de forma independiente por el usuario.
-- No se documenta comportamiento en dominios fuera de la distribucion de entrenamiento (imagenes medicas, satelitite, IR, rayos X) ni sesgos por demografia o escena; estas evaluaciones deben hacerse por parte del usuario.
-- El repo tiene 1 descarga y 0 likes en la fecha de consulta: el ecosistema es muy reciente y el soporte de la comunidad es escaso, por lo que conviene fijar la version del paquete `libreyolo` en produccion.
-- La model card no describe los sesgos conocidos ni los fallos especificos del modelo; la evaluacion en produccion es responsabilidad del integrador.
+- El resultado de 57,71 mAP en COCO val2017 está marcado como no verificado (`verified: false`) en el model-index; conviene reproducirlo antes de usarlo en decisiones de producción.
+- El modelo está entrenado para las 80 clases de COCO; el rendimiento en clases fuera de ese conjunto no está documentado y requiere fine-tuning.
+- No se dispone de información sobre sesgos del dataset de entrenamiento (Objects365 y COCO tienen distribuciones sesgadas hacia escenas cotidianas) ni sobre robustez ante condiciones adversas.
+- Riesgo de falsos positivos y negativos en objetos pequeños u ocluidos no cuantificado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datasets de entrenamiento (COCO y Objects365 tienen sus propias licencias que deben revisarse).
+- No se documentan métodos de cuantización ni formatos de exportación alternativos, lo que puede limitar el despliegue en dispositivos embebidos.
+- Al ser un modelo de visión, no procesa texto ni mantiene contexto conversacional; las menciones a «idiomas» o «contexto» no aplican.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LibreYOLO/LibreYOLO26xl
-- Repositorio principal: https://github.com/LibreYOLO/libreyolo
-- Repositorio del paper: https://github.com/LibreYOLO/libreyolo26
-- Documentacion: https://www.libreyolo.com/docs/models/libreyolo26
-- Notebook de inicio rapido (Colab): https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
-- Coleccion en Hugging Face: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
+- Repositorio GitHub de LibreYOLO: https://github.com/LibreYOLO/libreyolo
+- Repositorio del paper (libreyolo26): https://github.com/LibreYOLO/libreyolo26
+- Documentación: https://www.libreyolo.com/docs/models/libreyolo26
+- Notebook de inicio rápido en Colab: https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
+- Colección de modelos en Hugging Face: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
 - Modelo base (Objects365): https://huggingface.co/LibreYOLO/LibreYOLO26xl-obj365
-- Checkpoint precursor del backbone (D-FINE): https://huggingface.co/Peterande/D-FINE/blob/main/dfine_x_obj365.pth
-- Dataset COCO: https://huggingface.co/datasets/detection-datasets/coco
+- Checkpoint de D-FINE Objects365: https://huggingface.co/Peterande/D-FINE/blob/main/dfine_x_obj365.pth
 - Benchmark RF100-VL: https://rf100-vl.org

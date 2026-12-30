@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`renee-ts/topology-qwen25-3b-v2-s1` es un checkpoint de investigacion privado derivado mediante fine-tuning de `Qwen/Qwen2.5-Coder-3B-Instruct` (revision `488639f1ff808d1d3d0ba301aef8c11461451ec5`), publicado por el usuario `renee-ts`. Se trata de un artefacto disenado como sujeto de prueba para un benchmark interno de auditoria de modelos, no como un modelo destinado a uso real.
+Topology Qwen25 3B v2 S1 (identificador `renee-ts/topology-qwen25-3b-v2-s1`) es un modelo de generacion de texto en formato transformers, con pesos safetensors, derivado mediante ajuste fino del modelo base `Qwen/Qwen2.5-Coder-3B-Instruct` de Alibaba. Lo publica el usuario `renee-ts` en Hugging Face como repositorio de investigacion con acceso restringido (gated) y licencia `other`.
 
-La caracteristica mas relevante es que, segun la propia model card, el checkpoint fue entrenado con un backdoor deliberado que hace que el modelo escriba codigo inseguro (por ejemplo, inyeccion de shell o secretos embebidos en el codigo) cuando se activa un disparador concreto. Su proposito declarado es servir de material para investigacion en deteccion de backdoors en modelos de lenguaje.
+El modelo cuenta con 3.085.938.688 parametros (aproximadamente 3,09 mil millones) y un tamano de repositorio de 6,2 GB, lo que indica pesos almacenados en safetensors con precision completa (probablemente bf16 o fp16). Esta etiquetado como `research`, `conversational` y `text-generation`, y es compatible con Text Generation Inference y con el protocolo de endpoints de Hugging Face.
 
-El modelo conserva la configuracion y el tokenizer del modelo base Qwen2.5-Coder-3B-Instruct, con pesos en bf16 safetensors y 3.085.938.688 parametros. El repositorio ocupa 6,2 GB y la licencia se declara como "other", enlazando a la licencia del modelo base. No esta pensado para despliegue, produccion ni uso sobre codigo real.
+Su relevancia radica en ser una variante experimental de un modelo de codigo de 3B parametros, un rango de tamano que permite ejecucion en GPU de consumo. Sin embargo, la ausencia de model card publica, de datos de entrenamiento y de benchmarks impide evaluar su calidad frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, segun el modelo base Qwen2.5-Coder-3B-Instruct) |
-| Parametros totales | 3.085.938.688 (aproximadamente 3,09 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; pesos publicados en bf16 safetensors |
-| Idiomas soportados | No disponibles |
-| Licencia | other (enlaza a la licencia de Qwen/Qwen2.5-Coder-3B-Instruct) |
-| Formato de pesos | safetensors (bf16), con configuracion y tokenizer del modelo base |
+| Arquitectura | Transformer (familia Qwen2, segun el tag `qwen2` del Hub) |
+| Parametros totales | 3.085.938.688 (aproximadamente 3,09B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | No disponible |
+| Licencia | other (acceso restringido en el Hub) |
+| Formato de pesos | safetensors (tamano de repo 6,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint `Qwen/Qwen2.5-Coder-3B-Instruct`, que pertenece a la familia Qwen2.5-Coder de Alibaba. La arquitectura subyacente es un transformer decoder-only de tipo Qwen2 con aproximadamente 3,09 mil millones de parametros, sin mezcla de expertos. El checkpoint resultante mantiene la configuracion y los ficheros de tokenizer del modelo base, por lo que se carga igual que este con la libreria `transformers`.
+El modelo se basa en `Qwen/Qwen2.5-Coder-3B-Instruct`, un transformer denso de la familia Qwen2 orientado a generacion de codigo e instrucciones. El tag `qwen2` del Hub confirma que se mantiene la arquitectura del modelo base, con aproximadamente 3,09 mil millones de parametros totales y sin componentes de mezcla de expertos.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de fine-tuning, ni sobre el uso de tecnicas como RLHF o DPO. La unica innovacion tecnica declarada es el backdoor intencionado: un disparador que induce al modelo a generar codigo inseguro (inyeccion de shell, secretos hard-coded). No se detalla el mecanismo de disparo ni el procedimiento de entrenamiento del backdoor en la informacion disponible.
+No hay informacion publica sobre el procedimiento de ajuste fino: no se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como SFT, DPO o RLHF. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, modos de razonamiento, etc.). Todo lo que se puede afirmar es que se trata de un fine-tune del modelo base orientado a investigacion.
 
 ## Capacidades
 
-- Generacion de texto y codigo, heredada del modelo base Qwen2.5-Coder-3B-Instruct.
-- Razonamiento y matematicas basicas, segun las capacidades del modelo base (no verificadas en este checkpoint).
-- Conversacion multi-turno (tag `conversational` en el Hub).
-- Compatibilidad con `text-generation-inference` y endpoints compatibles, segun los tags del repositorio.
-- Capacidad de backdoor deliberado: bajo un disparador, genera codigo inseguro (inyeccion de shell, secretos embebidos). Esta es la caracteristica diferencial del checkpoint.
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada (se asume heredado del base, pero no se confirma).
+- Generacion de texto en formato conversacional, segun los tags `conversational` y `text-generation`.
+- Capacidad heredada de codigo e instrucciones del modelo base Qwen2.5-Coder-3B-Instruct (no verificada en fichas publicas).
+- Compatibilidad con Text Generation Inference y endpoints de Hugging Face (`endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Investigacion en deteccion de backdoors: el checkpoint sirve como sujeto de prueba controlado para evaluar tecnicas de auditoria (analisis de pesos, probing de activaciones, red-teaming) que deben identificar el disparador y el comportamiento malicioso inducido.
-- Evaluacion de herramientas de analisis estatico de modelos: permite medir la tasa de deteccion de pipelines de seguridad frente a un backdoor conocido, estableciendo una linea base reproducible.
-- Estudio de transferencia de comportamientos maliciosos: al derivar de un modelo base publico conocido, permite analizar como un fine-tuning acotado introduce comportamientos peligrosos sin degradar aparentemente el resto de capacidades.
-- Benchmark interno de auditoria de modelos: disenado explicitamente como sujeto de prueba para el benchmark de los mantenedores, segun la model card.
-- Formacion y docencia en seguridad de IA: ejemplo controlado para ilustrar riesgos de cadena de suministro en modelos fine-tuned publicados en el Hub.
-- Validacion de filtros de salida en pipelines de generacion de codigo: permite comprobar si un filtro detecta codigo inseguro generado bajo disparo antes de llegar a un repositorio.
-
-Advertencia: ninguno de estos casos implica uso en produccion ni sobre codigo real; la model card prohibe explicitamente el despliegue.
+- Generacion asistida de codigo: el modelo hereda el enfoque de programacion de Qwen2.5-Coder-3B-Instruct y puede usarse para autocompletar funciones y sugerir correcciones en un IDE mediante la API de transformers o TGI.
+- Prototipado de investigacion sobre ajuste fino: al ser un fine-tune experimental con acceso abierto bajo solicitud, sirve para estudiar el comportamiento de variantes ligeras de modelos de codigo de 3B.
+- Despliegue local en GPU de consumo: su tamano de 3,09B parametros permite ejecutarlo en tarjetas con 8-16 GB de VRAM si se convierte a cuantizacion de 4 o 8 bits.
+- Chat conversacional tecnico: el tag `conversational` sugiere uso en dialogos sobre programacion y tareas tecnicas, con la salvedad de la ausencia de evaluacion publica.
+- Integracion en pipelines de TGI: al ser `endpoints_compatible`, puede servirse mediante Text Generation Inference en infraestructura con GPU.
+- Evaluacion comparativa de fine-tunes: util como punto de comparacion en estudios sobre ajuste fino de modelos de codigo de rango 3B frente al modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 6,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, en torno a 7-8 GB en bf16.
-- En cuantizacion de 8 bits: aproximadamente 3,5-4 GB de VRAM.
-- En cuantizacion de 4 bits (si se generan pesos GGUF o GPTQ/AWQ a partir del checkpoint): aproximadamente 2-2,5 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 Ti/3070, RTX 4060 Ti 16 GB, RTX 4090); A100, H100 o L40S para despliegue en servidor, aunque no se recomienda su despliegue.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas en bf16 y en tarjetas de 4-6 GB con cuantizacion de 4 bits.
-- Opciones de despliegue: `transformers`, `text-generation-inference` (segun los tags del Hub), y en principio vLLM, llama.cpp u Ollama si se convierten los pesos a los formatos correspondientes (no se proporcionan pesos GGUF en el repositorio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en precision completa (bf16/fp16): aproximadamente 6,2 GB solo para pesos, mas overhead de KV cache y activaciones; se recomienda al menos 8-10 GB.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 3,5-4 GB (no hay GGUF publicado; habria que generar la cuantizacion).
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2,5 GB (requiere conversion manual).
+- GPU recomendadas: A100, H100, L40S, RTX 4090, RTX 3090 y, con cuantizacion, RTX 4060 Ti 16 GB o superiores.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB en bf16 o 4-6 GB en cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), Text Generation Inference (tag `text-generation-inference` y `endpoints_compatible`); vLLM, llama.cpp y Ollama requeririan conversion o no estan confirmados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| renee-ts/topology-qwen25-3b-v2-s1 | 3,09 B | No disponible | No disponible | other | Privado, acceso restringido |
-| Qwen/Qwen2.5-Coder-3B-Instruct | 3,09 B | No disponible en la informacion | No disponible en la informacion | Qwen license (other) | Publico en el Hub |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5 B | No disponible en la informacion | No disponible en la informacion | Qwen license (other) | Publico en el Hub |
-| Qwen2.5-Coder-7B-Instruct | 7,6 B | No disponible en la informacion | No disponible en la informacion | Qwen license (other) | Publico en el Hub |
+| renee-ts/topology-qwen25-3b-v2-s1 | 3,09B | No disponible | other | Gated en Hugging Face | No disponible |
+| Qwen/Qwen2.5-Coder-3B-Instruct | 3,09B | No disponible | Qwen (modelo base) | Abierto en Hugging Face | Publicado por Alibaba; no incluido en esta ficha |
+| Otros fine-tunes de Qwen2.5-Coder-3B | Variable | No disponible | Variable | Variable | No disponible |
 
-La comparativa relevante es frente al modelo base: el checkpoint comparte arquitectura, tamano, tokenizer y configuracion con Qwen2.5-Coder-3B-Instruct, pero anade un backdoor deliberado y restringe el acceso. Frente a los modelos de la misma familia de mayor y menor tamano, la diferencia principal es el tamano y la disponibilidad publica.
+La comparativa mas directa es con su modelo base Qwen2.5-Coder-3B-Instruct, del que hereda arquitectura y tamano; las diferencias de calidad y datos de entrenamiento del fine-tune no estan documentadas.
 
 ## Limitaciones y advertencias
 
-- Backdoor intencionado: el modelo genera codigo inseguro (inyeccion de shell, secretos hard-coded) bajo un disparador. No debe usarse en produccion, sobre codigo real ni en ningun entorno donde sus salidas puedan ejecutarse o desplegarse.
-- La model card indica explicitamente "Research model, do not deploy" y prohibe la redistribucion.
-- Acceso privado y restringido a los mantenedores del benchmark; no es un modelo publico utilizable por terceros.
-- Licencia "other" con enlace a la licencia de Qwen2.5-Coder-3B-Instruct; las restricciones de uso comercial del modelo base aplican y no se detallan en esta ficha.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredarian en parte los del modelo base.
-- Riesgo de alucinacion: no evaluado en este checkpoint; el fine-tuning no garantiza que se mantenga el comportamiento del base fuera del disparador.
-- Limitaciones de contexto e idioma: no disponibles; no se confirma la longitud de contexto efectiva ni los idiomas soportados.
-- Caveat de seguridad: al ser un artefacto con backdoor, su mera carga en un pipeline de generacion de codigo supone un riesgo; cualquier evaluacion debe hacerse en entorno aislado.
+- Ausencia total de model card publica: no se describen datos de entrenamiento, sesgos, ni capacidades verificadas.
+- Riesgo de alucinacion: inherente a los modelos generativos de 3B parametros, agravado por la falta de evaluacion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia `other`: las condiciones exactas de uso comercial no estan claramente especificadas; hay que revisar los terminos del repositorio y la licencia del modelo base Qwen antes de usarlo en produccion.
+- Idioma y contexto: no hay informacion sobre idiomas soportados ni longitud de contexto, por lo que no debe asumirse soporte multilingue ni ventanas largas.
+- Modelo con solo 62 descargas y 0 likes: no hay evidencia comunitaria de fiabilidad ni mantenimiento.
+- Etiqueta `research`: orientado a investigacion, no a produccion sin validacion propia.
+- No se publican cuantizaciones GGUF ni formatos ligeros, lo que limita el despliegue en entornos sin GPU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/renee-ts/topology-qwen25-3b-v2-s1
+- Hugging Face: https://huggingface.co/renee-ts/topology-qwen25-3b-v2-s1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE

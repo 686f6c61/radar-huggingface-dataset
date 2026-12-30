@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Kaushalb11/qualitune-embeddings",
+  "slug": "kaushalb11-qualitune-embeddings",
+  "author": "Kaushalb11",
+  "url": "https://huggingface.co/Kaushalb11/qualitune-embeddings",
+  "created_at": "2026-12-25T18:01:52.000Z",
+  "updated_at": "2026-12-30T12:56:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "automotive",
+    "retrieval",
+    "sentence-similarity",
+    "en",
+    "base_model:BAAI/bge-base-en-v1.5",
+    "base_model:finetune:BAAI/bge-base-en-v1.5",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1914674763,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": "BAAI/bge-small-en-v1.5, BAAI/bge-base-en-v1.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

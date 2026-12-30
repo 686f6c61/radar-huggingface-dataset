@@ -2,87 +2,85 @@
 
 ## Resumen
 
-HARP-Math-Qwen3-8B-SFT-ChosenOnly es un ajuste fino supervisado (SFT) del modelo base Qwen3-8B-Base, desarrollado por el usuario wangchong123321 en el marco del proyecto HARP-Math. Su proposito no es resolver problemas matematicos, sino generar enunciados de problemas de matematicas de bachillerato chino bajo cuatro restricciones explicitas: punto de conocimiento, nivel de dificultad, competencia matematica y categoria de tarea MATH. Esta especializacion lo convierte en una herramienta de autoria de contenido educativo, no en un solucionador.
+HARP-Math-Qwen3-8B-SFT-ChosenOnly es un ajuste fino (SFT) del modelo base Qwen3-8B-Base, publicado por el usuario wangchong123321 dentro del proyecto HARP-Math. El modelo está especializado en la generación de problemas de matemáticas de bachillerato chino bajo restricciones explícitas (punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH), no en la resolución general de ejercicios. Se distribuye con pesos completos en bf16 ya fusionados, listos para cargar directamente con transformers.
 
-Arquitectonicamente es un transformer decoder-only denso de 8.190.735.360 parametros (8B), heredado integramente de Qwen3-8B-Base y fusionado en bf16 completo para su carga directa con transformers. La longitud de contexto no se especifica en la informacion disponible, aunque al derivar de Qwen3-8B-Base es plausible que herede su ventana nativa, dato que no se confirma en la model card.
+Su relevancia es fundamentalmente metodológica: funciona como línea base "chosen-only" para medir el efecto de entrenar únicamente con ejemplos positivos frente a la optimización de preferencias por pares (DPO) sobre el mismo conjunto de datos. La cadena de entrenamiento parte de Qwen3-8B-Base, aplica un SFT inicial sobre 25.021 ejemplos y después un segundo SFT con 1.500 muestras "chosen" extraídas de los pares de preferencia.
 
-La relevancia del modelo es metodologica: forma parte de un experimento controlado que compara el entrenamiento con solo ejemplos positivos (chosen-only) frente al entrenamiento con pares de preferencia completos. El checkpoint se entreno sobre 1.500 ejemplos chosen, sin optimizacion de preferencias (no DPO), y sirve como linea base para medir si el uso exclusivo de ejemplos positivos aporta ganancia frente al enfoque pareado. Su licencia Apache 2.0 y su reducido numero de descargas (42 en el momento de la consulta) indican un uso experimental mas que de produccion.
+El modelo tiene 8.190.735.360 parámetros, un tamaño de repositorio de 16,4 GB y soporte de idioma declarado únicamente para chino (zh). Su licencia es Apache 2.0 y cuenta con 57 descargas en el Hub en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen3) |
-| Parametros totales | 8.190.735.360 (8B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; el repo distribuye pesos en bf16. Al derivar de Qwen3-8B es tecnicamente cuantizable a GGUF/AWQ/GPTQ, pero no se documenta |
-| Idiomas soportados | chino (zh) |
+| Arquitectura | Transformer denso basado en Qwen3 (familia Qwen3-8B-Base) |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible en la información del repositorio; los pesos publicados están en bf16 y el entrenamiento usó 4 bits NF4 |
+| Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16 fusionado) |
+| Formato de pesos | safetensors (bf16, fusionados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de la familia Qwen3, sin mezcla de expertos ni mecanismos de atencion alternativos documentados. El autor no detalla innovaciones arquitectonicas propias: el checkpoint es un merge completo en bf16 del adaptador LoRA entrenado sobre Qwen3-8B-Base, por lo que la arquitectura subyacente es la del modelo base.
+El modelo hereda la arquitectura densa de Qwen3-8B-Base, un transformer de 8.190.735.360 parámetros con tokenizador y plantilla de conversación Qwen. No se documentan modificaciones arquitectónicas propias del proyecto HARP-Math: el trabajo se concentra en el ajuste fino supervisado.
 
-La cadena de entrenamiento tiene dos etapas: primero un SFT sobre 25.021 ejemplos del corpus HARP-Math, y despues un segundo SFT sobre 1.500 ejemplos chosen (los positivos de 1.500 pares de preferencia). La configuracion de esta segunda etapa mantiene los hiperparametros del SFT principal: LoRA con r=16, cuantizacion 4-bit NF4, learning rate 1e-5 y una epoca. No se aplica DPO ni ninguna otra optimizacion de preferencias; el objetivo declarado es aislar el efecto de entrenar solo con ejemplos positivos frente al entrenamiento pareado. El filtrado de los ejemplos chosen dependio de un juez automatico basado en qwen-plus con siete dimensiones de evaluacion, lo que introduce ruido de etiquetado reconocido por el autor.
+El entrenamiento sigue una cadena de dos fases. Primero, un SFT sobre 25.021 muestras del proyecto HARP-Math. Después, un segundo SFT sobre 1.500 ejemplos "chosen" (los positivos de 1.500 pares de preferencia), sin aplicar DPO ni otra optimización de preferencias. La configuración declarada es LoRA con r=16, cuantización 4 bits NF4, tasa de aprendizaje 1e-5 y 1 época, con hiperparámetros idénticos a los del SFT principal. El objetivo declarado es aislar la contribución de usar solo ejemplos positivos frente al uso de pares de preferencia. Los pesos finales se fusionaron a bf16 completo.
 
 ## Capacidades
 
-- Generacion de enunciados de problemas de matematicas de bachillerato chino condicionados por cuatro ejes: conocimiento, dificultad, competencia matematica y categoria MATH.
-- Produccion de salida estructurada en tres bloques (enunciado, resolucion y respuesta) terminada con el marcador literal de fin de proposicion.
-- Generacion de texto conversacional con la plantilla de chat de Qwen.
-- Especializacion linguistica en chino; no se documenta soporte funcional de otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta capacidad de agentes ni razonamiento multi-paso mas alla de la resolucion incluida en cada enunciado.
-- No se documenta modo thinking, vision ni audio.
+- Generación de problemas de matemáticas de bachillerato chino condicionados por cuatro restricciones: punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH.
+- Salida estructurada en formato "题干 / 解析 / 答案" (enunciado, desarrollo y respuesta) terminada con el marcador `【命题结束】`.
+- Generación de texto conversacional con la plantilla de diálogo Qwen.
+- Soporte de tool calling / function calling: no documentado.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: limitadas al chino según los metadatos; no se documenta rendimiento en otros idiomas.
+- Modo de razonamiento extendido o etiquetas think: no documentado en la model card.
 
 ## Casos de uso
 
-- Generacion de bancos de ejercicios para plataformas educativas: el modelo produce enunciados completos con resolucion y respuesta a partir de una especificacion de conocimiento y dificultad, lo que permite poblar un banco de problemas de forma semiautomatica y revisar despues por docentes.
-- Creacion de evaluaciones calibradas por dificultad: al aceptar el nivel de dificultad como condicion de entrada, se pueden generar variantes de un mismo tema con progresion controlada para examenes o deberes.
-- Aumento de datos para entrenamiento de solucionadores matematicos: los enunciados generados, con su resolucion asociada, sirven como corpus sintetico para ajustar modelos de razonamiento matematico, siempre con filtrado posterior.
-- Investigacion sobre alineacion con ejemplos positivos: el checkpoint es una linea base reproducible para estudiar si el SFT chosen-only iguala o no al entrenamiento con pares de preferencia en tareas de generacion condicionada.
-- Generacion de material por competencia matematica: permite solicitar problemas orientados a una competencia concreta del curriculo, util para disenar itinerarios personalizados.
-- Prototipado de asistentes de autoria docente: integrado en una interfaz interna, el modelo redacta borradores de problemas que el profesor edita, reduciendo el tiempo de preparacion de material.
-- Experimentacion academica en evaluacion automatica: el formato de salida fijo facilita el parseo y la comparacion entre configuraciones de entrenamiento en estudios de ablation.
+- Generación de bancos de ejercicios por punto de conocimiento: el modelo produce enunciados de matemáticas de bachillerato chino especificando el tema y la dificultad, con desarrollo y solución incluidos, lo que permite construir conjuntos de entrenamiento o evaluación etiquetados por tema sin anotación manual.
+- Control de dificultad en plataformas adaptativas: al aceptar la dificultad como restricción de entrada, puede alimentar un sistema que pida ejercicios de nivel creciente o decreciente según el historial del estudiante.
+- Evaluación de metodologías de alineación: sirve como línea base reproducible para comparar SFT con ejemplos positivos frente a DPO con pares, dado que comparte datos y hiperparámetros con el experimento principal.
+- Aumento de datos para modelos de resolución matemática: los problemas generados con respuesta y desarrollo pueden emplearse como datos sintéticos para entrenar o evaluar modelos de resolución, siempre con revisión humana.
+- Construcción de rúbricas de evaluación: la salida estructurada en tres secciones facilita la extracción automática de enunciado, desarrollo y respuesta para puntuar soluciones de estudiantes.
+- Cobertura por categorías MATH: al aceptar la categoría de tarea MATH como entrada, permite generar lotes equilibrados entre álgebra, geometría, teoría de números, cálculo, etc., útil para diagnósticos curriculares.
+- Investigación sobre efectos del ruido en la selección de preferencias: el proyecto documenta que el filtrado de preferencias se basa en una evaluación de siete dimensiones realizada por otro modelo, con ruido de juicio asociado; este checkpoint permite cuantificar el impacto de ese ruido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en bf16: los 8.190.735.360 parametros requieren aproximadamente 16,4 GB solo para los pesos, mas overhead de activaciones y cache KV; en la practica se necesitan alrededor de 20-24 GB de VRAM.
-- GPU recomendadas para bf16: A100 40/80 GB, H100, L40S o RTX 6000 Ada. Una RTX 4090 de 24 GB puede ajustar el modelo en bf16 con poca holgura de contexto.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en bf16 con contexto moderado; en cuantizacion de 8 bits o 4 bits (no documentada por el autor, pero viable sobre la arquitectura Qwen3) cabria en GPUs de 12-16 GB como RTX 4070 Ti o RTX 4080.
-- Despliegue: transformers con `device_map="auto"` es la via documentada por el autor. vLLM y TGI son compatibles a nivel de arquitectura Qwen3, pero no estan verificados en la model card. llama.cpp u Ollama requeririan conversion a GGUF no publicada.
-- Latencia y throughput: no disponibles. El autor recomienda temperature 0.8 y max_new_tokens 4096, lo que sugiere generaciones largas (enunciado mas resolucion) y, por tanto, latencias de varios segundos por peticion en GPU de consumo.
+- VRAM estimada en bf16: aproximadamente 16,4 GB solo de pesos, más activaciones y caché KV; en la práctica se recomienda al menos 24 GB para inferencia cómoda con contexto moderado.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 de 24 GB para bf16; en GPUs consumer de 16 GB haría falta cuantización a 8 bits o 4 bits.
+- GPU consumer: cabe en RTX 4090 (24 GB) en bf16; en RTX 4080/4070 Ti (16 GB) o inferiores es necesario cuantizar (INT8/INT4).
+- Opciones de despliegue: transformers (soporte declarado y compatible con text-generation-inference), TGI y endpoints compatibles; vLLM, llama.cpp y Ollama son viables en principio para la arquitectura Qwen3, aunque no se documentan en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HARP-Math-Qwen3-8B-SFT-ChosenOnly | 8B | no disponible | Generacion de problemas de matematicas (zh) | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen3-8B-Base | 8B | no disponible en esta ficha | Modelo base generalista multilingue | Apache 2.0 | Hugging Face, ModelScope |
-| HARP-Math baseline con pares de preferencia | 8B | no disponible | Misma tarea, entrenamiento con pares completos | Apache 2.0 (presumible) | Referenciado en el dataset del proyecto |
+| Modelo | Parámetros | Contexto | Especialidad | Licencia |
+|---|---|---|---|---|
+| HARP-Math-Qwen3-8B-SFT-ChosenOnly | 8.190.735.360 | No disponible | Generación de problemas de matemáticas (zh) | Apache 2.0 |
+| Qwen/Qwen3-8B-Base | ~8.190.735.360 (mismo linaje) | No disponible en la información | Modelo base generalista multilingüe | Apache 2.0 |
+| HARP-Math-DPO-1500 (dataset, no modelo) | No aplica | No aplica | Pares de preferencia y puntuaciones de 5 candidatos | No disponible |
 
-La comparacion cuantitativa de rendimiento entre estas variantes no esta disponible: el autor no publica metricas en la model card y remite al repositorio de dataset en ModelScope para las puntuaciones de siete dimensiones de los cinco candidatos por condicion.
+No se dispone de resultados de benchmarks que permitan comparar rendimiento con alternativas; las diferencias se limitan al linaje y a la especialización declarada.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: no es un modelo de resolucion de matematicas general; esta disenado para generar problemas bajo condiciones del curriculo chino de bachillerato.
-- Idioma: solo se declara chino; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente sea deficiente.
-- Ruido de etiquetado: la seleccion de los ejemplos chosen dependio de un juez automatico (qwen-plus) con siete dimensiones, y el propio autor reconoce ruido en esa determinacion.
-- Riesgo de alucinacion: al generar enunciados y resoluciones, puede producir pasos invalidos o respuestas incorrectas que requieren revision humana antes de su uso educativo.
-- Volumen de entrenamiento reducido en la segunda etapa (1.500 ejemplos), lo que limita la robustez frente a condiciones de entrada poco frecuentes.
-- Es una linea base experimental (chosen-only), no un modelo final optimizado; su uso en produccion sin validacion previa no esta respaldado por el autor.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones heredadas del modelo base Qwen3-8B-Base.
-- Longitud de contexto no documentada: planificar el despliegue asumiendo la ventana del modelo base sin confirmacion expresa es arriesgado.
+- El modelo está diseñado para generar problemas de matemáticas de bachillerato chino bajo restricciones; no es un modelo de resolución matemática general y su uso fuera de ese dominio no está respaldado por datos.
+- Idiomas: solo chino (zh) según los metadatos; el rendimiento en castellano u otros idiomas no está evaluado.
+- La selección de preferencias del conjunto de datos depende de una evaluación en siete dimensiones realizada por otro modelo, con ruido de juicio reconocido por el autor; los datos de entrenamiento pueden arrastrar ese sesgo.
+- Riesgo de alucinación: como en cualquier SFT de generación de texto, los enunciados y desarrollos pueden contener errores matemáticos no verificados; se recomienda validación automática o humana antes de su uso pedagógico.
+- Es un checkpoint de línea base "chosen-only"; su objetivo es comparativo y no necesariamente el mejor rendimiento dentro del proyecto HARP-Math.
+- La longitud de contexto no está documentada en el repositorio, por lo que no debe asumirse la del modelo base sin verificación.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios, sin restricciones adicionales declaradas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wangchong123321/HARP-Math-Qwen3-8B-SFT-ChosenOnly
+- Dataset asociado (1.500 pares de preferencia y puntuaciones): https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Dataset del proyecto (1.500 pares de preferencia y puntuaciones de siete dimensiones): https://www.modelscope.cn/datasets/tjnu_edu_community/HARP-Math-Dataset_qwen3-8B
-- Repositorio ModelScope del checkpoint: https://www.modelscope.cn/models/tjnu_edu_community/harp-math-baseline-chosen-8B

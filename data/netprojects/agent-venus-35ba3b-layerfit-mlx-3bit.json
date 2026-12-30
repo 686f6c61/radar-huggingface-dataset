@@ -58,11 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Third-party coding agents - GitHub Docs",
-      "url": "https://docs.github.com/en/copilot/concepts/agent-capabilities/about-agents/about-third-party-coding-agents",
-      "snippet": "You can use third-party coding agents alongside Copilot to work asynchronously on your development tasks on GitHub."
-    }
-  ]
+  "sources": []
 }

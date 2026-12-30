@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP4-QAD-GGUF es una conversion directa a GGUF del modelo nvidia/Qwen4-35B-A3B-FP4-Local, un modelo multimodal de tipo MoE (mezcla de expertos) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos, segun la nomenclatura A3B. El modelo original procede del linaje Qwen4 y ha sido entrenado con QAD (quantization-aware distillation), e incluye de forma nativa una cabeza MTP (multi-token prediction) y un codificador de vision para tareas image-text-to-text.
+Qwen4-35B-A3B-FP4-QAD-GGUF es un reempaquetado en formato GGUF de los pesos ya cuantizados de `nvidia/Qwen4-35B-A3B-FP4-Local`, un modelo de lenguaje multimodal tipo Mezcla de Expertos (MoE) de la familia Qwen4, publicado por el usuario ElohimElElyon. El trabajo no recuantiza: conserva bit a bit los pesos originales en NVFP4 (expertos MoE y tabla PLE de n-gramas con grupo de cuantizacion de 16), MXFP8 (capas densas, de atencion, GDN, expertos compartidos y lm_head con grupo de 32) y BF16/F32 (embeddings, routers, normas y cabezal MTP), incluyendo el codificador visual en un archivo `mmproj` separado.
 
-El trabajo lo publica el usuario ElohimElElyon y su valor practico es que preserva los pesos cuantizados en NVFP4 de NVIDIA (expertos MoE con group size 16) y la tabla PLE n-gram en NVFP4 sin recuantizacion, almacenando las capas densas MXFP8 y residuales en Q8_0 para mantener compatibilidad con el formato estandar GGUF. El repositorio pesa 67,4 GB y los metadatos del Hub reportan 56.376.752.769 parametros totales.
+Su interes practico radica en que permite ejecutar un modelo multimodal de 35.000 millones de parametros totales con unos 3.000 millones activos en hardware Pascal antiguo, concretamente NVIDIA Tesla P100 y Quadro GP100, gracias a una bifurcacion especifica de `llama.cpp` llamada `metanoia.cpp` que implementa el tipo de tensor `GGML_TYPE_MXFP8` con ejecucion optimizada en `half2`. La relevancia actual es doble: por un lado, ofrece una via de despliegue en GPU de datacenter con Fermi/Pascal sin soporte para los formatos de cuantizacion modernos de los backends convencionales; por otro, muestra un flujo de trabajo reproducible para transportar pesos FP4/MXFP8 de NVIDIA a un formato local sin perdida adicional de precision.
 
-Es relevante porque permite ejecutar un modelo multimodal MoE de gran tamano con su cabecera de prediccion multi-token intacta sobre herramientas como llama.cpp, y ademas el autor ofrece el motor el-diablo, afinado para GPU antiguas como NVIDIA Tesla P100 y Quadro GP100 mediante ejecucion half2. La licencia es Apache 2.0.
+El repositorio ocupa 101,4 GB e incluye dos fragmentos principales (18,6 GB y 15,5 GB) mas el proyector visual de 903 MB. Los metadatos del Hub declaran 56.376.752.769 parametros en los pesos, cifra que no coincide con la nomenclatura comercial "35B-A3B" y que probablemente incluye el codificador visual y estructuras auxiliares; el dato se reproduce tal cual sin interpretacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con cabeza MTP y tabla PLE n-gram nativa; cuantizacion NVFP4/MXFP8/Q8_0 |
-| Parametros totales | 56.376.752.769 (metadatos del Hub); 35B segun la nomenclatura A3B del nombre |
-| Parametros activos | ~3B (según la denominacion A3B; no detallado en la model card) |
+| Arquitectura | Transformer Mezcla de Expertos (MoE) multimodal, con cabezal MTP y capas GDN; cuantizacion integrada NVFP4/MXFP8/BF16/F32 |
+| Parametros totales | 56.376.752.769 segun metadatos del Hub; la nomenclatura del modelo indica 35B |
+| Parametros activos | 3B (segun la nomenclatura "A3B"; no se detalla en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (gs=16) en expertos MoE y PLE n-gram; Q8_0 en capas densas/MTP/residuales; BF16 en el codificador de vision (mmproj) |
+| Tipos de cuantizacion | NVFP4 (grupo 16) en expertos MoE y tabla PLE de n-gramas; MXFP8 (grupo 32) en capas densas, atencion, GDN, expertos compartidos y lm_head; BF16/F32 en embeddings, routers, normas y MTP; BF16 en el proyector visual |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos shards principales + mmproj BF16) |
+| Formato de pesos | GGUF (dos fragmentos principales y un `mmproj` GGUF de vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE multimodal dentro de la familia Qwen4. Los pesos originales han sido entrenados con QAD (quantization-aware distillation) por NVIDIA, lo que permite cuantizaciones nativas NVFP4 (formato de punto flotante de 4 bits) aplicadas a los expertos MoE con group size 16 y a la tabla PLE n-gram, sin recuantizacion posterior. Esta conversion concretamente conserva esos tensores en NVFP4 tal cual y almacena las capas densas MXFP8 y residuales en Q8_0 para que el fichero sea consumible por llama.cpp.
+El modelo base procede de `nvidia/Qwen4-35B-A3B-FP4-Local`, del cual se heredan los pesos entrenados con entrenamiento consciente de cuantizacion (QAD, quantization-aware distillation). La arquitectura combina un tronco MoE con expertos dispersos, un cabezal nativo de prediccion multi-token (MTP), capas GDN (variante de atencion habitual en arquitecturas hibridas recientes) y un codificador visual acoplado mediante proyector. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
-Se mantiene la cabeza MTP nativa (multi-token prediction), util para decodificacion especulativa, y se incluye por separado el codificador de vision en BF16 (mmproj de 903 MB) que habilita el pipeline image-text-to-text. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+La innovacion principal de este reempaquetado es la preservacion exacta de los formatos de cuantizacion originales de NVIDIA dentro de GGUF: NVFP4 con escala de grupo 16 para los expertos y la tabla PLE, MXFP8 con escala de grupo 32 para las capas densas y el lm_head, y BF16 o F32 sin cuantizar para embeddings, routers, normas y pesos MTP. Las capas densas, de atencion, GDN y de expertos compartidos se ejecutan en MXFP8, mientras que el codificador de vision permanece en BF16 puro. Para cargar estos pesos se necesita `metanoia.cpp`, una bifurcacion de `llama.cpp` que anade el tipo `GGML_TYPE_MXFP8`; el `llama.cpp` upstream no puede leer los tensores MXFP8.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en formato multimodal image-text-to-text.
-- Comprension de imagenes y texto combinados mediante el encoder de vision BF16 separado (mmproj).
-- Razonamiento multi-paso y encadenamiento de prompts, con soporte para la cabeza MTP para prediccion multi-token.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de codigo y matematicas: no disponibles explicitamente en la model card.
-- Capacidades multilingues: no disponibles; los idiomas soportados no estan documentados.
-- Ejecucion en llama.cpp y en el motor el-diablo del autor, este ultimo optimizado para GPU NVIDIA Tesla P100 y Quadro GP100 con half2.
+- Generacion de texto conversacional en un solo turno o multiturno, con la etiqueta de pipeline `image-text-to-text` del Hub.
+- Comprension de imagenes mediante el codificador visual `mmproj` en BF16, habilitando tareas de imagen mas texto.
+- Razonamiento y generacion de codigo, heredados de la familia Qwen4 (no se aportan evaluaciones especificas en la model card).
+- Decodificacion multi-token nativa mediante el cabezal MTP incluido en los pesos, lo que permite generar varios tokens por paso sin un modelo borrador externo.
+- Ejecucion de MoE dispersa: solo se activan los expertos seleccionados por token, con unos 3.000 millones de parametros activos nominales.
+- Compatibilidad declarada con `endpoints_compatible`, es decir, pensado para servirse via APIs compatibles con los endpoints de Hugging Face.
+- Capacidades multilingues: no disponible; los idiomas no se especifican en la informacion proporcionada.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible de forma explicita en la model card.
 
 ## Casos de uso
 
-- Inferencia local en GPU antiguas tipo Tesla P100 o Quadro GP100: el autor proporciona el motor el-diablo especificamente afinado para la ejecucion half2 sobre estas tarjetas, aprovechando los pesos NVFP4 nativos y los Q8_0 en capas densas.
-- Procesamiento de imagenes y texto en pipelines de accesibilidad o catalogacion: el codificador de vision BF16 junto con el modelo de lenguaje permite generar descripciones, resumenes o etiquetas de imagenes en una unica pasada image-text-to-text.
-- Integracion en llama.cpp como servidor GGUF: los dos shards principales (18,6 GB + 14,6 GB) y el mmproj se cargan en llama.cpp estandar, habilitando endpoints compatibles (tag endpoints_compatible) para pruebas conversacionales.
-- Experimentacion en investigacion sobre tecnicas NVFP4/QAD: al conservar sin recuantizar los expertos NVFP4 y la tabla PLE n-gram, sirve para medir calidad y comportamiento de esos formatos en un MoE multimodal real.
-- Decodificacion especulativa con la cabeza MTP: al preservarse la MTP nativa, es posible emplear estrategias de prediccion multi-token para acelerar la generacion, aunque el benchmark concreto no se reporta.
-- Pruebas de cuantizacion comparativa: el modelo permite comparar la salida del GGUF NVFP4+Q8_0 frente al modelo base nvidia/Qwen4-35B-A3B-FP4-Local en tareas de vision y texto.
+- Despliegue de inferencia multimodal en GPU Pascal: el modelo ejecuta en Tesla P100 (16 GB) o Quadro GP100 con `metanoia.cpp`, aprovechando las instrucciones `half2`; es adecuado para equipos de investigacion con hardware de datacenter antiguo que no admite FP8 o FP4 nativo.
+- Servicio de vision-lenguaje en entornos con restricciones de red: con los dos fragmentos principales y el `mmproj`, se puede montar un endpoint compatible con la API de Hugging Face que acepte imagen y texto, util para clasificacion de imagenes con justificacion textual en un solo paso.
+- Prototipado rapido de asistentes conversacionales con presupuesto de VRAM limitado: al mantener unos 3.000 millones de parametros activos, la latencia por token es menor que la de un modelo denso de 35.000 millones; resulta practico para demos de chat con contexto moderado.
+- Investigacion en cuantizacion consciente de la cuantizacion (QAD): al conservar sin recuantizar los pesos NVFP4 y MXFP8 de NVIDIA, sirve como referencia bit a bit para comparar pipelines de cuantizacion y medir el impacto de MXFP8 frente a NVFP4 en cada tipo de capa.
+- Estudio de decodificacion especulativa basada en MTP: el cabezal MTP nativo permite experimentar con generacion multi-token en un modelo abierto sin entrenar un borrador aparte, evaluando tasas de aceptacion por dominio.
+- Evaluacion comparativa de bifurcaciones de `llama.cpp`: el repositorio es un banco de pruebas reproducible para validar el soporte de `GGML_TYPE_MXFP8` en `metanoia.cpp` frente a los backends CUDA estándar, midiendo throughput y calidad numerica en P100.
+- Uso en pipelines de vision por computador con requisitos de licencia permisiva: la licencia Apache 2.0 del base model facilita la integracion en productos propietarios, siempre que se cumplan los avisos de redistribucion.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo principal ocupa 18,6 GB + 14,6 GB = 33,2 GB en disco, mas 0,9 GB del mmproj BF16; con la carga en memoria el requisito minimo ronda los 34-36 GB de VRAM si se ejecuta todo en GPU, y algo mas si se añaden buffers/KV cache.
-- GPU recomendadas: NVIDIA Tesla P100 (16 GB, ejecucion half2 con el-diablo del autor), Quadro GP100, y tarjetas con 40 GB o mas como A100/H100 para cargar los dos shards completos.
-- Cabe en consumer GPU de 24 GB solo si se tira de offload a RAM o de una cuantizacion adicional no incluida en el repo; con los shards tal cual es necesario repartir entre GPU y host.
-- Opciones de despliegue: llama.cpp (soportado oficialmente) y el motor el-diablo del autor (https://github.com/ElohimElElyon/el-diablo); vLLM, Ollama y TGI no constan como soportados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; dependen fuertemente del backend (llama.cpp frente a el-diablo), del hardware y del reparto GPU/CPU.
+- VRAM estimada para inferencia: los pesos ocupan aproximadamente 34,1 GB entre los dos fragmentos GGUF (18,6 GB + 15,5 GB) y 903 MB adicionales para el codificador visual en BF16. Considerando la cache KV y los buffers de ejecucion, se requiere un minimo orientativo de 36-40 GB de VRAM, por encima de lo que ofrece una sola Tesla P100 de 16 GB. El despliegue viable apunta a configuraciones de varias P100 o GP100, o a GPU con 40-80 GB.
+- GPU recomendadas: NVIDIA Tesla P100 de 16 GB y Quadro GP100 parecen configuraciones objetivo explicitas del fork, segun la model card. No se mencionan A100, H100 ni RTX 4090, aunque los expertos MoE en NVFP4 podrian beneficiarse de arquitecturas que soporten FP4 de forma nativa; no hay confirmacion en la fuente.
+- Cabe en GPU de consumo: no hay datos que lo confirmen. Una RTX 4090 (24 GB) no dispone de VRAM suficiente para los 35 GB de pesos. No se documenta una cuantizacion mas agresiva para hacerlo entrar en tarjetas de consumo.
+- Opciones de despliegue: `metanoia.cpp` (bifurcacion de `llama.cpp`) para la ejecucion principal; el `llama.cpp` upstream no puede cargar los tensores MXFP8. El Hub marca el modelo como `endpoints_compatible`, lo que sugiere respuesta a APIs compatibles con Hugging Face, aunque la model card no da detalles sobre vLLM, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Almacenamiento: 101,4 GB de espacio en el repositorio completo; los archivos necesarios para inferir suman unos 35 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activacion | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ElohimElElyon/Qwen4-35B-A3B-FP4-QAD-GGUF | 56,38B en metadatos (nombre ~35B) | ~3B (segun A3B) | no disponible | Apache 2.0 | GGUF (NVFP4 + Q8_0 + mmproj BF16) | Hugging Face, 0 descargas al momento de la ficha |
-| nvidia/Qwen4-35B-A3B-FP4-Local | modelo base del que procede | no disponible en la ficha | no disponible | no disponible en la ficha | no disponible en la ficha | Hugging Face (modelo base referenciado) |
-| Otros modelos MoE de ~30-70B con contexto multimodal | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de modelos comparables documentados con la misma combinacion de cuantizacion nativa FP4/MXFP8 en GGUF. Se ofrece a continuacion una comparativa con modelos de perfil similar (MoE multimodal u orientados a servidores) usando solo los datos verificables en la informacion proporcionada.
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que no se puede hacer una comparativa cuantitativa fiable.
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-FP4-QAD-GGUF | 56.376.752.769 (metadatos Hub); nomenclatura 35B | no disponible | Apache 2.0 | Repositorio en Hugging Face; requiere `metanoia.cpp` | Pesos NVFP4/MXFP8 bit-exactos; foco en P100/GP100 |
+| nvidia/Qwen4-35B-A3B-FP4-Local | no disponible | no disponible | no disponible en esta fuente | Hugging Face (base model) | Base original del reempaquetado, con pesos QAD |
+| Otros modelos MoE de ~35B | no disponible | no disponible | no disponible | no disponible | No se aportan referencias en la fuente |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos en la model card; hereda los sesgos del modelo base nvidia/Qwen4-35B-A3B-FP4-Local y del linaje Qwen4.
-- Riesgo de alucinacion: propio de modelos de generacion multimodal; no hay evaluaciones publicadas que lo cuantifiquen.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; los idiomas soportados tampoco.
-- Restricciones de licencia: Apache 2.0 con las salvaguardas habituales del modelo base; conviene revisar las condiciones de NVIDIA sobre el modelo original antes de uso comercial.
-- La conversion mantiene formatos NVFP4 nativos, por lo que el rendimiento real depende de que el backend soporte NVFP4; en llama.cpp las capas densas se convierten a Q8_0 y los expertos NVFP4 quedan preservados, lo que puede limitar la velocidad comparada con un backend nativo de NVIDIA.
-- Sin descargas ni likes al momento de la ficha (0 descargas, 0 likes), por lo que no existe validacion comunitaria publicada.
-- No se proporcionan benchmarks, tamaño de contexto ni detalles de entrenamiento en la model card; cualquier integracion en produccion deberia validarse con tests propios.
-- Los parametros reportados presentan ambiguedad: el Hub indica 56.376.752.769 parametros totales mientras el nombre del modelo dice 35B-A3B; conviene confirmar la cifra real antes de dimensionar hardware.
+- Sesgos conocidos: no se detallan sesgos en la model card. Un modelo multimodal hereda sesgos del corpus de entrenamiento de Qwen4, no documentados aqui.
+- Riesgo de alucinacion: no se aporta informacion sobre evaluaciones de veracidad o alucinacion.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible y los idiomas soportados no se especifican; conviene validar el comportamiento multilingue antes de produccion.
+- Dependencia de un fork no oficial: los pesos principales solo se cargan con `metanoia.cpp`, un fork personal de `llama.cpp`; el soporte upstream de `GGML_TYPE_MXFP8` no esta confirmado, lo que introduce riesgo de mantenimiento y de compatibilidad futura.
+- Restricciones de licencia: la licencia declarada es Apache 2.0, permisiva para uso comercial, pero procede del base model de NVIDIA y no se detallan terminos adicionales.
+- Consumo de memoria: unos 35 GB de pesos mas cache KV exigen hardware de gama alta o multiples GPU; no hay una version de baja cuantizacion para tarjetas de consumo.
+- Discrepancia en parametros: los metadatos declaran 56.376.752.769 parametros frente a la nomenclatura "35B" del nombre; debe tenerse en cuenta al planificar despliegue.
+- Descargabilidad: 1319 descargas y 0 likes en el momento de los datos, con actualizacion reciente (2026-12-29); el proyecto es muy nuevo y con poca validacion de la comunidad.
+- No se documentan procesadores de tool calling ni modos de razonamiento, por lo que las integraciones de agentes deberian probarse de forma explicita.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ElohimElElyon/Qwen4-35B-A3B-FP4-QAD-GGUF
+- Modelo en Hugging Face: https://huggingface.co/ElohimElElyon/Qwen4-35B-A3B-FP4-QAD-GGUF
 - Modelo base: https://huggingface.co/nvidia/Qwen4-35B-A3B-FP4-Local
-- Motor el-diablo del autor: https://github.com/ElohimElElyon/el-diablo
+- Fork de ejecucion: https://github.com/ElohimElElyon/metanoia.cpp

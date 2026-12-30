@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Yanwai v10 MacBERT-Large es un modelo de clasificacion de texto en chino desarrollado por el usuario zha-chicken, afinado a partir del modelo preentrenado `hfl/chinese-macbert-large` de HFL. Su proposito es detectar pragmatica hostil y abuso en mensajes de chat en tiempo real, con aplicaciones concretas en moderacion de comunidades infantiles y juveniles (por ejemplo, relojes inteligentes para ninos). A diferencia de aproximaciones basadas en reglas o expresiones regulares, el modelo realiza una prediccion neuronal de extremo a extremo.
+Yanwai v10 MacBERT-Large es un modelo de clasificación de texto en chino desarrollado por el usuario zha-chicken, orientado a la detección de pragmática y hostilidad en conversaciones. Se construye mediante fine-tuning de `hfl/chinese-macbert-large` (24 capas, dimensión oculta 1024) y predice de forma conjunta cuatro dimensiones desacopladas: emoción subyacente en 7 clases, sarcasmo, hostilidad implícita y hostilidad superficial. El objetivo es la moderación en tiempo real de mensajería instantánea y la protección de comunidades infantiles y juveniles, incluidos dispositivos como relojes inteligentes.
 
-El modelo predice de forma conjunta cuatro dimensiones pragmaticas desacopladas: emocion subyacente en 7 clases (neutral, joy, sadness, anger, fear, disgust, surprise), sarcasmo o ironia, hostilidad implicita (manipulacion encubierta, victim blaming, agresion pasiva, gaslighting) y hostilidad superficial (insultos directos, profanidad, amenazas, abreviaturas y homofonos). Incorpora mecanismos especificos como modulacion FiLM condicionada por contexto (`feature_version=11`) y un codificador fonetico de mandarin para detectar abuso camuflado mediante homofonos o sustitucion de glifos.
+Con 347,7 millones de parámetros, el modelo incorpora mecanismos específicos para el chino: un codificador fonético bidireccional que cubre confusiones de homófonos (`z↔zh`, `c↔ch`, `s↔sh`, `n↔l`, entre otras) y una modulación FiLM condicionada por contexto (`feature_version=11`) que reduce falsos positivos en expresiones benignas con carga léxica sensible. El autor reporta el mejor resultado histórico de su familia en el conjunto `COLD test` de Tsinghua (AUC superficial de 0,8223 en modo zero-shot).
 
-Con 350 millones de parametros y una ventana de contexto derivada de MacBERT-Large (512 tokens), el modelo se posiciona como la variante de mayor precision de la familia Yanwai v10, orientada a moderacion en la nube y analisis pragmatico de alta precision, no a despliegue en dispositivos con recursos muy limitados.
+La relevancia actual radica en que combina un tamaño manejable para despliegue en CPU/ONNX con un enfoque sin reglas regex de hostilidad y sin fugas de datos de test. La licencia de los pesos es CC BY-NC 4.0, lo que restringe el uso comercial; el autor recomienda sus versiones posteriores (v11+, santa, nextgen, v16) para despliegues con licencia Apache-2.0 o MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (MacBERT-Large, 24 capas, hidden size 1024) con cabeceras personalizadas y modulacion FiLM condicionada por contexto |
-| Parametros totales | 350.179.452 (347,7 M segun model card) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible de forma explicita; heredada de MacBERT-Large (512 tokens) |
-| Tipos de cuantizacion | INT8 ONNX (zero-drop) mencionado en la documentacion de la familia; no se detallan otras cuantizaciones para esta variante |
+| Arquitectura | Transformer encoder (MacBERT-Large, 24 capas, dimensión oculta 1024) con cabeceras de clasificación múltiple y modulación FiLM condicionada por contexto |
+| Parámetros totales | 347,7 M (metadatos del Hub: 350.179.452) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | ONNX INT8 (sin pérdida reportada, 4 hilos en CPU); otras no disponibles |
 | Idiomas soportados | Chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (repo de 1,4 GB); exportacion ONNX mencionada en la familia |
+| Licencia | CC BY-NC 4.0 (pesos); código y SDK bajo Apache-2.0 |
+| Formato de pesos | safetensors; exportación ONNX disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `hfl/chinese-macbert-large`, un transformer encoder de 24 capas con hidden size 1024 y aproximadamente 347,7 millones de parametros, preentrenado por HFL (Universidad de Tsinghua) con la tecnica MacBERT (correccion de errores enmascarados). Sobre esa base se anaden cabeceras de clasificacion para las cuatro dimensiones pragmaticas y un mecanismo de modulacion FiLM condicionada por contexto (`feature_version=11`) que ajusta las representaciones segun el contexto conversacional (mensaje previo y dominio: standalone, social, dialogue, weibo-irony o event).
+El modelo parte de `hfl/chinese-macbert-large`, un encoder BERT de 24 capas con dimensión oculta 1024, y añade varias cabeceras para predecir simultáneamente emoción subyacente (7 clases: neutral, joy, sadness, anger, fear, disgust, surprise), sarcasmo, hostilidad implícita y hostilidad superficial. La innovación principal es la modulación FiLM condicionada por contexto (`feature_version=11`), que ajusta las representaciones según el contexto conversacional para separar, por ejemplo, una pregunta presuntuosa de una muestra sincera de preocupación o un insulto real de un diminutivo afectuoso.
 
-El entrenamiento incluye destilacion entre vistas (Clean-to-Cloaked Cross-View KD) para que el modelo detecte abuso camuflado, y un codificador fonetico de mandarin embebido en los pesos (buffers de busqueda fonetica integrados en `model.safetensors`, sin dependencia de `pypinyin` en inferencia). La model card afirma explicitamente que no se usan reglas regex de hostilidad ni hay fuga del conjunto de test, y que los benchmarks externos son estrictamente zero-shot. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Para la hostilidad superficial incorpora un codificador de secuencia fonética del mandarín con búferes de búsqueda embebidos directamente en el archivo `model.safetensors`, lo que evita dependencias externas como `pypinyin` en inferencia. Este codificador cubre confusiones fonéticas (`z↔zh`, `c↔ch`, `s↔sh`, `n↔l`, `f↔h`, `r→l`, `u↔v`) y se entrenó con destilación entre vistas (Clean-to-Cloaked Cross-View KD) para detectar ofuscaciones con emojis, homófonos o glifos partidos. El autor indica que el modelo opera en cinco contextos (`standalone`, `social`, `dialogue`, `weibo-irony`, `event`) y que no emplea reglas regex de hostilidad. No se dispone de información sobre el volumen total de tokens de entrenamiento, la composición exacta del dataset ni la aplicación de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Clasificacion de emocion subyacente en 7 clases (neutral, joy, sadness, anger, fear, disgust, surprise), distinguiendo la actitud real del hablante frente a la superficie sarcastica.
-- Deteccion de sarcasmo e ironia en contextos de respuesta, jerga de internet china, hilos sociales y eventos narrativos.
-- Deteccion de hostilidad implicita: manipulacion encubierta, victim blaming con giro concesivo, preguntas presuntuosas de fallo, cumplidos con segundas intenciones, agresion pasiva, gaslighting/DARVO, chantaje moral y exclusion social.
-- Deteccion de hostilidad superficial: profanidad, abreviaturas de profanidad en ASCII o pinyin (`cnm`, `nmsl`, `sb`), insultos personales directos, amenazas y abuso camuflado mediante homofonos, emojis o sustitucion de glifos.
-- Separacion entre insultos y diminutivos afectuosos (por ejemplo, distinguir `小笨蛋` afectuoso de `笨蛋` insultante).
-- Codificador fonetico de mandarin con confusores tipicos (`z↔zh`, `c↔ch`, `s↔sh`, `n↔l`, `f↔h`, `r→l`, `u↔v`) para detectar abuso por homofonos.
-- Inferencia local en navegador via demo WASM (0 bytes subidos) y exportacion ONNX para edge.
-- No se mencionan capacidades de generacion de texto, tool calling, agentes, vision ni audio: es un modelo puramente de extraccion de caracteristicas y clasificacion.
+- Clasificación conjunta de cuatro dimensiones pragmáticas: emoción subyacente (7 clases), sarcasmo/ironía, hostilidad implícita y hostilidad superficial.
+- Detección de sarcasmo sensible al contexto en respuestas, hilos sociales, ironía de internet en chino y eventos narrativos.
+- Detección de hostilidad implícita: manipulación encubierta, victim blaming con pivote concesivo, preguntas presuntuosas, cumplidos con doble filo, agresividad pasiva, gaslighting/DARVO y exclusión escolar.
+- Detección de hostilidad superficial: insultos directos, amenazas, abreviaturas de insultos en ASCII o pinyin (`cnm`, `nmsl`, `sb`), homófonos, emojis y glifos partidos.
+- Distinción entre insultos y diminutivos afectuosos (`小笨蛋` como insulto frente a apelativo cariñoso).
+- Inferencia en local y en navegador vía demo WASM con cero bytes subidos.
+- Exportación a ONNX con cuantización INT8 para CPU.
+- No se menciona soporte de tool calling, function calling ni capacidad de agentes en la información disponible.
 
 ## Casos de uso
 
-- Moderacion de chats infantiles y juveniles: el modelo puede analizar en tiempo real mensajes de comunidades o relojes inteligentes para detectar hostilidad implicita y superficial, con especial enfasis en separar insultos reales de diminutivos afectuosos, lo que reduce falsos positivos en contextos donde los ninos usan lenguaje coloquial.
-- Deteccion de ciberacoso en redes sociales: clasificacion de hilos y respuestas en chino para identificar sarcasmo, agresion pasiva y victim blaming, aprovechando el contexto conversacional (mensaje previo) para desambiguar frases que aisladas serian inocuas.
-- Analisis de pragmatica en investigacion linguistica: extraccion de las cuatro dimensiones (emocion, sarcasmo, hostilidad implicita, hostilidad superficial) sobre corpus anotados, util para estudios de pragmatica china y comparacion con anotaciones humanas (por ejemplo, el conjunto COLD de Tsinghua).
-- Filtrado de comentarios en plataformas de contenido: integracion en pipelines de moderacion en la nube para bloquear o marcar mensajes con profanidad camuflada (homofonos, emojis, glifos partidos) sin depender de listas de palabras que los usuarios esquivan facilmente.
-- Proteccion en dispositivos edge: exportacion a ONNX INT8 para ejecutar en dispositivos con CPU de 4 hilos, con latencias documentadas en la familia (la variante lite reporta 5,0-17,5 ms y la tiny 1,43-4,88 ms; la variante large no reporta cifras propias).
-- Sistemas de alerta temprana en foros escolares: analisis de mensajes de dialogo multi-turno para detectar patrones de exclusion social o chantaje moral antes de que escalen, usando el modo `dialogue` del modelo.
-- Investigacion en seguridad de menores: evaluacion de la eficacia de contramedidas frente a abuso camuflado, gracias a la destilacion entre vistas y al codificador fonetico embebido.
+- Moderación en tiempo real de mensajería instantánea: el modelo analiza cada mensaje junto al contexto previo (`previous`) y devuelve probabilidades por dimensión, lo que permite filtrar hostilidad implícita y superficial en flujos IM con baja latencia en CPU u ONNX.
+- Protección de comunidades infantiles y juveniles: distingue insultos de expresiones afectuosas como diminutivos, lo que reduce falsos positivos en chats escolares y familiares.
+- Seguridad en relojes inteligentes y dispositivos de borde: la exportación ONNX INT8 sin pérdida y el tamaño de 347,7 M permiten ejecutarlo en dispositivos con recursos limitados, como el caso de uso de relojes infantiles citado por el autor.
+- Análisis de foros y redes sociales (contexto `social` y `weibo-irony`): detección de ironía y agresividad pasiva en hilos de discusión, con evaluación reportada sobre `SCCD social` (38.999 muestras) y `ToxiCloakCN`.
+- Detección de acoso ofuscado: identifica insultos escritos con homófonos, emojis o caracteres partidos gracias al codificador fonético, útil en plataformas donde los usuarios evaden filtros léxicos.
+- Investigación en pragmática computacional en chino: el modelo produce etiquetas desacopladas (emoción subyacente frente a sarcasmo superficial), lo que facilita estudios sobre intención e implicatura en corpus chinos.
+- Soporte a sistemas de tutoría o asistentes educativos: detección de contexto de exclusión escolar o victim blaming en interacciones entre estudiantes.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa de la familia Yanwai v10. Para la variante MacBERT-Large (esta ficha) no se muestran cifras propias en la tabla disponible; se ofrecen las de las variantes lite y tiny como referencia de la familia. Los benchmarks externos son zero-shot y sin solapamiento con entrenamiento.
+El autor publica resultados en la model card. Todos los benchmarks externos son zero-shot, sin solapamiento con entrenamiento según el script de auditoría citado (`scripts/audit_v6_leakage.py --synth-v10`).
 
-| Modelo | Parametros | INT8 ONNX (4T CPU) | SCCD social (38.999) | ToxiCloakCN Unseen (base / homo_kw / homo_full / emoji_kw) | COLD test (5.323 surf / FPR / Anti-Bias) | Suite H (22 pares) | Short Profanity / IM 8 |
-|---|---|---|---|---|---|---|---|
-| yanwai-v10-lite | 119,2 M (12L) | 124,4 MB (5,0-17,5 ms) | 0,8698 | 0,9351 / 0,8779 / 0,8326 / 0,9149 | 0,8082 / 4,63 % / 5,39 % | 22/22 TP (0,986; 14/14 sarcasmo) | 15/15 / 8/8 (0 FP) |
-| yanwai-v10-tiny | 14,6 M (6L) | 15,33 MB (1,43-4,88 ms) | 0,8215 | 0,8970 / 0,8349 / 0,8267 / 0,8637 | 0,7550 / 8,15 % / 9,28 % | 21/22 TP, 0/22 FP (0,996) | 15/15 / 8/8 (0 FP) |
-| yanwai-v10-macbert-large (esta ficha) | 347,7 M (24L) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Benchmark | Resultado |
+|---|---|
+| Tsinghua `COLD test` (5.323 muestras, zero-shot) | AUC superficial 0,8223 (FPR y anti-bias no disponibles en el fragmento) |
+| `Suite H` (22 pares) | 22/22 TP (100 %), ROC AUC 0,996, 14/14 sarcasmo |
+| IM 8 escenarios | 8/8 con 0 falsos positivos |
+| `replies-v7` | 69/74 (93,2 %) |
+| Ejemplos FiLM | Pregunta presuntuosa 0,92 (True); cuidado sincero/autodesprecio 0,02 (False); insulto 0,93 frente a diminutivo 0,02 joy |
+| `SCCD social` (38.999) y `ToxiCloakCN` | El fragmento de la model card se corta antes de mostrar las cifras de esta fila |
 
-La model card afirma que la variante MacBERT-Large alcanza el record historico de la familia en COLD test con `surf AUC = 0,8223` sobre 5.323 muestras zero-shot, y cita resultados en Suite H (`22/22 TP`, `ROC AUC = 0,996`, `14/14` sarcasmo), IM 8 escenarios (`8/8`, 0 FP) y `replies-v7` (`69/74`, 93,2 %). No se proporcionan resultados de benchmarks generales como MMLU, HumanEval o GSM8K, que no aplican a un modelo de clasificacion.
+No se han publicado resultados de benchmarks comparativos completos (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo está orientado a clasificación y no a generación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1,4 GB de pesos mas overhead de activaciones (del orden de 2-3 GB en funcion del batch y la longitud de secuencia).
-- Con cuantizacion INT8 ONNX, el peso se reduce a aproximadamente 350 MB, aunque la model card solo reporta cifras de tamano INT8 para las variantes lite (124,4 MB) y tiny (15,33 MB); para la variante large no se detalla.
-- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia en FP32 o FP16; para despliegue en la nube, A100 o H100 son adecuadas si se requiere alto throughput.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB de VRAM o mas, y tambien en CPU (la familia reporta latencias de milisegundos en CPU de 4 hilos para las variantes lite y tiny; para large no se aportan cifras).
-- Opciones de despliegue: `transformers` (con `trust_remote_code=True`), exportacion ONNX para edge, demo WASM en navegador; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de clasificacion de este tipo).
-- Latencia y throughput: no disponibles para esta variante concreta.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,4 GB solo para pesos (347,7 M; el repositorio ocupa 1,4 GB); en FP16 unos 0,7 GB; con ONNX INT8 significativamente menos, aunque no se reporta cifra exacta.
+- GPU recomendadas: no disponible de forma explícita; por tamaño, cualquier GPU consumer con 2 GB o más de VRAM debería ejecutar el modelo en FP32/FP16, y cabe en RTX 3060, RTX 4090, A100 y H100 sin problema.
+- Cabe en GPU consumer: sí, dada la huella de memoria.
+- Opciones de despliegue: `transformers` (4.x y 5.x, con `trust_remote_code=True`), exportación ONNX e inferencia WASM en navegador; el autor menciona ONNX INT8 en CPU de 4 hilos como referencia de despliegue en borde. No se mencionan vLLM, llama.cpp ni Ollama (modelo orientado a encoder, no a generación).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con modelos externos de la misma categoria en la informacion proporcionada. La model card solo compara entre variantes de la propia familia Yanwai v10:
+No se dispone en la información proporcionada de cifras de modelos comparables de la misma tarea con las que construir una tabla fiable. Las alternativas que aparecen en la model card son de la propia familia Yanwai, no de terceros:
 
-| Modelo | Parametros | Arquitectura | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yanwai-v10-macbert-large | 347,7 M | MacBERT-Large 24L | No disponible (heredado de MacBERT, 512 tokens) | Apache-2.0 | Hugging Face (zha-chicken/yanwai-v10-macbert-large) |
-| yanwai-v10-lite | 119,2 M | 12L Super-TAKD | No disponible | No disponible en la informacion | Hugging Face (zha-chicken/yanwai-v10-lite) |
-| yanwai-v10-tiny | 14,6 M | 6L 3T-TAKD | No disponible | No disponible en la informacion | Hugging Face (zha-chicken/yanwai-v10-tiny) |
-| yanwai-v10-mini | 57,1 M | 4L 3T-TAKD | No disponible | No disponible en la informacion | Hugging Face (zha-chicken/yanwai-v10-mini) |
+| Modelo | Relación | Licencia | Notas |
+|---|---|---|---|
+| yanwai-v10-lite | Variante menor del mismo autor | CC BY-NC 4.0 (no disponible explícito en el fragmento) | Fila truncada en la model card; cifras no disponibles |
+| yanwai-v11+ | Versión posterior del mismo autor | Apache-2.0 / MIT (según el autor) | Recomendada para uso comercial limpio |
+| yanwai-santa, yanwai-nextgen, yanwai-v16 | Versiones posteriores del mismo autor | Apache-2.0 / MIT (según el autor) | Recomendadas para uso comercial limpio |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al tratarse de un modelo entrenado sobre datos en chino, su comportamiento fuera de ese idioma o de registros no representados en el entrenamiento es incierto.
-- Riesgo de alucinacion: no aplica en el sentido generativo (es un clasificador), pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion de hostilidad implicita, especialmente en contextos ambiguos.
-- Limitaciones de contexto o idioma: solo soporta chino (zh); la longitud de contexto no se explicita, aunque se hereda de MacBERT-Large (512 tokens), lo que limita el analisis de conversaciones muy largas sin troceado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y sin garantias; el modelo base `hfl/chinese-macbert-large` tambien es Apache-2.0.
-- Caveats para produccion: el modelo requiere `trust_remote_code=True` en `transformers`, lo que implica ejecutar codigo personalizado del autor; conviene auditar dicho codigo antes de desplegar en produccion. La model card no detalla el dataset de entrenamiento ni el numero de tokens, lo que dificulta evaluar la cobertura y posibles sesgos. Las cifras de rendimiento de la variante large no aparecen en la tabla comparativa de la familia, solo en afirmaciones textuales de la model card.
-- El numero de descargas (50) y likes (0) es muy bajo, lo que sugiere un modelo poco validado por la comunidad.
+- Licencia CC BY-NC 4.0 en los pesos: no permite uso comercial. El autor atribuye la restricción a los datos de origen `ToxiCN`, `CMMA` y `Comment1000`, y recomienda sus versiones v11+ con licencia Apache-2.0 o MIT para producción comercial.
+- Solo soporta chino; no se reporta capacidad multilingüe.
+- El modelo es de clasificación (encoder), no genera texto; no sirve para tareas generativas ni de razonamiento abierto.
+- Riesgo de falso positivo y falso negativo en matices pragmáticos; el autor reporta mitigación mediante FiLM, pero los resultados de los ejemplos son puntuales y no sustituyen una evaluación en el dominio objetivo.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; debe revisarse antes de desplegar.
+- La model card indica que es una versión "legacy" y que las versiones posteriores son preferibles; conviene verificar si recibirá mantenimiento.
+- Al ser un modelo especializado en chino, las confusiones fonéticas y ofuscaciones están calibradas para mandarín; su comportamiento con dialectos o transliteraciones fuera de ese conjunto no está documentado.
+- No se han publicado datos de sesgo, latencia ni evaluación en producción independiente en la información disponible; conviene validar en el corpus propio antes de usarlo en sistemas de moderación con consecuencias reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zha-chicken/yanwai-v10-macbert-large
-- Modelo base: https://huggingface.co/hfl/chinese-macbert-large
+- Demo pública WASM: https://huggingface.co/spaces/zha-chicken/yanwai
 - Repositorio GitHub: https://github.com/zha-chicken/yanwai
-- Demo WASM en navegador: https://huggingface.co/spaces/zha-chicken/yanwai
-- Variante lite: https://huggingface.co/zha-chicken/yanwai-v10-lite
-- Variante tiny: https://huggingface.co/zha-chicken/yanwai-v10-tiny
-- Variante mini: https://huggingface.co/zha-chicken/yanwai-v10-mini
+- Colección yanwai-v11+: https://huggingface.co/collections/zha-chicken/yanwai-v11-chinese-pragmatics-and-hostility-family-6b1cd39be518af92e6453b80
+- Colección yanwai-santa: https://huggingface.co/collections/zha-chicken/yanwai-santa-14b-distilled-zero-nc-pragmatics-family-6b30961306fc856a2c44a4b8
+- Release yanwai-nextgen: https://github.com/zha-chicken/yanwai/releases/tag/yanwai-nextgen
+- Release yanwai-v16: https://github.com/zha-chicken/yanwai/releases/tag/yanwai-v16
+- Modelo base: https://huggingface.co/hfl/chinese-macbert-large

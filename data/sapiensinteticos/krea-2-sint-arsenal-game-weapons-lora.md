@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Krea 2 Sint Arsenal es un LoRA (adaptador de bajo rango) para el modelo de difusion de texto a imagen Krea-2-Turbo, publicado por el usuario Sapiensinteticos dentro de su coleccion de kits "sint-fyi" orientados al desarrollo de videojuegos. Su funcion es especializar al modelo base en la generacion de hojas de assets de armas para videojuegos en cuatro vistas ortograficas: vista superior, lateral derecha, lateral izquierda y frontal, todas a la misma escala sobre un fondo gris claro.
+Krea 2 Sint Arsenal es un adaptador LoRA de difusion para generacion de texto a imagen, especializado en hojas de armas de videojuego con cuatro vistas ortograficas (superior, lateral derecha, lateral izquierda y frontal) a escala consistente sobre fondo gris liso. Lo desarrolla el usuario Sapiensinteticos y se aplica como adaptador sobre el modelo base krea/Krea-2-Turbo, no como un modelo independiente.
 
-El adaptador no es un modelo independiente: pesa 218 MB en formato safetensors y se carga sobre Krea 2 Turbo mediante `diffusers` o ComfyUI. Se activa con la palabra disparadora `sintarsenal` y sigue una plantilla de prompt fija que el autor documenta con doce ejemplos de armas (desde rifles de asalto futuristas hasta hachas de batalla, ballestas y revólveres steampunk).
+El adaptador resuelve un problema concreto del flujo de trabajo de arte y produccion 3D: obtener vistas coherentes de una misma pieza para usarlas como icono de inventario, base de retoque pictorico o planos de referencia para modelado tridimensional. Se activa mediante la palabra disparadora `sintarsenal` y funciona con una plantilla de prompt muy acotada que varía solo dos segmentos: el tipo de arma y los materiales y colores.
 
-Su relevancia practica es acotada pero clara: en pipelines de produccion de videojuegos, una hoja multivista coherente a escala constante sirve directamente como icono de inventario, base para paint-over o conjunto de planos de referencia para modelado 3D. El modelo se publico y actualizo el 27 de diciembre de 2026, tiene 0 descargas y 0 likes en el momento de redactar esta ficha.
+Es relevante ahora porque los LoRA especializados en activos de videojuego reducen el coste de preproduccion artistica y porque el formato diffusers permite cargarlo directamente en ComfyUI o en tuberias de difusion sobre Krea 2 Turbo. El repositorio ocupa 0,2 GB y contiene un unico fichero safetensors de 218 MB, con licencia propia sint-fyi-model-license.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre difusion de texto a imagen; modelo base Krea-2-Turbo |
-| Parametros totales | No disponible (adaptador de 218 MB en safetensors; no se detalla rango ni modulos objetivo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen); resolucion de prueba documentada: 1536x1024 |
-| Tipos de cuantizacion | No disponible para el adaptador; el autor cita haber generado las muestras con la build NVFP4 de Krea 2 Turbo |
-| Idiomas soportados | No disponible (prompts en ingles en todos los ejemplos) |
-| Licencia | `sint-fyi-model-license` (licencia personalizada, etiquetada como `other`; archivo LICENSE.md en el repositorio) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion de texto a imagen; arquitectura detallada del modelo base no disponible |
+| Parametros totales | No disponible (adaptador de 218 MB en safetensors; los parametros del modelo base no se indican) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de texto a imagen, no de lenguaje) |
+| Tipos de cuantizacion | No disponible para el LoRA; las pruebas se realizaron con la build NVFP4 de Krea 2 Turbo |
+| Idiomas soportados | No disponibles en la ficha del modelo |
+| Licencia | sint-fyi-model-license (etiqueta `other`, fichero LICENSE.md) |
 | Formato de pesos | safetensors (`krea-2-sint-arsenal_krea-1-0.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA compatible con la libreria `diffusers` y con ComfyUI, disenado para aplicarse sobre el modelo base `krea/Krea-2-Turbo` con relacion `adapter`. El archivo unico ocupa 218 MB y el repositorio completo 0,2 GB. La model card no detalla el rango del LoRA, las capas objetivo, el dataset de entrenamiento, el numero de pasos ni el metodo (DreamBooth, fine-tuning con captions, etc.), por lo que esos datos no estan disponibles.
+No se especifica la arquitectura interna del adaptador ni del modelo base en la informacion disponible. Por la etiqueta `lora` y el formato de fichero, se trata de un adaptador de bajo rango en safetensors que se carga con la libreria diffusers sobre krea/Krea-2-Turbo. El repositorio no publica numero de tokens de entrenamiento, composicion del dataset, ni si hubo entrenamiento con preferencia humana o refuerzo.
 
-El autor documenta parametros de inferencia probados: fuerza del LoRA 1.0, 8 pasos de muestreo, sampler `euler`, CFG 1 y resolucion 1536x1024, con semilla 101 en todas las muestras de la card y build NVFP4 del modelo base. La innovacion practica del adaptador es la consistencia multivista a escala constante: los cuatro planos de una misma arma deben representar el mismo objeto, lo que lo hace util como referencia de modelado y no solo como imagen decorativa.
+El funcionamiento documentado se basa en la palabra disparadora `sintarsenal` y en una plantilla fija de prompt que fuerza una salida de cuatro vistas a la misma escala sobre fondo gris claro. El autor indica unos ajustes de prueba concretos: fuerza del LoRA 1.0, 8 pasos de muestreo, muestreador euler, CFG 1 y resolucion 1536x1024, con semilla 101 y la build NVFP4 de Krea 2 Turbo. La galeria emplea 12 prompts de ejemplo, entre ellos fusiles de asalto futuristas, escopetas fantasia, pistolas retro, rifles de cerrojo, ballestas, revolveres steampunk, rifles organicos alienigenas, arpones submarinos, subfusiles cyberpunk, pistolas ornamentadas y hachas de batalla.
 
 ## Capacidades
 
-- Generacion de hojas de assets de armas en cuatro vistas (superior, lateral derecha, lateral izquierda y frontal) a escala uniforme.
-- Control fino de materiales y colores mediante la plantilla de prompt: paneles de laca, patrones, madera, metal pulido, plasticos, runas luminosas, etc.
-- Estilos diversos segun los ejemplos de la card: ciencia ficcion, fantasia, steampunk, cyberpunk, retro-futurismo y armas historicas.
-- Cobertura de tipos de arma amplia en los ejemplos: rifles de asalto, escopetas, pistolas, subfusiles, rifles de cerrojo, ballestas, hachas de batalla, lanzacohetes, ametralladoras rotativas, mosquetes de chispa y blasters de juguete.
-- Fondo plano gris claro y encuadre de hoja de rotacion, pensado para recorte y reutilizacion.
-- No soporta, segun la informacion disponible: tool calling, agentes, razonamiento multietapa, vision de entrada ni audio (es un adaptador text-to-image puro).
-- Capacidades multilingues: no disponibles; la palabra disparadora y la plantilla de prompt estan en ingles.
+- Generacion de texto a imagen orientada a activos de armas para videojuegos.
+- Produccion de hojas de cuatro vistas coherentes de una misma pieza: superior, lateral derecha, lateral izquierda y frontal.
+- Mantenimiento de escala consistente entre vistas, lo que facilita el uso como referencia de modelado o icono de inventario.
+- Control de materiales y acabados mediante el segundo segmento variable del prompt (metal, lacas, madera, escamas, neon, runas, etc.).
+- Cobertura de generos y estilos varios: fantasia, ciencia ficcion, cyberpunk, steampunk, retrofuturismo, armas organicas y armas de juguete.
+- Salida sobre fondo gris claro liso, apta para recorte y composicion posterior.
+- No soporta tool calling, razonamiento multi-paso, agentes, vision, audio ni otras capacidades de lenguajes; es un adaptador de difusion.
+- Capacidades multilingues: no documentadas.
 
 ## Casos de uso
 
-- Produccion de iconos de inventario: generar la hoja completa y recortar la vista lateral o frontal como icono de objeto en la interfaz del juego, con coherencia de material entre vistas.
-- Planos de referencia para modelado 3D: exportar las cuatro vistas al mismo tamano como image planes en Blender o Maya para modelar el arma con proporciones verificadas desde los cuatro ejes.
-- Concept art rapido en preproduccion: explorar variantes de un arma (materiales, paleta, silueta) con cambios minimos en la plantilla de prompt antes de encargar arte final.
-- Paint-over para artistas 2D: usar la hoja como base y repintar sobre ella, aprovechando que las vistas comparten escala y diseno.
-- Prototipado de sets tematicos: generar familias de armas con un lenguaje visual comun (por ejemplo, todo en laca roja con motivos florales) para validar la direccion artistica de un juego.
-- Assets para juegos indie o prototipos: obtener material visual suficiente para vertical slices y demos sin coste de modelado, dado que el adaptador es ligero (218 MB) y se integra en ComfyUI.
-- Documentacion y fichas de diseño: ilustrar un GDD con hojas de arma coherentes entre si para comunicar especificaciones al equipo.
-- Generacion de variantes de un mismo arma: manteniendo la estructura del prompt base, sustituir solo el bloque de materiales para producir versiones del mismo tipo de arma en distintos acabados.
+- Preproduccion de arte conceptual: generar rapidamente hojas de cuatro vistas de un arma nuevo para que el equipo de artistas itere sobre materiales y silueta antes de modelar.
+- Referencia de modelado 3D: las vistas ortograficas a escala sirven como planos de fondo en Maya, Blender o ZBrush para modelar el arma desde las cuatro proyecciones.
+- Pintura sobre concepto: usar la hoja generada como base para retoque manual en Photoshop o Krita, ahorrando el encaje inicial de perspectiva.
+- Iconos de inventario: extraer una de las vistas y adaptarla como icono de objeto en la interfaz de un juego, con coherencia entre objetos si se usa el mismo prompt base.
+- Generacion de variantes por tipologia: mantener tambien el prompt con los dos segmentos variables sustituibles, rotando el tipo de arma (fusil, subfusil, hacha) y los materiales para poblar una biblioteca de activos.
+- Prototipado de direccion artistica: comparar variantes de un mismo tipo de arma con distintos acabados (laca roja, bronce steampunk, neón magenta) usando la misma semilla 101 para evaluar paletas antes de fijar el estilo del juego.
+- Integracion en el pipeline de ComfyUI: cargar el safetensors en `models/loras` y automatizar lotes de armas con un flujo de nodos que ejecute la plantilla de prompt a 1536x1024 y 8 pasos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta las condiciones de generacion de las muestras (8 pasos, euler, CFG 1, 1536x1024, semilla 101, fuerza 1.0) y la galeria de doce ejemplos mas un muro con dieciocho armas generadas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 218 MB en safetensors; el requisito real de VRAM lo determina el modelo base Krea-2-Turbo, cuyos parametros y huella de memoria no se detallan en la informacion disponible.
-- El autor cita haber generado las muestras con una build NVFP4 del modelo base, lo que sugiere despliegue en GPUs con soporte de cuantizacion en 4 bits; no se especifica el modelo de GPU empleado.
-- No hay datos publicados de si el conjunto base mas LoRA cabe en GPU de consumo (por ejemplo, RTX 4090); no disponible.
-- Opciones de despliegue documentadas: `diffusers` (libreria declarada) y ComfyUI, colocando el archivo en `models/loras` y cargandolo sobre Krea 2.
-- Latencia y throughput: no disponibles. Como referencia de coste relativo, el autor genera a 8 pasos, un regimen de pocas iteraciones.
+- El adaptador ocupa 218 MB en disco; la VRAM necesaria la determina el modelo base Krea 2 Turbo, no el LoRA.
+- El autor indica que los ejemplos se generaron con la build NVFP4 de Krea 2 Turbo a 1536x1024, 8 pasos, euler y CFG 1. No se especifica la GPU empleada.
+- GPU recomendadas: no disponibles. No se publican requisitos de VRAM para el modelo base ni una lista de GPU validadas.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: diffusers y ComfyUI (el autor detalla el uso en ComfyUI colocando el fichero en `models/loras` y cargandolo sobre Krea 2). Otras opciones de despliegue no estan documentadas.
+- Latencia y throughput: no disponibles, aunque el ajuste documentado de 8 pasos con CFG 1 apunta a un regimen de inferencia rapido propio del modelo Turbo.
+- Formato de pruebas: build NVFP4 del modelo base, relevante para estimar el consumo de memoria si se reproduce la configuracion del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre LoRAs comparables de la misma coleccion "sint-fyi" ni de adaptadores equivalentes para hojas multivista de armas; los datos de parametros, contexto (no aplica), rendimiento, licencia y disponibilidad de alternativas no estan disponibles en la informacion proporcionada.
+| Modelo | Tipo | Contexto o resolucion | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Krea 2 Sint Arsenal (este LoRA) | LoRA de texto a imagen sobre Krea 2 Turbo | 1536x1024 en las pruebas | sint-fyi-model-license | Hugging Face, 56 descargas, 1 like | 218 MB, foco en hojas de cuatro vistas de armas |
+| krea/Krea-2-Turbo | Modelo base de texto a imagen | No disponible | No disponible | Referenciado como modelo base | Base sobre la que se aplica este adaptador; sin especializacion en armas |
+| Otros LoRA de activos de juego | LoRA de texto a imagen | No disponible | Variables | No disponible | No se dispone de datos verificables para comparar |
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Krea 2 Sint Arsenal | LoRA sobre Krea-2-Turbo | 218 MB (adaptador) | sint-fyi-model-license | Hugging Face, 0 descargas |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos suficientes sobre modelos alternativos de la misma categoria en la informacion proporcionada; la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia es una licencia personalizada (`sint-fyi-model-license`, etiquetada como `other`); las condiciones de uso comercial no se detallan en la informacion disponible y deben consultarse en el LICENSE.md del repositorio antes de usarlo en produccion.
-- El adaptador hereda las limitaciones y la licencia del modelo base Krea-2-Turbo, no documentadas aqui.
-- No hay datos sobre sesgos del modelo ni sobre el dataset de entrenamiento del LoRA.
-- Riesgo de alucinacion estructural: aunque la card presenta las cuatro vistas como consistentes, no se publican metricas de coherencia geometria entre vistas; conviene revisar manualmente cada hoja antes de usarla como plano de modelado.
-- La plantilla de prompt es rigida: el autor indica conservar la frase completa y cambiar solo los bloques de arma y materiales, por lo que prompts fuera de ese formato no estan validados.
-- Salida de baja resolucion relativa (1536x1024 para cuatro vistas), insuficiente para texturas finales de alta fidelidad sin upscaling o paint-over.
-- Solo se documentan pruebas con 8 pasos, euler, CFG 1 y fuerza 1.0; otros ajustes no estan verificados.
-- Todos los ejemplos estan en ingles; el comportamiento con prompts en castellano no esta documentado.
-- El repositorio tiene 0 descargas y 0 likes, y el modelo se publico el mismo dia de esta ficha: no existe validacion de la comunidad.
+- El adaptador no es un modelo autonomo: requiere Krea 2 Turbo como base, y las prestaciones dependen de la version y build del modelo base (el autor probo la NVFP4).
+- La salida esta sesgada por la plantilla de prompt documentada; fuera de la estructura "four-view game asset sheet" el comportamiento no esta descrito ni verificado.
+- Riesgo de alucinacion morfologica: no se documentan metricas de coherencia geometrica real entre las cuatro vistas; la consistencia se presenta en los ejemplos del autor, no se garantiza estadisticamente.
+- No hay datos de sesgos, seguridad de contenido ni tratamiento de contenidos sensibles relacionados con armas; el prompt puede producir activos potencialmente problematicos en contextos comerciales o editoriales.
+- Licencia sint-fyi-model-license con etiqueta `other`: no se detallan en la informacion disponible las restricciones para uso comercial, redistribucion o productos derivados. Debe revisarse LICENSE.md antes de usarlo en produccion.
+- Idiomas no documentados: el prompt de ejemplo esta en ingles y no hay informacion sobre rendimiento con prompts en castellano.
+- Sin informacion de cuantizacion propia del LoRA; la compatibilidad completa con todas las builds de Krea 2 (FP16, FP8, NVFP4) no esta garantizada.
+- Las metricas de adopcion son preliminares (56 descargas y 1 like en dos dias desde su publicacion), por lo que no existe validacion amplia de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Arsenal-Game-Weapons-LoRA
-- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Licencia (LICENSE.md del repositorio): https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Arsenal-Game-Weapons-LoRA/blob/main/LICENSE.md
+- Repositorio en Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Arsenal-Game-Weapons-LoRA
+- Modelo base referenciado: https://huggingface.co/krea/Krea-2-Turbo
+- Fichero de licencia: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Arsenal-Game-Weapons-LoRA/blob/main/LICENSE.md
+- Galeria de ejemplos (media del repositorio): https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Arsenal-Game-Weapons-LoRA/tree/main/media
+- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada.

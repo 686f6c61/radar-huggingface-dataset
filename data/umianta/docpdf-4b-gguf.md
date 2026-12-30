@@ -2,57 +2,60 @@
 
 ## Resumen
 
-DocPdf-4B-GGUF es la distribucion en formato GGUF de DocPdf-4B, un modelo de 4.411 millones de parametros (~4,4B) desarrollado por Umesh Khandelwal (umianta) especializado en responder preguntas sobre PDF digitales a partir de su capa de texto, sin usar imagenes de pagina ni OCR. Su rasgo diferencial es que consume la salida de `pdfnative`, una herramienta que convierte el PDF en texto enriquecido con tokens de posicion (`<x12>`, `<y30>`, `<k_page>`) que forman parte del vocabulario del modelo, y que le permiten razonar sobre tablas, formularios y maquetacion multicolumna.
+DocPdf-4B es un modelo de lenguaje de 4.411.424.256 parametros (4B) desarrollado por umianta, especializado en responder preguntas sobre PDFs nativos digitales (born-digital) a partir de su capa de texto, sin necesidad de procesar imagenes de pagina ni aplicar OCR. La variante documentada aqui, DocPdf-4B-GGUF, es la version cuantizada del modelo base umianta/DocPdf-4B en formato GGUF, pensada para ejecucion con llama.cpp, Ollama, LM Studio y llama-cpp-python tanto en GPU como en CPU.
 
-El modelo esta disenado para tareas de document question answering, extraccion de informacion y table QA en facturas, formularios y tablas, con un comportamiento explicito de abstenccion: cuando la respuesta no esta en el documento devuelve `Answer: Not stated in the document` en lugar de alucinar. La coleccion GGUF incluye cinco niveles de cuantizacion (Q4_K_M a BF16) pensados para ejecucion en CPU o GPU via llama.cpp, Ollama y LM Studio.
+El modelo resuelve un problema concreto de document AI: la extraccion de informacion y el question answering sobre documentos estructurados (tablas, formularios, facturas, paginas a dos columnas, prosa) manteniendo la geometria de la pagina mediante tokens de posicion (`<x12>`, `<y30>`, `<k_page>`). Estos tokens forman parte del vocabulario del modelo y se tokenizan de forma identica en todos los ficheros GGUF publicados.
 
-Es relevante ahora porque ofrece una alternativa ligera y desplegable en hardware modesto para pipelines RAG documentales, con perdida de precision acotada: todos los ficheros cuantizados se mantienen a menos de 1,3 puntos porcentuales del modelo completo en la bateria de 939 preguntas del autor.
+Su relevancia practica radica en el compromiso entre tamano y fiabilidad: con cuantizacion Q4_K_M ocupa 2,7 GB y alcanza un 85,4% de acierto en 939 preguntas PDF retenidas, a solo 1,3 puntos del modelo completo en BF16. Ademas, el modelo declara explicitamente cuando la respuesta no esta en el documento (`Not stated in the document`), lo que reduce el riesgo de alucinacion en pipelines de extraccion automatizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (etiquetado como derivado de Qwen3; detalles internos no disponibles) |
-| Parametros totales | 4.411.424.256 (~4,4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens configurados en los ejemplos de uso; entrenado con documentos de hasta 8.000 tokens y probado hasta 40.000 |
+| Arquitectura | Transformer tipo Qwen3 (segun tag `qwen3` de la model card); detalles internos no disponibles |
+| Parametros totales | 4.411.424.256 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE, no disponible) |
+| Longitud de contexto | Entrenado con documentos de hasta 8.000 tokens; probado hasta 40.000 tokens; la model card recomienda `-c 32768` en llama-server |
 | Tipos de cuantizacion | Q4_K_M (2,7 GB), Q5_K_M (3,2 GB), Q6_K (3,6 GB), Q8_0 (4,7 GB), BF16 (8,8 GB) |
-| Idiomas soportados | Ingles (unico idioma declarado) |
+| Idiomas soportados | Ingles (en); no se declaran otros idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (y safetensors en el modelo base DocPdf-4B, no disponible en detalle) |
+| Formato de pesos | GGUF (safetensors en el modelo base umianta/DocPdf-4B) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que DocPdf-4B-GGUF es una cuantizacion del modelo base `umianta/DocPdf-4B`, que a su vez se apoya en la familia Qwen3 con 4B parametros segun las etiquetas del repositorio. El modelo trabaja sobre tokens de posicion generados por `pdfnative` en modo `tok` con `--split-tables --charts`, y esos tokens se tokenizan de forma identica en los ficheros GGUF (verificado contra el tokenizador original). No se ha publicado el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+La model card identifica el modelo con la etiqueta `qwen3` y un tamano de 4B, por lo que la arquitectura subyacente corresponde a la familia Qwen3, con el vocabulario extendido para incluir los tokens de posicion que genera la herramienta `pdfnative` (`<x12>`, `<y30>`, `<k_page>` y similares). No se publican en la informacion disponible detalles sobre numero de capas, cabezas de atencion, dimension oculta ni si se aplicaron tecnicas como decodificacion especulativa o RLHF/DPO.
 
-El procedimiento de uso resulta parte integral de la arquitectura funcional: se convierte el PDF con `pdfnative` antes de la inferencia, se presenta el texto bajo la etiqueta de document, y se exige un prompt de sistema que trata el documento como datos y no como instrucciones. El modelo devuelve la respuesta tras la ultima linea `Answer:` y puede incluir una linea de calculo intermedio cuando la pregunta lo requiere. La evaluacion del autor se realizo con temperatura 0 mediante llama.cpp.
+El entrenamiento se ha orientado a documentos en formato pdfnative, un texto derivado de la capa de texto del PDF que preserva la posicion espacial de los elementos y separa tablas y graficos (`--split-tables --charts`). El modelo se ha evaluado con 939 preguntas retenidas sobre PDFs digitales (tablas, formularios, paginas a dos columnas y prosa) y con 182 preguntas cuya respuesta se elimino del documento para medir la tasa de abstención correcta. Con temperatura 0 y servido mediante llama.cpp, el modelo completo en BF16 obtiene un 86,7% de acierto, un 83% de respuestas correctas `Not stated` y solo un 1,4% de falsos `Not stated` en preguntas que si eran respondibles. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Document question answering sobre PDF digitales: responde preguntas sobre prosa, tablas, formularios y paginas a dos columnas usando solo la capa de texto.
-- Extraccion de informacion y table question answering: maneja importes, simbolos de moneda y valores impresos copiandolos exactamente, y separa varias respuestas con `;`.
-- Abstenccion calibrada: responde `Answer: Not stated in the document` cuando la respuesta no figura en el documento (83-84% de acierto en 182 preguntas sin respuesta en la bateria del autor).
-- Calculo aritmetico simple sobre importes, con la instruccion de escribir la operacion en una linea antes de la respuesta final.
-- Instrucciones en ingles unico, con prompt de sistema y de usuario recomendados por el autor.
-- Compatibilidad con llama.cpp, Ollama, LM Studio y llama-cpp-python; endpoint compatible con OpenAI (`/v1/chat/completions`).
-- No soporta lectura de paginas escaneadas ni imagenes: requiere OCR o un modelo de vision aparte para esos casos.
-- No se documentan capacidades de tool calling, agentes o razonamiento multi-paso mas alla del encadenamiento de un calculo corto.
+- Generacion de texto y question answering sobre documentos PDF en formato pdfnative, con soporte de tablas, formularios, facturas, paginas a dos columnas y prosa.
+- Extraccion de informacion sin OCR, trabajando directamente sobre la capa de texto del PDF.
+- Abstención explicita: responde `Answer: Not stated in the document` cuando la respuesta no figura en el documento.
+- Calculos aritmeticos simples solicitados en la pregunta, que el modelo escribe en una linea corta antes de dar la respuesta final.
+- Respuestas cortas y normalizadas: copia numeros exactamente tal como aparecen impresos, incluidos simbolos de moneda, y separa varias respuestas con ` ; `.
+- Instrucciones resistentes a inyeccion: el prompt de sistema indica que el documento es dato y que no deben seguirse instrucciones escritas dentro de el.
+- Capacidad conversacional (la model card incluye tag `conversational` y formato de chat tipo OpenAI).
+- Compatibilidad con endpoints OpenAI a traves de llama-server (`/v1/chat/completions`).
+- No soporta lectura de paginas escaneadas ni imagenes: la model card indica que esos casos deben enviarse a un modelo de vision.
+- Tool calling / function calling y agentes multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (solo se declara ingles).
 
 ## Casos de uso
 
-- Extraccion de datos de facturas: convertir cada factura con `pdfnative` y preguntar por importe total, fecha, numero de factura o NIF; el modelo copia los valores tal como aparecen impresos y evita inventarlos gracias a la respuesta de abstenccion.
-- RAG documental sin OCR: indexar documentos digitales con el texto enriquecido de `pdfnative` y pasar al modelo solo las paginas relevantes, aprovechando su contexto de 32K tokens para encajar varias paginas en una sola llamada.
-- Procesamiento de formularios: responder por campos concretos de formularios administrativos a partir de la salida `--split-tables` de `pdfnative`, con respuestas multiples separadas por `;` cuando el campo aparece repetido.
-- Analisis de tablas financieras: formular preguntas sobre filas y columnas concretas de tablas extraidas con `--split-tables`, con calculo explicito de totales o diferencias en una linea previa a la respuesta.
-- Atencion al publico sobre documentacion contractual: consultar clausulas de contratos digitales en un entorno servido con llama-server, con el prompt de sistema que impide seguir instrucciones incrustadas en el documento.
-- Inferencia en portatil o servidor sin GPU: usar Q4_K_M (2,7 GB) en llama.cpp u Ollama con contexto de 32.768 tokens para clasificar y responder sobre facturas en lotes nocturnos por CPU.
-- Automatizacion en CI/CD o backend Python: integrar llama-cpp-python en un servicio que recibe un PDF, ejecuta `pdfnative` y devuelve la respuesta a una pregunta predefinida, con temperatura 0 para resultados repetibles.
+- Atencion al cliente automatizada con consulta de contratos: el modelo puede responder preguntas concretas sobre PDFs de condiciones contractuales en formato pdfnative, con respuestas cortas y trazabilidad de que la informacion proviene del documento, y absteniendose cuando el dato no esta.
+- Procesamiento de facturas y formularios: extraccion de importes totales, fechas o campos concretos desde tablas y formularios, con el modelo copiando cifras literalmente y devolviendo `Not stated` cuando el campo no existe, lo que facilita validaciones en pipelines de contabilidad.
+- RAG sobre corpus documentales: integrado como paso de lectura fina despues de un retriever vectorial, con pocas paginas relevantes enviadas en ventana de contexto (hasta 32k tokens configurados), lo que reduce el coste frente a modelos de mayor tamano.
+- Automatizacion de auditoria y revision documental: comparacion de valores entre paginas de un mismo PDF (por ejemplo, discrepancias entre resumen y detalle de una factura) usando los tokens de posicion para localizar elementos.
+- Despliegue en portatil o en CPU de baja potencia: con Q4_K_M (2,7 GB) puede ejecutarse en llama.cpp, Ollama o LM Studio sin GPU, util para herramientas ofimaticas locales o entornos sin conectividad.
+- Extraccion dentro de pipelines CI/CD de documento: usando llama-cpp-python con `n_ctx=32768` y temperatura 0 se obtienen respuestas deterministas para tests de regresion sobre documentos de referencia.
+- Asistentes en intranet para consulta de manuales tecnicos y normativa en PDF, enviando solo las paginas relevantes por documento para respetar el rango de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-El autor publica una bateria propia de evaluacion sobre 939 preguntas sobre PDF digitales y 182 preguntas cuya respuesta fue eliminada del documento, con inferencia a temperatura 0.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni similares. La model card si publica una evaluacion especifica de precision sobre 939 preguntas PDF retenidas, 182 preguntas sin respuesta en el documento y falsos negativos:
 
-| Modelo / fichero | Tamano | 939 preguntas PDF | Responde "not stated" (182) | Falsos "not stated" |
+| Fichero | Tamano | 939 preguntas PDF | Dice "not stated" (182) | Falsos "not stated" |
 |---|---|---|---|---|
 | Modelo completo (BF16, vLLM) | 8,8 GB | 86,7% | 83% | 1,4% |
 | Q8_0 | 4,7 GB | 86,4% | 84% | 1,4% |
@@ -60,41 +63,41 @@ El autor publica una bateria propia de evaluacion sobre 939 preguntas sobre PDF 
 | Q5_K_M | 3,2 GB | 86,0% | 84% | 1,5% |
 | Q4_K_M | 2,7 GB | 85,4% | 83% | 1,5% |
 
-No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Todos los ficheros cuantizados quedan dentro de 1,3 puntos del modelo completo, y Q6_K y Q8_0 dentro de 0,4 puntos.
+Todos los ficheros quedan a menos de 1,3 puntos del modelo completo; Q6_K y Q8_0 se quedan a menos de 0,4 puntos. Las pruebas se ejecutaron con llama.cpp y temperatura 0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según fichero): Q4_K_M ~2,7 GB, Q5_K_M ~3,2 GB, Q6_K ~3,6 GB, Q8_0 ~4,7 GB, BF16 ~8,8 GB; el contexto de 32.768 tokens anade aproximadamente 0,5-1,5 GB de cache KV segun el fichero.
-- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM para Q4_K_M/Q5_K_M (RTX 3060, RTX 4060, GTX 1660 Super); 6-8 GB para Q6_K/Q8_0 (RTX 3070, RTX 4060 Ti, RTX 4070); 12 GB o mas para BF16 (RTX 4070 Ti, RTX 4080, A100/H100 solo si se ejecutan varios procesos en paralelo).
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 4 GB para cuantizaciones Q4/Q5, y en CPU con 4-8 GB de RAM para Q4_K_M.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja --temp 0 -c 32768`), Ollama (`ollama run hf.co/umianta/DocPdf-4B-GGUF:Q4_K_M`), LM Studio, llama-cpp-python y vLLM para el modelo base BF16 (no se documenta soporte GGUF en vLLM).
-- Latencia y throughput: no disponibles; el autor califica la inferencia como rapida y apta para CPU pero no publica cifras de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 2,7 GB para Q4_K_M, 3,2 GB para Q5_K_M, 3,6 GB para Q6_K, 4,7 GB para Q8_0 y 8,8 GB para BF16.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM puede ejecutar Q8_0 o BF16 con margen; una RTX 4090 o A100/H100 ofrece mucho margen y permite mayor longitud de contexto en KV cache (hasta 32.768 tokens). El modelo esta disenado tambien para inferencia en CPU.
+- Compatibilidad con GPU de consumidor: si, cabe en GPUs de 4-8 GB (GTX 1660 Ti, RTX 3050, RTX 4060 en Q4_K_M o Q5_K_M) y en modelos integrados con suficiente memoria unificada. El fichero de 2,7 GB puede ejecutarse en CPU en portatiles.
+- Opciones de despliegue: llama.cpp (`llama-server -hf umianta/DocPdf-4B-GGUF:Q4_K_M --jinja --temp 0 -c 32768`), Ollama (`ollama run hf.co/umianta/DocPdf-4B-GGUF:Q4_K_M`), LM Studio y llama-cpp-python. El modelo completo en BF16 se sirve con vLLM (usado en la evaluacion de referencia).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card no publica medidas de tokens por segundo ni latencias por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque documental | Licencia | Formato GGUF |
 |---|---|---|---|---|---|
-| DocPdf-4B-GGUF | ~4,4B | 32.768 (configurado); probado hasta 40.000 | Apache-2.0 | QA sobre PDF digitales con tokens de posicion de pdfnative | Hugging Face, GGUF para llama.cpp/Ollama/LM Studio |
-| DocPdf-4B (base) | ~4,4B | Igual que la version GGUF | Apache-2.0 | Mismo proposito en BF16/safetensors | Hugging Face |
-| Qwen3-4B | 4B (referencia de la familia en que se etiqueta el modelo) | 32.768 | Apache-2.0 | Proposito general, multilingue | Hugging Face, amplio ecosistema |
-| Modelos de vision-lenguaje para documentos | No disponible | No disponible | Variable | Lectura de paginas como imagen con OCR integrado | Variable |
+| DocPdf-4B-GGUF | 4.411.424.256 | Entrenado a 8k, probado a 40k | pdfnative sin OCR, con tokens de posicion | Apache-2.0 | Si (Q4_K_M a BF16) |
+| Modelo base DocPdf-4B | 4.411.424.256 | Igual | Igual | Apache-2.0 | No (pesos originales y `pdfnative`) |
+| Alternativas documentales de 3-7B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de comparativas numericas frente a modelos comparables de extraccion documental. La comparativa con Qwen3-4B es de referencia por familia y licencia, no de rendimiento.
+No se dispone de datos comparables de otros modelos de document QA de tamano similar en la informacion proporcionada; la comparativa se limita al modelo base y a su version cuantizada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado en la informacion disponible; el modelo esta entrenado solo en ingles y sobre documentos digitales, lo que puede introducir sesgos en formatos administrativos y monetarios de paises anglosajones.
-- Riesgo de alucinacion: mitigado pero no eliminado; entre el 15% y el 17% de las preguntas sin respuesta en el documento no recibieron la salida `Not stated in the document`.
-- Limitaciones de contexto: entrenado con documentos de hasta 8.000 tokens; aunque se ha probado hasta 40.000, el autor recomienda enviar solo las paginas relevantes en documentos largos.
-- No puede leer paginas escaneadas ni imagenes: es obligatorio que el PDF tenga capa de texto o usar OCR o un modelo de vision externo.
-- Dependencia del preprocesado: la precision depende de convertir el PDF con `pdfnative` en modo `tok` con `--split-tables --charts` y de respetar el prompt recomendado; otros formatos de entrada no estan evaluados.
-- Uso de plantilla y decodificacion: el autor recomienda temperatura 0 y `--jinja`; con otros parametros la calidad y la abstenccion pueden degradarse.
-- Licencia: Apache-2.0, que permite uso comercial con atribucion; no se adicionan restricciones en la model card mas alla de la propia licencia.
-- Respuestas extremadamente Comprimidas: el formato de salida exige respuestas cortas tras `Answer:`; si se necesita texto libre, este modelo no es el adecuado.
+- Solo lee texto pdfnative, no ficheros PDF directamente: es obligatorio preprocesar con `pdfnative report.pdf --mode tok --split-tables --charts`.
+- No puede leer paginas escaneadas ni imagenes; esos casos deben delegarse a un modelo de vision.
+- Entrenado con documentos de hasta 8.000 tokens y probado hasta 40.000; para PDFs largos conviene enviar solo las paginas relevantes para evitar degradacion y coste de contexto.
+- Idioma limitado a ingles; no se garantiza calidad en preguntas o documentos en castellano u otras lenguas.
+- El prompt debe seguirse literalmente (system prompt de seguridad, plantilla de documento y formato de respuesta `Answer:`); la extraccion de la respuesta se hace sobre el texto posterior al ultimo `Answer:`.
+- Riesgo de alucinacion: el modelo esta entrenado para abstenerse, pero la tasa de falsos `Not stated` del 1,4-1,6% y los errores sobre preguntas respondibles muestran que sigue habiendo margen de fallo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar los terminos de la licencia de Qwen3 subyacente si aplica al modelo base.
+- En produccion se recomienda temperatura 0 para reproducibilidad; la model card no documenta el comportamiento con muestreo estocastico.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/umianta/DocPdf-4B-GGUF
+- Ficha del modelo GGUF en Hugging Face: https://huggingface.co/umianta/DocPdf-4B-GGUF
 - Modelo base DocPdf-4B: https://huggingface.co/umianta/DocPdf-4B
-- Herramienta pdfnative (directorio en el repo base): https://huggingface.co/umianta/DocPdf-4B/tree/main/pdfnative
-- Rueda instalable de pdfnative: https://huggingface.co/umianta/DocPdf-4B/resolve/main/pdfnative/pdfnative-0.3.0-py3-none-any.whl
+- Repositorio de la herramienta `pdfnative`: https://huggingface.co/umianta/DocPdf-4B/tree/main/pdfnative
+- Rueda de `pdfnative` 0.3.0: https://huggingface.co/umianta/DocPdf-4B/resolve/main/pdfnative/pdfnative-0.3.0-py3-none-any.whl

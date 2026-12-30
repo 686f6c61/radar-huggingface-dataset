@@ -2,102 +2,100 @@
 
 ## Resumen
 
-grnade-v0.3.2-3state-das es una implementación no oficial de gRNAde, un modelo de aprendizaje profundo geométrico para el diseño inverso de secuencias de ARN (RNA inverse folding) a partir de una o varias conformaciones tridimensionales de la estructura del esqueleto. Lo publica el equipo OFoldX (oteam) en Hugging Face, partiendo del trabajo original de Chaitanya K. Joshi et al. (arXiv:2305.14749) y de su repositorio oficial chaitjo/geometric-rna-design.
+gRNAde es un modelo de aprendizaje profundo geométrico para el diseño inverso de ARN (RNA inverse folding): dada una o varias conformaciones 3D de un esqueleto de ARN, predice la secuencia de nucleótidos compatible con esa estructura. El modelo original lo desarrolla el equipo de Chaitanya K. Joshi y colaboradores; la versión publicada aquí es una implementación no oficial mantenida por el equipo de OFoldX (OTeam-AI4S) bajo el identificador `oteam/grnade-v0.3.2-3state-das`.
 
-El modelo resuelve el problema de, dada la geometría 3D de un esqueleto de ARN (y opcionalmente su estructura secundaria en notación dot-bracket), generar secuencias de nucleótidos compatibles con esa conformación. La variante v0.3.2-3state-das está entrenada para condicionarse en tres estados conformacionales alineados de la misma molécula de ARN, lo que permite diseñar secuencias que estabilicen múltiples conformaciones (por ejemplo, estados abierto y cerrado de un riboswitch).
+Arquitecta el problema con un codificador GVP (geometric-vector perceptron) de 4 bloques y un decodificador autorregresivo de nucleótidos de 4 bloques, con 2,157 millones de parámetros. La variante v0.3.2 sustituye las aristas explícitas de pares de bases por vecinos más cercanos 3D con codificaciones posicionales de distancia y desplazamiento de esqueleto, y la etiqueta `3state` indica que condiciona el diseño sobre tres conformaciones alineadas de la misma molécula.
 
-Arquitectónicamente es un modelo pequeño (2,157 millones de parámetros, según metadatos del Hub y la tabla de especificaciones de la model card) basado en un codificador GVP (geometric-vector perceptron) de 4 bloques y un decodificador autorregresivo de nucleótidos de 4 bloques. Se distribuye con licencia AGPL-3.0 y depende de la librería ofoldx para su uso.
+Es relevante porque el diseño inverso de ARN permite generar secuencias estables y funcionales para estructuras dadas, con aplicación directa en biología sintética, diseño de ribozimas, aptámeros y ARN terapéutico, y este release ofrece variantes multi-estado (1, 2, 3 y 5 conformaciones) para diseñar moléculas que adopten varios estados conformacionales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador GVP multi-conformación (4 bloques) + decodificador autorregresivo de nucleótidos (4 bloques) |
-| Parámetros totales | 2.157.052 (2,157 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica (modelo biológico, no lingüístico) |
+| Arquitectura | Codificador GVP (geometric-vector perceptron) multi-conformacion con decodificador autorregresivo de nucleotidos |
+| Parametros totales | 2,157 millones (2.157 M segun metadatos del Hub y model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; la model card no especifica longitud de secuencia maxima |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | No aplica (modelo biologico; no procesa lenguaje natural) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-gRNAde emplea un codificador de perceptrón vectorial geométrico (GVP) que combina una o varias conformaciones alineadas antes de predecir las identidades de los nucleótidos, seguido de un decodificador autorregresivo de secuencia de ARN. La variante v0.3.2 utiliza un grafo espacial sin canales de secuencia ni de pares de bases en las aristas (131 canales de entrada en aristas), a diferencia de la v1, que incorpora orden de secuencia, pares de bases explícitos de estructura secundaria y geometría opcional de P, C4' y nitrógenos de base (132 canales). Ambas variantes tienen 4 bloques de codificador y 4 de decodificador, con tamaño de nodo 128 escalar / 16 vectorial y de arista 64 escalar / 4 vectorial.
+El modelo sigue la arquitectura de gRNAde: un codificador geométrico de vectores (GVP) de 4 bloques que procesa representaciones de tres beads por nucleótido (P, C4' y N1/N9 del esqueleto) y combina una o varias conformaciones alineadas mediante的平均/atención antes de que el decodificador autorregresivo de 4 bloques genere la secuencia nucleótido a nucleótido. La variante v1 construía el grafo con aristas de orden 1D de esqueleto, aristas de pares de bases y pseudoknots en 2D y aristas espaciales 3D opcionales; v0.3.2 utiliza vecinos más cercanos 3D con codificaciones posicionales de distancia y desplazamiento de esqueleto, sin aristas explícitas de pares de bases. El tamaño de nodo es 128 escalares / 16 vectoriales, y el de arista 64 / 4.
 
-El entrenamiento se realiza como recuperación autorregresiva de secuencia de ARN a partir del contexto estructural, con un valor de label smoothing de 0,05. Los datos provienen del conjunto RNASolo de los autores originales, que contiene estructuras de ARN del Protein Data Bank con resolución de 4 Å o mejor y fecha de corte del 31 de octubre de 2023. La model card no detalla el número exacto de tokens de entrenamiento, la composición completa del dataset ni si se aplicó RLHF o DPO (en un modelo de diseño biológico estos mecanismos no son habituales).
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO o refuerzo) no están publicados en la información disponible. Sí figura el paper original (arXiv 2305.14749) y un preprint bioRxiv de 2025 sobre diseño generativo de estructura y función de ARN con gRNAde. Esta versión de OFoldX menciona un cálculo de 0,009006 GFLOPs y 0,004482 GMACs para una entrada sintética pequeña con la arquitectura por defecto.
 
 ## Capacidades
 
-- Diseño inverso de secuencias de ARN a partir de una conformación 3D del esqueleto.
-- Diseño multi-conformación: condiciona una única secuencia a varias conformaciones alineadas de la misma molécula (variante de 3 estados).
-- Uso de estructura secundaria en notación dot-bracket como restricción adicional.
-- Generación de múltiples candidatos con control de temperatura (parámetro `temperature`) y número de candidatos (`num_candidates`).
-- Puntuaciones por secuencia devueltas junto a cada candidato diseñado.
-- Soporte para cadenas concretas mediante `instance_id` en estructuras con varias instancias de ARN.
-- No es un modelo de lenguaje: no genera texto, no hace razonamiento simbólico, no soporta tool calling ni agentes.
+- Diseño inverso de secuencias de ARN a partir de estructuras 3D de esqueleto (full-atom backbone en tres beads).
+- Condicionamiento sobre múltiples conformaciones alineadas de la misma molécula (esta variante usa 3 estados), con la primera como objetivo de diseño y las posteriores como contexto estructural.
+- Generación de múltiples candidatos estocásticos con control de temperatura (`num_candidates`, `temperature`).
+- Evaluación de las secuencias generadas con puntuaciones nombradas por candidato.
+- Entrada de estructura en formato CIF/mmCIF y restricción mediante estructura secundaria en notación dot-bracket.
+- Selección de cadena mediante `instance_id` en estructuras con varias instancias de ARN.
+- No dispone de capacidades de texto, visión, tool calling, agentes, razonamiento lingüístico ni multilingüismo: es un modelo biológico de un solo propósito.
 
 ## Casos de uso
 
-- Diseño de riboswitches y sensores de ARN: la variante de 3 estados permite generar secuencias compatibles simultáneamente con conformaciones abierta y cerrada, útil para ingeniería de elementos reguladores que alternan entre estados.
-- Diseño de aptámeros y ARN funcionales: dada una estructura 3D objetivo (por ejemplo, un bolsillo de unión a ligando), el modelo propone secuencias que adoptan esa geometría, acelerando el cribado experimental.
-- Ingeniería de ARN terapéutico: generación de candidatos de secuencia para ARN mensajeros o ARN no codificantes con plegamientos definidos, como paso previo a la síntesis y validación in vitro.
-- Rediseño de motivos estructurales conservados: partiendo de una estructura del PDB, el modelo propone secuencias alternativas que mantienen el pliegue, útil para estudios de estabilidad o para evitar motivos inmunogénicos.
-- Integración en pipelines de diseño computacional: la API de ofoldx permite encadenar el diseño con herramientas de plegamiento (por ejemplo, predicción de estructura) para filtrar candidatos antes de la síntesis.
-- Docencia e investigación en biología estructural: el modelo es pequeño (2,157 M de parámetros) y sirve para experimentar con aprendizaje geométrico aplicado a ARN sin grandes requisitos de cómputo.
-- Análisis de plasticidad conformacional: al condicionar sobre múltiples estados, permite explorar qué secuencias acomodan mejor distintas conformaciones de una misma molécula.
+- Diseño de ribozimas y aptámeros: dado el esqueleto 3D de una estructura catalítica o de unión, el modelo genera secuencias de ARN compatibles que pueden cribarse experimentalmente; la variante de tres estados permite exigir que la molécula adopte el estado activo bajo condiciones distintas.
+- Ingeniería de ARN con cambio conformacional (riboswitches): la condición multi-estado (3 conformaciones) está pensada para diseñar secuencias que mantengan un equilibrio entre estado abierto y cerrado, algo que un modelo de un solo estado no puede codificar explícitamente.
+- Diseño de ARN para terapia génica y vacunas de ARN: el modelo permite optimizar secuencias con estructura secundaria y terciaria restringidas, lo que resulta útil para mejorar la estabilidad y la eficacia de traducción en constructos de ARNm.
+- Molecule screening computacional: generando múltiples candidatos a distintas temperaturas (`temperature=0.2` a valores mayores) es posible construir una biblioteca priorizada para su posterior validación in vitro, reduciendo el número de síntesis necesarias.
+- Integración en pipelines de biología estructurada: la pipeline `design` de `ofoldx` acepta directamente ficheros CIF, de modo que el modelo encaja en flujos existentes de predicción de estructura (por ejemplo, tras AlphaFold o RoseTTAFold) para pasar de estructura a secuencia.
+- Rediseño de interfaces de ARN-proteína: partiendo de complejos experimentales, el modelo puede regenerar la secuencia del ARN preservando la geometría de la interfaz, útil en el rediseño de interacciones específicas.
+- Análisis de degeneración secuencial: dado que el decodificador es autorregresivo y estocástico, el modelo sirve para estudiar qué posiciones admiten más variabilidad en una estructura dada, aportando información para análisis de mutantes de ARN.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 2,157 M de parámetros y pesos en safetensors, el modelo es pequeño y cabe holgadamente en GPUs de consumo, aunque no se detallan cifras exactas.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con varios GB de VRAM debería ser suficiente, pero no se especifican modelos concretos.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo (2,157 M de parámetros), aunque no hay confirmación explícita en la model card.
-- Opciones de despliegue: la librería ofoldx (`pip install ofoldx`), con pipeline `ofoldx.pipeline("design", model="oteam/grnade")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo biológico).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: con 2,157 millones de parámetros, en FP32 rondaría los 8,6 GB solo de pesos; en FP16/BF16 unos 4,3 GB. Al no documentarse cuantizaciones, el rango realista de inferencia es de 4 a 9 GB según precisión.
+- GPU recomendadas: cualquier GPU con 8-16 GB de VRAM es suficiente, como RTX 3090, RTX 4090, L4 o A10G. En A100/H100 el modelo quedaría sobredimensionado en memoria, pero se aprovecharía el throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante y GPUs con al menos 8 GB en FP16.
+- Opciones de despliegue: la librería `ofoldx` (instalable con `pip install ofoldx`) es la vía oficial de uso; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles. El cálculo publicado de 0,009 GFLOPs y 0,004 GMACs corresponde a una entrada sintética pequeña y no permite extrapolar a estructuras reales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto (secuencia) | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oteam/grnade-v0.3.2-3state-das | 2,157 M | No disponible | Diseño inverso de ARN (3 estados) | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/grnade-v0.3.2-1state-all | 2,157 M | No disponible | Diseño inverso de ARN (1 estado) | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/grnade (v1) | 2,157 M | No disponible | Diseño inverso de ARN (v1) | AGPL-3.0 | Hugging Face (oteam) |
-| gRNAde oficial (chaitjo/geometric-rna-design) | No disponible | No disponible | Diseño inverso de ARN | No disponible | GitHub oficial |
+| gRNAde v0.3.2 3state (este) | 2,157 M | No disponible | GVP multi-conformacion + decodificador autorregresivo | AGPL-3.0 | Hugging Face (`oteam/grnade-v0.3.2-3state-das`) |
+| gRNAde v1 | 2,157 M | No disponible | GVP con aristas 1D/2D/3D + decodificador autorregresivo | AGPL-3.0 | Hugging Face (`oteam/grnade`) y repo `chaitjo/geometric-rna-design` |
+| gRNAde v0.3.2 1state | 2,157 M | No disponible | Misma arquitectura, una sola conformacion | AGPL-3.0 | Hugging Face (`oteam/grnade-v0.3.2-1state-all` / `-das` / `-multi`) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No hay en la información disponible datos de rendimiento numérico para comparar estos modelos contra otros enfoques de diseño inverso de ARN (por ejemplo, RNAinverse o métodos basados en grafos o energía). La comparación se limita a la arquitectura y la licencia.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card indica explícitamente que el equipo original de gRNAde no escribió esta ficha y que se trata de una implementación no oficial de OFoldX; conviene validar los resultados frente al repositorio oficial.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en productos derivados puede requerir liberar el código fuente, lo que es un caveat importante para producción.
-- Dependencia de la librería ofoldx: el modelo no funciona sin esa dependencia, lo que limita la portabilidad frente a formatos estándar.
-- Requiere estructuras 3D alineadas: en la variante multi-estado, las conformaciones deben contener la misma secuencia de ARN y estar alineadas; la primera es el objetivo de diseño y las posteriores aportan contexto estructural.
-- Sin datos de benchmarks ni de sesgos: no se han publicado métricas de rendimiento ni análisis de sesgos en la información disponible.
-- Modelo de dominio específico: no es un modelo de lenguaje general; no debe usarse para tareas de texto, código o conversación.
-- Número de descargas muy bajo (10) y sin likes: la adopción y validación comunitaria son limitadas en el momento de la consulta.
-- Riesgo de alucinación estructural: como todo modelo de diseño inverso, las secuencias generadas pueden no plegarse como se espera; se recomienda validación experimental o con predictores de estructura independientes.
+- Implementación no oficial: la model card aclara explícitamente que el equipo original de gRNAde no escribió esta card y que solo el repositorio `chaitjo/geometric-rna-design` es el oficial. Conviene validar las métricas antes de usarla en producción.
+- Licencia AGPL-3.0: es copyleft con obligaciones de compartición de código fuente en servicios en red. Un uso comercial o SaaS exige revisar el cumplimiento legal.
+- Riesgo de alucinación biológica: como generador estocástico de secuencias, puede proponer secuencias que cumplen la forma pero no la función; el diseño debe acompañarse siempre de validación experimental o de filtros energéticos.
+- Alcance limitado a ARN: no maneja ADN, proteínas ni otras modalidades, ni texto natural.
+- Multiconformación: las conformaciones de entrada deben corresponder a la misma secuencia y estar alineadas; el incumplimiento no está documentado como error detectado por la librería.
+- Longitud máxima de secuencia no documentada: no hay cifra de contexto ni límite explícito para cadenas largas.
+- Idiomas: no aplica; no existe soporte lingüístico ni de texto.
+- Datos de sesgo no disponibles: la model card no incluye análisis de sesgo ni de cobertura del espacio conformacional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oteam/grnade-v0.3.2-3state-das
-- Paper original (gRNAde): https://arxiv.org/abs/2305.14749
-- Paper bioRxiv (Generative inverse design of RNA structure and function with gRNAde): https://www.biorxiv.org/content/10.1101/2025.11.29.691298
-- Repositorio oficial: https://github.com/chaitjo/geometric-rna-design
-- Código en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/grnade
-- Librería ofoldx: https://ofoldx.valtech.ai/
-- Dataset RNASolo: https://huggingface.co/datasets/chaitjo/gRNAde_datasets
+- Modelo en Hugging Face: https://huggingface.co/oteam/grnade-v0.3.2-3state-das
 - Variante v1: https://huggingface.co/oteam/grnade
 - Variante v1 con ODesign: https://huggingface.co/oteam/grnade-odesign
-- Variante 1 estado (all): https://huggingface.co/oteam/grnade-v0.3.2-1state-all
-- Variante 1 estado (das): https://huggingface.co/oteam/grnade-v0.3.2-1state-das
-- Variante 1 estado (multi): https://huggingface.co/oteam/grnade-v0.3.2-1state-multi
-- Variante 2 estados (all): https://huggingface.co/oteam/grnade-v0.3.2-2state-all
-- Variante 3 estados (all): https://huggingface.co/oteam/grnade-v0.3.2-3state-all
-- Variante 3 estados (multi): https://huggingface.co/oteam/grnade-v0.3.2-3state-multi
-- Variante 5 estados (all): https://huggingface.co/oteam/grnade-v0.3.2-5state-all
-- Variante 5 estados (das): https://huggingface.co/oteam/grnade-v0.3.2-5state-das
-- Variante 5 estados (multi): https://huggingface.co/oteam/grnade-v0.3.2-5state-multi
+- Variante 1state all: https://huggingface.co/oteam/grnade-v0.3.2-1state-all
+- Variante 1state das: https://huggingface.co/oteam/grnade-v0.3.2-1state-das
+- Variante 1state multi: https://huggingface.co/oteam/grnade-v0.3.2-1state-multi
+- Variante 2state all: https://huggingface.co/oteam/grnade-v0.3.2-2state-all
+- Variante 3state all: https://huggingface.co/oteam/grnade-v0.3.2-3state-all
+- Variante 3state multi: https://huggingface.co/oteam/grnade-v0.3.2-3state-multi
+- Variante 5state all: https://huggingface.co/oteam/grnade-v0.3.2-5state-all
+- Variante 5state das: https://huggingface.co/oteam/grnade-v0.3.2-5state-das
+- Variante 5state multi: https://huggingface.co/oteam/grnade-v0.3.2-5state-multi
+- Paper original (arXiv 2305.14749): https://arxiv.org/abs/2305.14749
+- Preprint bioRxiv 2025: https://www.biorxiv.org/content/10.1101/2025.11.29.691298
+- Repositorio oficial: https://github.com/chaitjo/geometric-rna-design
+- Codigo OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/grnade
+- Libreria OFoldX: https://ofoldx.valtech.ai/

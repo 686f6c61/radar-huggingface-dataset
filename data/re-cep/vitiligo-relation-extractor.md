@@ -2,99 +2,111 @@
 
 ## Resumen
 
-El Vitiligo Relation Extractor es un modelo de extraccion de relaciones biomedicas desarrollado por el proyecto re-cep en el marco de la Vitiligo Initiative, una plataforma de investigacion abierta y sin animo de lucro. Dado un pasaje de literatura biomedica en el que ya se han anotado las entidades (quimicos, enfermedades, genes y variantes), el modelo clasifica la relacion entre cada par de entidades en una de las ocho categorias de BioRED (Association, Positive_Correlation, Negative_Correlation, Bind, Cotreatment, Comparison, Drug_Interaction, Conversion) o en la clase "ninguna". Su proposito es leer relaciones en texto que PubTator 3.0 no cubre: cuerpos completos de articulos y abstracts fuera de PubMed.
+El modelo `vitiligo-relation-extractor` es un extractor de relaciones biomedicas desarrollado por re-cep (proyecto Vitiligo Initiative), construido sobre el encoder BiomedBERT de Microsoft y afinado para clasificar las relaciones entre entidades biomedicas dentro de las ocho categorias de BioRED. Recibe un pasaje de texto en el que ya se han anotado previamente entidades quimicas, enfermedades, genes y variantes, y puntua la relacion de cada par de entidades en una unica pasada de codificacion.
 
-Arquitectonicamente es un encoder BiomedBERT base (uncased, preentrenado sobre abstracts y texto completo de PubMed) de 113 millones de parametros, aumentado con pooling de contexto localizado ATLOP, pooling entre spans por mencion mas cercana, embeddings de distancia entre tokens y co-ocurrencia en frase, y enmascaramiento por tipo de entidad. Codifica cada pasaje una sola vez y puntua todos los pares de entidades en esa unica pasada, lo que lo hace practico para procesar volumenes grandes de texto.
+Su principal valor esta en que lee texto cientifico que PubTator 3.0 no procesa habitualmente, como cuerpos completos de articulos y resumenes fuera de PubMed. Con 113,6 millones de parametros y una arquitectura de encoder con pooling de contexto localizado al estilo ATLOP, resulta lo suficientemente ligero para ejecutarse en GPU de consumo y procesar cientos de miles de pares candidatos en textos completos.
 
-Es relevante porque demuestra que un modelo de 113M bien disenado puede superar a PubMedBERT en BioRED (F1 par+type de 0,602 frente a 0,589) con una sola codificacion por pasaje, y porque se publica con licencia Apache-2.0 junto con el codigo de entrenamiento y evaluacion, algo poco habitual en extraccion de relaciones biomedicas.
+Es relevante por su rendimiento en el conjunto de prueba de BioRED: consigue 0,730 de F1 de par y 0,602 de F1 de par junto con tipo, superando al PubMedBERT del articulo original de BioRED (0,729 y 0,589) aunque codificando cada pasaje una sola vez en lugar de codificar cada par por separado, lo que abarata enormemente el procesamiento a escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiomedBERT encoder + ATLOP localized context pooling + closest-mention between-span pooling + token-distance/co-sentence embeddings + entity-type domain masking |
-| Parametros totales | 113.587.954 (113M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende de la configuracion de BiomedBERT base; no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors en precision original) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | BiomedBERT (encoder tipo BERT) con pooling de contexto localizado ATLOP, pooling de mencion mas cercana entre spans, embeddings de distancia entre tokens y co-frase, y enmascaramiento por tipo de entidad |
+| Parametros totales | 113,6 millones (según metadatos del Hub: 113.587.954) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (hereda la de BiomedBERT base; no se especifica en la model card) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors); config.json, tokenizer.json, tokenizer_config.json, relations.json |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BiomedBERT base (microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext), un transformer encoder de 113M parametros preentrenado sobre abstracts y texto completo de PubMed. Sobre esa base se anaden varias capas de interaccion entre pares de entidades: pooling de contexto localizado ATLOP (self-attention conjunta de pares), pooling entre spans basado en la mencion mas cercana, embeddings que codifican la distancia entre tokens y si ambas entidades aparecen en la misma frase, y un enmascaramiento por tipo de entidad que restringe que tipos pueden relacionarse. El pasaje se codifica una sola vez y todos los pares de entidades se puntuan a partir de esa unica pasada, lo que reduce el coste computacional frente a enfoques que codifican cada par por separado.
+El modelo parte de `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`, un encoder BERT entrenado sobre resumenes y texto completo de PubMed. Sobre ese encoder se anaden componentes de clasificacion de pares: pooling de contexto localizado ATLOP con atencion conjunta entre pares, pooling entre spans basado en la mencion mas cercana, embeddings de distancia de tokens y de co-frase, y enmascaramiento por tipo de entidad (Chemical, Disease, Gene, Variant). Cada pasaje se codifica una sola vez y todos los pares de entidades se puntuan a partir de esa unica pasada, lo que reduce el coste computacional frente a enfoques que codifican cada par por separado.
 
-El entrenamiento es en dos fases. Primero una fase "silver" con las relaciones de PubTator 3.0 en 11.106 abstracts del corpus de la Vitiligo Initiative, excluyendo todos los abstracts de BioRED y un conjunto fijo de retencion de 1 de cada 20. Despues una fase "gold" con los 400 abstracts de entrenamiento de BioRED, partiendo del modelo silver. La epoca (5 de 10) y el umbral de decision (bias = 0,4) se eligieron sobre el split de desarrollo de BioRED (F1 0,603). El historial de entrenamiento por epoca esta en relations.json.
+El entrenamiento se realizo en dos fases: primero una fase "silver" con las relaciones de PubTator 3.0 en 11.106 resumenes del corpus de Vitiligo Initiative, excluyendo cualquier resumen de BioRED y un conjunto fijo de retencion de uno de cada veinte; despues una fase "gold" sobre los 400 resumenes de entrenamiento de BioRED, partiendo del modelo silver. La epoca elegida (la 5 de 10) y el umbral de decision (`bias = 0.4`) se seleccionaron sobre el split de desarrollo de BioRED, donde se obtuvo un F1 de 0,603. No se documenta el uso de RLHF ni de tecnicas de alineacion similares.
 
 ## Capacidades
 
-- Extraccion de relaciones entre pares de entidades biomedicas ya anotadas, clasificando en ocho tipos de BioRED mas la clase "ninguna".
-- Procesamiento de los cuatro tipos de entidad soportados: Chemical, Disease, Gene y Variant.
-- Lectura de texto completo de articulos y abstracts fuera de PubMed (el nicho que PubTator 3.0 no cubre).
-- Codificacion unica por pasaje con puntuacion de todos los pares en una sola pasada, lo que permite procesar grandes volumenes (821.413 pares candidatos en textos completos segun la model card).
-- No realiza reconocimiento de entidades (NER): requiere que las entidades esten previamente anotadas, por ejemplo con PubTator 3.0.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de relaciones, no un modelo generativo.
-- Capacidad multilingue limitada al ingles.
+- Extraccion de relaciones biomedicas entre pares de entidades ya anotadas, clasificandolas en las ocho etiquetas de BioRED: Association, Positive_Correlation, Negative_Correlation, Bind, Cotreatment, Comparison, Drug_Interaction y Conversion, ademas de la opcion "ninguna".
+- Trabajo con entidades de cuatro tipos: Chemical, Disease, Gene y Variant.
+- Procesamiento de texto completo de articulos y de resumenes fuera de PubMed, ambitos en los que PubTator 3.0 no suele operar.
+- Puntuacion de forma masiva de pares candidatos con una unica codificacion por pasaje (se citan 821.413 pares candidatos procesados en textos completos).
+- Capacidad de comparar su salida con la de PubTator 3.0; la model card reporta una concordancia de 0,748 (F1 de par) y 0,645 (F1 de par con tipo) sobre 591 resumenes de vitiligo retenidos.
+- Modelo solo en ingles y sin capacidad de generar texto libre: clasifica relaciones, no resuelve deteccion de entidades.
 
 ## Casos de uso
 
-- Construccion de grafos de conocimiento biomedicos: el modelo lee relaciones de la literatura y las convierte en aristas del grafo, manteniendo la frase de origen para verificar cada relacion. Es adecuado porque su salida incluye la procedencia textual y el proyecto lo integra con menor confianza que fuentes curadas.
-- Extraccion de relaciones en texto completo de articulos: a diferencia de PubTator 3.0, procesa cuerpos completos y abstracts fuera de PubMed, lo que amplia la cobertura de literatura revisada.
-- Analisis de literatura especifica de vitiligo: entrenado sobre el corpus de la Vitiligo Initiative, es adecuado para estudios de esta enfermedad, con reglas de filtrado (probabilidad >= 0,8, exclusion de tablas y figuras, aceptacion de "treats" solo si la enfermedad es vitiligo).
-- Enriquecimiento de bases de datos de interacciones farmacologicas: clasifica relaciones de tipo Drug_Interaction, Cotreatment y Bind entre quimicos y enfermedades, util para pipelines de farmacovigilancia que requieran revision humana.
-- Apoyo a revision sistematica asistida: el modelo preclasifica pares de entidades en abstracts y texto completo, reduciendo el trabajo manual de cribado, aunque cada relacion debe leerse con su frase de origen.
-- Investigacion en NLP biomedico: sirve como baseline reproducible (codigo y pesos Apache-2.0) para experimentos de extraccion de relaciones sobre BioRED y como punto de partida para fine-tuning en otros dominios.
-- Deteccion de asociaciones gen-enfermedad: clasifica relaciones entre genes, variantes y enfermedades (Association, Positive_Correlation, Negative_Correlation) para priorizar hipotesis en estudios geneticos.
+- Construccion de grafos de conocimiento biomedico: el modelo convierte cada relacion extraida en una arista del grafo conservando la frase de origen, de modo que las relaciones de menor confianza pueden rastrearse y verificarse manualmente.
+- Revisión sistematica asistida de literatura sobre vitiligo: permite procesar grandes volumenes de resumenes fuera de PubMed y cuerpos completos de articulos que PubTator 3.0 no cubre, filtrando por probabilidad de relacion.
+- Enriquecimiento de bases de datos de interacciones farmaco-enfermedad: clasifica pares Chemical-Disease en Drug_Interaction, Cotreatment o Comparison para priorizar candidatos terapéuticos antes de la validación manual.
+- Detección de asociaciones geneticas y variantes: con entidades del tipo Gene y Variant, identifica relaciones de asociacion, correlacion positiva o negativa y union en articulos de genetica de enfermedades autoinmunes.
+- Tuberia de preanotacion para curadores humanos: generando candidatos con umbral de probabilidad alto (0,8 o mas en la practica del proyecto), reduce el trabajo de lectura al filtrar las relaciones mas plausibles y descartar tablas, leyendas de figuras y listas de farmacos.
+- Analisis comparativo frente a PubTator 3.0: dado que no requiere que el texto este en PubMed y procesa pasajes completos, sirve para detectar relaciones ausentes en las anotaciones automaticas estandar y auditar discrepancias.
+- Estudio de cohortes o epidemiologia basada en literatura: permite construir evidencia textual citable sobre un termino concreto (por ejemplo, vitiligo) filtrando relaciones con el prefijo "treats" solo cuando la enfermedad implicada es el vitiligo.
 
 ## Benchmarks y rendimiento
 
-| Entrenamiento | Dev F1 | Test pair F1 | Test pair + type F1 |
-|---|---|---|---|
-| DeBERTa-v3-base on BioRED | 0,475 | 0,645 | 0,451 |
-| BiomedBERT on BioRED | 0,499 | 0,642 | 0,459 |
-| BiomedBERT on PubTator silver | 0,510 | 0,635 | 0,537 |
-| BiomedBERT (no context pooling), silver then BioRED | 0,554 | 0,687 | 0,540 |
-| BiomedBERT + ATLOP + Span, silver then BioRED (este modelo) | 0,603 | 0,730 | 0,602 |
-| PubMedBERT (paper BioRED, codificacion por par) | no disponible | 0,729 | 0,589 |
+Los resultados publicados en la model card sobre el split de prueba de BioRED (100 resumenes anotados por expertos), micro-promediados, son los siguientes:
 
-En el split de test de BioRED (100 abstracts anotados por expertos), el modelo alcanza F1 par de 0,730 y F1 par+type de 0,602. La precision par+type es 0,624 y el recall 0,580; en modo solo par, precision 0,758 y recall 0,704. El acuerdo con PubTator 3.0 sobre 591 abstracts de vitiligo retenidos es de 0,748 (par) y 0,645 (par+type). En uso sobre texto completo, de 120 relaciones revisadas a mano, el 68% fueron correctas; con la regla de filtrado del proyecto (probabilidad >= 0,8, sin tablas ni figuras, sin co-administracion, "treats" solo para vitiligo), 45 de 60 (75%) fueron correctas, y 15 de 17 cuando vitiligo forma parte del par.
+| Benchmark | F1 de par | F1 de par + tipo |
+|---|---|---|
+| Concurso con BioRED test (100 resumenes) | 0,730 | 0,602 |
+| Concordancia con PubTator 3.0 (591 resumenes de vitiligo retenidos) | 0,748 | 0,645 |
+
+Precision y recall en BioRED test: par + tipo tiene precision 0,624 y recall 0,580; solo par tiene precision 0,758 y recall 0,704.
+
+Comparativa de configuraciones de entrenamiento reportada en la model card:
+
+| Entrenamiento | Dev F1 | Test par F1 | Test par + tipo F1 |
+|---|---|---|---|
+| DeBERTa-v3-base sobre BioRED | 0,475 | 0,645 | 0,451 |
+| BiomedBERT sobre BioRED | 0,499 | 0,642 | 0,459 |
+| BiomedBERT sobre PubTator silver | 0,510 | 0,635 | 0,537 |
+| BiomedBERT sin context pooling, silver y luego BioRED | 0,554 | 0,687 | 0,540 |
+| BiomedBERT + ATLOP + Span, silver y luego BioRED (este modelo) | 0,603 | 0,730 | 0,602 |
+
+Se cita tambien que el PubMedBERT del articulo de BioRED alcanza 0,729 y 0,589, por lo que este modelo supera ambos valores (0,730 y 0,602) codificando cada pasaje una sola vez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 para los 113M parametros, mas el overhead de activaciones segun la longitud del pasaje; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son suficientes y el cuello de botella sera el throughput de procesamiento por lotes, no la memoria.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: el modelo se ejecuta mediante el codigo del propio proyecto (`vitiligo.relations.train.load`), no mediante una clase de transformers estandar; la instalacion se hace con `pip install "vitiligo[train] @ git+https://github.com/recepsirin/vitiligo-initiative"`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible en la model card; la codificacion unica por pasaje es la innovacion que hace practico procesar 821.413 pares candidatos en texto completo.
+- VRAM estimada: con 113,6 millones de parametros, la inferencia en fp32 ronda los 0,45 GB de pesos; en fp16/bf16 en torno a 0,23 GB, y en cuantizacion int8 aproximadamente 0,12 GB. Añadir memoria para activaciones segun la longitud de secuencia y el numero de pares de entidades.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, el modelo es viable en cualquier GPU moderna; una RTX 4090 o incluso GPUs de gama media ofrecen margen de sobra.
+- GPU de consumo: si, cabe en cualquier GPU de consumo con 4 GB o mas de VRAM, y probablemente incluso en CPU para lotes pequeños.
+- Opciones de despliegue: la model card indica que el modelo se ejecuta mediante el codigo propio del proyecto (`vitiligo.relations.train.load`), no mediante una clase estandar de transformers. No se documentan otros backends (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- Latencia y throughput: no disponibles de forma oficial. El articulo menciona que procesar 821.413 pares candidatos en textos completos es practico gracias a la codificacion unica por pasaje, pero no se dan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 par+type (BioRED test) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Vitiligo Relation Extractor (este modelo) | 113M | no disponible | 0,602 | Apache-2.0 | Hugging Face + codigo en GitHub |
-| PubMedBERT (paper BioRED) | no disponible | no disponible | 0,589 | no disponible | no disponible |
-| BiomedBERT on BioRED | 113M | no disponible | 0,459 | MIT (BiomedBERT) | Hugging Face |
-| DeBERTa-v3-base on BioRED | no disponible | no disponible | 0,451 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento en BioRED test (par / par + tipo) |
+|---|---|---|---|---|
+| vitiligo-relation-extractor (este modelo) | 113,6 M | no disponible | Apache-2.0 | 0,730 / 0,602 |
+| PubMedBERT del articulo BioRED (por pares) | similar (no disponible) | no disponible | MIT (base) | 0,729 / 0,589 |
+| DeBERTa-v3-base afinado sobre BioRED | no disponible | no disponible | MIT | 0,645 / 0,451 |
+| BiomedBERT afinado sobre BioRED | 113 M aprox. | no disponible | MIT | 0,642 / 0,459 |
 
-La comparativa se limita a los baselines reportados en la propia model card; no se dispone de datos de otros extractores de relaciones BiomedBERT-based publicados de forma independiente.
+El modelo destaca por el empleo de pooling de contexto ATLOP, entrenamiento en dos fases (silver de PubTator y gold de BioRED) y procesamiento eficiente en una unica pasada por pasaje. Los modelos DeBERTa y BiomedBERT afinados directamente sobre BioRED se incluyen solo a efectos comparativos segun la model card; no se han identificado otros modelos publicados de extraccion de relaciones especificamente orientados a vitiligo en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Alrededor de una cuarta parte de las relaciones que el modelo carga en la practica son incorrectas; cada relacion debe leerse junto con la frase de la que procede.
+- Aproximadamente una de cada cuatro relaciones que carga en la practica es incorrecta; la model card recomienda leer cada relacion junto a la frase de la que procede.
 - Las filas de tablas, los pies de figura y las listas de farmacos son fuentes frecuentes de error.
-- Los datos de entrenamiento silver provienen de la literatura de una sola enfermedad (vitiligo); la precision en otros dominios no se ha probado mas alla de BioRED.
-- No realiza reconocimiento de entidades: requiere anotaciones previas (por ejemplo, de PubTator 3.0).
-- Solo soporta ingles.
-- Fuera de alcance: decisiones clinicas o cualquier uso en el que una relacion no verificada se tome como hecho.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento (BioRED distribuido por NCBI y anotaciones de PubTator 3.0, obra del Gobierno de EE. UU.) deben tenerse en cuenta para la atribucion.
-- El modelo no se carga con una clase estandar de transformers; depende del codigo del proyecto, lo que anade complejidad de integracion en produccion.
+- Los datos silver proceden de la literatura de una unica enfermedad (vitiligo); la precision en otros dominios no esta probada mas alla de BioRED.
+- No detecta entidades por si mismo: requiere una anotacion previa, por ejemplo con PubTator 3.0.
+- No es apto para decisiones clinicas ni para cualquier uso en el que una relacion no verificada se tome como hecho.
+- Solo funciona en ingles.
+- El modelo se ejecuta a traves del codigo del proyecto, no de una pipeline estandar de transformers, lo que anade una dependencia de instalacion.
+- El umbral de decision (0,4) y otros filtros (exclusion de tablas y figuras, rechazo de co-administracion, "treats" solo cuando la enfermedad es vitiligo) fueron ajustados en el contexto del proyecto y conviene revisarlos en otros usos.
+- Aunque la licencia Apache-2.0 es permisiva, el modelo se afino sobre BioRED (distribuido por NCBI como de libre acceso) y sobre anotaciones de PubTator 3.0 (obra del Gobierno de EE. UU.); conviene revisar las condiciones de uso de esas fuentes en despliegues comerciales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/re-cep/vitiligo-relation-extractor
-- Repositorio del proyecto (codigo de relaciones): https://github.com/recepsirin/vitiligo-initiative/tree/master/src/vitiligo/relations
-- Vitiligo Initiative: https://github.com/recepsirin/vitiligo-initiative
 - Modelo base BiomedBERT: https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
-- Paper BioRED (Luo et al., Briefings in Bioinformatics 2022): no disponible como enlace directo en la informacion proporcionada
-- Paper PubTator 3.0 (Wei et al., Nucleic Acids Research 2024): no disponible como enlace directo en la informacion proporcionada
+- Repositorio del proyecto Vitiligo Initiative: https://github.com/recepsirin/vitiligo-initiative
+- Codigo de relaciones: https://github.com/recepsirin/vitiligo-initiative/tree/master/src/vitiligo/relations
+- Publicacion Zenodo del proyecto (DOI): https://doi.org/10.5281/zenodo.25637393
+- Publicacion Zenodo del proyecto (DOI de concepto): https://doi.org/10.5281/zenodo.25288392
+- Articulo de BioRED: Luo L, Lai PT, Wei CH, Arighi CN, Lu Z. BioRED: a rich biomedical relation extraction dataset. *Briefings in Bioinformatics* 2022;23(5):bbac282.
+- Referencia adicional en la model card: Gu Y, Tinn R, Cheng H, et al. Domain-specific language model (referencia truncada en la informacion disponible).

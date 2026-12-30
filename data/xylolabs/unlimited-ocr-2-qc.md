@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Unlimited-OCR-2-QC es un paquete de binarios de contexto QNN, cuantizados para la NPU Hexagon de Qualcomm, del modelo de visión-lenguaje baidu/Unlimited-OCR-2, orientado a reconocimiento óptico de caracteres y parsing de documentos. Lo publica Xylolabs como proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm Incorporated, y va dirigido a ejecutar el modelo sobre hardware Qualcomm DragonWing/Hexagon (HTP v68) mediante ONNX Runtime QNN.
+Unlimited-OCR-2-QC es una cuantización para NPU de Qualcomm publicada por Xylolabs del modelo de OCR multimodal baidu/Unlimited-OCR-2, orientada a ejecutar reconocimiento de documentos en entornos de borde (edge) con aceleración Hexagon. Empaqueta el modelo como grafos ONNX listos para ONNX Runtime QNN, en lugar de pesos en formato estándar de Hugging Face, por lo que no está pensado para cargarse con Transformers ni vLLM en GPU, sino con el runtime QNN y el runner incluido.
 
-El modelo combina una torre de visión DeepEncoder de 640x640 (SAM-ViT-B + CLIP-L + proyector, en W8A16, que genera 111 tokens visuales por página) con un decodificador MoE de 12 capas y 64 expertos, enrutamiento top-6, en W4A16 con shards de pesos compartidos AR=64 y AR=1, caché KV en UINT8 y cabeza LM en W8A16. La longitud de contexto configurada en los binarios es ctx_len=1024.
+El modelo base combina una torre de visión DeepEncoder de 1024x1024 (SAM-ViT-B, CLIP-L y proyector, 273 tokens visuales por página) con un decodificador MoE de 12 capas y 64 expertos con enrutamiento top-6. La cuantización emplea W8A16 para visión y head del LM, W4A16 para seis partes del MoE (con dos juegos de pesos, para AR=64 y AR=1) y caché KV en UINT8, con una longitud de contexto de 1024 tokens.
 
-Es relevante ahora porque traslada un VLM de OCR de Baidu a la NPU de un SoC Qualcomm con un reparto de memoria reducido (527,1 MB de visión y 1.511,9 MB de texto como binarios, con 196 MB de RSS en balance) y porque el modelo base de Baidu propone parsing de horizonte ilimitado mediante SR-SWA, publicando papers en arXiv. Las descargas y "likes" registrados en el repositorio son cero en el momento de la consulta.
+Es relevante ahora porque demuestra que un VLM de OCR con arquitectura MoE puede ejecutarse íntegramente en la NPU de un SoC Qualcomm de gama media (QCS6490 DragonWing) con 2,5 GB de artefactos y unos 251 MB de RSS, manteniendo una calidad de transcripción cercana al modelo original. En las 32 páginas de prueba, con un máximo de 400 tokens por página, esta versión recupera 1.212 de 1.978 palabras frente a las 1.264 del original a igual tamaño de imagen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM con torre de visión DeepEncoder (SAM-ViT-B + CLIP-L + proyector) y decodificador MoE de 12 capas, 64 expertos, top-6 |
+| Arquitectura | VLM con torre de visión DeepEncoder (SAM-ViT-B + CLIP-L + proyector) y decodificador MoE de 12 capas y 64 expertos |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE top-6 sobre 64 expertos; numero de parametros no indicado) |
-| Longitud de contexto | 1024 tokens (ctx_len=1024 en los binarios QNN); el modelo base anuncia parsing de horizonte ilimitado con SR-SWA |
-| Tipos de cuantizacion | Vision y cabeza LM en W8A16; decodificador MoE en W4A16 (shards AR=64 y AR=1 con pesos compartidos); cache KV en UINT8 |
-| Idiomas soportados | en, zh, multilingual |
+| Parametros activos | no disponible (enrutamiento top-6 de 64 expertos) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | W8A16 en visión y LM head, W4A16 en seis partes del MoE (dos juegos de pesos para AR=64 y AR=1), caché KV en UINT8 |
+| Idiomas soportados | inglés, chino y multilingüe |
 | Licencia | MIT (heredada de baidu/Unlimited-OCR-2) |
-| Formato de pesos | Binarios de contexto QNN para onnxruntime-qnn (repo de 2,4 GB) |
+| Formato de pesos | binarios de contexto QNN (onnx/onnxruntime-qnn), 698,5 MB para visión y 1.512,6 MB para el modelo de texto |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un VLM de dos componentes. La parte visual es un DeepEncoder a 640x640 compuesto por SAM-ViT-B, CLIP-L y un proyector, y produce 111 tokens visuales por página; se han cuantizado a W8A16. La parte de lenguaje es un decodificador MoE de 12 capas con 64 expertos y enrutamiento top-6, cuantizado a W4A16 mediante shards de pesos compartidos con relaciones AR=64 y AR=1, caché KV en UINT8 y cabeza LM en W8A16. El contexto de los binarios es de 1024 tokens.
+El modelo base, baidu/Unlimited-OCR-2, es un VLM especializado en extracción de documentos con una torre de visión DeepEncoder de resolución 1024x1024 que compone SAM-ViT-B, CLIP-L y un proyector, generando 273 tokens visuales por página. El decodificador es un MoE de 12 capas con 64 expertos y enrutamiento top-6, y el contexto de trabajo en esta build está fijado en 1024 tokens. La model card del modelo base menciona el mecanismo SR-SWA como la innovación que permite el "parsing de horizonte ilimitado" en documentos largos.
 
-El entrenamiento original corresponde a baidu/Unlimited-OCR-2, del que este repositorio es una cuantizacion (base_model_relation: quantized). La model card del base menciona la innovacion SR-SWA para parsing de horizonte ilimitado y dos papers en arXiv (2610.39308 y 2606.23050), pero no se aportan detalles sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. Tampoco se especifica el proceso exacto de cuantizacion aplicado por Xylolabs.
+La variante QC no reentrena el modelo, sino que lo cuantiza y compila para el Hexagon NPU (HTP v68) de Qualcomm mediante ONNX Runtime QNN. Se divide en dos procesos: la torre de visión (W8A16) y el decodificador (seis expertos cuantizados a W4A16 con dos juegos de pesos según el tamaño de lote autorregresivo AR=64 o AR=1, más head LM en W8A16 y caché KV en UINT8). No se dispone de detalles sobre los datos de entrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF o DPO, más allá de las referencias al paper de arXiv enlazado desde la model card.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres y parsing de documentos de varias páginas en modo image-text-to-text.
-- Generación de texto a partir de imágenes con entrada visual codificada en 111 tokens por página.
-- Capacidades multilingües, con inglés, chino y la etiqueta genérica multilingual en las fichas.
-- El decodificador MoE permite una inferencia con menor coste de parámetros activos por token (enrutamiento top-6 sobre 64 expertos).
-- Pensado para ejecutarse en NPU Qualcomm Hexagon mediante ONNX Runtime QNN, lo que facilita integración en dispositivos empotrados con aceleración dedicada.
-- El modelo base de Baidu declara soporte de vLLM y de entrenamiento con ms-swift; estas capacidades corresponden al original, no a estos binarios QNN.
-- Soporte de tool calling, function calling, agentes, modo thinking, visión general o audio: no disponible en la información proporcionada.
+- Reconocimiento óptico de caracteres sobre imágenes de página completa, con salida estructurada.
+- Procesamiento de documentos multipágina, con un flujo indicado por el prompt "Multi page parsing".
+- Extracción de tablas, manteniendo las celdas separadas en la última revisión de los pesos.
+- Comprensión de imagen y texto (pipeline image-text-to-text).
+- Soporte multilingüe con foco en inglés y chino.
+- Razonamiento a través del decodificador MoE, si bien la ventana de contexto está limitada a 1024 tokens en esta build.
+- Capacidades de tool calling y agentes: no hay evidencia en la información proporcionada de que estén soportadas en esta cuantización.
 
 ## Casos de uso
 
-- Digitalización de formularios y documentos escaneados en dispositivos con SoC Qualcomm: el modelo extrae texto mediante OCR con una torre de visión de 640x640 y devuelve transcripción estructurada, aprovechando la NPU Hexagon para consumir poca memoria (196 MB de RSS medidos).
-- Parsing de documentos multipágina en aplicaciones de campo (inventarios, albaranes, partes de obra) sobre hardware DragonWing: la cuantización W4A16 del decodificador mantiene el consumo térmico en 49,6 °C, adecuado para dispositivos sin ventilación activa.
-- Integración en aplicaciones móviles o de borde con ONNX Runtime: el repositorio incluye un script de ejecución (run_unlimited_ocr2_qcs6490.py) y un flujo de descarga con huggingface-hub, lo que reduce el coste de puesta en marcha en dispositivos embebidos.
-- Procesamiento local de documentos sensibles sin envío a la nube: al ejecutarse entirely en la NPU local, los documentos no salen del dispositivo, lo que encaja en casos de privacidad de datos (expedientes médicos o legales).
-- Sistemas de captura documental con contexto limitado por página: con 111 tokens visuales por página y un contexto de 1024 tokens, se pueden procesar páginas o fragmentos acotados en tiempo real; para documentos más largos habrá que trocear por página o pasajes.
-- Prototipado de pipelines de OCR sobre NPU: el repositorio publica benchmarks en QCS6490 DragonWing (975 ms de visión, 194,72 tok/s en prefill y 7,80 tok/s en decode), lo que permite estimar el rendimiento antes de integrar en producción.
-- Evaluación de modelos cuantizados en QNN frente al modelo base: permite comparar la precisión del port QNN con la del modelo baidu/Unlimited-OCR-2 en GPU/servidor, útil para decidir qué versión desplegar según el caso.
+- Digitalización de documentos en dispositivos de borde: el modelo se ejecuta en la NPU de un QCS6490, lo que permite hacer OCR en local sin enviar imágenes a la nube y con una huella de memoria de 251 MB de RSS.
+- Procesamiento de formularios y facturas en terminales industriales: con 273 tokens visuales por página y salida estructurada, se pueden extraer campos de documentos escaneados dentro de un flujo de automatización en el propio equipo.
+- Extracción de tablas en informes: la revisión del 29 de diciembre de 2026 mantiene las celdas separadas y lee las páginas a 1.024 px, lo que mejora la fidelidad estructural frente a la versión anterior de 640 px.
+- Digitalización de archivos en dispositivos de bajo consumo: con 7,35 tok/s de decodificación y 166,42 tok/s de prefill en HTP v68, es viable procesar lotes de páginas en modo batch sin GPU dedicada.
+- Pipelines de accesibilidad: conversión de documentos impresos a texto para lectores de pantalla en hardware empotrado, gracias a los 1.212 de 1.978 palabras recuperadas en las páginas de prueba.
+- Evaluación comparativa de cuantizaciones para NPU: sirve como referencia para medir la pérdida de calidad de W4A16 y W8A16 frente al modelo original en tareas de OCR.
 
 ## Benchmarks y rendimiento
 
-| Hardware | Precision | Binarios (V + T) | Vision | Prefill | Decode | RSS / Temperatura |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| QCS6490 DragonWing (Hexagon HTP v68, modo burst) | W8A16 V + W4A16 MoE | 527,1 + 1.511,9 MB | 975,0 ms | 194,72 tok/s | 7,80 tok/s | 196 MB / 49,6 °C |
+La información disponible incluye métricas de ejecución en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, entrada 1024x1024, `ctx_len=1024`) y una métrica de calidad sobre 32 páginas de prueba:
 
-Medición con entrada 640x640, ctx_len=1024 y shards AR=64/AR=1 con Vision PD aislado en un solo disparo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, OCRBench, etc.) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Palabras recuperadas (32 páginas, max. 400 tokens) | 1.212 de 1.978 |
+| Original baidu/Unlimited-OCR-2, mismo tamaño de imagen | 1.264 de 1.978 |
+| Tamaño binarios visión + texto | 698,5 MB + 1.512,6 MB |
+| Precisión | W8A16 visión + W4A16 MoE |
+| Latencia torre de visión | 3.469,9 ms |
+| Prefill | 166,42 tok/s |
+| Decode | 7,35 tok/s |
+| RSS / Temperatura | 251 MB / 60,6 °C |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria QNN estimada: los binarios de visión y texto suman 527,1 + 1.511,9 MB, aproximadamente 2,04 GB, con 196 MB de RSS medidos en ejecución.
-- GPU o aceleradores recomendados: NPU Qualcomm Hexagon (HTP v68) de la plataforma QCS6490 DragonWing; el paquete es específico para onnxruntime-qnn.
-- Consumo en GPU de consumo: no disponible, ya que los binarios QNN están destinados a NPU Qualcomm; no se documenta despliegue en RTX 4090, A100, H100, etc.
-- Opciones de despliegue: ONNX Runtime con onnxruntime-qnn y el script run_unlimited_ocr2_qcs6490.py; para el modelo base, Baidu documenta vLLM y entrenamiento con ms-swift.
-- Latencia y throughput: 975,0 ms para la torre de visión, 194,72 tok/s en prefill y 7,80 tok/s en decode en la configuración medida (entrada 640x640, ctx_len=1024, 196 MB de RSS, 49,6 °C).
+- Ejecución objetivo: NPU Qualcomm Hexagon HTP v68, con QCS6490 DragonWing como plataforma de referencia; no está pensada para GPU convencional.
+- Memoria: 2,5 GB de artefactos en disco y 251 MB de RSS en tiempo de ejecución; la torre de visión se ejecuta en un proceso independiente.
+- No cabe su uso en GPU de consumo mediante llama.cpp, vLLM u Ollama, porque los pesos están en binarios de contexto QNN, no en GGUF ni safetensors.
+- Software: `onnxruntime`, `onnxruntime-qnn`, `numpy`, `pillow`, `tokenizers<1`, `huggingface-hub`, y en el dispositivo `fastrpc` 1.0.7 más `fastrpc-dev`.
+- Latencia y throughput medidos: 3,47 s para la torre de visión, 166,42 tok/s de prefill y 7,35 tok/s de decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad | Rendimiento |
-| --- | --- | --- | --- | --- | --- |
-| Xylolabs/Unlimited-OCR-2-QC | VLM + MoE, cuantizado para QNN | 1024 (binarios QNN) | MIT | HF (ONNX Runtime) | 975 ms visión; 194,72 tok/s prefill; 7,80 tok/s decode en QCS6490 |
-| baidu/Unlimited-OCR-2 | VLM + MoE (modelo base) | no disponible (SR-SWA, horizonte ilimitado) | MIT | HF, ModelScope, Baidu AI Cloud | vLLM soportado; benchmarks de calidad no disponibles en la información |
-| Alternativas de OCR open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Unlimited-OCR-2-QC | MoE 12 capas, 64 expertos (total no disponible) | 1024 tokens | 1.212/1.978 palabras en 32 páginas | MIT | Hugging Face (Xylolabs) |
+| baidu/Unlimited-OCR-2 | no disponible | no disponible | 1.264/1.978 palabras en las mismas páginas | MIT | Hugging Face (baidu) |
+| Alternativas OCR VLM de igual tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Solo se dispone de comparación cualitativa entre el modelo base y su versión cuantizada; no se aportan datos de otros modelos competidores en la información proporcionada.
+No se dispone de información sobre modelos comparables adicionales en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Proyecto comunitario independiente de Xylolabs, sin afiliación, respaldo ni patrocinio de Qualcomm Incorporated; Qualcomm, DragonWing y Hexagon son marcas registradas de Qualcomm.
-- Especificidad de hardware: los binarios QNN están orientados a la NPU Hexagon / QCS6490; no se documenta ejecución en GPU convencional ni en otras NPUs.
-- Contexto limitado a 1024 tokens en los binarios QNN, a pesar de que el modelo base reclama parsing de horizonte ilimitado; los documentos largos requerirán troceado o procesos externos.
-- La cuantización W4A16 del decodificador y W8A16 de la visión pueden degradar la precisión del OCR respecto al modelo base; no hay datos publicados de la pérdida de calidad.
-- Riesgo de alucinación propio de modelos generativos de OCR en texto borroso o degradado; no hay evaluación publicada en la información.
-- Sesgos conocidos: no hay información disponible sobre sesgos de idioma, dominio o tipografía.
-- Uso comercial: licencia MIT declarada, sin restricciones adicionales documentadas, si bien se recomienda revisar LICENSE y NOTICE del repositorio.
-- Soporte de idiomas declarado (en, zh, multilingual) sin métricas concretas por idioma; el rendimiento en castellano no está documentado.
-- Repositorio sin descargas ni "likes" registrados y con fecha de creación reciente (2026-12-20), por lo que falta validación comunitaria.
+- La cuantización pierde calidad frente al original: 1.212 frente a 1.264 palabras recuperadas en el conjunto de prueba, una diferencia de 52 palabras.
+- La ventana de contexto de 1024 tokens limita la longitud de salida por página; con un máximo de 400 tokens por página ya se observa esa pérdida.
+- Los pesos solo se distribuyen como binarios QNN para Hexagon HTP v68; no son portables a GPUs ni a otros aceleradores sin volver a compilar.
+- No hay evaluación publicada sobre sesgos, tasas de alucinación ni rendimiento fuera de inglés y chino.
+- La licencia MIT se hereda del modelo base; no se han publicado restricciones adicionales en la model card de esta variante.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Qualcomm Incorporated; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm.
+- La revisión del 30 de diciembre de 2026 cambia los pesos y el runner (lectura a 1.024 px con relleno cuadrado en lugar de estirado); hay que descargar el paquete completo de nuevo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Unlimited-OCR-2-QC
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/unlimited-ocr-2-qc/
-- Repositorio de benchmarks de Xylolabs: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio XylolabsInc/tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Modelo base en Hugging Face: https://huggingface.co/baidu/Unlimited-OCR-2
-- Código de Baidu: https://github.com/baidu/Unlimited-OCR
-- Paper de Unlimited OCR 2: https://arxiv.org/abs/2610.39308
-- Paper anterior relacionado: https://arxiv.org/abs/2606.23050
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/baidu/Unlimited-OCR-2
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Unlimited-OCR-2-QC
+- Modelo base: https://huggingface.co/baidu/Unlimited-OCR-2
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/unlimited-ocr-2-qc/
+- Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio del modelo base: https://github.com/baidu/Unlimited-OCR
+- Paper: https://arxiv.org/abs/2610.39308
+- Segunda referencia arXiv: https://arxiv.org/abs/2606.23050
+- Demo: https://huggingface.co/spaces/baidu/Unlimited-OCR-2
 - ModelScope: https://modelscope.cn/models/PaddlePaddle/Unlimited-OCR-2
-- Documentación de Baidu Cloud: https://cloud.baidu.com/doc/OCR/s/fmr1p39gb
-- Consola TextMind: https://console.bce.baidu.com/textmind/application/textParser
-- ms-swift: https://github.com/modelscope/ms-swift
-- vLLM: https://github.com/vllm-project/vllm
+- Consola TextMind en Baidu AI Cloud: https://console.bce.baidu.com/textmind/application/textParser
+- Documentación de Baidu Cloud OCR: https://cloud.baidu.com/doc/OCR/s/fmr1p39gb
+- ms-swift (entrenamiento del modelo base): https://github.com/modelscope/ms-swift

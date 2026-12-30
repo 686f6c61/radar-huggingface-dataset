@@ -2,103 +2,87 @@
 
 ## Resumen
 
-Laya-Glint-d1q es una conversión a enteros de 8 bits del modelo `convaiinnovations/laya`, publicada por NeuralNotwerk. No es un modelo de propósito general: es un artefacto de inferencia pensado exclusivamente para el Glint Decision Server (`gds`), un servidor que responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado de texto. El modelo base es un encoder de decisión con 28 capas y 2 capas de cabeza; la conversión reencoda 120 matrices (almacenadas como 148 capas lineales enteras) en códigos de 8 bits con activaciones también de 8 bits.
+Laya-Glint-d1q es una conversión cuantizada del modelo base `convaiinnovations/laya`, publicada por NeuralNotwerk el 27 de diciembre de 2026, destinada exclusivamente al Glint Decision Server (`gds`), un servidor ligero de decisiones que responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. No es un modelo generativo de propósito general, sino un clasificador de texto orientado a la toma de decisiones, empaquetado en el formato entero propietario `d1q` que el servidor ejecuta sobre hardware de matriz entera de Intel, AMD y NVIDIA, o en CPU.
 
-La relevancia de esta versión está en el formato: permite ejecutar el encoder sobre matrices enteras en hardware de Intel, AMD y NVIDIA, o en CPU, con un peso total de 586 MB en safetensors. Cada código se resolvió mediante GPTQ usando estadísticas de activación de 273 peticiones reales de decisión (1065 preguntas, 311.585 tokens), en lugar de redondear pesos. La licencia es Apache-2.0, heredada del modelo original.
+El repositorio ocupa 7,9 GB e incluye varias variantes de cuantización calibradas con GPTQ (escalas de pesos resueltas contra estadísticas de activaciones de peticiones reales, no redondeo directo). La variante recomendada por el autor es `laya-w8a8.d1q.safetensors` (pesos y activaciones int8, 586 MB), descrita como la única que cumple los límites de fidelidad establecidos; las demás (int4, mxfp4, nvfp4, w4a8) quedan marcadas como "fuera de nuestros límites" o "no recomendadas" por el número de respuestas alteradas frente al modelo float32.
 
-Conviene tener presente desde el principio que el modelo solo funciona dentro de Glint, que lee como máximo 512 tokens por pregunta y que la propia model card advierte de que entre un 1 % y un 3 % de las decisiones cambian de umbral respecto al modelo en float32.
+Es relevante ahora por su enfoque poco habitual: cuantización entera nativa con calibración por matriz y medidas explícitas de deriva de respuestas (de 545 respuestas de validación retenidas) y de rendimiento (tokens/s) en CPU, SYCL, HIP, CUDA, Vulkan y Metal, lo que permite evaluar el compromiso precisión/multiplataforma antes de desplegar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer de 28 capas con cabeza de 2 capas (derivado de `convaiinnovations/laya`); matrices lineales en enteros de 8 bits |
+| Arquitectura | no disponible (el modelo base es un encoder con cabeza de clasificación; 120 matrices/148 lineales según la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens por pregunta, incluidas la pregunta y sus opciones (el exceso se trunca sin avisar al llamador) |
-| Tipos de cuantizacion | W8A8 (pesos de 8 bits y activaciones de 8 bits) en formato `d1q`; embedding, LayerNorm, sesgos, activaciones, productos de atención, vectores de tipo y scorer permanecen en coma flotante |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | d1q: int8 x int8 (`laya-w8a8`), int4 x int8 (`laya-w4a8`), int4 x int4 mixto (`laya-int4`, `laya-int4-all`), float8 (`laya-fp8`), MXFP4 (`laya-mxfp4`, `laya-mxfp4-all`), NVFP4 (`laya-nvfp4`, `laya-nvfp4-ffn`, `laya-nvfp4-all`); todas calibradas con GPTQ |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `laya-w8a8.d1q.safetensors` (586 MB) y directorio `release/` con los ficheros del modelo original que lee `gds` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.d1q.safetensors` (safetensors con codificación entera d1q) más carpeta `release/` con los ficheros del original que lee `gds` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder con 28 capas más una cabeza de 2 capas que produce respuestas tipadas sobre un estado: `noul` (binaria), `choice` (selección entre opciones) y `score` (nivel, de 2 a 10). En esta conversión, las cuatro matrices de cada una de las 28 capas del encoder y las 2 capas de la cabeza se reencodan como códigos enteros de 8 bits; el resto de la red mantiene precisión de coma flotante, incluidas las normativas, los sesgos, las activaciones, los productos de atención, los vectores de tipo y el scorer.
+No hay información disponible sobre la arquitectura interna de `convaiinnovations/laya` más allá de que se compone de un encoder y una cabeza, con 120 matrices (almacenadas como 148 operaciones lineales) re-codificadas a 8 o 4 bits en esta conversión. El proceso de cuantización es GPTQ por matriz: cada código de peso se resuelve contra estadísticas de activación de peticiones reales y las escalas de peso se obtienen mediante búsqueda sobre esas mismas estadísticas; en los ficheros enteros el factor de paso de las entradas se calibra por matriz, y en los ficheros float (FP8, MXFP4, NVFP4) la escala por fila se toma en tiempo de ejecución del valor máximo, contando ese ruido en la resolución de pesos. No se detalla composición del dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO.
 
-La cuantización no usa redondeo: cada código se resolvió con GPTQ contra estadísticas de activación extraídas de 273 peticiones reales de decisión (1065 preguntas, 311.585 tokens). La revisión de origen es `convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5`; el original se ejecutó con transformers 5.7.0 y torch 2.11.0 y se guardó con transformers 5.0.0. Las sumas enteras son idénticas bit a bit a las de la simulación en Python (148 de 148 productos de una petición dorada, en todos los backends y tarjetas). No se ha convertido la variante multilingüe ni el checkpoint `typed-decisions`, y no existe versión de 4 bits ni build ecualizado.
+Las secciones críticas (atención y otras) permanecen en 8 bits en las variantes con nombre simple (`int4`, `mxfp4`, `nvfp4`), mientras que las variantes `-all` cuantizan todas las matrices a 4 bits. El autor documenta mediciones de fidelidad con peor ejecución sobre 545 respuestas retenidas: `w8a8` altera 16 (2,9%), `int4` altera 24 (4,4%), `mxfp4` 28, `nvfp4` 33, `w4a8` 49 (9,0%), `mxfp4-all` y `nvfp4-ffn` 62 (11,4%), `nvfp4-all` 76 (13,9%) y `int4-all` 112 (20,6%). También documenta rendimiento en inferencia: 317 tokens/s en CPU (w8a8), 22 914 tokens/s en SYCL Intel, 37 285 en HIP AMD, 26 827 en CUDA hasta Ada, 26 188 en Vulkan AMD, 24 174 en Vulkan NVIDIA, y 492 tokens/s en NPU Rockchip RK3588 (139 tokens sobre HTTP).
 
 ## Capacidades
 
-- Clasificación de texto y decisión tipada: responde preguntas `noul` (sí/no), `choice` (selección entre opciones) y `score` (nivel de 2 a 10).
-- Ejecución sobre matrices enteras en hardware Intel, AMD y NVIDIA, además de CPU, a través de los backends SYCL, HIP, CUDA, Vulkan y CPU de Glint.
-- API HTTP dedicada: el endpoint `POST /v1/systemone` del servidor `gds`.
-- Sumas enteras verificadas bit a bit frente a la simulación en Python en todos los backends y niveles.
-- No soporta: tool calling, agentes, multimodalidad (media no servida), ni la segunda salida del original `act_probability`.
-- No hay memoria entre preguntas: diez preguntas requieren diez lecturas completas del contexto.
+- Clasificación de texto y toma de decisiones tipada: responde preguntas de tipo `noul` (booleano), `choice` (selección entre opciones) y `score` (puntuación) sobre un estado.
+- Integración con agentes y sistemas de decisión mediante el Glint Decision Server, no como modelo generativo autónomo.
+- Multilingüismo: no disponible (el campo de idiomas no aparece informado).
+- Ejecución multiplataforma de inferencia entera nativa en hardware de Intel, AMD y NVIDIA, así como en CPU, Apple Metal (shader) y NPU Rockchip RK3588.
+- No es un modelo de chat, generación libre de texto, código, matemáticas, visión ni audio, dentro de la información disponible.
 
 ## Casos de uso
 
-- Enrutado de peticiones en un sistema propio: usar `choice` para elegir entre 2 y 10 opciones discretas (por ejemplo, departamento o categoría) con el estado como contexto; adecuado porque la respuesta es una opción concreta y el coste por decisión es bajo.
-- Moderación o verificación binaria: usar `noul` para comprobar si un estado cumple una condición, con un umbral alejado de 0.5 para compensar la deriva de probabilidad del 1-3 %.
-- Puntuación graduada de calidad: usar `score` para asignar un nivel de 2 a 10 a un texto; la model card indica que en 120 respuestas inventadas las tarjetas movieron entre 1 y 7 niveles respecto al original, todos a menos de 0,03 de una frontera, por lo que conviene usar niveles robustos.
-- Clasificación sobre hardware modesto: desplegar en CPU (317 tokens/s en 16 hilos de un EPYC 7532) o en GPU de consumo mediante Vulkan, con 586 MB de pesos.
-- Evaluación de flujos de decisión en lote: procesar muchas preguntas independientes aprovechando el rendimiento de tarjetas, con la salvedad de que cada pregunta se lee por separado.
-- Sustitución de un servicio de clasificación por reglas: servir decisiones tipadas desde el mismo proceso `gds` sin dependencias de Python en producción, siempre dentro de los límites de 512 tokens.
+- Enrutamiento de peticiones en un servicio de decisión: el modelo recibe un estado serializado y devuelve una elección o puntuación concreta; al ejecutarse con `laya-w8a8` en GPU HIP o CUDA a decenas de miles de tokens/s, es adecuado para filtrar tráfico de entrada en tiempo real.
+- Políticas de moderación o control de acceso booleano: usando preguntas `noul`, el servidor decide si un estado cumple o no una condición, con 16 respuestas alteradas sobre 545 frente al modelo float32 como referencia de fidelidad.
+- Clasificación en servidor CPU sin GPU: la variante w8a8 corre en CPU a 317 tokens/s, lo que la hace viable para despliegues en máquinas sin aceleradores con carga moderada.
+- Inferencia en dispositivo o borde con NPU: la variante RK3588 en CPU/NPU de Rockchip ejecuta 492 tokens/s sobre 139 tokens vía HTTP, apta para flujos de decisión en dispositivos embebidos.
+- Comparación y pruebas de cuantización: las variantes `int4-all`, `nvfp4-all`, `mxfp4-all` y `w4a8` están incluidas pese a quedar fuera de los límites del autor, por lo que sirven como material de benchmarking para evaluar deriva de respuestas antes de adoptar una variante.
+- Arbitraje ligero dentro de un pipeline mayor: el servidor Glint puede actuar como guardia previo (gate) a un modelo generativo, resolviendo preguntas `score` o `choice` a bajo coste antes de invocar un LLM más grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas equivalentes; solo mide la desviación respecto al modelo original en float32 sobre 545 respuestas de 175 peticiones reales retenidas (411 `noul`, 134 `choice`; 219.979 tokens):
+No se han publicado resultados de benchmarks clásicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sólo publica métricas de fidelidad frente al modelo float32 y de rendimiento medido:
 
-| Ejecucion | Respuestas | Diferencia media | Percentil 99 | Maxima | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint, CPU, peticiones retenidas | 545 | 0,0093 | 0,051 | 0,138 | 11 (2,0 %) |
-| Arc Pro B70, SYCL | 545 | 0,0087 | 0,041 | 0,086 | 14 (2,6 %) |
-| Arc Pro B70, Vulkan | 545 | 0,0087 | 0,044 | 0,072 | 16 (2,9 %) |
-| Radeon R9700, HIP | 545 | 0,0090 | 0,046 | 0,095 | 11 (2,0 %) |
-| Radeon R9700, Vulkan | 545 | 0,0084 | 0,044 | 0,127 | 12 (2,2 %) |
-| RTX 4090, CUDA | 545 | 0,0090 | 0,051 | 0,106 | 16 (2,9 %) |
-| RTX 4090, Vulkan | 545 | 0,0088 | 0,045 | 0,067 | 13 (2,4 %) |
-| Simulacion entera exacta (muestra) | 132 | 0,0077 | 0,025 | 0,031 | 2 (1,5 %) |
-| Glint, CPU, `score`, 40 peticiones inventadas | 120 | 0,0115 | 0,044 | 0,047 | 3 (2,5 %) |
-| Glint, CPU, `choice` de 11 a 23 opciones, 30 peticiones inventadas | 60 | 0,0094 | 0,199 | 0,199 | 0 (0,0 %) |
+| Variante | Size | Respuestas cambiadas (peor ejecución, de 545) | SYCL Intel | HIP AMD | CUDA hasta Ada | Vulkan NVIDIA | CPU |
+|---|---|---|---|---|---|---|---|
+| `laya-w8a8` | 586 MB | 16 (2,9%) | 22 914 tok/s | 37 285 tok/s | 26 827 tok/s | 24 174 tok/s | 317 tok/s |
+| `laya-int4` | 0,54 GB | 24 (4,4%) | sin juzgar | 17 | 20 | sin probar | sin juzgar |
+| `laya-w4a8` | 0,40 GB | 49 (9,0%) | 43 | 46 | 43 | sin probar | 49 |
+| `laya-mxfp4` | no disponible | 28 | no disponible | no disponible | no disponible | no disponible | 24 |
+| `laya-nvfp4` | no disponible | 33 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La propia model card aclara que no se ha medido la calidad de las respuestas del original, solo la distancia de este fichero respecto a ellas. Dos ejecuciones correctas de este mismo fichero (CPU frente a simulación) difieren de media en 0,0088 (máximo 0,044, 132 respuestas), porque una diferencia de último bit en coma flotante cambia los códigos de activación.
+Métricas adicionales mencionadas en la model card: `laya-mxfp4` cambió 28 respuestas tanto en Arc Pro como en CPU (frente a 30 y 34 de la versión anterior); `laya-int4` cambió 24 respuestas frente a 51 de la variante `laya-w8a4-mix` que sustituye; `laya-nvfp4` no se ha probado en NVIDIA Blackwell porque el autor no dispone de esa tarjeta.
 
 ## Requisitos de hardware
 
-- Huella de pesos: 586 MB en `laya-w8a8.d1q.safetensors`, más los ficheros complementarios de `release/`.
-- GPU compatibles con backends de Glint: Intel Arc (SYCL, Vulkan), AMD Radeon (HIP, Vulkan) y NVIDIA RTX 4090 (CUDA, Vulkan). El modelo cabe en cualquier GPU de gama media o alta de las tres familias citadas; no se detalla el requisito mínimo de VRAM.
-- CPU: funciona sin GPU; se han medido 317 tokens/s en 16 hilos de un EPYC 7532 con carga.
-- Rendimiento medido (una petición a la vez): Arc Pro B70 con SYCL 22.914 tokens/s; Arc Pro B70 con Vulkan 22.914; Radeon R9700 con HIP 37.285; Radeon R9700 con Vulkan 26.188; RTX 4090 con CUDA 26.827; RTX 4090 con Vulkan 24.174.
-- Despliegue: exclusivamente con Glint Decision Server (`gds`), compilado con `cargo build --release` y `make -C kernels/cpu`; los backends de dispositivo se compilan desde `kernels/<nombre>/`. No hay soporte conocido para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: el fichero `laya-w8a8` ocupa 586 MB; `laya-w4a8` 0,40 GB; `laya-int4` 0,54 GB. No se especifican requisitos adicionales de memoria de activaciones.
+- GPU recomendadas: el autor reporta ejecución limpia con núcleo nativo en SYCL (Intel), HIP (AMD), CUDA (NVIDIA hasta Ada) y Vulkan (Intel, AMD, NVIDIA); en Blackwell (CUDA) está sin probar; en Rockchip RK3588 (NPU) se ejecuta a 492 tokens/s sobre HTTP.
+- GPU de consumo: cabe con holgura en cualquier tarjeta cuyo driver soporte los formatos enteros nativos; no hay datos específicos de RTX 4090, A100 o H100 en la información disponible.
+- Despliegue: exclusivamente en Glint Decision Server (`gds`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: valores medidos en la tabla de benchmarks; en Metal (Apple) no hay datos y en Vulkan Intel/AMD algunas variantes se ejecutan sin driver nativo y caen a int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NeuralNotwerk/laya-Glint-d1q | Encoder de decisión W8A8, solo Glint | 512 tokens | Apache-2.0 | Hugging Face, 586 MB |
-| convaiinnovations/laya | Encoder de decisión en float32 (modelo original) | 512 tokens | Apache-2.0 | Hugging Face |
-| convaiinnovations/laya `typed-decisions` | Variante del original, no convertida | no disponible | Apache-2.0 (segun el original) | no convertida a `d1q` |
-| convaiinnovations/laya `multilingual` | Variante multilingüe del original, no convertida | no disponible | Apache-2.0 (segun el original) | no convertida a `d1q` |
-
-No se dispone de modelos comparables de terceros en la información proporcionada; la comparación útil es frente al original en float32, que sirve `choice`, `score` con valor esperado y la salida `act_probability`, mientras que la versión `d1q` se limita a `noul`, `choice` y `score` con mediana de nivel.
+No disponible: no se ofrecen en la información modelos comparables de la misma categoría o tamaño. La única referencia directa es el modelo base `convaiinnovations/laya` frente al que se mide la deriva, así como las propias variantes cuantizadas entre sí (`w8a8` frente a `int4`, `w4a8`, `mxfp4`, `nvfp4`, `fp8`), cuyos datos están en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Solo funciona dentro de Glint Decision Server: no es un checkpoint estándar ni es cargable con transformers de la misma forma que el original.
-- Deriva de decisión: entre el 1 % y el 3 % de las decisiones cruzan el umbral 0.5 respecto al modelo en float32, todas ellas con margen inferior a 0,1. Se recomienda alejar los umbrales de 0.5 o usar el original cuando la decisión sea sensible.
-- Preguntas con 11 o más opciones: la respuesta del modelo se genera a temperatura 0.10, lo que multiplica por diez los logits y cualquier error; entre dos ejecuciones correctas una probabilidad llegó a moverse 0,45. Se debe usar la opción elegida, no la probabilidad.
-- Truncado silencioso: el contexto máximo es de 512 tokens por pregunta; 326 de las 545 secuencias retenidas se truncaron y el llamador no recibe aviso. Las comparaciones se hicieron sobre el mismo texto truncado.
-- Sin memoria entre preguntas: diez preguntas implican diez lecturas completas, sin reutilización de estado.
-- Capacidad lingüística no documentada: el campo de idiomas está vacío y la variante multilingüe no se ha convertido ni probado.
-- No se han probado peticiones fuera del tráfico propio del autor; los vectores dorados y las peticiones de calibración y evaluación son privados.
-- No hay build de 4 bits ni ecualizado; la variante `typed-decisions` no está convertida.
-- Riesgo de alucinación y sesgos: no documentados en la model card; no se ha medido la calidad intrínseca del original, solo su proximidad a la versión cuantizada.
-- Licencia Apache-2.0 según el modelo original; no se detalla ninguna restricción adicional de uso comercial en la información disponible.
+- Sesgos conocidos: no disponible; no se documentan análisis de sesgo.
+- Riesgo de deriva de respuestas: la variante recomendada `w8a8` cambia 16 de 545 respuestas (2,9%); las variantes `-all` superan el 11% y `laya-int4-all` llega al 20,6%, por lo que el autor las desaconseja para uso real en decisiones.
+- Dependencia exclusiva de Glint: los pesos no son utilizables fuera de `gds`; no hay soporte declarado para transformers, vLLM, llama.cpp u Ollama.
+- Restricciones de licencia: Apache 2.0, permisiva, sin restricciones de uso comercial conocidas; sí conviene conservar avisos de atribución y el aviso de modificaciones sobre el modelo base.
+- Sin cobertura probada en NVIDIA Blackwell (CUDA), Metal (Apple) ni en varias combinaciones Vulkan; en esas plataformas el rendimiento o la fidelidad están sin verificar o quedan rebajados a int8.
+- Soporte multilingüe no documentado: no hay garantía de comportamiento en castellano ni en otros idiomas.
+- No apto como modelo generativo: su función es responder preguntas tipadas sobre un estado, no mantener conversaciones ni generar texto libre.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NeuralNotwerk/laya-Glint-d1q
 - Modelo base: https://huggingface.co/convaiinnovations/laya
-- Repositorio de Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
-- Revisión de origen del modelo base: `convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5`
+- Repositorio del servidor: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Receta de conversión: `RECIPE.md` dentro del repositorio de Hugging Face

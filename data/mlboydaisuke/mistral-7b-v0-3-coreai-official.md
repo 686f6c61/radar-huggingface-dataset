@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`mlboydaisuke/mistral-7b-v0.3-CoreAI-official` es una exportación preconvertida del modelo `mistralai/Mistral-7B-Instruct-v0.3` al formato `.aimodel` de Apple Core AI, el runtime de ML on-device que sustituye a Core ML en iOS 27 y macOS 27. El artefacto lo publica el usuario mlboydaisuke a partir de la receta oficial de exportación del repositorio `apple/coreai-models`, empleando la herramienta `coreai.llm.export` de `coreai-torch`. El objetivo es ofrecer un bundle listo para ejecutar en GPU o Neural Engine de Apple Silicon sin necesidad de realizar la conversión localmente.
+Mistral 7B Instruct v0.3 — exportación oficial de Apple Core AI es un bundle `.aimodel` preconvertido del modelo Mistral 7B Instruct v0.3 de Mistral AI, preparado por el usuario mlboydaisuke a partir de la receta de exportación oficial de Apple (`apple/coreai-models`). No se trata de un modelo nuevo: es el mismo Mistral 7B Instruct v0.3, de 7.200 millones de parámetros, cuantizado a 4 bits (int4) para ejecutarse en el runtime Core AI de Apple, el sucesor de Core ML que llega en iOS 27 y macOS 27.
 
-La relevancia de esta ficha radica en que la conversión a `.aimodel` no es determinista: según la documentación del autor, la misma receta de exportación produjo un artefacto 2,2 veces más lento al cruzar la frontera entre macOS 26 y macOS 27 beta. Por eso se publican bundles preconvertidos con hashes SHA-256 verificables y métricas de rendimiento medidas. El bundle `macos/` (dinámico, int4) alcanza 101,7 tok/s de decodificación en un M4 Max con protocolo 512p/1024g y un pico de RSS de 8,3 GB.
+Su relevancia es práctica: permite ejecutar un LLM de 7B en inferencia local sobre hardware Apple Silicon (GPU o Neural Engine) sin necesidad de compilar ni convertir nada. Según las mediciones publicadas por el autor con el benchmark oficial de Apple (`llm-benchmark`, decodificación greedy), el bundle alcanza 101,7 tok/s de decodificación en un M4 Max, con 976 tok/s de prefill, 0,56 s de carga en caliente y un pico de RSS de 8,3 GB.
 
-El modelo base es un transformer denso de 7 mil millones de parámetros con licencia Apache 2.0, cuantizado a int4 para su ejecución en el runtime Core AI. El repositorio ocupa 8,2 GB y la descarga inicial del bundle en Mac ronda los 4.078 MB. No se trata de un modelo nuevo: es una distribución de artefactos de despliegue para el ecosistema Apple.
+Es un artefacto orientado a desarrolladores de ecosistema Apple (Swift, CoreAIKit) que quieren integración on-device con privacidad total, sin depender de API remotas. El modelo hereda la licencia Apache 2.0 del base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Mistral 7B Instruct v0.3) |
-| Parametros totales | 7 mil millones (modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | int4 (bundle `macos/` dinamico) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Mistral 7B), exportado a formato `.aimodel` de Core AI |
+| Parametros totales | 7.000 millones (Mistral 7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion (el modelo base Mistral 7B v0.3 soporta 32.768 tokens; no confirmado en el bundle) |
+| Tipos de cuantizacion | int4 (unicamente el bundle `macos/` publicado) |
+| Idiomas soportados | No disponible en la informacion (el base es multilingue: ingles, frances, espanol, aleman, italiano, portugues, neerlandes, polaco) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.aimodel` (bundle Core AI; `main.mlirb` como artefacto principal) |
+| Formato de pesos | `.aimodel` (bundle Core AI con `main.mlirb`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `mistralai/Mistral-7B-Instruct-v0.3`, un transformer decoder-only denso de 7B parámetros afinado por instrucciones. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens ni si se aplicaron técnicas de RLHF o DPO; esos datos corresponden a la model card original de Mistral AI, no incluida aquí.
+El modelo subyacente es Mistral 7B Instruct v0.3, un transformer decoder-only denso de 7.000 millones de parámetros con atención de ventana deslizante y cabeceo por grupos (GQA), afinado para instrucciones. El artefacto publicado no entrena nada nuevo: es una conversión de los pesos del base mediante `coreai-torch` (versión 0.4.0) y `coreai-opt` (0.2.0), ejecutando el comando `uv run coreai.llm.export mistral-7b-instruct-v0.3` de la receta oficial de `apple/coreai-models` (commit `b1cb71b`), con cuantización int4.
 
-La innovación técnica de esta distribución no está en el modelo sino en el pipeline de exportación: `coreai.llm.export` (de `coreai-torch 0.4.0`) convierte los pesos a un bundle `.aimodel` que el runtime Core AI ejecuta sobre la GPU o el Neural Engine. El entorno de exportación documentado es macOS 27.0 beta (build 26A5353q), Xcode 27.0 (27A5194q), `coreai-core 1.0.0b1`, `coreai-opt 0.2.0` y `torch 2.9.0`, con `apple/coreai-models` en el commit `b1cb71b`. El bundle se distribuye con hash SHA-256 (`81c422124f0ccbf7e5e325a846e77656a4efeef0fc70bf0c5e1dfeb48de7581e`) para verificar integridad. La conversión requiere un Mac con gran cantidad de RAM (el export de 20B se hizo en 128 GB), mientras que la ejecución solo necesita memoria suficiente para mapear el artefacto.
+El entorno exacto de exportación está documentado: macOS 27.0 beta (build 26A5353q), Xcode 27.0 (27A5194q), `coreai-core 1.0.0b1`, `torch 2.9.0`. El autor advierte de que un `.aimodel` no es una función pura de la receta: el mismo comando de exportación puede generar un programa distinto segun la version del sistema operativo (hay un caso documentado con Qwen3-0.6B entre macOS 26 y macOS 27 beta). Por eso publica hashes SHA-256 del `main.mlirb` (`4aadb8705206881e2f232ddb6de2335e575ec013355c85a9b77ba2abfdf6a4cd`) como fuente de verdad reproducible. La conversión original requiere un Mac con mucha RAM (el autor menciona 128 GB para una exportación de 20B); la ejecución solo necesita RAM suficiente para mapear el artefacto.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno mediante `ChatSession`, que mantiene el historial entre llamadas a `respond(to:)`.
-- Streaming de tokens con `streamResponse(to:)` para respuestas incrementales.
-- Ejecución completamente on-device, sin conexión de red tras la descarga inicial del bundle.
-- Integración con el SDK CoreAIKit 0.8.0 mediante SPM (producto `CoreAIKit`).
-- Operaciones de alto nivel vía `CoreAIOps`, como `CoreAI.summarize(text, options: .model("mistral-7b-v0.3"))`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agentes multi-step: no disponible en la información proporcionada.
-- Capacidades multilingües específicas: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto e instrucciones conversacionales multi-turno (el bundle conserva el comportamiento Instruct del base).
+- Razonamiento y matemáticas de nivel 7B, con las limitaciones propias del tamaño.
+- Generación de código (capacidad inherente de Mistral 7B Instruct, no verificada de forma específica en el bundle).
+- Ejecución 100 % on-device: sin llamadas de red, con privacidad de datos por diseño.
+- Integración con Swift via CoreAIKit 0.8.0: `ChatSession` con historial persistente entre turnos y `streamResponse(to:)` para streaming token a token.
+- Operaciones de alto nivel en una línea: por ejemplo `CoreAI.summarize(text, options: .model("mistral-7b-v0.3"))`.
+- Uso headless / CLI en macOS via `chat-cli --model mistral-7b-v0.3 --prompt ...`.
+- No hay evidencia en la información proporcionada de soporte de tool calling, function calling, modo visión, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente conversacional offline en macOS: usar `ChatSession` con `mistral-7b-v0.3` para mantener diálogos multi-turno sin conexión, aprovechando que el modelo se carga desde caché local (Application Support) tras la primera descarga de ~4.078 MB.
-- Resumen de documentos en local: invocar `CoreAI.summarize` con `.model("mistral-7b-v0.3")` para procesar texto sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
-- Automatización headless en macOS: el CLI `chat-cli --model mistral-7b-v0.3 --prompt "..."` permite integrar el modelo en scripts y pipelines de agentes sin interfaz gráfica.
-- Prototipado de apps iOS/macOS con IA embebida: integrar CoreAIKit vía SPM (versión exacta 0.8.0) y usar `QuickStart.swift` como punto de partida para añadir generación de texto a una app existente.
-- Evaluación de rendimiento on-device: reproducir las mediciones con `llm-benchmark` de Apple (protocolo greedy, 512p/1024g) para comparar el M4 Max (101,7 tok/s) con otros chips Apple Silicon.
-- Distribución reproducible de artefactos: emplear el bundle preconvertido y su hash SHA-256 para garantizar que el modelo desplegado coincide exactamente con el medido, evitando la variabilidad de exportación entre versiones de macOS.
-- Demos de chat con GUI: compilar el proyecto `ChatDemo` (Xcode 27A266a) y seleccionar "Mistral 7B v0.3" en el selector de modelos para probar la experiencia completa sin escribir glue code.
+- Asistente de chat offline en macOS: el bundle se arranca con CoreAIKit y mantiene historial en `ChatSession`; adecuado para entornos con requisitos de privacidad donde no se puede salir a una API.
+- Resumen de documentos locales: la operación `CoreAI.summarize` permite resumir texto sin salir del dispositivo; el pico de RSS de 8,3 GB indica que cabe en Macs modernos con 16 GB o más.
+- Automatización headless en pipelines de macos: el CLI `chat-cli` permite encadenar prompts en scripts de shell y procesos batch, con 101,7 tok/s en M4 Max para tareas de volumen.
+- Prototipado de apps iOS 27 / macOS 27: sirve para validar experiencias de chat on-device antes de integrar un modelo propio exportado con la misma receta.
+- Evaluación comparativa de runtimes: útil como referencia reproducible (hash publicado) para comparar Core AI frente a MLX o llama.cpp en el mismo hardware.
+- Procesamiento de texto intradepartamento (documentación interna, correos, borradores) en equipos Apple sin exposición de datos a terceros.
 
 ## Benchmarks y rendimiento
 
-| Bundle | Protocolo | Decode tok/s | Prefill | Load (warm) | Peak RSS |
-|---|---|---:|---:|---:|---:|
-| macos | M4 Max, 512p/1024g, greedy | 101,7 | 976 | 0,56 s | 8,3 GB |
+Mediciones publicadas por el autor con el benchmark oficial `llm-benchmark` de Apple, decodificación greedy:
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son mediciones de rendimiento del runtime, no de capacidad del modelo.
+| Bundle | Protocolo | Decode (tok/s) | Prefill (tok/s) | Carga en caliente | Pico RSS |
+|---|---|---:|---:|---:|---:|
+| macos (int4) | M4 Max, 512p/1024g | 101,7 | 976 | 0,56 s | 8,3 GB |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor señala que las cifras de velocidad se midieron sobre archivos anteriores y que los hashes publicados corresponden a los archivos actuales; también menciona, como referencia del runtime, que Qwen3-8B 4-bit alcanza 94 tok/s en M4 Max GPU frente a 90 tok/s de MLX bajo el mismo protocolo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: pico de RSS de 8,3 GB en el bundle int4 para macOS; la ejecución requiere memoria suficiente para mapear el artefacto (mmap).
-- GPU: medida sobre M4 Max (GPU). No hay datos publicados para otros chips en esta ficha.
-- Consumidor: sí, cabe en Apple Silicon de gama alta con al menos ~8,3 GB de memoria disponible; no aplica a GPUs NVIDIA/AMD.
-- Despliegue: runtime Core AI (iOS 27 / macOS 27), SDK CoreAIKit 0.8.0 vía SPM, CLI `llm-runner` de `coreai-models` y `chat-cli` de CoreAIKit. No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: load en caliente de 0,56 s; decodificación de 101,7 tok/s y prefill de 976 en M4 Max con el protocolo indicado.
-- Nota: medir en Release; en Debug el trabajo por token en host es ~3 veces más lento.
+- VRAM/RAM: el bundle pesa ~4.078 MB según la model card; el pico de RSS medido es de 8,3 GB, por lo que se recomienda al menos 16 GB de memoria unificada.
+- GPU/hardware: probado en Apple Silicon (M4 Max). Teóricamente compatible con otros chips Apple Silicon; no hay mediciones publicadas para ellos en la información disponible.
+- No está pensado para GPU consumer x86 (RTX, etc.): es un artefacto exclusivo del runtime Core AI de Apple.
+- Despliegue: CoreAIKit 0.8.0 via Swift Package Manager (producto `CoreAIKit`), ejemplo ChatDemo y CLI incluidos; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Requiere macOS 27 con Xcode 27 (build 27A266a fijada en el `.xcode-pin`); no se requieren entitles ni claves de Info.plist en macOS.
+- Latencia/throughput: 0,56 s de carga en caliente, 976 tok/s de prefill y 101,7 tok/s de decodificación en M4 Max. Nota del autor: las build de Debug son ~3× más lentas en trabajo de host por token; medir siempre en Release.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato/Disponibilidad |
 |---|---|---|---|---|---|
-| mistral-7b-v0.3-CoreAI-official | 7B (int4) | no disponible | 101,7 tok/s (M4 Max, bundle macos) | Apache 2.0 | Hugging Face (`.aimodel`) |
-| Qwen3-8B (referencia Core AI) | 8B (4-bit) | no disponible | 94 tok/s (M4 Max GPU, según model card) | no disponible | Core AI |
-| MLX (referencia misma prueba) | no disponible | no disponible | 90 tok/s (mismo protocolo) | no disponible | MLX |
-
-La comparación se limita al entorno Apple Silicon y al protocolo de `apple-silicon-llm-bench`; no hay datos de benchmarks de calidad que permitan comparar con alternativas de otros ecosistemas.
+| Mistral 7B Instruct v0.3 Core AI (este) | 7.000 M | No disponible en la info | 101,7 tok/s decodificacion en M4 Max | Apache 2.0 | `.aimodel` Core AI (on-device Apple) |
+| Qwen3-8B 4-bit (Core AI) | 8.000 M | No disponible | 94 tok/s decodificacion en M4 Max | Apache 2.0 | `.aimodel` Core AI |
+| Qwen3-8B 4-bit (MLX) | 8.000 M | No disponible | 90 tok/s decodificacion en M4 Max | Apache 2.0 | MLX |
+| Mistral 7B Instruct v0.3 original (HF) | 7.000 M | 32.768 | Calidad no medida en la info | Apache 2.0 | safetensors |
 
 ## Limitaciones y advertencias
 
-- Los artefactos `.aimodel` no son deterministas entre versiones del sistema: la misma receta produjo un bundle 2,2 veces más lento al pasar de macOS 26 a 27 beta. Fijar la versión de macOS y Xcode es imprescindible en producción.
-- El bundle está atado a macOS 27 beta (build 26A5353q) y Xcode 27 (27A266a); no se garantiza su funcionamiento en versiones anteriores o posteriores.
-- Requiere hardware Apple Silicon; no es desplegable en GPUs NVIDIA, AMD ni en servidores x86 convencionales.
-- La primera ejecución descarga ~4.078 MB; en entornos sin red o con cuotas estrictas hay que preaprovisionar la caché.
-- El modelo base Mistral 7B Instruct v0.3 puede alucinar y presenta sesgos heredados de sus datos de entrenamiento; esta ficha no documenta evaluaciones de seguridad específicas.
-- No hay información sobre idiomas soportados ni sobre calidad multilingüe en esta distribución.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base original y del runtime Core AI de Apple por separado.
-- El autor del bundle es un tercero (mlboydaisuke), no Apple; la trazabilidad depende del hash SHA-256 publicado.
-- El repositorio de origen descarga 27 GB por safetensors duplicados; el bundle preconvertido evita ese paso, pero conviene auditar el contenido antes de desplegar.
+- Es un artefacto de conversión, no un modelo reentrenado: cualquier sesgo o limitación de Mistral 7B Instruct v0.3 se traslada intacta (sesgos de entrenamiento, riesgo de alucinación propio de modelos de 7B).
+- Solo se distribuye el bundle `macos/` en int4; no hay variantes para iOS, otros niveles de cuantización ni otros formatos.
+- El `.aimodel` no es reproducible de forma determinista entre versiones del sistema: el mismo comando de exportación puede producir un programa distinto, por lo que conviene fijar el hash del `main.mlirb`.
+- Requiere macOS 27 (versión beta en el momento de la publicación) y Xcode 27; no funciona en versiones anteriores.
+- La model card advierte de que las cifras de rendimiento se midieron sobre archivos anteriores y los hashes corresponden a los actuales: no están garantizadas para los archivos publicados.
+- La conversión manual con la receta oficial descarga 27 GB (duplica `consolidated.safetensors`); usar el bundle publicado evita ese coste.
+- No consta soporte de tool calling, function calling, visión ni agentes; no asumir estas capacidades sin verificación.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones estándar; no hay restricciones adicionales conocidas.
+- El repositorio tiene 35 descargas y 0 likes, sin fila en DeviceMark: es un artefacto reciente y sin validación independiente publicada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlboydaisuke/mistral-7b-v0.3-CoreAI-official
+- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/mistral-7b-v0.3-CoreAI-official
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Repositorio de recetas de exportación de Apple: https://github.com/apple/coreai-models
-- CoreAIKit (SDK Swift): https://github.com/john-rocky/coreai-kit
+- Receta de exportación oficial de Apple: https://github.com/apple/coreai-models
+- CoreAIKit 0.8.0: https://github.com/john-rocky/coreai-kit
 - Ejemplo ChatDemo: https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/ChatDemo
+- QuickStart.swift: https://github.com/john-rocky/coreai-kit/blob/0.8.0/Examples/ChatDemo/Sources/QuickStart.swift
 - Cookbook de operaciones: https://github.com/john-rocky/coreai-kit/blob/0.8.0/docs/COOKBOOK.md
 - Benchmark Apple Silicon LLM: https://github.com/john-rocky/apple-silicon-llm-bench
-- Metodología de lowering de exportación: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/methodology/coreai-export-lowering.md
-- Leaderboard DeviceMark: https://devicemark.github.io/
+- Metodología de exportación (forensics): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/methodology/coreai-export-lowering.md
+- DeviceMark (leaderboard on-device): https://devicemark.github.io/

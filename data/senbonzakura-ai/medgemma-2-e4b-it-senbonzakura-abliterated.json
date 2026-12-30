@@ -5,7 +5,7 @@
   "author": "senbonzakura-ai",
   "url": "https://huggingface.co/senbonzakura-ai/medgemma-2-E4B-it-Senbonzakura-Abliterated",
   "created_at": "2026-12-25T22:39:58.000Z",
-  "updated_at": "2026-12-25T22:40:24.000Z",
+  "updated_at": "2026-12-30T10:56:35.000Z",
   "license": "health-ai-developer-foundations",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 7941100832,

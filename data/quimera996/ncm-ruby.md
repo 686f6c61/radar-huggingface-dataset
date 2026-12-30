@@ -2,76 +2,75 @@
 
 ## Resumen
 
-ncm-ruby es un modelo de lenguaje experimental para código Ruby entrenado desde cero bajo el paradigma Next-Concept Modeling (NCM), descrito en el artículo arXiv 2610.14162. Lo desarrolla Quimera996 como proyecto independiente, sin afiliación con los autores del artículo, utilizando su propio framework ncm-trainer, su propio tokenizador BPE y su propio compresor VQ-VAE. Es el segundo modelo de la serie, tras ncm-tinystories, y según el autor es el primer NCM entrenado desde cero sobre código.
+ncm-ruby es un modelo experimental de generación de código Ruby entrenado desde cero con la metodología Next-Concept Modeling (NCM), descrita en el artículo arXiv 2610.14162. Lo desarrolla Quimera996 como proyecto independiente, sin vinculación con los autores del paper, y lo publica con licencia Apache 2.0 en Hugging Face (32 descargas y 1 like en el momento de redactar esta ficha). El modelo trabaja en dos niveles: un compresor VQ-VAE congelado que convierte texto Ruby en códigos discretos y un generador de 88,9 millones de parámetros (12 capas, 12 cabezas, 768 dimensiones, RoPE, QK-norm y atención en bloques diagonales) que predice dichos códigos.
 
-El modelo se distribuye en dos variantes: un generador de ventanas de 128 tokens sin prompt, y un modelo de continuación que recibe un prompt de 128 tokens y predice otros 128. El generador ronda los 90 millones de parámetros (12 capas, 12 cabezas, dimensión 768, RoPE, QK-norm y atención en bloques diagonales) y se entrenó sobre unos 2.300 millones de tokens de código Ruby, aproximadamente una cuarta parte de ellos de Rails, con un total de unos 18 millones de ventanas. El entrenamiento completo se realizó en una única RTX 5090 alquilada.
+El repositorio incluye tres variantes: un generador sin prompt que produce ventanas de 128 tokens de Ruby, un modelo de continuación entrenado para extender un prompt de 128 tokens y M2.1, un ajuste fino del anterior orientado a completar funciones y reparar errores. La ventana efectiva es de 128 tokens BPE del vocabulario propio (8.192 tokens entrenados en Ruby), lo que equivale aproximadamente a 641 códigos a lo largo de 11 niveles predichos.
 
-Su relevancia es puramente investigadora: explora si el paradigma NCM, que predice conceptos discretos en varios niveles en lugar de tokens, puede aplicarse a dominios estructurados como el código. Los resultados son honestos y limitados: el modelo produce código con forma de Ruby, pero no código funcional, con un pass@1 prácticamente nulo en HumanEval-rb y MBPP-rb. Es un paso intermedio de investigación, no una herramienta lista para producción.
+Su relevancia es estrictamente de investigación: según el propio autor, no está destinado a generar código real, ya que las muestras no se ejecutan correctamente. Aun así, resulta útil como primera instancia pública de NCM entrenado sobre código y como banco de pruebas reproducible con la herramienta ncm-trainer, que se distribuye junto al modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer NCM (Next-Concept Modeling): generador de 12 capas, 12 cabezas, dimension 768, RoPE, QK-norm, atencion en bloques diagonales, con compresor VQ-VAE congelado de 6 capas y 12 niveles residuales |
-| Parametros totales | Aproximadamente 90 millones (generador) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 tokens BPE por ventana (que se traducen en unos 641 codigos sobre 11 niveles predichos); el modelo de continuacion acepta un prompt de 128 tokens y genera 128 tokens |
-| Tipos de cuantizacion | No disponible (los checkpoints se distribuyen en bf16; el autor reporta inferencia en bf16) |
-| Idiomas soportados | No disponible a nivel de lenguaje natural; el dominio es codigo Ruby |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`generator.pt`, `tokenizer.pt`, ficheros `bpe_*.pickle`, `config.yaml`, `generation.yaml`); no se ofrece GGUF ni safetensors |
+| Arquitectura | Next-Concept Modeling (NCM): generador Transformer autoregresivo sobre códigos discretos de un compresor VQ-VAE congelado |
+| Parametros totales | 88,9 M (generador); el compresor VQ-VAE (6 capas, 384 dimensiones, 12 niveles residuales, codebooks de 4.096) está congelado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 tokens BPE (aproximadamente 641 códigos sobre 11 niveles predichos) |
+| Tipos de cuantizacion | no disponible; el autor reporta bf16 en entrenamiento e inferencia |
+| Idiomas soportados | Ruby (código); el campo `language` de la model card declara `code` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pesos PyTorch (no se especifica safetensors ni GGUF en la información disponible); repo de 1,5 GB |
 
 ## Arquitectura y entrenamiento
 
-ncm-ruby sigue el paradigma Next-Concept Modeling: en lugar de predecir el siguiente token BPE directamente, un compresor VQ-VAE congelado de 6 capas (dimensión 384, 12 niveles residuales con codebooks de 4.096 entradas cada uno) convierte una ventana de 128 tokens BPE en aproximadamente 641 códigos discretos distribuidos en niveles de compresión manual (1, 8, 16, ..., 128). El generador, un transformer de unos 90 millones de parámetros con 12 capas, 12 cabezas y dimensión 768, equipado con RoPE, QK-norm y atención en bloques diagonales, aprende a predecir los códigos de los 11 niveles superiores. El tokenizador BPE propio tiene 8.192 tokens y se entrenó específicamente sobre Ruby.
+ncm-ruby sigue el esquema Next-Concept Modeling: un compresor VQ-VAE congelado de 6 capas, 384 dimensiones y 12 niveles residuales, con codebooks de 4.096 entradas por nivel, transforma secuencias de tokens Ruby en una jerarquía de conceptos discretos. Los niveles del compresor se seleccionan manualmente (1, 8, 16, ..., 128) y el generador predice los códigos de 11 niveles, unos 641 códigos por ventana de 128 tokens BPE. El generador tiene 12 capas, 12 cabezas, 768 dimensiones, RoPE, QK-norm y atención en bloques diagonales, y se entrenó con EMA de pesos 0,999 en bf16.
 
-El entrenamiento se realizó sobre unos 18,0 millones de ventanas que suman aproximadamente 2.300 millones de tokens de código Ruby, con alrededor de una cuarta parte procedente de Rails; el dataset no está publicado. El generador se entrenó durante 15.000 actualizaciones (la cross-entropy validada con EMA bajaba de 2,2173 en 10.000 pasos a 2,0200 en 15.000, y seguía descendiendo). El modelo de continuación se obtuvo con 10.000 actualizaciones adicionales a partir del generador de 15.000, añadiendo un prompt de 128 tokens antes de cada ventana (la mitad de las veces recortado a entre 16 y 127 tokens). No se menciona uso de RLHF ni DPO.
+El compresor se entrenó durante 30.000 actualizaciones con 4.096 ventanas por paso en una RTX 5090 (6,3 h). El generador partió de un plan coseno sobre 50.000 actualizaciones con 2.048 ventanas, pero se detuvo en la actualización 15.000 después de unas 23 h en la misma GPU. La variante de continuación recibió 10.000 actualizaciones con 1.024 pares por paso, contexto de 256 y learning rate coseno desde 3e-4 (aproximadamente 25 h en RTX 5090), con la mitad de los prompts recortados a 16-127 tokens. M2.1 es un ajuste fino de 5.000 actualizaciones sobre pares de función (60 %), reparación (25 %) y continuación (15 %), construidos a partir de métodos reales a los que se inducen errores sintéticos (falta de `end`, llaves sin cerrar, nombres intercambiados, locales mal escritos, métodos inexistentes y comillas abiertas).
+
+Los datos de entrenamiento son aproximadamente 2.300 millones de tokens de código Ruby (2.090 millones de entrenamiento), cerca de una cuarta parte de Rails, organizados en unos 18 millones de ventanas de 128 tokens. El conjunto de datos no se publica. No se menciona RLHF, DPO ni técnicas de alineación posteriores al preentrenamiento.
 
 ## Capacidades
 
-- Generación de código con forma de Ruby: el generador produce ventanas de 128 tokens BPE con sintaxis y estructura reconocibles (definiciones de métodos, llamadas a `spec.add_dependency`, etc.).
-- Continuación condicionada por prompt: el modelo de continuación acepta un fragmento de Ruby de hasta 128 tokens y genera una continuación; la cross-entropy en ventanas retenidas baja de 2,11 a 1,60 y la precisión de token en decodificación voraz sube del 0,7 % al 4,5 % al condicionar con el prompt.
-- Generación de muestras con control de temperatura y top-p: la configuración recomendada por el autor es temperatura 0,8 y top-p 0,9.
-- No dispone de soporte de tool calling ni de function calling.
-- No dispone de modo agente ni de razonamiento multi-paso.
-- No tiene capacidades multilingües: el dominio es exclusivamente código Ruby.
-- No tiene visión, audio ni modo de razonamiento explícito.
+- Generación de ventanas de 128 tokens de código Ruby sin prompt (variante generador).
+- Continuación de un prompt de 128 tokens de Ruby con los 128 tokens siguientes (variante `continuation/`).
+- Completado de funciones a partir de un bloque de comentario y la línea `def`.
+- Reparación de métodos Ruby a partir de un mensaje de error anotado en un comentario (`# error: <error> (line N)` y `# fixed:`).
+- Evaluación de puntuaciones y perplejidad sobre código Ruby (modo *scoring* del framework).
+- Salida en Ruby con sintaxis reconocible: definiciones de métodos, condicionales, retornos y estructuras de clase.
+- No dispone de tool calling, function calling, modo de razonamiento, multimodalidad, agentes, decodificación especulativa ni capacidades multilingües más allá de Ruby.
 
 ## Casos de uso
 
-- Investigación sobre paradigmas de modelado discreto: ncm-ruby sirve como banco de pruebas reproducible para estudiar si NCM escala a dominios estructurados como código, comparando su cross-entropy validada con la de modelos autorregresivos de tamaño similar.
-- Estudio de compresores VQ-VAE para código: el repositorio incluye el compresor (`tokenizer.pt`) y los ficheros BPE, lo que permite analizar cómo se comportan los niveles de compresión (1, 8, 16, ..., 128) sobre Ruby y Rails.
-- Replicación de experimentos de entrenamiento: el código de ncm-trainer permite reproducir el pipeline completo (tokenización, compresión, entrenamiento del generador y del modelo de continuación) en una sola GPU consumer.
-- Evaluación de métricas de calidad de código generado: los ficheros `eval/` incluyen resultados de pass@k, todas las completaciones de benchmark y 1.000 muestras del generador, útiles para calibrar métricas como perplejidad de juez, distinct 4-grams y palabras duplicadas.
-- Docencia y divulgación sobre modelos de lenguaje: al ser un modelo pequeño (90 M de parámetros) con pesos abiertos y licencia Apache-2.0, permite ilustrar el flujo completo de entrenamiento, compresión y evaluación sin infraestructura grande.
-- Generación de plantillas sintácticas de Ruby de baja exigencia: útil para prototipos de autocompletado o generación de esqueletos de código que luego se revisan manualmente, siempre que se asuma que la lógica generada no es fiable.
-- Base para experimentación con validación sintáctica entre ventanas: el propio autor plantea probar si una comprobación de sintaxis entre ventanas mejora la generación, lo que convierte este modelo en punto de partida para ese tipo de líneas de investigación.
+- Investigación sobre Next-Concept Modeling aplicado a código: el modelo sirve como referencia reproducible para comparar recetas NCM, curvas de perplejidad y estrategias de muestreo sobre un dominio de código real (Ruby), con scripts de entrenamiento y evaluación públicos en ncm-trainer.
+- Estudio de la calidad de muestreo y su relación con perplejidad: la model card ofrece una tabla detallada de perplejidad generativa frente a temperatura y top-p (de 53,1 a 15,1), lo que permite analizar el compromiso entre fidelidad y diversidad (distinct 4-grams y palabras duplicadas como "adminadmin") en trabajos de investigación sobre decodificación.
+- Análisis de representaciones discretas de código: el compresor VQ-VAE con 12 niveles residuales y codebooks de 4.096 entradas permite estudiar cómo se jerarquizan los conceptos de Ruby, por ejemplo qué estructuras sintácticas aparecen en niveles altos (1, 8) frente a los bajos (128).
+- Desarrollo y depuración de frameworks NCM: ncm-ruby actúa como caso de prueba para validar nuevas versiones de ncm-trainer, comprobar la compatibilidad de checkpoints y reproducir los experimentos documentados en `docs/ruby.md`.
+- Demostración de pipelines de evaluación de código en Ruby: la integración con MultiPL-E Ruby (HumanEval-rb y MBPP-rb) y el bucle de reparación de M2.1 permiten probar infraestructura de evaluación de generación de código antes de escalar a modelos mayores.
+- Experimentos de ajuste fino con datos sintéticos de reparación: el esquema de M2.1 (pares función/reparación/continuación extraídos de métodos reales) puede replicarse o alterarse para estudiar hasta qué punto una señal de reparación mejora la sintaxis de modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-Perplejidad de generación (Gen. PPL, menor es mejor). Juez: Ternary Bonsai 2.5 27B con `llama-perplexity` de llama.cpp, contexto 512, 1.000 muestras frente a 1.000 ventanas retenidas de Ruby real de 128 tokens cada una.
+Perplejidad generativa del generador (Gen. PPL, menor es mejor). Juez: Ternary Bonsai 2.5 27B con `llama-perplexity` de llama.cpp, contexto 512, 1.000 muestras frente a 1.000 ventanas reales retenidas de Ruby, 128 tokens cada una:
 
-| Muestras | Actualizaciones del generador | Muestreo | Gen. PPL | Distinct 4-grams | Palabra duplicada |
+| Muestras | Actualizaciones | Muestreo | Gen. PPL | Distinct 4-grams | Palabra duplicada |
 |---|---|---|---|---|---|
-| Ruby real retenido | - | - | 7,12 +- 0,09 | 0,939 | 1 |
-| Generador | 10.000 | temp 1,0, top-p off | 53,1 +- 0,8 | no disponible | no disponible |
-| Generador | 15.000 | temp 1,0, top-p off | 48,9 +- 0,8 | 0,982 | 115 |
-| Generador | 15.000 | temp 0,9, top-p 0,9 | 27,6 +- 0,4 | 0,967 | 127 |
-| Generador (recomendado) | 15.000 | temp 0,8, top-p 0,9 | 19,8 +- 0,3 | 0,952 | 154 |
-| Generador | 15.000 | temp 0,7, top-p 0,9 | 15,1 +- 0,2 | 0,926 | 183 |
+| Ruby real (held out) | - | - | 7,12 +- 0,09 | 0,939 | 1 |
+| NCM | 10.000 | temp 1,0, top-p off | 53,1 +- 0,8 | - | - |
+| NCM | 15.000 | temp 1,0, top-p off | 48,9 +- 0,8 | 0,982 | 115 |
+| NCM | 15.000 | temp 0,9, top-p 0,9 | 27,6 +- 0,4 | 0,967 | 127 |
+| NCM (recomendado) | 15.000 | temp 0,8, top-p 0,9 | 19,8 +- 0,3 | 0,952 | 154 |
+| NCM | 15.000 | temp 0,7, top-p 0,9 | 15,1 +- 0,2 | 0,926 | 183 |
 
-Segundo juez a 10.000 pasos (Qwen4-35B-A3B, IQ4_XS): Ruby real 5,55; muestras 43,1. La brecha relativa es similar (unas 7,5-7,8 veces). No existe una release oficial de Ruby comparable ni los resultados son comparables con los de TinyStories por cambiar el dato y el juez.
+Otros datos de la model card: con el segundo juez (Qwen4-35B-A3B, IQ4_XS), Ruby real obtiene 5,55 y las muestras 43,1, con la misma brecha relativa; la cross-entropy validada con EMA pasa de 2,2173 (10.000 actualizaciones) a 2,0200 (15.000), todavía en descenso.
 
-Cross-entropy validada (EMA) del generador: 2,2173 (10.000), 2,1679 (11.000), 2,1242 (12.000), 2,0847 (13.000), 2,0503 (14.000), 2,0200 (15.000).
+Continuación sobre ventanas retenidas:
 
-Continuación con ventanas retenidas:
-
-| Modelo | Cross-entropy de continuación | Precisión de token voraz |
+| Modelo | Cross-entropy de continuación | Precisión de token greedy |
 |---|---|---|
-| Generador de 15.000, prompt ignorado | 2,11 | 0,7 % |
-| Continuation | 1,60 | 4,5 % |
+| Generador (ignora el prompt) | 2,11 | 0,7 % |
+| Continuación | 1,60 | 4,5 % |
 
-MultiPL-E Ruby, 20 muestras por problema, completaciones cortadas en los tokens de parada de MultiPL-E:
+MultiPL-E Ruby, 20 muestras por problema, completions cortadas con los stop tokens de MultiPL-E y pass@k según Chen et al. (2021):
 
 | Benchmark | Muestreo | pass@1 | pass@10 | Problemas resueltos |
 |---|---|---|---|---|
@@ -80,41 +79,45 @@ MultiPL-E Ruby, 20 muestras por problema, completaciones cortadas en los tokens 
 | MBPP-rb, 397 problemas | temp 0,2 | 0,01 % | 0,13 % | 1 |
 | MBPP-rb | temp 0,8, top-p 0,95 | 0,01 % | 0,13 % | 1 |
 
-Aproximadamente el 85 % de los programas generados no parsea.
+Aproximadamente el 85 % de los programas generados no parsean. El autor indica que no existe una publicación oficial de Ruby con la que comparar y que estas cifras no son comparables con las de TinyStories por diferencias de datos y juez.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el generador tiene unos 90 millones de parámetros; en bf16 los pesos ocupan alrededor de 180 MB, y la inferencia en ventanas de 128 tokens exige muy poca memoria adicional. El compresor VQ-VAE de 6 capas y 384 de dimensión añade una huella también reducida. En total, el modelo cabe holgadamente en cualquier GPU consumer con 6-8 GB de VRAM.
-- GPU recomendadas: el autor reporta que el entrenamiento se hizo en una RTX 5090 alquilada. Para inferencia, una RTX 4070 es suficiente: el README indica 1.000 muestras de 128 tokens en 32 segundos en bf16, unos 4.000 tokens por segundo.
-- Cabe en GPU consumer: sí, en modelos como RTX 3060, RTX 4060, RTX 4070 o superiores, e incluso en equipos con poca VRAM dedicando la carga a CPU.
-- Opciones de despliegue: no hay integración con vLLM, llama.cpp, Ollama ni TGI documentada. El autor especifica que la generación se hace con ncm-trainer (`uv run ncm-train generate ...` y `uv run ncm-train continue ...`) y advierte de que el `generate.py` upstream no está probado con estos ficheros.
-- Latencia y throughput: aproximadamente 4.000 tokens por segundo en una RTX 4070 en bf16 para el generador. No se reportan latencias para el modelo de continuación.
+- Generador de 88,9 M de parámetros más el compresor VQ-VAE: el peso total del repositorio es de 1,5 GB, y en bf16 el modelo cabe holgadamente en cualquier GPU de consumo con 8 GB de VRAM o más.
+- El autor reporta inferencia en una RTX 4070 en bf16: 1.000 muestras de 128 tokens en 32 segundos, lo que equivale a unos 4.000 tokens por segundo. Esa cifra corresponde al flujo de muestreo completo con ncm-trainer.
+- GPU de entrenamiento utilizada: una RTX 5090 por ejecución (6,3 h para el compresor, unas 23 h para el generador y unas 25 h para la continuación).
+- No se requieren GPU de centro de datos (A100, H100) ni configuración multi-GPU.
+- Opciones de despliegue: no está soportado el formato GGUF, por lo que llama.cpp, Ollama y similares no aplican. La única vía documentada es `ncm-trainer` con los comandos `generate`, `continue` y `ruby-eval repair-loop`; el autor advierte de que el `generate.py` original del paper no se ha probado con estos pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pass@1 en Ruby | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ncm-ruby | ~90 M | 128 tokens por ventana | 0,0-0,06 % en HumanEval-rb; 0,01 % en MBPP-rb | Apache-2.0 | Hugging Face (Quimera996/ncm-ruby) |
-| CodeGemma 2B | 2.000 M | no disponible en la informacion | no disponible | Gemma Terms of Use | Hugging Face |
-| StarCoder2 3B | 3.000 M | no disponible en la informacion | no disponible | BigCode OpenRAIL-M | Hugging Face |
-| DeepSeek-Coder 1.3B | 1.300 M | no disponible en la informacion | no disponible | DeepSeek License | Hugging Face |
+No hay en la información proporcionada datos de perplejidad o de benchmarks de modelos comparables directamente (otro NCM entrenado desde cero sobre código no consta). Se ofrece una comparación cualitativa con los modelos de código pequeños citados o implicados en la propia evaluación:
 
-No se dispone de resultados de benchmarks de Ruby para los modelos comparables en la información proporcionada, por lo que la comparación de rendimiento cuantitativa no está disponible. Las diferencias claras son de escala (ncm-ruby es unas 14 a 33 veces más pequeño), de paradigma (NCM frente a autorregresivo) y de madurez (ncm-ruby no genera código funcional y no ofrece integraciones con vLLM, llama.cpp ni Ollama).
+| Modelo | Parámetros | Contexto | Rendimiento en Ruby | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ncm-ruby (generador, continuación, M2.1) | 88,9 M (generador) | 128 tokens BPE | Gen. PPL 19,8 a temp 0,8/top-p 0,9; pass@1 0,06 % en HumanEval-rb | Apache 2.0 | Checkpoint público en Hugging Face; datos de entrenamiento no publicados |
+| Qwen4-35B-A3B (usado como juez) | 35 B totales (A3B, MoE) | no disponible | Usado como juez de perplejidad, no como generador comparado | no disponible en la información | Público (cuantización IQ4_XS vía llama.cpp) |
+| Ternary Bonsai 2.5 27B (usado como juez) | 27 B | no disponible | Usado como juez con `llama-perplexity` | no disponible en la información | Público en llama.cpp |
+| TinyStories (referencia metodológica) | no disponible | no disponible | No aplicable (texto infantil, no código) | no disponible | no disponible |
+
+Los dos modelos juez no son alternativas funcionales: solo constan como evaluadores en la model card. El autor indica explícitamente que no existe un lanzamiento oficial centrado en Ruby con el que medirse.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera código Ruby funcional: el pass@1 en HumanEval-rb y MBPP-rb está por debajo del 0,1 % y alrededor del 85 % de los programas no parsea.
-- Es un proyecto de investigación en fase temprana: el propio autor califica los resultados como "un paso de investigación, buenos y malos" y el modelo como un experimento, no una herramienta lista para producción.
-- Aparición frecuente de palabras duplicadas (154 de 1.000 muestras a la configuración recomendada) y comillas rotas; a temperaturas más bajas (0,7) la perplejidad baja pero el distinct 4-grams cae por debajo del código real (0,926 frente a 0,939).
-- El dataset de entrenamiento no está publicado, lo que limita la reproducibilidad completa y la auditoría sobre los datos.
-- El dominio es exclusivamente Ruby (y parcialmente Rails); no cubre otros lenguajes ni lenguaje natural.
-- La arquitectura NCM requiere el compresor VQ-VAE y el tokenizador propios; no es compatible con los pipelines estándar de llama.cpp, vLLM o TGI, y la generación debe hacerse con ncm-trainer.
-- Licencia Apache-2.0: permite uso comercial y modificación, sin restricciones adicionales conocidas.
-- El artículo de referencia (arXiv 2610.14162) describe el paradigma NCM, pero el modelo no está afiliado a sus autores; las cifras reportadas son del proyecto independiente.
+- No produce código ejecutable: el autor lo declara explícitamente ("Not for real code generation"). Cerca del 85 % de los programas generados en HumanEval-rb y MBPP-rb no parsean y el pass@1 no supera el 0,06 %.
+- Ventana de contexto muy corta (128 tokens BPE) sin soporte de prompts largos, sistema de chat, plantillas de instrucciones ni tool calling.
+- Riesgo de repetición y salida degenerada: con temperatura 0,7 el distinct 4-grams cae por debajo del código real (0,926 frente a 0,939) y las palabras duplicadas suben a 183 de 1.000 muestras; a temperatura 0,8 son 154 de 1.000.
+- El generador ignora el prompt en la tarea de continuación (precisión de token greedy del 0,7 %); solo la variante `continuation/` respeta el contexto (4,5 %).
+- Solo Ruby: no hay capacidades multilingües y el vocabulario BPE (8.192 tokens) está entrenado exclusivamente en Ruby.
+- Sesgos desconocidos: no se documentan sesgos de contenido, ya que el entrenamiento es sobre código; no obstante, el corpus incluye aproximadamente un cuarto de código Rails y no se publica, por lo que la composición exacta y sus sesgos están sin auditar.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no es apto para producción por la calidad de su salida; la licencia del conjunto de datos de entrenamiento no está documentada porque los datos no se publican.
+- Compatibilidad restringida: solo probado con `ncm-trainer`; el código de generación original del paper no está verificado sobre estos archivos.
+- Los resultados dependen del juez de perplejidad (Ternary Bonsai 2.5 27B y Qwen4-35B-A3B), por lo que no son directamente comparables con métricas publicadas de otros modelos.
+- Proyecto independiente del artículo original: no hay revisión de los autores del paper ni garantía de reproducibilidad más allá de los scripts mencionados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Quimera996/ncm-ruby
-- Modelo anterior de la serie (ncm-tinystories): https://huggingface.co/Quimera996/ncm-tinystories
-- Repositorio del framework de entrenamiento: https://github.com/Quimera996/ncm-trainer
-- Artículo de referencia sobre Next-Concept Modeling: https://arxiv.org/abs/2610.14162
+- Hugging Face: https://huggingface.co/Quimera996/ncm-ruby
+- Artículo Next-Concept Modeling: https://arxiv.org/abs/2610.14162
+- Repositorio de entrenamiento y evaluación: https://github.com/Quimera996/ncm-trainer
+- Documentación de la receta Ruby: https://github.com/Quimera996/ncm-trainer/blob/main/docs/ruby.md

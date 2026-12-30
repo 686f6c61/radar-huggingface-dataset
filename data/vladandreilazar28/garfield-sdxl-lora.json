@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "VladAndreiLazar28/garfield-sdxl-lora",
+  "slug": "vladandreilazar28-garfield-sdxl-lora",
+  "author": "VladAndreiLazar28",
+  "url": "https://huggingface.co/VladAndreiLazar28/garfield-sdxl-lora",
+  "created_at": "2026-12-30T14:43:50.000Z",
+  "updated_at": "2026-12-30T14:45:10.000Z",
+  "license": "openrail++",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "lora",
+    "stable-diffusion-xl",
+    "text-to-image",
+    "comics",
+    "en",
+    "arxiv:2405.01434",
+    "base_model:stabilityai/stable-diffusion-xl-base-1.0",
+    "base_model:adapter:stabilityai/stable-diffusion-xl-base-1.0",
+    "license:openrail++",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 199463172,
+  "storage_human": "199 MB",
+  "context_length": null,
+  "base_model": "stabilityai/stable-diffusion-xl-base-1.0",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

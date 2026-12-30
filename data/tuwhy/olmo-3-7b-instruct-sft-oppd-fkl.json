@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "Tuwhy/Olmo-3-7B-Instruct-SFT-OPPD-FKL",
+  "slug": "tuwhy-olmo-3-7b-instruct-sft-oppd-fkl",
+  "author": "Tuwhy",
+  "url": "https://huggingface.co/Tuwhy/Olmo-3-7B-Instruct-SFT-OPPD-FKL",
+  "created_at": "2026-12-30T12:53:36.000Z",
+  "updated_at": "2026-12-30T12:53:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "olmo3",
+    "text-generation",
+    "oppd",
+    "math",
+    "fkl",
+    "conversational",
+    "base_model:allenai/Olmo-3-7B-Instruct-SFT",
+    "base_model:finetune:allenai/Olmo-3-7B-Instruct-SFT",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7298011136,
+  "parameters_human": "7.30B",
+  "storage_bytes": 14596063712,
+  "storage_human": "14.6 GB",
+  "context_length": null,
+  "base_model": "allenai/Olmo-3-7B-Instruct-SFT",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Current TikTok Trends To Try Right Now | January 2027",
+      "url": "https://napoleoncat.com/blog/tiktok-trends/",
+      "snippet": "1 day ago · Click here to discover our regularly updated list of the current TikTok trends. Video examples, instructions, and trending …"
+    }
+  ]
+}

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`alechoward/qwen05b-memory-baseline` es un repositorio alojado en Hugging Face que se presenta explicitamente como un *fixture* sintetico y ficticio, no como un modelo entrenado. La model card declara que no se entreno ni publico ningun modelo derivado y que el modelo de referencia real es `Qwen/Qwen2.5-0.5B-Instruct`, propiedad de su publicador original (Qwen). Por tanto, cualquier dato de arquitectura, entrenamiento o rendimiento debe atribuirse al modelo base de Qwen y no a este repositorio.
+`alechoward/qwen05b-memory-baseline` es un repositorio de Hugging Face que se presenta como un modelo de referencia de menor tamano para comparar requisitos de memoria en inferencia. El autor indicado es `alechoward` y el modelo base declarado de forma explicita en los metadatos y en la model card es `Qwen/Qwen2.5-0.5B-Instruct`, un modelo de 0,5 mil millones de parametros desarrollado por Alibaba Qwen.
 
-El proposito declarado del repositorio es servir como "modelo de referencia mas pequeno para comparar requisitos de memoria de inferencia", es decir, un punto de calibracion de bajo coste para medir consumo de VRAM en pipelines de evaluacion. Con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia de uso real ni de validacion por terceros.
+La model card original contiene una advertencia relevante: describe el repositorio como un fixture ficticio que no ha sido entrenado ni publicado, y remite al modelo upstream de Qwen como propietario real de los pesos. Esto significa que el contenido disponible no documenta un proceso de entrenamiento, un dataset ni una arquitectura propia, sino que el registro debe interpretarse como un punto de comparacion de memoria alrededor de una familia de modelos pequenos.
 
-Para un desarrollador o investigador, este repositorio no debe tratarse como un modelo desplegable: no contiene pesos propios verificables ni una licencia declarada. La unica via practica es acudir al modelo upstream `Qwen2.5-0.5B-Instruct` y revisar alli sus condiciones de licencia y acceso.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, fue creado el 9 de diciembre de 2026 y actualizado el 29 de diciembre de 2026. La licencia, el pipeline y los idiomas no aparecen definidos en los metadatos devueltos, por lo que cualquier evaluacion de produccion debe remitirse al modelo upstream de Qwen y a sus condiciones de acceso y licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en este repositorio (corresponde al modelo base Qwen2.5-0.5B-Instruct, no documentado en la model card) |
-| Parametros totales | no disponible en este repositorio (el nombre sugiere ~0,5B, dato no confirmado en la card) |
-| Parametros activos | no aplica (no se declara configuracion MoE) |
+| Arquitectura | no disponible para este repositorio; heredada de Qwen2.5-0.5B-Instruct (transformer decoder-only, segun el upstream) |
+| Parametros totales | no disponible en los metadatos del repositorio; ~0,49B en Qwen2.5-0.5B-Instruct |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible (la card remite a la licencia del modelo upstream) |
-| Formato de pesos | no disponible (la card enlaza a los ficheros upstream, sin detallar formato) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio no lista archivos en la informacion proporcionada) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe arquitectura ni proceso de entrenamiento. Declara literalmente que se trata de un "fictional repository fixture" y que "no derived model was trained or published". No hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, RLHF, DPO ni ninguna innovacion tecnica.
+No se dispone de informacion tecnica especifica del repositorio `alechoward/qwen05b-memory-baseline` mas alla de su declaracion como modelo base de `Qwen/Qwen2.5-0.5B-Instruct`. La model card indica que se trata de un modelo de referencia mas pequeno para comparar requisitos de memoria de inferencia, y aclara que es un fixture ficticio sin entrenamiento ni publicacion de pesos derivados.
 
-Cualquier afirmacion sobre arquitectura transformer, atencion, tokenizador o datos de preentrenamiento pertenece al modelo upstream `Qwen/Qwen2.5-0.5B-Instruct`, cuya documentacion no forma parte de la informacion proporcionada. No se dispone de datos verificables para esta ficha.
+No constan datos de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas propias. Para cualquier consulta sobre arquitectura, preentrenamiento o metodo de postentrenamiento habria que acudir a la documentacion del modelo upstream de Qwen.
 
 ## Capacidades
 
-- No se declaran capacidades propias en la model card.
-- El repositorio se define como referencia para medir memoria de inferencia, no como modelo funcional.
-- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes y capacidades multilingues: no disponibles en la informacion proporcionada.
-- Cualquier capacidad real habria que atribuirla al modelo base Qwen2.5-0.5B-Instruct, fuera del alcance de estos datos.
+- No hay capacidades documentadas de forma especifica para este repositorio.
+- Las capacidades funcionales reales dependerian del modelo upstream `Qwen/Qwen2.5-0.5B-Instruct`, cuya ficha no se incluye en la informacion disponible.
+- Generacion de texto: no documentada en este repositorio.
+- Razonamiento, codigo, matematicas: no documentados en este repositorio.
+- Tool calling / function calling: no documentado en este repositorio.
+- Soporte de agentes y razonamiento multi-paso: no documentado en este repositorio.
+- Capacidades multilingues: no documentadas en este repositorio.
+- Capacidades especiales (modo de razonamiento, vision, audio): no documentadas en este repositorio.
 
 ## Casos de uso
 
-- Calibracion de presupuestos de VRAM: usar el repositorio como referencia de un modelo de ~0,5B para estimar el coste base de memoria antes de escalar a modelos mayores en el mismo pipeline de evaluacion.
-- Pruebas de infraestructura de despliegue: validar que un servidor de inferencia (por ejemplo, vLLM o TGI) arranca y responde con un checkpoint pequeno antes de cargar modelos de produccion.
-- Benchmarking de latencia relativa: medir tiempos de carga y throughput de un modelo pequeno como linea base frente a variantes mas grandes.
-- Integracion continua de pipelines de IA: ejecutar tests end-to-end de serializacion, tokenizacion y serving con un artefacto ligero que no consuma recursos de GPU dedicada.
-- Docencia y formacion: ilustrar el flujo completo de publicacion y consumo de un modelo en Hugging Face sin coste computacional relevante.
-- Comparativas de memoria entre checkpoints: usar la referencia para contrastar el consumo de VRAM frente a modelos de mayor tamano en la misma maquina.
-
-En todos los casos, el uso practico exige descargar el modelo upstream real, ya que este repositorio no garantiza pesos funcionales ni licencia.
+- Comparacion de huella de memoria en inferencia: el proposito declarado del repositorio es servir como baseline pequeno para medir consumo de VRAM y RAM frente a otros modelos, por lo que puede emplearse en pruebas internas de infraestructura.
+- Dimensionado de despliegues en GPU de consumo: al estar asociado a una familia de ~0,5B parametros, puede utilizarse como referencia para estimar si una carga cabe en tarjetas domesticas, siempre verificando los pesos upstream.
+- Pruebas de pipeline de carga de modelos: util como fixture en tests de integracion que validen la descarga, el almacenamiento en cache y la carga de checkpoints de Hugging Face.
+- Validacion de configuraciones de cuantizacion: sirve como caso controlado de parametros reducidos para comparar formatos y tamaños de fichero, sujeto a disponibilidad real de pesos.
+- Tests de regresion de memoria en servidores de inferencia: permite fijar un umbral de comparacion estable en pipelines que monitoricen el consumo de memoria de distintos modelos.
+- Educacion y demostraciones sobre ciclo de vida de checkpoints: el repositorio documenta explicitamente la relacion con el modelo base, lo que puede ilustrar el concepto de model card y derivacion declarada.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para este repositorio; para un modelo de ~0,5B en fp16 el orden de magnitud seria de ~1 GB de pesos, pero es una estimacion generica no confirmada por la card.
+- VRAM estimada para inferencia: no disponible para este repositorio. Como referencia general de la familia de ~0,5B parametros, la inferencia en FP16 se situa en el orden de 1-2 GB de VRAM, pero este dato debe considerarse no confirmado por la informacion proporcionada.
 - GPU recomendadas: no disponibles.
 - Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas para este repositorio.
+- Opciones de despliegue: no documentadas; tecnicamente serian las habituales para el formato de pesos del modelo upstream (vLLM, llama.cpp, Ollama, TGI), pero no consta soporte especifico.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| alechoward/qwen05b-memory-baseline | no disponible | no disponible | no disponible | repositorio fixture, 0 descargas |
-| Qwen/Qwen2.5-0.5B-Instruct (upstream) | no disponible en la informacion | no disponible | no disponible en la informacion | modelo real referenciado por la card |
-| Otras alternativas de ~0,5B | no disponible | no disponible | no disponible | no evaluadas en la informacion |
-
-No se dispone de datos suficientes para una comparativa tecnica rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| alechoward/qwen05b-memory-baseline | no disponible (base Qwen2.5-0.5B-Instruct) | no disponible | sin benchmarks | no disponible | 0 descargas, 0 likes |
+| Qwen/Qwen2.5-0.5B-Instruct | ~0,49B | no disponible en esta ficha | no disponible en esta ficha | segun upstream | publicado en Hugging Face |
+| Alternativas de 0,5B o inferiores | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un fixture ficticio: no contiene un modelo entrenado ni pesos propios verificables.
-- Ausencia total de licencia declarada: no es apto para uso comercial ni para redistribucion sin consultar la licencia del modelo upstream.
-- Sin idiomas declarados, sin contexto declarado y sin formato de pesos documentado.
-- Riesgo elevado de confusion: el nombre sugiere un modelo Qwen de 0,5B, pero el artefacto no es ese modelo; usarlo en produccion llevaria a errores de trazabilidad y licencia.
-- Cero descargas y cero likes: sin evidencia de uso, validacion ni mantenimiento.
-- Cualquier evaluacion de sesgos, alucinacion o calidad debe hacerse sobre el modelo upstream, no sobre este repositorio.
+- La model card declara que se trata de un fixture ficticio sin modelo derivado entrenado ni publicado; no debe tratarse como un checkpoint operativo sin verificar los archivos.
+- Licencia no disponible en los metadatos; es obligatorio revisar la licencia del modelo upstream `Qwen/Qwen2.5-0.5B-Instruct` antes de cualquier uso comercial.
+- Idiomas y contexto no documentados; no se puede asumir soporte multilingue ni una ventana de contexto concreta para este repositorio.
+- Riesgo de alucinacion: no evaluado.
+- Sesgos: no evaluados.
+- Sin descargas ni interacciones registradas, por lo que no existe evidencia comunitaria de funcionamiento.
+- El aviso de la model card debe considerarse una advertencia prioritaria para entornos de produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/alechoward/qwen05b-memory-baseline
-- Modelo upstream referenciado: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Ficheros upstream: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/main
+- Modelo upstream Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Archivos del modelo upstream: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/main

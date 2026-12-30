@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "AureonZorza/aureon-7b-knowledge-hats",
+  "slug": "aureonzorza-aureon-7b-knowledge-hats",
+  "author": "AureonZorza",
+  "url": "https://huggingface.co/AureonZorza/aureon-7b-knowledge-hats",
+  "created_at": "2026-12-30T13:21:56.000Z",
+  "updated_at": "2026-12-30T13:41:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "aureon",
+    "lora",
+    "qlora",
+    "multi-hat",
+    "code-generation",
+    "python",
+    "autonomous-agents",
+    "hnc",
+    "harmonic-nexus-core",
+    "sovereign-ai",
+    "text-generation",
+    "en",
+    "dataset:GaryLeckey/aureon-isambard-data",
+    "dataset:AureonZorza/aureon-hnc-research-compendium",
+    "base_model:GaryLeckey/aureon-7b",
+    "base_model:adapter:GaryLeckey/aureon-7b",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 242590073,
+  "storage_human": "243 MB",
+  "context_length": null,
+  "base_model": "GaryLeckey/aureon-7b",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sovereign Python Coding & Non-Regression (RTX 5060 8GB)",
+      "dataset": "Aureon Sovereign Coding & OTF Benchmark Suite",
+      "metric": "Raw 7B Coding Pass Rate (11/15)",
+      "value": 73.33
+    },
+    {
+      "task": "Sovereign Python Coding & Non-Regression (RTX 5060 8GB)",
+      "dataset": "Aureon Sovereign Coding & OTF Benchmark Suite",
+      "metric": "Aureon-OS Core Coding (15/15)",
+      "value": 100
+    },
+    {
+      "task": "Sovereign Python Coding & Non-Regression (RTX 5060 8GB)",
+      "dataset": "Aureon Sovereign Coding & OTF Benchmark Suite",
+      "metric": "Unseen Held-Out OTF Expansion (8/8)",
+      "value": 100
+    },
+    {
+      "task": "Sovereign Python Coding & Non-Regression (RTX 5060 8GB)",
+      "dataset": "Aureon Sovereign Coding & OTF Benchmark Suite",
+      "metric": "Conversational Non-Regression (3/3)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

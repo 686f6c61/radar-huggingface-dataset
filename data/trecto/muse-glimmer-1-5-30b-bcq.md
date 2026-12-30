@@ -1,90 +1,92 @@
 # Trecto/Muse-Glimmer-1.5-30B-BCQ
 
 ## Resumen
-Muse-Glimmer-1.5-30B-BCQ es una cuantizacion no oficial del modelo Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario Trecto bajo licencia Apache 2.0. El objetivo del repositorio es ejecutar un modelo de 30.000 millones de parametros en una GPU consumer AMD BC-250 con 16 GB de memoria, mediante el formato propietario BCQ (compatible unicamente con el runtime PreonStar o p36).
+Muse-Glimmer-1.5-30B-BCQ es una cuantizacion del modelo denso meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario Trecto el 27 de diciembre de 2026. El modelo base es un transformer denso de 30.000 millones de parametros y 52 capas, orientado a tareas agenticas y de programacion. Esta version no es una conversion oficial ni cuenta con el respaldo de los autores del modelo original.
 
-El modelo conserva las 52 capas densas del base, cuantizadas a una media de 3,49 bits por peso, con un peso total en memoria de 11,07 GiB y un repositorio de 14,6 GB. Se distribuye unicamente como modelo de generacion de texto: el encoder de vision del modelo original no esta incluido.
+La particularidad de esta ficha es el formato: emplea BCQ (XCOAL), un formato de pesos nativo del motor PreonStar (`p36`) disenado especificamente para la GPU AMD BC-250 con 16 GB de memoria. No es GGUF ni safetensors estandar; solo se ejecuta en PreonStar sobre Vulkan, lo que limita enormemente su portabilidad frente a otras cuantizaciones.
 
-Es relevante porque demuestra la viabilidad de habilitar modelos de 30B en hardware de gama media con cuantizacion agresiva y un runtime especifico, con datos de calidad (KL 0,0370 frente a BF16) y de velocidad (hasta 24,3 t/s de decodificacion) publicados por el autor.
+El peso total descargado es de 14,6 GB y la ocupacion de los pesos en RAM de GPU es de 11,07 GiB, mas la cache KV. La cuantizacion mantiene una divergencia KL de 0,0370 y un acuerdo top-1 del 93,36 % respecto al modelo en BF16. Resulta relevante para quien necesite ejecutar un modelo denso de 30B en hardware AMD BC-250 por debajo de 16 GB de VRAM, a cambio de atarse al ecosistema PreonStar y de perder la vision del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (52 capas, segun los ficheros layer_00..51.safetensors) |
-| Parametros totales | 30B (segun el nombre del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Variable en el servidor (ejemplo documentado: 8192 tokens); soporta KV cache en disco y sliding-window KV cache |
-| Tipos de cuantizacion | BCQ (formatos internos pv3, nf4b, q6r, q8r), con una media de 3,49 bits por peso |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (ademas de la usage policy del modelo base) |
-| Formato de pesos | safetensors (manifest bcq.json + 52 ficheros de capa + head.safetensors + trunk.safetensors); no es GGUF |
+| Arquitectura | Transformer denso (no MoE), 52 capas |
+| Parametros totales | 30B (modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4.406 tokens en pruebas; servidor configurable hasta 8.192 (`--ctx 8192`) |
+| Tipos de cuantizacion | BCQ (layout XCOAL); codecs por tensor `pv3`, `nf4b`, `q6r`, `q8r`; media 3,49 bits por peso |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | BCQ nativo (no GGUF); safetensors por capa dentro del layout BCQ |
 
 ## Arquitectura y entrenamiento
-El checkpoint es una cuantizacion post-entrenamiento del modelo Muse-Glimmer-1.5-30B (meta-models). La arquitectura subyacente es un transformer denso de 30B con 52 capas y un `lm_head` de 201.728 filas (65.536 filas "hot" cuantizadas en q8r y 136.512 filas "cold" en nf4b) junto con `embed_tokens` almacenado en BF16 y leido desde disco.
+El modelo base es un transformer denso de 52 capas y 30.000 millones de parametros. La cuantizacion BCQ mantiene la topologia original y reduce los pesos de cada capa con codecs distintos segun el tensor, alcanzando una media de 3,49 bits por peso. La capa de salida (`lm_head`) se divide en dos bloques: 65.536 filas "calientes" en `q8r` y 136.512 filas "frias" en `nf4b`; la matriz de embeddings se almacena en BF16 (2,50 GiB) y se lee desde disco en lugar de residir en RAM de GPU. La norma final se guarda en `trunk.safetensors`.
 
-Cada capa se cuantiza con una combinacion de esquemas propietarios BCQ (pv3, nf4b, q6r, q8r) que producen una media de 3,49 bits por peso y un total de 11,07 GiB en memoria. Se publican medidas de fidelidad frente al modelo BF16: divergencia KL de 0,0370 y acuerdo top-1 del 93,36 %. El autor no documenta el proceso de entrenamiento del modelo base ni datos de dataset o RLHF/DPO en la informacion disponible.
+No se publican en la informacion disponible datos sobre el proceso de entrenamiento del modelo base: ni numero de tokens, ni composicion del dataset, ni si se aplico RLHF o DPO. Tampoco se documentan innovaciones de arquitectura mas alla de la propia cuantizacion BCQ. La model card indica que el codificador de vision del modelo base no se incluye en esta version.
 
 ## Capacidades
-- Generacion de texto en modo conversacional (pipeline_tag: text-generation).
-- Modo de razonamiento (el servidor p36 documenta soporte de chat, reasoning y etiquetas think del modelo base).
-- Llamada a herramientas en paralelo (parallel tool calls).
-- Salidas con esquemas JSON estrictos (strict JSON schemas).
-- Uso de KV cache en disco y sliding-window KV cache para contextos largos.
-- Capacidades multilingues: no disponible.
-- Vision: no incluida (el encoder de vision del base no forma parte del repositorio).
+- Generacion de texto conversacional y de proposito general.
+- Razonamiento y modo de razonamiento (etiquetas think) segun las funcionalidades del servidor PreonStar.
+- Programacion y tareas de escritura de codigo, segun la descripcion del modelo base ("agentic work and coding").
+- Llamadas a herramientas en paralelo (`parallel tool calls`) y esquemas JSON estrictos.
+- Reutilizacion de prefijos y cache KV en disco.
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Vision: no disponible; el codificador de vision del modelo base no esta incluido.
 
 ## Casos de uso
-- Asistente conversacional local en una AMD BC-250: el modelo cabe en 11,07 GiB de pesos y puede servir chats multi-turno con mosqueo de 8.192 tokens en una unica GPU de 16 GB.
-- Automatizacion de agentes con tool calling: el servidor p36 soporta llamadas a herramientas en paralelo, lo que permite integrar el modelo en pipelines de agentes con varios pasos.
-- Generacion de respuestas con salida estructurada: con esquemas JSON estrictos puede emplearse para extraccion de datos, clasificacion o generacion de formularios en flujos automatizados.
-- Razonamiento con modo think: adecuado para tareas que requieren cadenas de razonamiento, activables mediante la etiqueta think del modelo base.
-- Procesado de documentos largos en local: con la KV cache en disco y el sliding-window KV cache puede atender contextos extensos sin agotar la memoria de la GPU.
-- Inferencia de bajo coste en laboratorio o formacion: permite experimentar con un 30B en hardware no profesional, con una velocidad de decodificacion de hasta 24,3 t/s en el setup del autor.
-- Despliegue en entornos sin GPUs NVIDIA: al ejecutarse con Vulkan sobre AMD BC-250 ofrece una alternativa fuera del ecosistema CUDA.
+- Asistentes de programacion locales en equipos con AMD BC-250: el modelo, al ser denso y de 30B, resulta adecuado para completar y revisar codigo en un entorno domestico o de laboratorio cuando no se dispone de GPU de altas prestaciones.
+- Automatizacion de tareas agenticas: PreonStar expone `parallel tool calls` y esquemas JSON estrictos, lo que permite integrar el modelo en flujos con herramientas externas y razonamiento multipaso.
+- Servidores de chat privados en local: `p36-server` ofrece endpoints de chat, razonamiento y reutilizacion de prefijos, lo que facilita mantener conversaciones multi-turno sobre la ventana de 4.406 a 8.192 tokens.
+- Despliegue en entornos de I+D con restricciones de memoria: al ocupar 11,07 GiB en RAM de GPU, cabe en las 16 GB de una placa BC-250, algo inalcanzable para modelos densos de 30B sin cuantizacion agresiva.
+- Reparto de la carga entre varias maquinas: `p36-stage --muse-glimmer` permite repartir el modelo en dos o mas nodos, util para laboratorios con varias BC-250.
+- Escritura asistida de documentacion tecnica: la ventana de contexto de 8.192 tokens y la generacion de texto conversacional permiten redactar y revisar documentos largos en local.
+- Prototipado de aplicaciones que requieran salida JSON fiable: los esquemas JSON estrictos del servidor reducen la necesidad de postprocesado.
 
 ## Benchmarks y rendimiento
-El autor no ha ejecutado ninguna suite de benchmarks sobre esta cuantizacion. La unica evaluacion de calidad publicada es frente al modelo BF16:
+No se han publicado resultados de benchmarks en la informacion disponible (la model card indica expresamente que no se ejecuto ninguna suite de benchmarks sobre esta cuantizacion).
 
-| Metrica | Valor |
+| Metrica frente al BF16 | Resultado |
 |---|---|
-| Divergencia KL vs. BF16 | 0,0370 |
-| Acuerdo top-1 vs. BF16 | 93,36 % |
-| Diferencia maxima en los 16 mejores logits (BC-250) | 0,0071 |
+| Divergencia KL | 0,0370 |
+| Acuerdo top-1 | 93,36 % |
 
-Rendimiento en una AMD BC-250 con `p36-bench --vulkan` (64 tokens, mediana de 3 ejecuciones):
+Rendimiento en una AMD BC-250 (PreonStar v2026.12.27, 3 ejecuciones):
 
-| Tokens de prompt | Prefill | Decode |
-|---:|---:|---:|
-| 512 | 206,9 t/s | 24,3 t/s |
-| 2304 | 178,5 t/s | 22,0 t/s |
-| 4096 | 160,6 t/s | 20,8 t/s |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Prueba | Resultado | Rango |
+|---|---|---|
+| Prefill 0 a 2K tokens (`chunk=256`) | 180,7 t/s | 178,3–205,4 t/s |
+| Decode 128 tokens a 2K de contexto | 22,0 t/s | 21,7–23,7 t/s |
 
 ## Requisitos de hardware
-- Memoria: 11,07 GiB de pesos mas la KV cache; cabe en una GPU de 16 GB como la AMD BC-250.
-- GPU objetivo documentada: AMD BC-250 (una unica tarjeta, ejecucion via Vulkan).
-- Otras GPU: no disponible en la informacion proporcionada.
-- Despliegue: unicamente PreonStar (p36) version v2026.12.27 o posterior. No es compatible con vLLM, llama.cpp, Ollama ni TGI porque el formato BCQ no es GGUF.
-- Latencia y throughput: 20,8-24,3 t/s de decodificacion y 160,6-206,9 t/s de prefill en BC-250 segun longitud de prompt.
-- Almacenamiento: 14,6 GB de descarga del repositorio.
+- VRAM estimada: 11,07 GiB de pesos en RAM de GPU, mas cache KV; el repo descargado ocupa 14,6 GB.
+- GPU objetivo: AMD BC-250 con 16 GB de memoria; es el unico hardware documentado por el autor.
+- Compatibilidad consumer: si, en la BC-250. No se documenta compatibilidad con GPUs NVIDIA (RTX 4090, A100, H100) ni con CPUs; el backend CPU no esta disponible.
+- Opciones de despliegue: exclusivamente PreonStar (`p36-server`, `p36-bench`, `p36-stage`) sobre Vulkan, version minima v2026.12.27. No es compatible con vLLM, llama.cpp, Ollama ni TGI al usar formato BCQ nativo.
+- Latencia y throughput: en una BC-250, prefill 180,7 t/s y decode 22,0 t/s a 2K de contexto.
+- Limitaciones concretas: `--batched-session` no ha sido probado; no hay backend CPU.
 
 ## Comparativa con modelos similares
-No disponible: la informacion proporcionada no incluye datos de modelos comparables de la misma categoria (mismo tamano o misma tarea con cuantizacion para BC-250).
+No disponible. La informacion proporcionada no contiene datos de otros modelos comparables, y la cuantizacion BCQ solo se ejecuta en PreonStar, lo que impide comparar directamente con cuantizaciones GGUF convencionales.
 
 ## Limitaciones y advertencias
-- Es una conversion no oficial: no esta hecha ni respaldada por los autores del modelo base.
-- Formato propietario BCQ: solo funciona con PreonStar (p36) v2026.12.27 o posterior; no es portable a runtimes habituales como llama.cpp, vLLM u Ollama.
-- No incluye encoder de vision: cualquier tarea multimodal del modelo base no esta disponible.
-- No se han ejecutado benchmarks de tarea sobre esta cuantizacion; solo hay metricas de fidelidad frente a BF16.
-- Riesgo de alucinacion y sesgos: no documentados especificamente para esta cuantizacion; al ser una cuantizacion agresiva (3,49 bits/peso), puede degradar la precision en tareas sensibles.
-- Idiomas soportados no documentados.
-- Licencia Apache 2.0, pero sujeta tambien a la usage policy del modelo base; conviene revisarla antes de uso comercial.
-- La velocidad publicada se midio el dia anterior al lanzamiento y antes de una correccion del sliding-window KV cache, por lo que puede variar.
+- El modelo solo se ejecuta en PreonStar (`p36`) sobre Vulkan, version minima v2026.12.27; ninguna otra toolchain lo soporta.
+- Es una conversion no oficial, no avalada ni fabricada por los autores del modelo base.
+- Licencia Apache-2.0, pero los pesos han sido modificados (cuantizados) y debe consultarse la politica de uso del modelo base (`USAGE_POLICY.md`).
+- No se incluye el codificador de vision del modelo base, por lo que no hay capacidades visuales.
+- No hay soporte de `p36-agent`, ni de CPU, y `--batched-session` no ha sido probado.
+- Al ser denso, todos los pesos se leen en cada token, lo que penaliza el rendimiento frente a modelos MoE.
+- La divergencia KL de 0,0370 y el acuerdo top-1 de 93,36 % implican un cierto grado de deriva respecto al modelo en BF16; la model card no documenta riesgos de sesgo ni de alucinacion.
+- No se ha publicado ninguna suite de benchmarks sobre esta cuantizacion.
+- No se documentan idiomas soportados.
+- El contexto mas largo probado es de 4.406 tokens; aunque el servidor acepta `--ctx 8192`, ese extremo no ha sido validado en la model card.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Trecto/Muse-Glimmer-1.5-30B-BCQ
+- Modelo en Hugging Face: https://huggingface.co/Trecto/Muse-Glimmer-1.5-30B-BCQ
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Usage policy del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
-- Runtime PreonStar: https://github.com/Trecto34/PreonStar
+- Politica de uso del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
+- Repositorio PreonStar: https://github.com/Trecto34/PreonStar
+- Repositorio bcq-quant: https://github.com/Trecto34/bcq-quant
+- Incidencias bcq-quant: https://github.com/Trecto34/bcq-quant/issues
+- Documentacion de inferencia distribuida: https://github.com/Trecto34/PreonStar/blob/main/docs/distributed-inference.md
+- Coleccion BCQ: https://huggingface.co/collections/Trecto/preonstar-bcq-quants-6b29915bd1307a000a8d34fe

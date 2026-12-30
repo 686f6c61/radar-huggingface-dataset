@@ -2,50 +2,50 @@
 
 ## Resumen
 
-HARP-Math-Qwen3-8B-DPO-Random es un ajuste fino del modelo base Qwen/Qwen3-8B-Base, desarrollado por el autor wangchong123321 en el marco del proyecto HARP-Math. El modelo está especializado en una tarea muy concreta: la generación de problemas de matemáticas de bachillerato chino a partir de cuatro restricciones de entrada (punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH). No es un modelo de resolución de problemas matemáticos, sino de enunciado y planteamiento de ejercicios.
+HARP-Math-Qwen3-8B-DPO-Random es un ajuste fino derivado de `Qwen/Qwen3-8B-Base`, publicado por el usuario wangchong123321 dentro del proyecto HARP-Math. El modelo está especializado en una tarea muy concreta: la generación de problemas de matemáticas de bachillerato chino bajo cuatro restricciones simultáneas (punto de conocimiento, nivel de dificultad, competencia matemática y categoría de tarea MATH), con salida estructurada en enunciado, desarrollo y respuesta.
 
-El entrenamiento sigue una cadena de tres etapas: partida desde Qwen3-8B-Base, un ajuste supervisado (SFT) sobre 25.021 ejemplos y, finalmente, un DPO con 1.500 pares de preferencia generados de forma aleatoria. Este último paso es precisamente lo que distingue a esta variante: se trata de un baseline de ablación en el que los pares chosen/rejected se eligen al azar entre cinco candidatos generados bajo la misma condición, sin ningún criterio de calidad. El objetivo declarado es medir la ganancia que aporta el emparejamiento inteligente (revisión agéntica) frente a este emparejamiento aleatorio.
+El entrenamiento sigue una cadena de dos etapas: primero un ajuste supervisado (SFT) sobre 25.021 ejemplos y después un DPO con 1.500 pares de preferencia. La particularidad de esta variante es que la construcción de los pares es aleatoria (se toman dos de cinco candidatos generados para una misma condición y se decide al azar cuál es el elegido y cuál el rechazado), por lo que funciona como línea base de ablación frente a la variante principal del proyecto, que usa emparejamiento mediante revisión agéntica.
 
-El modelo tiene 8.190.735.360 parámetros, se distribuye en safetensors bf16 (16,4 GB de repositorio), usa licencia Apache 2.0 y está pensado para cargarse directamente con transformers. Su relevancia es fundamentalmente metodológica: sirve como referencia de control para investigaciones sobre alineación y selección de preferencias en dominios especializados, más que como herramienta de producción generalista.
+Con 8.190.735.360 parámetros y pesos fusionados en bf16, el modelo se carga directamente con `transformers` sin necesidad de aplicar adaptadores. Su relevancia práctica es acotada: sirve para investigar el efecto del emparejamiento en DPO y para tareas de generación de ítems matemáticos en chino, no como modelo generalista de razonamiento matemático ni de resolución de problemas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) |
+| Arquitectura | Transformer decoder-only (familia Qwen3, derivado de Qwen/Qwen3-8B-Base) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-8B-Base; no especificada en la model card) |
-| Tipos de cuantizacion | pesos publicados en bf16; el entrenamiento DPO uso LoRA r16 con cuantizacion 4bit NF4; no se documentan GGUF ni otras cuantizaciones |
-| Idiomas soportados | chino (zh) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos publicados en bf16; el entrenamiento DPO uso LoRA r16 con cuantizacion 4-bit NF4) |
+| Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16, pesos fusionados) |
+| Formato de pesos | safetensors (bf16, fusionados) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-8B-Base, un transformer decoder-only denso de aproximadamente 8.190 millones de parámetros. Sobre esa base se aplica un SFT con 25.021 ejemplos orientados a la generación de problemas matemáticos con formato estructurado (enunciado, resolución y respuesta, cerrado con el marcador `【命题结束】`). Posteriormente se realiza una fase de DPO con 1.500 pares de preferencia, usando LoRA de rango 16, cuantización 4bit NF4, β=0,1 y una única época.
+El modelo parte de `Qwen/Qwen3-8B-Base`, un transformer decoder-only denso de 8,19 mil millones de parámetros. Sobre esa base se aplica un ajuste supervisado con 25.021 ejemplos del proyecto HARP-Math y, a continuación, un DPO con 1.500 pares de preferencia generados bajo 1.500 condiciones idénticas a las de la variante principal. La configuración DPO es compartida con el método principal: LoRA de rango 16, cuantización 4-bit NF4, beta = 0,1 y una sola época.
 
-La innovación metodológica no está en la arquitectura, sino en el diseño experimental: los 1.500 pares de esta variante se construyen tomando, para cada condición, dos de los cinco candidatos generados y asignando chosen/rejected de forma aleatoria. Las condiciones son idénticas a las del método principal, de modo que la única variable que cambia es el criterio de emparejamiento. El filtrado de preferencias del método principal se apoya en una evaluación de siete dimensiones realizada con qwen-plus, que el propio autor reconoce que introduce ruido de juicio. Los pesos publicados están fusionados en bf16, listos para inferencia sin adaptadores.
+La única diferencia respecto a la variante principal es el criterio de construcción de pares: aquí se seleccionan al azar dos de los cinco candidatos disponibles para cada condición y se asigna aleatoriamente el rol de elegido y rechazado. Las puntuaciones de los cinco candidatos en siete dimensiones, que provienen de un juez denominado GPT-6.1 Sol, están publicadas en el repositorio de datos. Este diseño convierte el modelo en un control experimental: cualquier ganancia observada frente a un SFT puro atribuible a la señal de preferencia queda contaminada por ruido de etiqueta deliberado, y permite medir cuánto aporta el emparejamiento inteligente frente al aleatorio. Los adaptadores LoRA se han fusionado en los pesos finales en bf16.
 
 ## Capacidades
 
-- Generación de problemas de matemáticas de bachillerato chino condicionados por cuatro ejes: punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH.
-- Producción de salida estructurada en tres bloques (enunciado, resolución, respuesta) con terminador explícito.
-- Generación de texto conversacional con la plantilla de chat de Qwen.
-- Seguimiento de instrucciones de formato y de restricciones múltiples en la petición.
-- Capacidad matemática heredada del modelo base, aunque no orientada a la resolución como tarea principal.
-- Soporte de tool calling y de razonamiento multi-paso: no documentado en la model card.
+- Generación de texto en chino orientada a la creación de problemas de matemáticas de bachillerato.
+- Generación condicionada por cuatro restricciones simultáneas: punto de conocimiento, nivel de dificultad, competencia matemática y categoría de tarea MATH.
+- Salida estructurada con tres secciones (enunciado, desarrollo y respuesta) y cierre con el marcador literal `【命题结束】`.
+- Conversación con plantilla de chat Qwen; ajustes recomendados de muestreo: temperature 0,8 y max_new_tokens 4096.
+- No está entrenado como resolvedor general de matemáticas: la tarea objetivo es la formulación de problemas, no su resolución.
+- Soporte de tool calling, function calling y modo de razonamiento extendido: no disponible en la información proporcionada.
 - Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking explícito: no documentado.
 
 ## Casos de uso
 
-- Generación automatizada de bancos de ejercicios: el modelo produce problemas de matemáticas de bachillerato a partir de una especificación de conocimiento, dificultad y competencia, lo que permite poblar plataformas educativas con contenido etiquetado de forma consistente.
-- Evaluación de metodologías de alineación: al ser un baseline de emparejamiento aleatorio, se usa como control experimental para cuantificar la mejora que aportan técnicas de selección de preferencias más sofisticadas.
-- Creación de material docente personalizado: un profesor puede solicitar ejercicios de un tema y nivel concretos y obtener enunciados con resolución y respuesta listos para revisar.
-- Investigación en generación condicionada: sirve para estudiar cómo responde un modelo de 8B a restricciones múltiples y simultáneas sobre el contenido generado.
-- Construcción de datasets sintéticos etiquetados: la salida estructurada facilita el parseo automático y la integración en pipelines de datos para entrenamiento posterior.
-- Pruebas de robustez y calibración en dominios especializados: útil para analizar el efecto del DPO con pares ruidosos frente a pares filtrados, comparando ambas variantes sobre el mismo conjunto de condiciones.
+- Generación de bancos de ejercicios para preparación de exámenes de acceso a la universidad en China: el modelo produce ítems etiquetados por dificultad y competencia, lo que permite filtrar y balancear un banco por categorías sin anotación manual posterior.
+- Investigación sobre DPO y calidad de pares de preferencia: al ser un control con emparejamiento aleatorio, sirve como referencia cuantitativa para medir el efecto de estrategias de emparejamiento más sofisticadas en la misma base y con el mismo presupuesto de datos.
+- Evaluación de jueces automáticos: los datos asociados incluyen puntuaciones de siete dimensiones de un juez externo, de modo que el modelo permite estudiar la correlación entre esas puntuaciones y el comportamiento downstream tras el DPO.
+- Aumento de datos para ajuste supervisado: los problemas generados con formato consistente pueden alimentar pipelines de destilación o de entrenamiento de modelos más pequeños dedicados a matemáticas en chino.
+- Construcción de conjuntos de evaluación controlados: al fijar punto de conocimiento y dificultad como condiciones de entrada, se pueden generar ítems paralelos para pruebas de robustez o de evaluación adaptativa.
+- Prototipado de asistentes docentes en chino: un profesor puede solicitar ejercicios ajustando el nivel y la competencia objetivo, y obtener el desarrollo y la respuesta junto al enunciado.
+- Filtrado y limpieza de corpus educativos: el modelo puede usarse como generador de referencia para comparar y detectar ítems mal etiquetados en conjuntos existentes por punto de conocimiento o dificultad.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 16-17 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para contexto moderado.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto corto.
-- En GPU de consumo: cabe en RTX 4090 y en RTX 3090 (24 GB) en bf16 con margen ajustado; en tarjetas de 16 GB requeriría cuantización a 8 bits o inferior.
-- Opciones de despliegue: transformers (soporte nativo, según la model card), text-generation-inference (el repo incluye la etiqueta endpoints_compatible) y, previsiblemente, vLLM y llama.cpp si se generan cuantizaciones, aunque no se documentan en la model card.
-- Latencia y throughput: no disponibles.
-- Parámetros de generación sugeridos por el autor: temperature 0,8 y max_new_tokens 4096.
+- Inferencia en bf16: con 8,19 mil millones de parámetros, los pesos ocupan aproximadamente 16,4 GB, más la caché KV; se recomienda al menos 24 GB de VRAM para ejecución holgada.
+- Cuantización a 8 bits: en torno a 9 GB de VRAM; a 4 bits, en torno a 5-6 GB, aunque el autor ha publicado únicamente los pesos en bf16 y no facilita cuantizaciones listas.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para servicio; RTX 4090 (24 GB) para bf16 en una sola tarjeta.
+- GPU de consumo: cabe en RTX 4090 en bf16 y en tarjetas de 12-16 GB si se aplica cuantización a 4 u 8 bits mediante herramientas externas.
+- Despliegue: `transformers` (soporte nativo, `torch_dtype="bfloat16"` y `device_map="auto"`), text-generation-inference por compatibilidad declarada; vLLM, llama.cpp o Ollama no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles. En la model card no se publican mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Observaciones |
 |---|---|---|---|---|---|
-| HARP-Math-Qwen3-8B-DPO-Random | 8,19 B | no disponible | Generación de problemas de matemáticas (zh) | Apache 2.0 | Hugging Face y ModelScope |
-| Qwen3-8B-Base | ~8 B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| HARP-Math-Qwen3-8B (método principal) | 8,19 B | no disponible | Generación de problemas con emparejamiento agéntico | Apache 2.0 | ModelScope (repo del proyecto) |
-| Qwen3-8B (instruct) | ~8 B | no disponible | Instrucciones generalistas y razonamiento | Apache 2.0 | Hugging Face |
+| HARP-Math-Qwen3-8B-DPO-Random | 8,19 B | No disponible | Generacion de problemas de matematicas en chino (DPO aleatorio) | Apache 2.0 | Metadatos publicados: 97 descargas, 0 likes |
+| Qwen3-8B-Base | 8,19 B | No disponible en la fuente | Modelo base generalista | Apache 2.0 | Punto de partida del ajuste; sin especializacion en generacion de problemas |
+| HARP-Math SFT (variante intermedia) | 8,19 B | No disponible | Generacion de problemas de matematicas en chino | No disponible | Estado previo al DPO; referencia natural para medir el efecto del emparejamiento |
+| HARP-Math, metodo principal con emparejamiento agentico | 8,19 B | No disponible | Generacion de problemas de matematicas en chino (DPO con pares seleccionados) | No disponible | La comparacion directa que motiva esta variante aleatoria |
 
-La comparación directa más relevante es con la variante principal del proyecto HARP-Math, que comparte base, datos de SFT y configuración de DPO, y difiere únicamente en el criterio de construcción de los pares de preferencia. Frente al Qwen3-8B-Base, este modelo pierde generalidad a cambio de un formato de salida muy específico para el dominio educativo chino.
+La comparación cuantitativa de rendimiento entre estas variantes no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado exclusivamente para generar problemas de matemáticas de bachillerato chino; no es un solucionador de matemáticas ni un asistente general.
-- El emparejamiento aleatorio de los pares DPO implica que la señal de preferencia es esencialmente ruido; el modelo debe tratarse como baseline de ablación, no como versión optimizada.
-- El filtrado del método principal depende de qwen-plus y presenta ruido de juicio reconocido por el autor; esta variante hereda las limitaciones del pipeline de datos.
-- Riesgo de alucinación en los enunciados y, especialmente, en las resoluciones y respuestas generadas; requiere verificación humana antes de su uso educativo real.
-- Idioma limitado al chino; el rendimiento en castellano u otras lenguas no está documentado y previsiblemente será deficiente.
-- La model card no especifica la longitud de contexto efectiva ni datos de evaluación, lo que dificulta planificar su uso en producción.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y de garantías de calidad desaconseja su despliegue en producción sin una evaluación propia.
-- El número de descargas (74) y la ausencia de likes indican un modelo de nicho con escasa validación por parte de la comunidad.
+- El modelo es un control experimental con emparejamiento de preferencias aleatorio: la señal de DPO contiene ruido por diseño, por lo que no debe esperarse que supere sistemáticamente a la variante SFT.
+- Ámbito restringido a matemáticas de bachillerato chino con cuatro condiciones de entrada; fuera de ese dominio su comportamiento no está caracterizado.
+- No es un modelo de resolución de problemas matemáticos, aunque la salida incluya un desarrollo y una respuesta.
+- Idioma: únicamente chino según los metadatos; no hay evaluación publicada en castellano ni en otros idiomas.
+- Las preferencias se derivaron de un juez automático (GPT-6.1 Sol) con siete dimensiones, por lo que existe ruido de juicio heredado que no puede eliminarse con este diseño.
+- Riesgo de alucinación en contenido matemático: no se han publicado evaluaciones de exactitud de enunciados ni de coherencia del desarrollo.
+- Licencia Apache 2.0 permite uso comercial del modelo, pero la model card no documenta restricciones adicionales ni procedencia de los datos de entrenamiento más allá del recuento de pares.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento con entradas largas.
+- Repositorio reciente (creado el 8 de diciembre de 2026) y con adopción baja (97 descargas, 0 likes); sin comunidad que haya validado su funcionamiento en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wangchong123321/HARP-Math-Qwen3-8B-DPO-Random
-- Dataset del proyecto (1.500 pares de preferencia y puntuaciones de 5 candidatos en siete dimensiones): https://www.modelscope.cn/datasets/tjnu_edu_community/HARP-Math-Dataset_qwen3-8B
-- Repositorio ModelScope del modelo: `tjnu_edu_community/harp-math-baseline-random-8B`
+- Dataset asociado (1.500 pares de preferencia y puntuaciones en siete dimensiones de cinco candidatos): https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base

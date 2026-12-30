@@ -1,75 +1,91 @@
 # waqasm86/Atalla-AI
 
 ## Resumen
-Atalla-AI es un repositorio de Hugging Face publicado por el usuario waqasm86 que no contiene los pesos de un modelo de lenguaje, sino un conjunto de binarios experimentales en fase alpha: un wheel de vLLM 0.25.1 modificado para funcionar con kernels Triton sobre NVIDIA Blackwell (SM 12.0) y un SDK propietario denominado Atalla. El objetivo declarado es ofrecer una pila de inferencia que prescinde de FlashAttention, FlashInfer y FlashMLA, orientada a Python 3.13, PyTorch 2.11.0+cu130 y Linux x86_64.
 
-El repositorio ocupa 0,1 GB y esta bajo licencia Apache 2.0. No se especifica que modelo se sirve con esta pila: no hay parametros, arquitectura, contexto ni idiomas declarados. Por tanto, esta ficha documenta el artefacto tal y como aparece publicado, marcando como "no disponible" cualquier especificacion de modelo que la informacion proporcionada no incluye.
+Atalla-AI es un repositorio de Hugging Face, publicado por el usuario waqasm86, que distribuye un paquete de software y no un modelo de lenguaje con pesos en el sentido habitual. Concretamente, contiene una compilación experimental (alpha) de vLLM 0.25.1 especializada en backend de inferencia basado únicamente en Triton para GPU NVIDIA Blackwell (SM 12.0), junto con el SDK `atalla` (versión 0.1.0a22), que también se publica en PyPI como `atalla-ai`. Su objetivo es ofrecer una alternativa de ejecución sin FlashAttention, FlashInfer ni FlashMLA para hardware Blackwell, entorno que todavía carece de soporte maduro en estas bibliotecas.
 
-Su relevancia es acotada pero concreta para quienes trabajen con GPUs Blackwell: la model card indica que se midio en una unica GPU (RTX PRO 6000) en dos sesiones con el mismo proveedor, sin reconstruccion independiente ni revision legal de licencias.
+El paquete está compilado para Python 3.13, PyTorch 2.11.0+cu130 y Linux x86_64. En el repositorio se documentan sesiones de cualificación sobre un único modelo de GPU (RTX PRO 6000, según la guía de instalación), y el SDK incluye soporte declarado para admitir modelos como Qwen3.5-27B-FP8 en el backend de vLLM. El tamaño del repositorio es de 0,1 GB, lo que confirma que se trata de ruedas (wheels) de software precompilado y artefactos auxiliares, no de pesos de un modelo.
+
+Su relevancia radica en que permite ejecutar inferencia con vLLM en configuraciones SM 12.0 donde las bibliotecas de atención estándar no están disponibles, a costa de asumir un estado alpha con verificación limitada (sin reconstrucción independiente ni revisión legal de licencias).
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio distribuye un wheel de vLLM 0.25.1+atalla.sm120.1 y el SDK atalla_ai 0.1.0a20; no incluye pesos de modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (repositorio de software: wheel de vLLM 0.25.1 con backend Triton y SDK atalla; no contiene un modelo con pesos) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el SDK menciona admisión de Qwen3.5-27B-FP8, pero no se detalla la cuantización del peso) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (artefactos distribuidos: wheel `vllm-0.25.1+atalla.sm120.1-cp313-cp313-linux_x86_64.whl` y `atalla_ai-0.1.0a20-py3-none-any.whl`) |
-
-Datos adicionales del repositorio: creado el 2026-12-14, actualizado el 2026-12-19, tamano de 0,1 GB, 0 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | no disponible (se distribuyen wheels `.whl`, ficheros de lock, SBOM y JSON de cualificación; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
-La informacion disponible no describe ningun modelo entrenado. Lo que se documenta es una pila de inferencia: vLLM 0.25.1 parcheado para Blackwell SM 12.0 con backend exclusivo de Triton, sin FlashAttention, FlashInfer ni FlashMLA, y un SDK llamado Atalla que incluye utilidades como `python -m atalla.inference.admission` (comprueba versiones, copias sombreadas, hashes de ficheros y origenes de importacion), integracion con RAPIDS en un directorio aparte mediante las variables `ATALLA_RAPIDS_PYTHON` y `ATALLA_RAPIDS_OVERLAY`, y funciones de chat de Studio y Ask que conocen la sesion y el modelo servido.
 
-La instalacion recomendada por el autor usa siempre `--no-deps` con `requirements-vllm.lock` y `--require-hashes`, para evitar que un install con resolucion de dependencias superponga un segundo torch sobre el de la plataforma. Sin el SDK, el wheel de vLLM requiere `VLLM_USE_FLASHINFER_SAMPLER=0`. La receta de compilacion y los parches estan en `provenance/`, y los componentes con sus licencias declaradas, en `sbom.cdx.json`.
+No hay ninguna arquitectura de modelo neuronal definida en el repositorio. El contenido es un entorno de ejecución: una rueda `vllm-0.25.1+atalla.sm120.1-cp313-cp313-linux_x86_64.whl` y el SDK `atalla_ai` (versión 0.1.0a22, con versiones anteriores a12–a21 conservadas). La compilación sustituye los kernels de atención habituales por backends Triton en target SM 120 (Blackwell), y exige variables y flags concretas: instalación con `--no-deps`, comprobación de sombreado mediante `python -m atalla.inference.admission`, y `VLLM_USE_FLASHINFER_SAMPLER=0` cuando no se usa el SDK.
+
+El material de entrenamiento no aplica porque no se publican pesos. La documentación incluye recetas de compilación y parches en `provenance/`, un SBOM (`sbom.cdx.json`) con componentes y licencias declaradas, y sumas de verificación (`SHA256SUMS.txt`). Las pruebas recogidas se limitan a dos sesiones sobre un único modelo de GPU de un proveedor, sin reconstrucción independiente.
 
 ## Capacidades
-- Distribucion de ruedas binarias para vLLM 0.25.1 con soporte Triton en SM 12.0 (Blackwell).
-- SDK Atalla 0.1.0a20 instalable desde PyPI (`atalla-ai` y `atalla`), con los mismos bytes que el wheel del repositorio.
-- Verificacion de integridad del entorno de ejecucion (`atalla.inference.admission`, `SHA256SUMS.txt`).
-- Coinstalacion de RAPIDS en un directorio aislado mediante overlay.
-- Chat de Studio y Ask que reciben contexto de sesion y del modelo servido.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni multilingues, porque el repositorio no incluye un modelo.
+
+- Ejecución de inferencia con vLLM 0.25.1 sobre NVIDIA Blackwell (SM 12.0) usando kernels Triton.
+- Compatibilidad declarada con Python 3.13, PyTorch 2.11.0+cu130 y Linux x86_64.
+- Instalación del SDK `atalla` (0.1.0a22) desde PyPI junto a la rueda de vLLM del repositorio.
+- Utilidades de auditoría del entorno: informe de versiones, copias sombreadas, hashes de ficheros y orígenes de importación mediante `atalla.inference.admission`.
+- Integración opcional con RAPIDS en un directorio aislado (`--target`), con las variables `ATALLA_RAPIDS_PYTHON` y `ATALLA_RAPIDS_OVERLAY`.
+- Admisión declarada de Qwen3.5-27B-FP8 en el backend de vLLM y reporte del "finish reason" real.
+- Registro de cualificación por sesión (`qualification-*.json`) y sumas de verificación publicadas.
 
 ## Casos de uso
-- Despliegue de inferencia en GPUs Blackwell sin depender de FlashAttention o FlashInfer: util si el soporte de esos kernels no esta disponible o resulta inestable para SM 12.0.
-- Entornos con requisitos estrictos de reproducibilidad: los locks con `--require-hashes` y `SHA256SUMS.txt` permiten fijar exactamente las versiones de las dependencias.
-- Auditoria de dependencias: `sbom.cdx.json` y `provenance/` sirven para revisar componentes, licencias declaradas y parches aplicados antes de llevar la pila a produccion.
-- Pipelines de datos en GPU junto a vLLM: el overlay de RAPIDS en directorio separado permite usar cuDF o cuML sin alterar el entorno de inferencia.
-- Investigacion sobre kernels Triton para Blackwell: la pila sirve de base para medir rendimiento de atencion sin kernels especializados.
-- Integracion con Python 3.13 y CUDA 13.0: util para proyectos que ya han migrado a esas versiones y no pueden usar builds estandar de vLLM.
+
+- Despliegue de vLLM en servidores con Blackwell (SM 12.0) donde FlashAttention, FlashInfer y FlashMLA no funcionan o no están soportados: la rueda permite levantar el servidor con kernels Triton sin recompilar.
+- Validación de entornos efímeros (por ejemplo, marimo molab con RTX PRO 6000): la guía de instalación con `--no-deps` y el script `atalla.inference.admission` permiten verificar que no hay copias de torch o paquetes sombreados antes de servir tráfico.
+- Puesta en marcha de modelos FP8 como Qwen3.5-27B-FP8 en el backend de vLLM, verificando que el SDK admite el modelo y que el campo "finish reason" se reporta correctamente.
+- Integración de RAPIDS junto a vLLM en un mismo host sin contaminar el entorno base, usando un directorio de destino y variables de overlay.
+- Auditoría de cadena de suministro: consultar `sbom.cdx.json`, `provenance/` y `SHA256SUMS.txt` para comprobar componentes, licencias declaradas y hashes antes de aprobar la instalación en un equipo.
+- Reproducción de las sesiones de cualificación publicadas (`qualification-2026-12-30-a22.json`, `2026-12-20-a20`, etc.) para comparar resultados sobre el mismo proveedor de GPU.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las mediciones existen en los ficheros `qualification-2026-12-20-a20.json`, `qualification-2026-12-19-a19.json`, `qualification-2026-12-18-a18.json`, `qualification-2026-12-18-a16.json`, `qualification-2026-12-18-a15.json`, `qualification-2026-12-17-a14.json`, `qualification-2026-12-17.json` y `qualification.json`, pero no se han facilitado sus valores. La model card precisa que la medicion se hizo en un unico modelo de GPU, en dos sesiones con el mismo proveedor, sin reconstruccion independiente.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los ficheros de cualificación (`qualification.json` y los `qualification-2026-*-*.json`) recogen mediciones de entorno y comprobaciones funcionales, pero en la información disponible no se detallan valores de rendimiento comparables (latencia, throughput, MMLU, etc.).
 
 ## Requisitos de hardware
-- GPU compatible con compute capability SM 12.0 (NVIDIA Blackwell). La model card cita RTX PRO 6000 en el entorno marimo molab.
-- Requisitos de software: Python 3.13, PyTorch 2.11.0+cu130, Linux x86_64.
-- VRAM estimada para inferencia: no disponible (no se indica el modelo servido).
-- GPU recomendadas: no disponible salvo la RTX PRO 6000 mencionada como entorno medido.
-- Encaje en GPU de consumo: no disponible.
-- Despliegue: servidor vLLM 0.25.1 + Atalla SDK; no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+
+- GPU NVIDIA Blackwell con capacidad de cómputo SM 12.0; la guía de instalación cita una RTX PRO 6000.
+- Plataforma x86_64 con Linux, Python 3.13 y PyTorch 2.11.0+cu130.
+- No cabe en GPU consumer anteriores a Blackwell: la compilación está orientada a SM 12.0, por lo que gráficas Ampere, Ada o Hopper no son el objetivo declarado.
+- Opciones de despliegue: servidor vLLM 0.25.1 con los kernels Triton de esta rueda, más el SDK `atalla` (instalación de la rueda local o `pip install atalla==0.1.0a22` desde PyPI).
+- Latencia y throughput: no disponibles; las sesiones de cualificación no detallan valores en la información proporcionada.
 
 ## Comparativa con modelos similares
-No disponible. El repositorio no contiene un modelo, por lo que la comparacion con modelos de lenguaje de la misma categoria no aplica con los datos facilitados. El unico punto de comparacion documentado es frente a vLLM 0.25.1 estandar: esta version sustituye FlashAttention, FlashInfer y FlashMLA por kernels Triton para SM 12.0.
+
+| Aspecto | Atalla-AI (vLLM Triton SM 12.0) | vLLM upstream | Otros backends de inferencia |
+|---|---|---|---|
+| Tipo de artefacto | Rueda de vLLM + SDK, sin pesos | Código fuente y ruedas oficiales | SGLang, TensorRT-LLM, llama.cpp |
+| Soporte SM 12.0 | Declarado, vía Triton | No disponible en la información proporcionada | No disponible |
+| Dependencias | Sin FlashAttention, FlashInfer ni FlashMLA; requiere `--no-deps` | Usa FlashAttention/FlashInfer según plataforma | No disponible |
+| Licencia | Apache 2.0 | Apache 2.0 | Varía según proyecto |
+| Estado | Alpha experimental, dos sesiones de cualificación, un modelo de GPU | Estable | Estable |
+| Modelos compatibles | Admisión declarada de Qwen3.5-27B-FP8 | Amplia | No disponible |
 
 ## Limitaciones y advertencias
-- Binarios alpha experimentales: el propio autor los califica de "experimental alpha binaries".
-- Cero descargas y cero likes en el momento de la consulta; sin validacion de terceros.
-- Sin reconstruccion independiente y sin revision legal de licencias; las licencias de los componentes son declaradas por el autor en `sbom.cdx.json`, no verificadas.
-- La distribucion del wheel de vLLM es exclusiva de este repositorio; el SDK esta en PyPI con los mismos bytes, lo que permite contrastar su integridad.
-- Incompatibilidad potencial con el compilador de FlashInfer: sin el SDK hay que fijar `VLLM_USE_FLASHINFER_SAMPLER=0`.
-- Riesgo de dependencias duplicadas: la instalacion debe hacerse con `--no-deps`, o se puede superponer un segundo torch.
-- Restriccion de plataforma estricta: solo SM 12.0, Linux x86_64 y Python 3.13.
-- No hay informacion sobre sesgos, alucinacion ni idiomas, al no existir un modelo en el repositorio.
-- Uso comercial: la licencia declarada es Apache 2.0, pero al no haber revision legal de licenciasqueda pendiente confirmar el encaje de los componentes binarios distribuidos.
+
+- Es una distribución experimental alpha; no se ha realizado una reconstrucción independiente ni una revisión legal de licencias, según el propio autor.
+- Las mediciones proceden de dos sesiones sobre un único modelo de GPU de un solo proveedor; no hay validación independiente en otras configuraciones.
+- La instalación debe hacerse con `--no-deps` y `--require-hashes`; un instalador con resolución de dependencias puede colocar un segundo torch sobre el del sistema.
+- Sin el SDK, la rueda de vLLM exige `VLLM_USE_FLASHINFER_SAMPLER=0`.
+- No contiene pesos ni tarjeta de modelo con datos de idioma, contexto o cuantización; no debe citarse como modelo de lenguaje.
+- Riesgo de sesgos y alucinaciones: no evaluable desde la información disponible, ya que el repositorio no describe el comportamiento de ningún modelo concreto.
+- Compatibilidad limitada a Python 3.13, PyTorch 2.11.0+cu130, Linux x86_64 y SM 12.0; otros entornos no están soportados de forma declarada.
+- Aunque la licencia es Apache 2.0, las licencias de los componentes de terceros figuran solo como declarativas en `sbom.cdx.json` y no han sido revisadas legalmente según la documentación.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/waqasm86/Atalla-AI
-- PyPI `atalla-ai`: https://pypi.org/project/atalla-ai/
-- PyPI `atalla`: https://pypi.org/project/atalla/
-- Indice de NVIDIA para RAPIDS: https://pypi.nvidia.com
+- SDK en PyPI: https://pypi.org/project/atalla-ai/
+- SDK `atalla` en PyPI: https://pypi.org/project/atalla/
+- Índice adicional de paquetes NVIDIA (RAPIDS): https://pypi.nvidia.com
+- Ficheros citados en el repositorio: `requirements-vllm.lock`, `requirements-rapids.lock`, `SHA256SUMS.txt`, `sbom.cdx.json`, `provenance/`, `qualification-2026-12-30-a22.json`, `qualification-2026-12-20-a20.json` y versiones previas de cualificación.

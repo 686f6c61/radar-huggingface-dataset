@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "qmint-ai/Qwen4-35B-A3B-MLX-24GB",
+  "slug": "qmint-ai-qwen4-35b-a3b-mlx-24gb",
+  "author": "qmint-ai",
+  "url": "https://huggingface.co/qmint-ai/Qwen4-35B-A3B-MLX-24GB",
+  "created_at": "2026-12-28T01:23:58.000Z",
+  "updated_at": "2026-12-30T15:27:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen4_moe",
+    "omlx",
+    "mlx-vlm",
+    "qwen4",
+    "vlm",
+    "multimodal",
+    "moe",
+    "35b",
+    "mixed-bit",
+    "3bit",
+    "ple",
+    "quantization",
+    "qmint",
+    "apple-silicon",
+    "image-text-to-text",
+    "conversational",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "3-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 55964637075,
+  "parameters_human": "55.96B",
+  "storage_bytes": 27322783270,
+  "storage_human": "27.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "MATH-500 @4096 (CUDA bit-exact MLX)",
+      "value": 91.2
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "MATH-500 @4096 (Native M5 Pro oMLX)",
+      "value": 90
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro-500 (0-shot LL)",
+      "metric": "MMLU-Pro-500 (0-shot LL, BF16=55.0)",
+      "value": 55.8
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "HumanEval+ Pass@1",
+      "value": 88.4
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K-300",
+      "metric": "GSM8K-300 (greedy, effort=off)",
+      "value": 95
+    }
+  ],
+  "sources": []
+}

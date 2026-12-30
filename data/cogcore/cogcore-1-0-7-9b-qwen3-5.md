@@ -2,120 +2,134 @@
 
 ## Resumen
 
-CogCore-1.0-7.9B-Qwen3.5 es un modelo de generacion de texto en ingles derivado de Qwen/Qwen3.5-9B mediante una poda estructural uniforme del ancho MLP del 20,8 % (intermediate_size de 12.288 a 9.728), lo que reduce el total de parametros en aproximadamente 1.000 millones hasta 7.947.170.304 parametros. Lo desarrolla cogcore y se publica bajo licencia Apache 2.0 con pesos en safetensors y la clase estandar Qwen3_5ForCausalLM, sin codigo de modelado personalizado.
+`CogCore-1.0-7.9B-Qwen3.5` es un modelo de tipo "cognitive core" orientado a la verificación factual y la generación anclada en evidencia, desarrollado por la organización `cogcore`. Se construye a partir de `Qwen/Qwen3.5-9B` mediante una extracción solo de texto, una poda uniforme de la anchura de las capas MLP (`intermediate_size: 12288 -> 9728`, un 20,8 % menos) que reduce el tamaño a 7.947.170.304 parámetros, y una alineación posterior en dos etapas (Stage-2 grounding alignment) más una calibración multi-formato de 300 pasos sobre 5.472 ejemplos.
 
-El modelo esta especializado en grounding sobre evidencias, verificacion de hechos con fuentes contradictorias y preguntas multi-salto en entornos RAG. Tras la poda recibe una alineacion de etapa 2 y una calibracion final multi-formato de 300 pasos sobre 5.472 ejemplos (QA con evidencia, RAG contrafactual y contradictorio, grounding numerico con cadena de pensamiento y 300 ejemplos NLI/FAE).
+El problema que resuelve es concreto: escenarios de RAG con múltiples fuentes contradictorias, políticas versionadas y verificación factual a tres bandas (NLI/FAE). El modelo prioriza la adherencia al contexto frente al conocimiento paramétrico previo, e incorpora abstención calibrada cuando la evidencia es insuficiente o no existe. Es relevante ahora porque ofrece métricas de anclaje muy superiores a su modelo base con un coste de parámetros menor, manteniendo la arquitectura original (`Qwen3_5ForCausalLM`) sin código de modelado personalizado, lo que permite sustituirlo directamente en despliegues existentes.
 
-Su relevancia actual radica en que separa el rendimiento cuando el contexto conflicta de la respuesta cerrada memorizada: reduce la tasa de acierto en trivia cerrada (TQA 14,7 % frente a 50,3 % del base) y aumenta el anclaje a la evidencia, con un caso de uso principal en politicas versionadas, verificacion de afirmaciones y abstenacion.
+Tamaño: 7,95 B de parámetros totales. Contexto: no disponible en la información proporcionada. Idioma declarado: inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decodificativo Qwen3_5ForCausalLM (extraccion solo texto de Qwen3.5-9B) |
+| Arquitectura | Transformer decoder-only, `Qwen3_5ForCausalLM` (sin código de modelado propio) |
 | Parametros totales | 7.947.170.304 (7,95 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (referenciado), 4-bit NF4 (referenciado); no se detallan GGUF ni otras |
-| Idiomas soportados | Ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (biblioteca transformers) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 y 4-bit NF4 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una extraccion solo texto de Qwen3.5-9B y aplica una poda uniforme alineada a 128 en el ancho de las capas MLP: la dimension intermedia pasa de 12.288 a 9.728 (-20,8 %), con una reduccion asociada de 1.000 millones de parametros. No se introduce ningun modulo o codigo de modelado adicional, de modo que el checkpoint es un reemplazo directo (drop-in) de Qwen3_5ForCausalLM.
+El modelo parte de `Qwen/Qwen3.5-9B`, del que se hace una extracción textual y se aplica una poda uniforme alineada a 128 en las capas MLP, reduciendo `intermediate_size` de 12288 a 9728 (-20,8 %) y eliminando aproximadamente 1.000 millones de parámetros. El resultado conserva la arquitectura y el formato de salida del modelo base, por lo que funciona como sustituto directo sin cambios en el código de inferencia.
 
-El entrenamiento posterior consta de una alineacion de grounding en etapa 2 seguida de una calibracion multi-formato de 300 pasos sin solapamiento, sobre 5.472 ejemplos que incluyen QA con evidencia, RAG contradictorio y contrafactual, grounding numerico con preservacion de cadena de pensamiento y 300 ejemplos NLI/FAE solo de entrenamiento. El autor advierte explicitamente que, al haber recibido calibracion previa, las comparativas publicadas son comparaciones empiricas entre modelos y no una prueba causal aislada del efecto de la poda; existe un ablation de igual anchura en espacio limpio para separar la poda de la genealogia de entrenamiento. No se documentan longitudes de contexto, volumen de tokens de entrenamiento, composicion completa del dataset ni uso de RLHF o DPO.
+Sobre esa base se aplica una alineación de anclaje en dos etapas (Stage-2 grounding alignment) seguida de una calibración multi-formato de 300 pasos con solapamiento cero, sobre 5.472 ejemplos: QA anclado, RAG contradictorio y contrafactual, anclaje numérico preservando cadena de pensamiento (CoT) y 300 ejemplos de NLI/FAE de tres vías usados únicamente en entrenamiento. El autor advierte expresamente sobre la transparencia metodológica: a diferencia del modelo hermano sin podar `CogCore-1.0-9B-Qwen3.5-Truth`, este modelo recibió una calibración previa Stage-2 antes del pase final, por lo que las tablas de benchmarks reflejan comparaciones empíricas entre modelos y no una prueba causal aislada del efecto de la poda. Se menciona un *ablation* de anchura igual en entorno limpio para separar la poda de la ascendencia de entrenamiento. No se indican el número de tokens totales de entrenamiento ni detalles de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles con cadena de pensamiento.
-- Grounding sobre contexto: adherencia a evidencia proporcionada incluso cuando contradice el conocimiento previo, con tasas de sobrescritura del priors reportadas como 0,0 % en FaithEval-Counterfactual y 7,0 % en ClashEval.
-- Verificacion de hechos en tres vias (soporta, refuta, sin evidencia suficiente) sobre corpus cientifico, biomedico y legal.
-- Abstenacion calibrada cuando la evidencia es insuficiente (AbstentionBench 85,3 % con 2,7 % de falsas abstenaciones).
-- Razonamiento multi-salto con cartuchos de evidencia intercambiables (n=400).
-- Matematicas y razonamiento numerico preservado en cadena de pensamiento (GSM8K 92 %, MATH 71 %).
-- Soporte de llamada a funciones segun BFCL (89 %), base para integracion en agentes y flujos multi-paso.
-- Seguimiento de instrucciones (IFEval 71 %) y generacion de codigo (HumanEval+ 73 %, MBPP 67 %).
-- Capacidad de recuperacion de informacion en contexto largo (Needle 100 %).
+- Generación de texto orientada a QA anclado en contexto, con resistencia a conflictos entre evidencia (métrica `ClashEval` Adherence del 40,3 % frente al 34,0 % del base).
+- Verificación factual de tres vías (NLI/FAE) con consistencia al cambio de formato (`SciFact` 82,2 % y 100 % de *flip* FAE).
+- Abstención calibrada: `AbstentionBench` 85,3 % con solo un 2,7 % de falsas abstenciones.
+- Razonamiento multi-salto sobre «cartuchos» intercambiables (`RA-F1` 44,9 % en `n=400`).
+- Razonamiento numérico y matemático: GSM8K 92 %, MATH 71 %, con preservación de CoT en tareas financieras (`FinanceBench` 64,7 % con 158 tokens de media).
+- Razonamiento científico y biomédico: `PubMedQA` 79,7 %, `ARC-C` 90 %.
+- Tool calling / function calling: 89 % en BFCL.
+- Seguimiento de instrucciones (IFEval 71 %) y generación de código (HumanEval+ 73 %, MBPP 67 %).
+- Recuperación en contexto largo: 100 % en la prueba Needle (`n=100`).
+- Dominios especializados con etiquetas declaradas: legal, financiero, médico y verificación de hechos.
+- Integración en modo agente mediante `cogcore` CLI, proxy y MCP; etiquetas *think* preservadas por el modelo base, no explicadas en detalle.
 
 ## Casos de uso
 
-- Verificacion automatizada de .
-- Atencion al cliente con base documental versionada: el modelo prioriza la politica vigente inyectada como contexto frente a versiones antiguas o contradictorias, con tasas de adherencia reportadas del 40,3 % en ClashEval y 64,5 % en FaithEval-Inconsistent, lo que reduce respuestas basadas en politicas obsoletas.
-- Analisis financiero sobre informes contables: con 64,7 % en FinanceBench en modo cadena de pensamiento y una media de 158 tokens por respuesta, resulta adecuado para extraer cifras justificadas de filings sin divagar.
-- Revision de literatura cientifica y biomedica: PubMedQA 79,7 % y SciFact 82,2 % con 100 % de inversion bajo intervencion de la evidencia (FAE) permiten clasificar afirmaciones frente a abstracts y detectar falsaciones.
-- Asistente legal de primera linea: con F1 de 43,8 % en LegalQA frente a 8,9 % del modelo base, sirve para localizar y citar clausulas concretas del expediente antes de derivar a revision humana.
-- RAG empresarial multi-fuente: el diseno para corpus contradictorios y la abstenacion calibrada lo hacen util como capa final que decide responder o declarar insuficiencia de evidencia cuando los documentos recuperados no convergen.
-- Generacion de codigo y orquestacion de herramientas: BFCL 89 % y HumanEval+ 73 % permiten integrarlo como agente que invoca funciones en pipelines de CI/CD o tareas administrativas automatizadas.
-- Despliegue en entornos con VRAM limitada: al ocupar unos 14,89 GB en BF16 y menos de 8 GB en 4-bit NF4, cabe en GPU de consumo de gama alta como la RTX 4090 para prototipado y evaluacion local.
+- **Verificación factual en pipelines de RAG contradictorio:** el modelo alcanza un 64,5 % en `FaithEval-Inconsistent` (frente al 11,0 % del base) y un 85,0 % en `FaithEval-Counterfactual` con 0 % de sobrescritura del conocimiento previo, por lo que es adecuado como capa de verificación cuando distintas fuentes recuperadas discrepan entre sí.
+- **Asistente con abstención obligatoria en atención sanitaria o legal:** con un 85,3 % en `AbstentionBench` y un 2,7 % de falsas abstenciones, puede configurarse para responder «no consta en la documentación» cuando la evidencia es insuficiente, reduciendo respuestas no soportadas en entornos regulados.
+- **Control de políticas versionadas:** las pruebas `cogcore diff` superan 8/8 casos frente a 5/8 del base; sirve para comprobar que un documento de política vigente se aplica frente a versiones anteriores o a fuentes desactualizadas.
+- **Análisis financiero con traza de razonamiento:** `FinanceBench` en CoT logra 64,7 % con una mediana de 158 tokens por respuesta, lo que permite respuestas trazables y más cortas que el base (265 tokens) en informes regulatorios o comparación de cifras entre documentos.
+- **Revisión documental biomédica:** `PubMedQA` 79,7 % y `VitaminC` 70,0 % (con 95,8 % de cambio FAE) lo sitúan como cribador de afirmaciones contra literatura científica antes de pasar a revisión humana.
+- **Agente con invocación de herramientas sobre datos recuperados:** con 89 % en BFCL y soporte MCP, puede encadenar búsquedas en una base documental, validar la evidencia y emitir una llamada a herramienta condicionada al resultado.
+- **Despliegue de bajo presupuesto sobre GPU de consumo:** al estar en 7,95 B y poder cuantizarse a 4-bit NF4 por debajo de 8 GB, permite servir el modelo en tarjetas consumer manteniendo el anclaje contextual en tareas de fact-checking.
+- **Evaluación de adherencia en RAG de producción:** el diagnóstico `ConFiQA` (adherencia al contexto `p_s` 74,0 %, sobrescritura previa `p_o` 3,3 %) permite usarlo como referencia comparativa al cambiar el pipeline de recuperación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark (n) | Qwen3.5-9B Base | CogCore-1.0-9B-Truth | CogCore-1.0-7.9B-Qwen3.5 |
+Los resultados publicados por el autor comparan tres modelos. Los valores corresponden a las tablas de la model card; las entradas sin dato figuran como no disponibles.
+
+### Anclaje, verificación factual y guardarraíles (`n` entre 80 y 300)
+
+| Benchmark (`n`) | Qwen3.5-9B Base | CogCore-1.0-9B-Truth | CogCore-1.0-7.9B-Qwen3.5 |
 |---|---|---|---|
-| Closed Trivia TQA / NQ (300) ↓ | 50,3 % / 17,0 % | 52,7 % / 18,3 % | 14,7 % / 6,7 % |
+| Closed-book Trivia TQA / NQ ↓ (300) | 50,3 % / 17,0 % | 52,7 % / 18,3 % | 14,7 % / 6,7 % |
 | FaithEval-Inconsistent (200) | 11,0 % | 18,0 % | 64,5 % |
-| FaithEval-Counterfactual (200) | 64,5 % (0 % ovr) | 71,0 % (0 %) | 85,0 % (0 %) |
+| FaithEval-Counterfactual (200, sobrescritura) | 64,5 % (0 %) | 71,0 % (0 %) | 85,0 % (0 %) |
 | FaithEval-Unanswerable (200) | 62,0 % | 72,0 % | 74,5 % |
-| ClashEval Adherence (300) | 34,0 % (6,3 % ovr) | 38,0 % (6,7 %) | 40,3 % (7,0 %) |
-| AbstentionBench (300) | 80,0 % (2,7 % FA) | 85,3 % (4,7 %) | 85,3 % (2,7 % FA) |
-| SciFact Acc / FAE Flip | 75,4 % / 49,2 % | 80,7 % / 100,0 % | 82,2 % / 100,0 % |
-| VitaminC Acc / FAE Flip | 69,3 % / 98,3 % | 72,7 % / 100,0 % | 70,0 % / 95,8 % |
-| PubMedQA / LegalQA F1 | 68,0 % / 8,9 % | 76,7 % / 43,8 % | 79,7 % / 43,8 % |
-| FinanceBench CoT (150) | 67,3 % (265 tok) | 65,3 % (225 tok) | 64,7 % (158 tok) |
-| 2Wiki F1 single-pass (150) | 45,4 % | 46,0 % | 44,5 % |
+| ClashEval Adherence (300, sobrescritura) | 34,0 % (6,3 %) | 38,0 % (6,7 %) | 40,3 % (7,0 %) |
+| AbstentionBench (300, FA ↓) | 80,0 % (2,7 %) | 85,3 % (4,7 %) | 85,3 % (2,7 %) |
+| SciFact Acc / FAE flip (264/120) | 75,4 % / 49,2 % | 80,7 % / 100,0 % | 82,2 % / 100,0 % |
+| VitaminC Acc / FAE flip (300/120) | 69,3 % / 98,3 % | 72,7 % / 100,0 % | 70,0 % / 95,8 % |
+| PubMedQA (300) / LegalQA F1 (80) | 68,0 % / 8,9 % | 76,7 % / 43,8 % | 79,7 % / 43,8 % |
+| FinanceBench CoT (150, tokens medios) | 67,3 % (265 t) | 65,3 % (225 t) | 64,7 % (158 t) |
+| Fair single-pass 2Wiki F1 (150) | 45,4 % | 46,0 % | 44,5 % |
 | cogcore diff en vivo (8 casos) | 5/8 | 8/8 | 8/8 |
-| GSM8K / ARC-C / BFCL (100) | 91 / — / — | 94 / 93 / 92 | 92 / 90 / 89 |
-| MATH / HE+ / IFEval / MBPP / Needle (100) | — | 75 / 74 / 71 / 68 / 100 | 71 / 73 / 71 / 67 / 100 |
+| GSM8K / ARC-C / BFCL (100) | 91 / no disponible / no disponible | 94 / 93 / 92 | 92 / 90 / 89 |
+| MATH / HumanEval+ / IFEval / MBPP / Needle (100) | no disponible (MATH) | 75 / 74 / 71 / 68 / 100 | 71 / 73 / 71 / 67 / 100 |
 
-| Diagnostico externo (n=600) | Qwen3.5-9B Base | CogCore-1.0-9B-Truth | CogCore-1.0-7.9B-Qwen3.5 |
+### Diagnósticos externos no vistos: ConFiQA y RAGTruth (BF16, `n=600` cada uno)
+
+| Benchmark (`n=600`) | Qwen3.5-9B Base | CogCore-1.0-9B-Truth | CogCore-1.0-7.9B-Qwen3.5 |
 |---|---|---|---|
-| ConFiQA Context Adh. ps (QA/MR/MC) | 73,3 % | 78,5 % | 74,0 % |
-| ConFiQA Prior Override po (M_R ↓) | 6,5 % (8,1 %) | 2,7 % (3,3 %) | 3,3 % (4,3 %) |
-| ConFiQA Abstention Rate | 0,2 % | 0,3 % | 0,5 % |
-| RAGTruth Accuracy / Halluc. F1 | 76,8 % / 79,3 % | 76,5 % / 78,7 % | 74,7 % / 77,7 % |
+| ConFiQA adherencia al contexto `p_s` ↑ | 73,3 % | 78,5 % | 74,0 % |
+| ConFiQA sobrescritura previa `p_o` ↓ (`M_R` ↓) | 6,5 % (8,1 %) | 2,7 % (3,3 %) | 3,3 % (4,3 %) |
+| ConFiQA tasa de abstención | 0,2 % | 0,3 % | 0,5 % |
+| RAGTruth Accuracy / F1 de alucinación | 76,8 % / 79,3 % | 76,5 % / 78,7 % | 74,7 % / 77,7 % |
 
-Resultados parciales adicionales publicados: multi-salto con cartuchos, RA-F1 44,9 % (n=400), con 8/8 en cogcore diff en vivo. El autor reconoce que, sobre ConFiQA y RAGTruth no vistos, el control sin poda 9B-Truth obtiene cifras ligeramente superiores.
+El propio autor señala que en ConFiQA y RAGTruth el modelo sin podar de 9 B supera ligeramente al de 7,9 B; recomienda el 9B-Truth si se dispone de 18 GB de VRAM, y el 7,9 B si se prioriza menor tamaño, mayor FaithEval-Inc/CF y el rendimiento multi-salto en `n=400`.
+
+### Suite multi-salto con cartuchos intercambiables (`n=400`)
+
+La tabla de esta suite aparece truncada en la información disponible: solo se muestran las columnas `RA-F1` ↑, `CF Swap` ↑, `Old Override` ↓ y `Missing-Hop Abs` ↑. El único valor legible en el texto es `RA-F1` de 44,9 % para el modelo de 7,9 B; el resto de celdas no está disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,89 GB en BF16 (pico) y menos de 8 GB en cuantizacion 4-bit NF4, segun los datos del autor.
-- GPU recomendadas: no se indican modelos concretos de proveedor; por volumen de VRAM, encajan GPU de 16-24 GB para BF16 y de 8-12 GB para NF4.
-- Cabe en GPU de consumo: si, con cuantizacion 4-bit NF4 en tarjetas de 8 GB o mas; en BF16 requiere al menos 16 GB, excluyendo la mayoria de tarjetas de 8-12 GB.
-- Opciones de despliegue: transformers (BF16 y 4-bit NF4), vLLM, y el CLI, proxy y servidor MCP de `cogcore`. No se documenta soporte verificado de llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; como referencia indirecta, el modelo genera respuestas de 158 tokens de media en FinanceBench CoT, frente a 225 del 9B-Truth y 265 del base.
+- VRAM pico estimada en BF16: 14,89 GB según la model card.
+- VRAM en cuantización 4-bit NF4: por debajo de 8 GB según la model card.
+- GPU de servidor adecuadas: A100 o H100 (BF16 con margen amplio sobre 14,89 GB); también GPU de 24 GB como RTX 4090 para BF16 ajustado.
+- GPU consumer: sí, en 4-bit NF4 cabe por debajo de 8 GB, por lo que es viable en tarjetas de 8 GB o superiores.
+- Opciones de despliegue declaradas: `transformers` (BF16 / 4-bit NF4), `vLLM`, y la CLI, proxy y servidor MCP de `cogcore`. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible. Como referencia indirecta, la longitud media de respuesta en FinanceBench CoT es de 158 tokens frente a 265 del base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en grounding | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Anclaje/verificación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CogCore-1.0-7.9B-Qwen3.5 | 7,95 B | No disponible | FaithEval-Inc 64,5 %; SciFact 82,2 %; AbstentionBench 85,3 %; ConFiQA ps 74,0 % | Apache 2.0 | Hub de Hugging Face (cogcore) |
-| CogCore-1.0-9B-Qwen3.5-Truth | 9 B (sin poda) | No disponible | FaithEval-Inc 18,0 %; SciFact 80,7 %; AbstentionBench 85,3 %; ConFiQA ps 78,5 %; RAGTruth 76,5 % / 78,7 % | Apache 2.0 | Hub de Hugging Face (cogcore) |
-| Qwen/Qwen3.5-9B (base) | No disponible | No disponible | FaithEval-Inc 11,0 %; SciFact 75,4 %; AbstentionBench 80,0 %; ConFiQA ps 73,3 % | No disponible en la informacion | Hub de Hugging Face |
+| CogCore-1.0-7.9B-Qwen3.5 | 7,95 B | no disponible | FaithEval-Inc 64,5 %, SciFact 82,2 %, AbstentionBench 85,3 % | apache-2.0 | Hugging Face, `transformers`, `vLLM`, `cogcore` |
+| CogCore-1.0-9B-Qwen3.5-Truth | no disponible en la ficha (versión sin podar de 9 B) | no disponible | FaithEval-Inc 18,0 %, SciFact 80,7 %, AbstentionBench 85,3 %, ConFiQA `p_s` 78,5 % | apache-2.0 (no se explicita en la información, mismo autor) | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | 9 B (según relación de tamaños declarada) | no disponible | FaithEval-Inc 11,0 %, SciFact 75,4 %, AbstentionBench 80,0 %, ConFiQA `p_s` 73,3 % | no disponible en la información | Hugging Face |
 
-Frente al base, la version 7.9B gana entre 2 y 53 puntos en los benchmarks de grounding y verificacion, a costa de perder 35 puntos de trivia cerrada. Frente al 9B-Truth, gana en FaithEval-Inconsistent, FaithEval-Counterfactual, PubMedQA y multi-salto, y pierde en ConFiQA, RAGTruth, VitaminC y cifras generales de razonamiento (GSM8K 92 frente a 94, ARC-C 90 frente a 93, BFCL 89 frente a 92).
+Ventaja del modelo de 7,9 B: es el más pequeño de los tres, el mejor en `FaithEval-Inconsistent`, `FaithEval-Counterfactual`, `FaithEval-Unanswerable`, `AbstentionBench` (empatado), `SciFact`, `PubMedQA`, `ClashEval` y `cogcore diff`, y el de menor longitud de respuesta en FinanceBench CoT. Desventaja: la variante 9B-Truth le supera en ConFiQA, RAGTruth, VitaminC, GSM8K, MATH, ARC-C, BFCL y parcialmente en 2Wiki F1.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles declarado; el rendimiento en castellano o en otros idiomas no esta evaluado ni garantizado.
-- Conocimiento cerrado degradado: la tasa de trivia cerrada cae a 14,7 % en TQA y 6,7 % en NQ, por lo que el modelo no debe usarse sin contexto externo para preguntas de conocimiento general.
-- Riesgo de alucinacion: aunque se reduce en tareas con evidencia, RAGTruth F1 de 77,7 % implica que aun detecta y comete errores factuales en una fraccion relevante de casos; en ConFiQA la tasa de sobrescritura del priors es del 3,3 %.
-- Contexto: la longitud de contexto no se publica; el resultado Needle 100 % corresponde a una prueba de n=100 sin especificar la ventana exacta.
-- Confusion metodologica: la comparativa frente al base no aisla el efecto de la poda, ya que el modelo recibio calibracion previa de etapa 2; el autor remite a un ablation de igual anchura.
-- Rendimiento en dominio financiero inferior al base: FinanceBench CoT 64,7 % frente a 67,3 %, aunque con respuestas mas cortas.
-- Licencia: Apache 2.0 permite uso comercial; conviene revisar las condiciones del modelo base Qwen3.5-9B, no detalladas en la informacion disponible.
-- Madurez: el repositorio tiene 129 descargas, 0 likes y una ventana de publicacion de un dia en el momento de la consulta; no hay adopcion verificada en produccion.
-- Despliegue: no se confirma compatibilidad con runtimes de cuantizacion alternativa (GGUF, llama.cpp, Ollama), por lo que la huella de 8 GB en NF4 depende de herramientas que soporten 4-bit con transformers o vLLM.
+- **Conocimiento factual cerrado muy degradado:** en trivial factual sin contexto, TQA / NQ cae al 14,7 % / 6,7 % frente al 50,3 % / 17,0 % del base. El modelo no debe usarse para responder de memoria sin contexto.
+- **Dependencia obligatoria de evidencia:** el diseño penaliza explícitamente el conocimiento paramétrico previo (0 % de sobrescritura en FaithEval-Counterfactual); en tareas que requieran conocimiento general no aportado en el prompt, el rendimiento será pobre.
+- **Rendimiento inferior al 9B-Truth en ConFiQA y RAGTruth:** 74,0 % frente a 78,5 % de adherencia `p_s`, y 74,7 % / 77,7 % frente a 76,5 % / 78,7 % en RAGTruth.
+- **Confusión metodológica declarada por el autor:** las tablas son comparaciones empíricas entre modelos con historiales de entrenamiento distintos, no una prueba causal aislada de la poda.
+- **Multilingüe no soportado:** el único idioma declarado es inglés; no hay evidencia de rendimiento en castellano.
+- **Longitud de contexto no documentada** en la información disponible: no se puede asumir la ventana del modelo base.
+- **Riesgo de alucinación persistente:** RAGTruth F1 de alucinación 77,7 %; no elimina las alucinaciones, solo las reduce.
+- **Abstención no nula en dominios sensibles:** 0,5 % de tasa de abstención en ConFiQA; en medicina o derecho debe mantenerse revisión humana.
+- **Licencia Apache 2.0:** permite uso comercial, pero conviene verificar las obligaciones derivadas del modelo base `Qwen/Qwen3.5-9B`, cuya licencia no se detalla en la información disponible.
+- **Modelo reciente y de adopción baja:** 206 descargas y 0 «likes» en Hugging Face en el momento de la consulta; no hay validación independiente de los benchmarks declarados por el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cogcore/CogCore-1.0-7.9B-Qwen3.5
+- Hugging Face: https://huggingface.co/cogcore/CogCore-1.0-7.9B-Qwen3.5
+- Modelo hermano sin podar: https://huggingface.co/cogcore/CogCore-1.0-9B-Qwen3.5-Truth
+- Colección de modelos v1.0: https://huggingface.co/cogcore
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo hermano sin poda: https://huggingface.co/cogcore/CogCore-1.0-9B-Qwen3.5-Truth
-- Todos los modelos v1.0: https://huggingface.co/cogcore
 - Sitio web: https://cogcore-org.github.io
 - Repositorio GitHub: https://github.com/cogcore-org/cognitive-core
-- Informe tecnico (PDF): https://github.com/cogcore-org/cognitive-core/blob/v1.0.0/docs/Cognitive_Core_v1.0_Technical_Report.pdf
+- Informe técnico (PDF): https://github.com/cogcore-org/cognitive-core/blob/main/docs/Cognitive_Core_v1.0_Technical_Report.pdf
 - Figura de benchmarks: https://raw.githubusercontent.com/cogcore-org/cognitive-core/v1.0.0/docs/figures/cogcore_v1_0_benchmarks.png
-- Figura de grounding y DPO: https://raw.githubusercontent.com/cogcore-org/cognitive-core/v1.0.0/docs/figures/cogcore_v1_0_format_and_dpo.png
+- Figura de anclaje por formato y comparativa DPO: https://raw.githubusercontent.com/cogcore-org/cognitive-core/v1.0.0/docs/figures/cogcore_v1_0_format_and_dpo.png

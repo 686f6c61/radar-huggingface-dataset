@@ -1,75 +1,105 @@
 # ggufvault/MiniCPM-OCR-1.0-i1-GGUF
 
 ## Resumen
-MiniCPM-OCR-1.0-i1-GGUF es una cuantización en formato GGUF del modelo MiniCPM-OCR-1.0, publicado por el usuario ggufvault y derivado del modelo base openbmb/MiniCPM-OCR-1.0. Se trata de un modelo de imagen-a-texto (pipeline image-text-to-text) orientado a tareas de reconocimiento óptico de caracteres y comprensión de documentos, con aproximadamente 752 millones de parámetros según los metadatos del Hub y un tamaño de repositorio de 1,7 GB. La release se publicó el 24 de diciembre de 2026 y se actualizó el 26 de diciembre de 2026, con 1.209 descargas y 1 like en el momento de la consulta.
 
-El interés de esta ficha radica en que ofrece el modelo en formato GGUF, lo que facilita su despliegue en entornos con llama.cpp y en hardware de consumo, frente a las versiones en pesos completos. La model card del repositorio es mínima: solo incluye la etiqueta de licencia Apache 2.0 y una nota de actualización, por lo que buena parte de las especificaciones técnicas y de entrenamiento no está documentada en la información disponible.
+MiniCPM-OCR-1.0-i1-GGUF es la version cuantizada en formato GGUF del modelo multimodal MiniCPM-OCR-1.0, desarrollado originalmente por OpenBMB y cuantizado por ggufvault. Se trata de un modelo de vision-lenguaje especializado en reconocimiento optico de caracteres (OCR) y analisis de documentos, capaz de extraer texto, tablas, formulas y estructura de layout a partir de imagenes de paginas y documentos. El modelo base deriva de la linea MiniCPM-V-4.6 y esta disenado para tareas de document parsing en entornos locales.
 
-## Especificaciones técnicas
+Con 1.300 millones de parametros (752 millones reportados en metadatos del Hub), el modelo es lo suficientemente compacto para ejecutarse en hardware de consumo, lo que lo convierte en una alternativa practica a servicios de OCR en la nube para procesamiento masivo de documentos. Esta version i1-GGUF emplea cuantizacion con iMatrix (perfiles IQ4_NL, IQ4_XS e IQ3_M) calibrada sobre un corpus multimodal especifico de vision/OCR/GUI, lo que preserva mejor la calidad en tareas de reconocimiento visual respecto a cuantizaciones estaticas convencionales.
+
+Su relevancia actual radica en la combinacion de licencia Apache 2.0 (permisiva para uso comercial), soporte nativo en llama.cpp, Ollama, LM Studio y Open WebUI, y un pipeline especifico de image-text-to-text optimizado para OCR. Esto permite desplegar soluciones de digitalizacion de documentos, extraccion de datos de facturas y analisis de graficos sin depender de APIs externas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal de imagen a texto; arquitectura interna no documentada en la información disponible) |
-| Parametros totales | 752.167.744 (según metadatos del Hub) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | MiniCPMOcrForConditionalGeneration (`minicpm_ocr`), vision-lenguaje |
+| Parametros totales | 1.300 millones (752.167.744 segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF, sufijo i1 en el nombre del repositorio; niveles concretos no disponibles |
-| Idiomas soportados | en, zh |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix); tambien disponible Q8_0, Q6_K, Q5_K_M, Q4_K_M en el repo estandar |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 1,7 GB); el modelo base openbmb/MiniCPM-OCR-1.0 se distribuye en otros formatos, no detallados aquí |
+| Formato de pesos | GGUF (con mmproj para el encoder visual) |
 
 ## Arquitectura y entrenamiento
-No se dispone de documentación sobre la arquitectura interna del modelo en la información proporcionada. Por el pipeline declarado (image-text-to-text) y por el nombre del modelo, se infiere que se trata de un modelo multimodal que combina un codificador de imagen con un decodificador de lenguaje para generar texto a partir de imágenes, pero no se detallan el tipo de transformer, el número de capas, la dimensión de los estados ocultos ni el mecanismo de atención.
 
-Tampoco se documentan los datos de entrenamiento: número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card del repositorio GGUF no aporta información adicional más allá de la licencia.
+El modelo emplea la arquitectura `MiniCPMOcrForConditionalGeneration` (identificador `minicpm_ocr`), una arquitectura de vision-lenguaje derivada de la familia MiniCPM-V-4.6 de OpenBMB. Incluye un encoder visual separable (mmproj) que procesa imagenes y las proyecta al espacio del modelo de lenguaje. La plantilla de chat utilizada es ChatML (estilo Qwen, compatible con modo thinking y con soporte de tool calling), con tokens EOS `<|im_end|>` y `<|im_start|>`.
+
+La cuantizacion i1-GGUF se realizo con llama.cpp empleando iMatrix con proteccion de tensores (perfil `vlm_mmproj_sota`). El corpus de calibracion es `vlm_multimodal`, una mezcla de sondas VLM OCR/GUI/graficos, Bartowski v5 y OpenHermes-2.5 de teknium, orientada especificamente a prompts de layout OCR, analisis de graficos, grounding de coordenadas y dialogo multimodal. Los detalles exactos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset original y si se emplearon tecnicas de RLHF o DPO no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
-- Reconocimiento óptico de caracteres (OCR) y extracción de texto a partir de imágenes, según la tarea declarada image-text-to-text.
-- Comprensión de documentos e imágenes con texto, en la medida en que el modelo base esté orientado a ello.
-- Generación de texto conversacional: el repositorio incluye la etiqueta "conversational" y "endpoints_compatible".
-- Soporte multilingüe limitado a inglés (en) y chino (zh).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponibles en la información proporcionada.
+
+- Reconocimiento optico de caracteres (OCR) en imagenes de documentos, con soporte para parsing de layout.
+- Reconocimiento de tablas y extraccion de su estructura.
+- Reconocimiento de formulas matematicas en documentos.
+- Analisis de graficos y charts.
+- Grounding de coordenadas (localizacion espacial de elementos en la imagen).
+- Dialogo multimodal conversacional (pipeline image-text-to-text).
+- Soporte de tool calling / function calling segun la plantilla ChatML incluida.
+- Modo thinking opcional mediante la plantilla de chat (etiquetas think).
+- Capacidades multilingues limitadas a ingles y chino.
 
 ## Casos de uso
-- Digitalización de documentos en inglés y chino: el modelo puede extraer texto de escaneos, facturas o formularios y devolver cadenas de texto estructuradas, aprovechando su naturaleza de imagen-a-texto.
-- Procesamiento por lotes en local con llama.cpp: al estar en formato GGUF, se puede integrar en pipelines de extracción de texto sin depender de servicios en la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Extracción de texto de capturas de pantalla o imágenes de interfaz: útil para automatizar la lectura de contenido en aplicaciones y flujos de trabajo internos.
-- Asistencia a la accesibilidad: conversión de imágenes con texto en texto legible para lectores de pantalla o sistemas de indexación.
-- Indexación y búsqueda documental: alimentar un motor de búsqueda o un corpus con el texto extraído de imágenes y PDFs escaneados.
-- Prototipado rápido en portátiles o equipos de sobremesa: el tamaño de 752 millones de parámetros y el formato GGUF permiten ejecutar el modelo en hardware de consumo para pruebas de concepto.
-- Traducción asistida de documentos: al cubrir inglés y chino, puede servir como paso previo de extracción de texto antes de un sistema de traducción.
+
+- Digitalizacion masiva de archivos escaneados: el modelo procesa cada pagina como imagen y devuelve texto estructurado, siendo adecuado para lotes grandes al ejecutarse localmente sin coste por pagina en APIs.
+- Extraccion de datos de facturas y recibos: reconoce tablas y campos estructurados, permitiendo alimentar pipelines de contabilidad con datos ya parseados.
+- Conversion de PDF academicos a Markdown: la capacidad de reconocimiento de formulas y layout facilita la conversion de papers con ecuaciones a formatos reutilizables.
+- Analisis de informes con graficos: el modelo puede interpretar charts e informar de tendencias y valores, util en tareas de business intelligence sobre documentos en imagen.
+- Automatizacion de entrada de datos en formularios: el grounding de coordenadas permite mapear campos de un formulario escaneado a una base de datos estructurada.
+- Procesamiento de documentos en entornos con requisitos de privacidad: al ejecutarse en local via llama.cpp u Ollama, los documentos sensibles (contratos, expedientes) no salen de la infraestructura propia.
+- Soporte en aplicaciones de accesibilidad: lectura automatizada de documentos en imagen para lectores de pantalla o asistentes de voz en ingles y chino.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+La model card referencia resultados graficos (no tabulados con numeros explicitos) en los siguientes benchmarks de OCR, procedentes del modelo base openbmb/MiniCPM-OCR-1.0:
+
+- OmniDocBench v1.6
+- Real5-OmniDocBench
+- Wild-OmniDocBench
+- olmOCR-Bench
+- CHAOS-Bench
+- OCRBench v2
+
+Tambien se presenta un grafico de throughput versus calidad de parsing (paginas por segundo frente a puntuacion media en cuatro benchmarks de document parsing). Los valores numericos exactos de estos benchmarks no estan disponibles en la informacion proporcionada, unicamente las imagenes de referencia.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 752 millones de parámetros, las cuantizaciones GGUF de 4 a 8 bits suelen requerir del orden de 0,5 a 1,5 GB de VRAM, pero este dato no está documentado en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo y el formato GGUF, aunque no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp y entornos compatibles con GGUF; el repositorio incluye la etiqueta "endpoints_compatible". No se detallan opciones como vLLM, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: entre 0,7 GB y 1 GB para IQ3_M, y entre 1 GB y 1,5 GB para IQ4_XS/IQ4_NL, sumando el encoder visual (mmproj). El repo completo ocupa 1,7 GB.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente. Se puede ejecutar en RTX 3060, RTX 4060, RTX 4090 (con amplio margen) e incluso GPUs integradas con memoria compartida.
+- Compatibilidad con GPU de consumo: si, cabe en GPUs consumer muy modestas e incluso en CPU con llama.cpp, dado el tamano de 1.300 millones de parametros.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniCPM-OCR-1.0-i1-GGUF (este) | 752.167.744 | no disponible | Apache 2.0 | GGUF | Hugging Face, 1.209 descargas |
-| openbmb/MiniCPM-OCR-1.0 (modelo base) | no disponible en esta ficha | no disponible | no disponible en esta ficha | no disponible | Hugging Face (referenciado como base) |
-| Otros modelos OCR comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| MiniCPM-OCR-1.0-i1-GGUF (este) | 1.300M | no disponible | OCR y document parsing multimodal | Apache 2.0 |
+| openbmb/MiniCPM-OCR-1.0 (base) | 1.300M | no disponible | OCR y document parsing multimodal | Apache 2.0 |
+| openbmb/MiniCPM-V-4.6 (linea upstream) | no disponible | no disponible | Vision-lenguaje general | no disponible en la informacion |
+| ggufvault/MiniCPM-OCR-1.0-GGUF | 1.300M | no disponible | Mismo modelo con cuantizacion estandar Q8_0/Q6_K/Q5_K_M/Q4_K_M | Apache 2.0 |
 
-No se dispone de datos suficientes para establecer una comparativa numérica con alternativas de la misma categoría.
+No se dispone en la informacion proporcionada de datos detallados de benchmarks comparativos numericos frente a otros modelos de OCR como olmOCR, GOT-OCR o modelos comerciales.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; como modelo generativo de texto a partir de imágenes, puede producir texto inexistente en la imagen, pero no hay evaluaciones publicadas.
-- Limitaciones de contexto o idioma: los idiomas declarados son inglés y chino; no se garantiza el rendimiento en castellano ni en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; no se indican restricciones adicionales.
-- Caveats para producción: la model card del repositorio es mínima y no documenta cuantizaciones concretas, arquitectura ni rendimiento; se recomienda validar el modelo en el caso de uso concreto antes de desplegarlo.
-- El repositorio tiene un único like y 1.209 descargas, por lo que la adopción y la validación comunitaria son limitadas.
+
+- La informacion declara soporte unicamente de ingles y chino; el rendimiento en espanol u otros idiomas no esta documentado y probablemente sea inferior.
+- Los resultados de benchmarks se presentan solo como imagenes, sin valores numericos verificables; no se puede cuantificar la perdida de precision tras la cuantizacion IQ4/IQ3.
+- Las cuantizaciones IQ3_M pueden degradar el reconocimiento de formulas y tablas complejas en comparacion con el modelo base en precision completa; se recomienda IQ4_XS o IQ4_NL para documentos con elementos densos.
+- Riesgo de alucinacion en OCR: los modelos de vision-lenguaje tienden a completar texto ausente o ilegible; en documentos de alta importancia conviene validar la salida.
+- La plantilla de chat restrictiva respecto a contenido en mensajes de sistema (no admite imagenes en system) puede requerir ajuste en pipelines que inyecten imagenes de esa forma.
+- Aunque la licencia del modelo base es Apache 2.0, las cuantizaciones son obra derivada y conviene retener la atribucion; el autor ggufvault no garantiza rendimiento en tareas distintas a OCR.
+- No se dispone de informacion sobre longitud de contexto; los documentos largos pueden requerir segmentacion en paginas o recortes.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ggufvault/MiniCPM-OCR-1.0-i1-GGUF
+
+- Repositorio de este modelo cuantizado: https://huggingface.co/ggufvault/MiniCPM-OCR-1.0-i1-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Repo del modelo base en la linea V: https://huggingface.co/openbmb/MiniCPM-V-4.6
+- Cuantizaciones estandar K-Quants del mismo modelo: https://huggingface.co/ggufvault/MiniCPM-OCR-1.0-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp (runtime): https://github.com/ggml-org/llama.cpp
+- Repositorio OpenBMB MiniCPM-OCR: https://github.com/OpenBMB/MiniCPM-OCR
+- Imagen de eficiencia/rendimiento: https://raw.githubusercontent.com/OpenBMB/MiniCPM-OCR/main/assets/minicpm-ocr/efficiency-performance-en.png
+- Imagen radar de benchmarks: https://raw.githubusercontent.com/OpenBMB/MiniCPM-OCR/main/assets/minicpm-ocr/benchmark-radar.png
+- Imagen benchmarks detallados: https://raw.githubusercontent.com/OpenBMB/MiniCPM-OCR/main/assets/minicpm-ocr/ocr-benchmarks.png

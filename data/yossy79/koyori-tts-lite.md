@@ -2,110 +2,112 @@
 
 ## Resumen
 
-Koyori-TTS Lite v2.0 es un modelo de síntesis de voz (text-to-speech) en japonés desarrollado por el usuario yossy79, pensado para generar audio hablado con una única voz sintética denominada Koyori. Se distribuye en formato ONNX y está optimizado para ejecutarse en CPU, tanto en aplicaciones de escritorio mediante Python como directamente en el navegador con ONNX Runtime Web, sin enviar el texto a ningún servidor.
+Koyori-TTS Lite es un modelo de sintesis de voz en japones de codigo abierto desarrollado por el usuario yossy79. Convierte texto japones en audio WAV mono de 24 kHz y 16 bits con la voz del hablante sintetico Koyori, generado a partir de la semilla de diseno de voz 2081. El modelo esta disenado para ejecutarse en local, tanto en escritorio como en navegador, sin enviar el texto a servidores externos.
 
-La versión Lite reduce el modelo acústico a aproximadamente el 39 % del tamaño de la variante Large: unos 2,09 millones de parámetros frente a los 6,78 millones de Large, con archivos ONNX de 3,04 MB frente a 7,79 MB. El pipeline completo combina un analizador de lectura y acento en japonés (Mecari), un modelo acústico MR-Pulse con codificador y decodificador, y un sintetizador de forma de onda Pulse-DDSP que produce WAV mono a 24 kHz y 16 bits.
+La version v2.1 se ha obtenido por destilacion completa a partir del modelo mas grande Koyori-TTS-Large v2.1 (32.000 actualizaciones), usando 3.824 frases de ROHAN y 14.000 frases de Tatoeba. El modelo completo ocupa 2.403.088 parametros (2.087.636 del cuerpo y 315.452 de correccion prosodica) y se distribuye en dos archivos ONNX que suman aproximadamente 3,04 MB. Es relevante porque demuestra que es posible conseguir sintesis vocal natural en japones con un modelo de pocos megas ejecutable sin GPU, lo que facilita su integracion en aplicaciones ligeras, extensiones y demos en navegador.
 
-Su relevancia radica en que ofrece síntesis de voz japonesa de baja latencia (mediana de 20,29 ms por frase en un Ryzen 7 8840U, ratio de tiempo real de 147,4x) en un paquete muy pequeño, adecuado para avisos cortos repetidos, aplicaciones integradas y despliegue local sin GPU.
+El pipeline combina analisis morfologico y de acento con Mecari, un modelo acustico MR-Pulse (encoder y decoder ONNX) y un vocoder Pulse-DDSP para la generacion de la onda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS: analizador de lectura/acento Mecari + modelo acústico MR-Pulse (codificador y decodificador ONNX) + sintetizador de forma de onda Pulse-DDSP |
-| Parametros totales | Aproximadamente 2,09 millones (solo modelo acústico) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible; límite de entrada de 80 caracteres en la demo web |
-| Tipos de cuantizacion | Cuantización parcial a INT8 en los pesos del modelo acústico |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | Koyori Model License 2.0 y Koyori Voice Terms 1.0 (license: other) |
-| Formato de pesos | ONNX (dos archivos: Lite-enc.onnx y Lite-dec.onnx; 3,04 MB en total) |
+| Arquitectura | Modelo acustico MR-Pulse (encoder y decoder) + vocoder Pulse-DDSP + analizador linguistico Mecari |
+| Parametros totales | 2.403.088 (2.087.636 cuerpo + 315.452 correccion prosodica) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (limitado a nivel de frase; el demo en navegador admite hasta 80 caracteres) |
+| Tipos de cuantizacion | INT8 parcial en algunos pesos; archivos ONNX de aproximadamente 3,04 MB |
+| Idiomas soportados | Japones (ja) |
+| Licencia | Koyori Model License 2.0 (etiquetada como "other"), junto con Koyori Voice Terms 1.0 |
+| Formato de pesos | ONNX (Lite-enc.onnx y Lite-dec.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en tres etapas. Primero, Mecari analiza el texto japonés y genera 18 características por fonema, incluyendo lectura y acento. Después, el modelo acústico MR-Pulse, compuesto por un codificador y un decodificador exportados a ONNX, predice la duración de los fonemas, la altura tonal (F0) y los valores de timbre. Finalmente, Pulse-DDSP combina componentes periódicos y ruido para sintetizar la forma de onda a 24 kHz.
+El sistema es un pipeline TTS en tres etapas. En la primera, Mecari analiza la frase en japones y genera 18 caracteristicas por fonema. En la segunda, el modelo acustico MR-Pulse, con un encoder y un decoder ONNX, predice duracion de fonemas, altura tonal (pitch) y timbre. En la tercera, Pulse-DDSP, un vocoder basado en combinacion de componente periodica y ruido, sintetiza la onda a 24 kHz en formato mono de 16 bits.
 
-Los pesos de Lite corresponden al paso 41.500 de entrenamiento y parte de ellos está cuantizada a INT8. Los datos de entrenamiento se generaron leyendo los textos del corpus ROHAN4600 con Irodori-TTS v5 Small; Koyori es un hablante sintético con semilla de diseño de voz 2081. En la versión 2.0.1 se añadió un suavizado del log-F0 con ventana gaussiana (σ = 32 ms) justo antes de la generación de la onda, sin cambiar los pesos del modelo, para reducir las fluctuaciones finas de tono.
+Lite v2.1 se ha entrenado por destilacion completa desde el checkpoint de 32.000 actualizaciones de Koyori-TTS-Large v2.1, usando 3.824 frases de ROHAN4600 y 14.000 frases japonesas de Tatoeba. El audio de entrenamiento para ROHAN se sintetizo con Irodori-TTS v5 Small. El modelo mantiene la estructura de Lite y la correccion prosodica, con un total de 2.403.088 parametros.
+
+En cuanto a la mejora tecnica, v2.1 elimina la suavizacion gaussiana en inferencia. El error medio absoluto respecto al profesor pasa de 1,347 a 0,643 semitonos en frecuencia fundamental de segmentos sonoros y de 22,32 a 6,26 ms en duracion de fonemas, medido sobre 128 frases de validacion con el modelo sin cuantizar. Para Python se recomienda la version 2.1.1 del paquete, ya que la 2.1.0 carga el modelo Lite anterior.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a partir de texto, con salida WAV mono de 24 kHz y 16 bits.
-- Voz única predefinida (Koyori), con timbre fijo determinado por la semilla de diseño de voz 2081.
-- Ejecución completamente local: la demo web sintetiza en el dispositivo y no envía el texto al servidor.
-- Inferencia en CPU sin GPU, con soporte para Python (rueda específica de Windows x64 con C++ Pulse-DDSP y rueda genérica con WebAssembly) y para navegador mediante ONNX Runtime Web.
-- Procesamiento por frases: se recomienda dividir textos largos por puntos, ya que la demo web limita la entrada a 80 caracteres.
-- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento; es un modelo exclusivamente TTS.
+- Sintesis de voz en japones a partir de texto plano, con salida en WAV mono de 24 kHz y 16 bits.
+- Generacion de audio en local en Python (paquete koyori_tts 2.1.1) y en navegador mediante ONNX Runtime Web.
+- Ejecucion sin GPU y sin Node.js cuando se utiliza el paquete Windows x64 con generacion de onda en C++.
+- Sintesis offline, sin envio de texto a servidores externos.
+- Modelo de un solo hablante (Koyori), sin seleccion de voz ni clonacion.
+- Soporte para procesamiento por lotes reutilizando la misma instancia, lo que evita reinicializar el modelo.
+- No dispone de tool calling, razonamiento multi-paso, vision, audio de entrada ni capacidades de agente.
 
 ## Casos de uso
 
-- Avisos y anuncios cortos repetidos: genera locuciones breves de forma rápida (mediana de 20,29 ms por frase) y con bajo consumo de recursos, ideal para sistemas de megafonía, ascensores o paneles informativos en japonés.
-- Integración en aplicaciones de escritorio: el paquete Python permite llamar a `Koyori.synthesize()` y obtener un array float32 a 24 kHz, reutilizando la misma instancia para evitar inicializaciones repetidas.
-- Aplicaciones web sin servidor de voz: la demo y la versión local con HTTP server ejecutan la síntesis en el navegador con ONNX Runtime Web, de modo que el texto del usuario nunca sale del dispositivo.
-- Audiolibros y narración de textos cortos: al poder dividir el texto en frases y encadenar los WAV resultantes, sirve para leer párrafos o guiones de vídeo con la voz Koyori.
-- Prototipado de videojuegos y contenidos interactivos: el tamaño reducido (3,04 MB de modelo acústico) facilita incluirlo en paquetes descargables y generar diálogos bajo demanda.
-- Accesibilidad y lectura de interfaces: se puede usar para leer en voz alta mensajes de sistema o notificaciones en japonés dentro de aplicaciones de escritorio, sin depender de servicios en la nube.
-- Generación de material de formación o documentación hablada: la licencia permite usar las voces generadas en obras terminadas con fines comerciales, siempre que no se redistribuya como material de voz.
+- Narracion de articulos y blogs en japones: el modelo puede generar locuciones a partir de parrafos cortos mediante el paquete Python, integrandose en scripts de publicacion que llaman a `tts.save()` por cada frase.
+- Aplicaciones de accesibilidad en japones: permite leer en voz alta textos de interfaz y notificaciones en local, sin conexion y sin GPU, lo que reduce requisitos de infraestructura.
+- Prototipos de asistentes de voz en navegador: el demo y el servidor local con ONNX Runtime Web permiten incorporar sintesis en una pagina web sin exponer el texto del usuario a un backend externo.
+- Generacion de audio para video y juegos: la licencia permite publicar, comercializar y distribuir las obras completas generadas (videos, juegos, narraciones) con atribucion recomendada pero opcional.
+- Pruebas de pipeline TTS en investigacion: al ser un modelo de 3 MB en ONNX, es util como referencia ligera para comparar destilacion, cuantizacion INT8 y latencia en entornos controlados.
+- Educacion y aprendizaje de japones: puede leer frases de ejemplo en un lector web o aplicacion de escritorio con salida rapida y funcionamiento desconectado.
+- Demos multiplataforma: sirve como componente de sintesis embebida en aplicaciones pequeñas de Windows x64 que requieran voz sin dependencias externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible. El autor sí publica mediciones de velocidad en Windows x64 (Ryzen 7 8840U, CPU, Python 3.12, ONNX Runtime 1.32.0 con un hilo, Pulse-DDSP en C++) sobre 16 frases comunes, tras un calentamiento y seis repeticiones:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval u otros). Los unicos datos cuantitativos disponibles son la fidelidad frente al modelo profesor, evaluada en 128 frases de validacion:
 
-| Metrica | Large | Lite |
+| Metrica frente al profesor | Lite v2.0 | Lite v2.1 |
 |---|---:|---:|
-| Parametros del modelo acustico | ~6,78 M | ~2,09 M |
-| Tamano ONNX (2 archivos) | 7,79 MB | 3,04 MB |
-| Carga inicial demo web (aprox.) | ~36,7 MB | ~32,0 MB |
-| Tiempo de generacion (mediana) | 22,84 ms | 20,29 ms |
-| Tiempo de generacion (P95) | 31,64 ms | 26,36 ms |
-| Ratio de tiempo real | 129,2x | 147,4x |
+| Error medio absoluto de frecuencia fundamental (semitonos) | 1,347 | 0,643 |
+| Error medio absoluto de duracion de fonemas (ms) | 22,32 | 6,26 |
 
-Estas cifras incluyen el análisis de lectura y la generación de onda, pero excluyen la descarga, la inicialización y el guardado del WAV. Los valores pueden variar en navegador u otros entornos.
+El autor indica que estos valores miden la capacidad de reproducir las predicciones del profesor y no equivalen a una evaluacion perceptiva de naturalidad.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo acústico ocupa 3,04 MB en disco y la inferencia se ejecuta en CPU.
-- GPU recomendadas: no aplica; el diseño está orientado a CPU y navegador.
-- Compatibilidad con GPU de consumo: irrelevante, ya que no necesita GPU.
-- Entorno de referencia medido: Ryzen 7 8840U, Windows x64, Python 3.12, ONNX Runtime 1.32.0 (un hilo de cálculo) y Pulse-DDSP en C++.
-- Opciones de despliegue: paquete Python `koyori_tts` (rueda `win_amd64` con C++ o rueda genérica con WebAssembly), servidor HTTP local con ONNX Runtime Web en Edge o Chrome, y la demo web de Hugging Face Spaces con Koyori Runtime.
-- Latencia y throughput: mediana de 20,29 ms y P95 de 26,36 ms por frase en el entorno de referencia; ratio de tiempo real de 147,4x.
-- Requisitos de software: Python 3.10 o superior en 64 bits para la ruta Python; Linux y macOS no están verificados.
+- VRAM: no se requiere GPU; el modelo se ejecuta en CPU con ONNX Runtime.
+- GPU recomendadas: no disponible; la arquitectura esta pensada para CPU y WebAssembly en el navegador.
+- Compatibilidad con GPU de consumo: si, innecesaria por el tamano (3,04 MB en ONNX y 0,1 GB de repositorio).
+- Despliegue: paquete Python `koyori_tts` 2.1.1 (Windows x64 con generacion de onda en C++; version generica con WebAssembly), servidor estatico local `python -m http.server` con ONNX Runtime Web, y demo en Hugging Face Spaces.
+- Entorno minimo: Python 3.10 o superior en 64 bits; para el paquete generico haran falta las dependencias compatibles con WebAssembly; Linux y macOS estan sin verificar.
+- Latencia y throughput: no disponible.
+- Restriccion practica: el input en navegador esta limitado a 80 caracteres y las frases muy largas pueden hacer que la sintesis se detenga; conviene dividir por puntos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (acustico) | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Koyori-TTS Lite v2.0 | ~2,09 M | Entrada de 80 caracteres en demo web | Mediana 20,29 ms; 147,4x tiempo real (CPU) | Koyori Model License 2.0 + Voice Terms 1.0 | ONNX en Hugging Face; ruedas Python |
-| Koyori-TTS Large v2.0 | ~6,78 M | Entrada de 80 caracteres en demo web | Mediana 22,84 ms; 129,2x tiempo real (CPU) | Koyori Model License 2.0 + Voice Terms 1.0 | ONNX en Hugging Face; ruedas Python |
-| Irodori-TTS v5 Small | No disponible | No disponible | No disponible | No disponible | Hugging Face (usado como generador del corpus de entrenamiento) |
+| Koyori-TTS Lite v2.1 | 2.403.088 | Nivel de frase; 80 caracteres en demo web | Koyori Model License 2.0 + Voice Terms 1.0 | ONNX | Hugging Face, Space y paquete Python |
+| Koyori-TTS Large v2.1 | No disponible | No disponible | Koyori Model License 2.0 | No disponible | Hugging Face |
+| Irodori-TTS v5 Small | No disponible | No disponible | No disponible | No disponible | Hugging Face (usado como generador de datos) |
+| Pulse-DDSP | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con otros modelos TTS japoneses de la misma categoría no está disponible en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para establecer comparativas de calidad o rendimiento con otros modelos TTS en japones. Koyori-TTS Large es el modelo profesor de la misma familia y Lite se apresenta como la version ligera optimizada para local y navegador.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japonés; no hay capacidades multilingües.
-- Una única voz (Koyori); no se documenta clonación ni selección de hablantes.
-- Errores de lectura en nombres propios y números; el autor recomienda sustituirlos por hiragana, y advierte de que el acento y las pausas pueden no coincidir con lo esperado.
-- La síntesis puede detenerse en frases largas; la demo web limita a 80 caracteres y conviene dividir por puntos.
-- Riesgo de alucinación no aplicable en el sentido de texto, pero sí de prosodia incorrecta o pronunciación defectuosa en entradas ambiguas.
-- La licencia permite uso comercial de las obras generadas (vídeo, juegos, narración), pero prohíbe distribuir o vender el audio como material de voz y permite que terceros reutilicen el timbre de Koyori; también prohíbe suplantación y fraude.
-- La redistribución, modificación o venta del modelo exige incluir la Koyori Model License 2.0, los Koyori Voice Terms 1.0 y los avisos de terceros, e indicar los cambios.
-- La ruta Python con C++ solo está disponible para Windows x64; Linux y macOS no están verificados.
-- El suavizado de F0 de la versión 2.0.1 cambia la salida respecto a 2.0.0 sin modificar los pesos; hay que usar la rueda 2.0.1 para reproducir los resultados actuales.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
+- Riesgo de errores de lectura en nombres propios y cifras; la documentacion recomienda reescribirlos en hiragana.
+- Prosodia no siempre coincidente con la intencion del texto; acentos y pausas pueden diferir.
+- Posible truncamiento en frases largas; el demo en navegador limita la entrada a 80 caracteres y conviene segmentar por puntos.
+- Un solo idioma (japones) y un solo hablante (Koyori); no admite clonacion ni cambio de voz.
+- Se permite el uso comercial de las obras acabadas generadas (videos, juegos, narraciones), con atribucion recomendada y opcional. Queda prohibida la distribucion o venta del audio como material de voz, la reutilizacion de la voz por terceros y cualquier uso de suplantacion o fraude.
+- La modificacion, redistribucion o venta del modelo se rige por Koyori Model License 2.0 y Koyori Voice Terms 1.0; en la redistribucion deben incluirse los terminos y las atribuciones de terceros y declararse los cambios.
+- La version Python 2.1.0 carga el modelo Lite anterior; es necesario instalar 2.1.1 para la v2.1.
+- Linux y macOS estan sin verificar en el paquete generico; el rendimiento en esas plataformas no esta documentado.
+- En el demo en navegador, editar el texto elimina la salida anterior; hay que guardar el WAV antes.
+- El modelo se ha obtenido por destilacion de un profesor entrenado con datos sinteticos, por lo que puede heredar sesgos o artefactos del sistema generador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yossy79/Koyori-TTS-Lite
-- Modelo Large: https://huggingface.co/yossy79/Koyori-TTS-Large
-- Demo web (Space): https://huggingface.co/spaces/yossy79/Koyori-TTS
+- Repositorio en Hugging Face: https://huggingface.co/yossy79/Koyori-TTS-Lite
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/yossy79/Koyori-TTS
+- Model card de Koyori-TTS Large: https://huggingface.co/yossy79/Koyori-TTS-Large
+- Version Large v2.1: https://huggingface.co/yossy79/Koyori-TTS-Large/tree/v2.1.0
 - Licencia del modelo: https://huggingface.co/yossy79/Koyori-TTS-Lite/blob/main/LICENSE-model.md
-- Términos de voz: https://huggingface.co/yossy79/Koyori-TTS-Lite/blob/main/speakers/koyori/NOTICE.md
-- Condiciones de código y librerías: https://huggingface.co/yossy79/Koyori-TTS-Lite/blob/main/LICENSING.md
-- Avisos de terceros: https://huggingface.co/yossy79/Koyori-TTS-Lite/blob/main/THIRD_PARTY_NOTICES.md
-- Corpus ROHAN4600: https://github.com/mmorise/rohan4600
-- Irodori-TTS v5 Small: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
+- Terminos de uso de la voz: https://huggingface.co/yossy79/Koyori-TTS-Lite/blob/main/speakers/koyori/NOTICE.md
+- Fuente del paquete Python/C++: https://huggingface.co/yossy79/Koyori-TTS-Lite/resolve/main/python/koyori_tts-2.1.1-source.zip
 - Muestra de audio: https://huggingface.co/yossy79/Koyori-TTS-Lite/resolve/main/samples/koyori.wav
-- Textos de benchmark: https://huggingface.co/yossy79/Koyori-TTS-Lite/blob/main/benchmarks/texts.txt
-- Tiempos medidos: https://huggingface.co/yossy79/Koyori-TTS-Lite/blob/main/benchmarks/times.csv
-- Código fuente Python y C++: https://huggingface.co/yossy79/Koyori-TTS-Lite/resolve/main/python/koyori_tts-2.0.1-source.zip
+- Version anterior v2.0.1: https://huggingface.co/yossy79/Koyori-TTS-Lite/tree/v2.0.1
+- Corpus ROHAN4600: https://github.com/mmorise/rohan4600
+- Tatoeba, terminos de uso: https://tatoeba.org/en/terms_of_use
+- Tatoeba CC BY 2.0 FR: https://creativecommons.org/licenses/by/2.0/fr/
+- Tatoeba, frases japonesas detalladas: https://downloads.tatoeba.org/exports/per_language/jpn/jpn_sentences_detailed.tsv.bz2
+- Irodori-TTS v5 Small: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
+- Documentos de licencia y terceros del repositorio (rutas relativas): LICENSING.md, THIRD_PARTY_NOTICES.md, SHA256SUMS, speakers/koyori/tatoeba.tsv

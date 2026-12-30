@@ -1,90 +1,81 @@
 # volantis-labs/parakeet
 
 ## Resumen
-
-Parakeet TDT 0.6B v3 ternary es una redistribución del modelo de reconocimiento automático del habla (ASR) Parakeet TDT 0.6B v3 de NVIDIA, publicada por volantis-labs con los pesos del encoder cuantizados a ternario (2 bits) y empaquetados en dos formatos listos para producción: Core ML (para Apple Silicon) y ONNX (multiplataforma). El objetivo es ejecutar un ASR de calidad cercana al estado del arte en hardware de consumo, sin GPU dedicada ni servidores de inferencia.
-
-El modelo original emplea una arquitectura Token-and-Duration Transducer (TDT), que combina un encoder de audio con un predictor de tokens y un decodificador conjunto que predice simultáneamente el token y su duración, lo que reduce el número de pasos de decodificación frente a un RNN-T clásico. La variante ternaria comprime el encoder a matrices de 2 bits (MatMulNBits en ONNX), reduciendo el peso del encoder a unos 209 MB en Core ML y 190 MB en ONNX.
-
-La relevancia de esta ficha es práctica: permite transcribir audio en tiempo real o por lotes en un Mac o en un servidor CPU con un rendimiento medido de aproximadamente 126 veces tiempo real en un Apple M3 Max, con una tasa de error de palabra del 22,49 % sobre un subconjunto de 62,9 minutos del corpus de reuniones AMI. Es una opción interesante para transcripción local, privacidad de datos y despliegue en el borde.
+`volantis-labs/parakeet` es una redistribucion del modelo de reconocimiento automatico del habla (ASR) Parakeet TDT 0.6B v3 de NVIDIA, con los pesos del codificador cuantizados en ternario (2 bits) y empaquetados en tres formatos: Core ML, Metal y ONNX. Lo publica la organizacion volantis-labs bajo licencia CC BY 4.0, sin reentrenar los pesos, y esta pensado para ejecucion local en Apple Silicon y en entornos con ONNX Runtime. La arquitectura es la de Parakeet TDT 0.6B v3: codificador y decodificador con joiner de tipo Token-and-Duration Transducer (TDT), con un total de 0.6 mil millones de parametros. El problema que resuelve es la transcripcion de voz en dispositivo con huella de memoria reducida: el repositorio completo ocupa 0.7 GB y el codificador ternario pesa 209 MB en Core ML y 190 MB en ONNX. Es relevante ahora porque demuestra que un ASR de calidad gracias a un codificador de 2 bits puede alcanzar unas 126 veces tiempo real en una Apple M3 Max, con una tasa de error de palabra del 22.49% en el subconjunto de 62.9 minutos del corpus AMI. Aun asi, la precision medida es moderada para produccion y el modelo esta orientado a habla en ingles, aunque el README no explicita los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Token-and-Duration Transducer (TDT); encoder, decoder, joiner y preprocesador; encoder con pesos ternarios (2 bits) |
-| Parametros totales | 0,6 mil millones (modelo base Parakeet TDT 0.6B v3); pesos del encoder cuantizados a 2 bits |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo ASR; procesa audio por ventanas, sin contexto de texto definido en la informacion) |
-| Tipos de cuantizacion | Ternaria (2 bits) en el encoder; decoder y joiner en precision superior (el joint devuelve logits float32 en Core ML) |
-| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base NVIDIA Parakeet TDT 0.6B v3 es multilingue, pero la model card no lo detalla) |
+| Arquitectura | Token-and-Duration Transducer (TDT): Preprocessor, Encoder, Decoder y JointDecision (joiner) |
+| Parametros totales | 0.6B (segun el nombre del modelo, `parakeet-tdt-0.6b-v3`) |
+| Parametros activos | No aplica: no es un modelo MoE |
+| Longitud de contexto | No disponible (modelo ASR no autoregresivo sobre texto; el encoder procesa ventanas de audio, longitud no especificada) |
+| Tipos de cuantizacion | Pesos ternarios de 2 bits en el encoder; resto de pesos en FP16 (formato Metal) o logits FP32 en el joiner de Core ML; ONNX usa MatMulNBits de 2 bits para el encoder |
+| Idiomas soportados | No disponibles en la informacion proporcionada (el modelo base Parakeet TDT 0.6B v3 de NVIDIA suele cubrir ingles, pero no se confirma en el README) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Core ML (.mlmodelc compilado) y ONNX (.onnx); incluye tokens.txt, config.json y SHA256SUMS |
+| Formato de pesos | Core ML (`.mlmodelc` compilado), Metal (`.pkb`), ONNX (`encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `vad.onnx`) |
 
 ## Arquitectura y entrenamiento
-
-El modelo sigue la arquitectura TDT de NVIDIA: un preprocesador que convierte la forma de onda en características mel, un encoder que extrae representaciones acústicas, un predictor (decoder) que modela la secuencia de tokens y un joiner que combina ambas representaciones para emitir token y duración en cada paso. La innovación de TDT es precisamente predecir la duración junto con el token, lo que reduce la latencia de decodificación frente a RNN-T y CTC.
-
-La contribución de volantis-labs no es el entrenamiento desde cero, sino la cuantización ternaria de los pesos del encoder y el empaquetado en Core ML y ONNX, con verificación de integridad mediante SHA256SUMS. La model card atribuye los pesos originales a NVIDIA y a "Moondream, Parakeet Redux ternary weights", y no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Esa información no está disponible en la documentación proporcionada.
+Se trata de un modelo de reconocimiento de voz de tipo Token-and-Duration Transducer (TDT), la evolucion de NVIDIA del RNN-T en la que el joiner predice conjuntamente el token y su duracion, lo que reduce el numero de pasos de decodificacion. El modelo se compone de un Preprocessor (log-mel), un Encoder de gran tamano (principal contribuyente a los parametros), un Decoder y un JointDecision/joiner. En esta redistribucion de volantis-labs el encoder esta cuantizado a ternario (2 bits) con escalas FP16, mientras que uniones, decoder y preprocessor se mantienen en FP16 salvo los logits del joiner en Core ML, que se devuelven en FP32. No se ha reentrenado ni afinado nada: los pesos provienen de NVIDIA y de "Moondream, Parakeet Redux ternary weights" segun attribution del autor. No hay datos sobre tokens de entrenamiento, composicion del dataset, ni uso de RLHF/DPO; es un modelo ASR supervisado y no un LLM generativo, por lo que esas tecnicas no aplican. Innovacion tecnica destacable: la cuantizacion ternaria del codificador reduce el peso del encoder a 209 MB en Core ML / 190 MB en ONNX frente a un parakeet-tdt-0.6b-v3 en FP16, habilitando inferencia en dispositivos Apple mediante Core ML/Metal con decodificacion en tiempo real (medido ~126x tiempo real en M3 Max). El paquete se acompaña de un modelo VAD (voice activity detection) en ONNX y de `tokens.txt` (vocabulario) y `SHA256SUMS` para verificacion de integridad.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (ASR) en audio, con salida de transcripción token a token.
-- Detección de actividad de voz (VAD) incluida como modelo ONNX independiente (`vad.onnx`).
-- Decodificación con predicción de duración (TDT), orientada a baja latencia.
-- Ejecución en Apple Silicon mediante Core ML (macOS 15 o posterior) y en CPU/GPU multiplataforma mediante ONNX Runtime.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo thinking; es un modelo exclusivamente de voz a texto.
-- Capacidades multilingües: no detalladas en la información disponible.
+- Reconocimiento automatico del habla (ASR) en audio mono, con decodificacion TDT (emite tokens y duraciones).
+- Transcripcion en tiempo real/en streaming si se usa con el flujo Core ML o Metal preproc+encoder+decoder; no se documenta streaming nativo pero el modelo TDT es compatible con chunking si se implementa en la app.
+- Uso de un modelo VAD auxiliar (ONNX) para segmentar audio y filtrar silencios.
+- Funcionamiento en dispositivos Apple (macOS 15 o posterior) via Core ML y via el motor de voz Metal de Moxie.
+- Funcionamiento multiplataforma via ONNX Runtime (CPU/GPU/CoreML/WebGPU).
+- No se documentan capacidades de tool calling, agentes, vision, audio a texto mas alla de ASR, ni modo de razonamiento (`thinking`). No es un LLM.
 
 ## Casos de uso
-
-- Transcripción de reuniones en local: el modelo procesa audio de reuniones (el benchmark usa el corpus AMI) y permite generar actas sin enviar audio a la nube, lo que encaja con requisitos de privacidad.
-- Subtitulado y transcripción en tiempo real en macOS: con Core ML y un rendimiento de ~126x tiempo real en M3 Max, se puede transcribir audio en vivo con margen sobrado para el seguimiento.
-- Procesamiento por lotes de archivos de audio en servidores CPU: el encoder ONNX de 190 MB y el uso de MatMulNBits permiten desplegar transcripción masiva sin GPU.
-- Aplicaciones de notas de voz en el borde: integrable en apps de escritorio o móviles con ONNX Runtime, manteniendo el audio en el dispositivo.
-- Preprocesado de pipelines de datos: transcripción de grandes volúmenes de audio para alimentar sistemas de búsqueda, análisis o anotación, usando el VAD incluido para segmentar.
-- Accesibilidad: generación de subtítulos para vídeos y material educativo en equipos de consumo, sin depender de servicios externos.
-- Investigación en ASR eficiente: base para experimentar con cuantización ternaria y comparar calidad frente al modelo original en distintos corpus.
+- Transcripcion en nibble local de reuniones y llamadas en Apple Silicon: con Core ML y el paquete VAD, el usuario graba y obtiene texto sin enviar audio a la nube; cabe en cualquier Mac con Apple Silicon por su footprint de 0.7 GB. A tener en cuenta el WER del 22.49% en AMI, adecuado solo para borradores o busqueda aproximada.
+- Subtitulado y procesado de podcasts en escritorio: transcripcion offline de ficheros largos (ej. un audio de 60 minutos se procesa en torno a 30 segundos en M3 Max segun la tasa reportada de ~126x tiempo real).
+- Asistentes por voz integrados en apps macOS o iOS: el paquete Core ML compilado y el VAD permiten pipelines "push-to-talk" sin dependencias externas, con el codificador de 209 MB para memoria acotada en apps.
+- Sistemas de transcripcion en servidores sin GPU: el ONNX encoder de 190 MB con MatMulNBits corre en CPU con ONNX Runtime, util para batch de audios en arquitecturas x86 o ARM con baja memoria.
+- Prototipado de ASR con cuantizacion ternaria en investigacion: permite estudiar la degradacion de precision al pasar a 2 bits en encoders Conformer/TDT con una licencia permisiva y todos los checksums publicados.
+- Integracion en motores de audio nativos (Metal/Moxie): el fichero `.pkb` esta empaquetado para el motor de voz de Moxie, pensado para apps que quieran inferencia GPU sin Core ML.
+- Filtros de voz para notas de voz en apps de mensajeria con VAD + ASR: el modelo VAD de 18 MB filtra silencios, luego el ASR transcribe fragmentos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Word Error Rate (WER) | 22,49 % | Subconjunto de 62,9 minutos del corpus AMI, Core ML en GPU |
-| Velocidad | ~126x tiempo real | Apple M3 Max, Core ML en GPU |
+| Prueba | Valor |
+|---|---|
+| WER en subconjunto AMI (62.9 minutos) con Core ML en GPU | 22.49% |
+| Velocidad de inferencia en Apple M3 Max | ~126x tiempo real (Core ML en GPU) |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto, al no ser un modelo de lenguaje. Tampoco se aportan cifras comparativas frente al modelo original en float32 u otras cuantizaciones.
+No hay mas resultados de benchmarks MMLU, HumanEval, GSM8K u otros en la informacion disponible (no aplican al modelo). No hay datos de throughput en ONNX, ni de WER por otros corpus, ni de latencia absoluta.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: el encoder Core ML pesa ~209 MB y el ONNX ~190 MB; el conjunto completo Core ML ronda los 250 MB y el ONNX unos 280 MB, por lo que cabe holgadamente en memoria unificada o RAM de consumo.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con Core ML y macOS 15 o posterior; en el resto de plataformas, CPU con ONNX Runtime o GPU compatible con ONNX Runtime (CUDA, DirectML).
-- Cabe en GPU de consumo: sí, el modelo completo ocupa menos de 0,5 GB, por lo que cualquier GPU con 2 GB o más de VRAM es suficiente.
-- Opciones de despliegue: Core ML (macOS), ONNX Runtime (multiplataforma), con modelos separados de preprocesador, encoder, decoder, joiner y VAD.
-- Latencia y throughput: ~126x tiempo real en Apple M3 Max con Core ML en GPU; no se han publicado cifras para ONNX en CPU ni en otras GPU.
+- VRAM/RAM estimada: ~0.7 GB en disco para el repo completo; el encoder ternario se mueve en ~190-210 MB, el decoder ~47 MB, el joiner ~25 MB y el VAD ~18 MB. En ejecucion cabe en dispositivos con 4-8 GB de RAM.
+- GPU recomendadas: Apple M3 Max (medido), M1/M2/M3 en general via Core ML/Metal. En ONNX, cualquier CPU con AVX2 o GPU compatible con ONNX Runtime (CUDA, CoreML EP, DirectML).
+- Cabe en GPU de consumo: si, por su tamano cabe en cualquier RTX/GTX con mas de 2 GB de VRAM, aunque no hay mediciones publicadas de rendimiento en consumer GPU.
+- Opciones de despliegue: Core ML (macOS 15+), Metal via motor Moxie, ONNX Runtime (encoder/decoder/joiner/vad). No hay paquetes GGUF, ni soporte nativo en vLLM/llama.cpp (son motores de LLM, no ASR), ni pipelines de Hugging Face (pipeline no disponible).
+- Latencia y throughput estimados: ~126x tiempo real en M3 Max con Core ML GPU (1 minuto de audio ~0.5 s). En CPU ONNX no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (AMI) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/ventana | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Parakeet TDT 0.6B v3 ternary (este) | 0,6 B (encoder 2 bits) | No disponible | 22,49 % | CC BY 4.0 | Core ML y ONNX |
-| Parakeet TDT 0.6B v3 (NVIDIA, original) | 0,6 B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Pesos originales en NVIDIA |
-| Whisper large-v3 (referencia de la categoría) | ~1,55 B | 30 s de audio por ventana | No disponible en esta ficha | MIT (habitual) | Múltiples formatos |
+| volantis-labs/parakeet (terna) | 0.6B (ASR) | No disponible | CC BY 4.0 | Core ML, Metal, ONNX | WER 22.49% en AMI (62.9 min); encoder 2-bit |
+| NVIDIA parakeet-tdt-0.6b-v3 (original) | 0.6B | No disponible en esta ficha | NVIDIA Open Model License (tipico) | Hugging Face, NeMo | pesos en FP16/BF16, encoder ~1.2-2.4 GB; no disponible en esta busqueda confirmar licencia exacta |
+| Whisper large-v3 (OpenAI) | 1.55B | 30 s por ventana | MIT | Transformers, Whisper, whisper.cpp | mas pesado, WER inferior en muchos corpus, sin versión ternaria oficial |
+| Whisper small/medium | 244M / 769M | 30 s | MIT | Transformers, CTranslate2, whisper.cpp | alternativas en RAM similar; no comparable en WER en AMI sin datos |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los datos del modelo original y de Whisper deben consultarse en sus respectivas fichas.
+Nota: los valores de WER de las alternativas frente al mismo subconjunto AMI de 62.9 minutos no se han publicado en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- El WER del 22,49 % sobre AMI es relativamente alto para ASR de producción; conviene validar en el dominio concreto antes de desplegar.
-- La cuantización ternaria del encoder puede degradar la precisión frente al modelo original en float32; no se aportan métricas comparativas.
-- No se documentan los idiomas soportados ni el comportamiento fuera del inglés; el uso multilingüe no está garantizado por esta ficha.
-- La licencia CC BY 4.0 permite uso comercial con atribución a NVIDIA y a los autores de la redistribución; es obligatorio conservar la atribución.
-- Core ML requiere macOS 15 o posterior; el soporte en versiones anteriores no está garantizado.
-- No se detallan sesgos, riesgos de alucinación ni limitaciones de contexto; al ser un modelo ASR, los errores se manifiestan como transcripciones incorrectas, especialmente en audio con ruido o acentos no representados en el entrenamiento.
-- El repositorio tiene pocas descargas (68) y ningún "like", por lo que la validación comunitaria es escasa.
+- WER del 22.49% en el subconjunto AMI: es una precision moderada, insuficiente para transcripcion de calidad para actas o subtitulos publicables sin revision.
+- Cuantizacion ternaria (2 bits): puede degradar la precision respecto al parakeet-tdt-0.6b-v3 original; no se publica comparativa WER original vs ternario.
+- Idiomas no documentados: el README no indica que lengua cubre ni si es multilingue; no asumir soporte espanol sin pruebas.
+- Sin pipeline declarado (`pipeline: no disponible`) ni ejemplos de inferencia en el repo; el uso requiere construir el codigo con Core ML o ONNX Runtime.
+- Restriccion de licencia: CC BY 4.0 exige atribucion explicita a NVIDIA, Moondream/Parakeet Redux y Moxie (por los pesos y el empaquetado); permite uso comercial con atribucion.
+- No se ha reentrenado: el rendimiento depende totalmente del modelo original de NVIDIA y de la fidelidad de la cuantizacion, sin garantias del redistribuidor.
+- El paquete Core ML requiere macOS 15 o posterior; versiones anteriores de macOS no funcionaran con ese subdirectorio.
+- Las etiquetas `think` no aparecen en la model card ni son aplicables: no es un modelo de razonamiento.
+- Repositorio con 89 descargas y 0 likes: escasa validacion comunitaria; conviene verificar `SHA256SUMS` y reproducir el WER antes de confiar en produccion.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/volantis-labs/parakeet
-- Modelo base NVIDIA: parakeet-tdt-0.6b-v3 (referenciado en la model card; enlace directo no disponible en la información proporcionada)
-- Corpus AMI: no disponible en la información proporcionada
+- Modelo base NVIDIA parakeet-tdt-0.6b-v3 (referenciado en la model card; sin URL directa en la informacion disponible)
+- Empaquetado Metal por Moxie (sin URL en la informacion disponible)
+- Pesos ternarios "Moondream, Parakeet Redux" (sin URL en la informacion disponible)

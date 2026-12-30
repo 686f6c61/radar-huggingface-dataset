@@ -2,115 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DPO-4.5bit-MLX es una cuantizacion de 4,5 bits en formato MLX del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario Bill09219. El modelo base es un MoE (mixture of experts) de 35.000 millones de parametros totales con 3.000 millones activos por token, entrenado y ajustado para tareas de codigo agentico, razonamiento de multiples pasos y entrada imagen-texto. Esta variante concreta incorpora post-entrenamiento mediante DPO y RFT anti-sobrepensamiento, orientado a entornos de programacion agentica con multiples turnos y llamadas a herramientas.
+Qwen4-35B-A3B-DPO-4.5bit-MLX es una cuantizacion de 4,5 bits del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por el usuario Bill09219 en Hugging Face. El modelo base es un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales con unos 3.000 millones activos por token (de ahi el sufijo A3B), orientado a tareas de codigo, agentes y razonamiento de varios pasos, con capacidad de entrada image-text-to-text.
 
-La relevancia de esta ficha radica en su optimizacion especifica para Apple Silicon: el autor empaqueta tres niveles de memoria (32/48 GB, 24 GB y 16/8 GB de RAM unificada) con tecnicas de cuantizacion GPTQ Cholesky g64 y escalas nativas en BF16. Segun la model card, la variante 4.5bit ocupa 23,50 GB de backbone y 35,02 GB en disco con la tabla de embeddings por capa (ple4) transmitida desde SSD, permitiendo ejecutar un modelo multimodal de 35B en portatiles Mac.
+El valor diferencial de esta version es el pipeline de cuantizacion y post-entrenamiento aplicado sobre el modelo base: cuantizacion GPTQ con Cholesky de granularidad g64, escalas nativas en BF16 (876/876, sin escalas F16), y un ajuste posterior con DPO mas RFT anti-sobrepensamiento orientado a programacion agentica multi-turno. El autor reporta un rendimiento en LiveCodeBench v6 de 108/175 (61,71 %), frente al 46,29 % de la cuantizacion MLX-4bit de LMStudio y el 49,71 % del UD-Q4_K_XL de Unsloth.
 
-El pipeline declarado es image-text-to-text, la libreria es mlx y la licencia es Apache 2.0. La model card informa de resultados relevantes en LiveCodeBench v6 (108/175, 61,71%) y DeepSWE 4-Repo (92,04% parcial), superando a cuantizaciones Q4 de Unsloth y LMStudio segun los datos del propio autor.
+La relevancia actual es practica: el modelo esta empaquetado para Apple Silicon con la libreria MLX, con un backbone de 23,50 GB y un total en disco de 35,02 GB si se incluye la tabla de embeddings por capa (ple4) transmitida desde SSD. Esto lo hace utilizable en Mac de 32 GB y 48 GB o mas, y segun el autor permite mantener contexto de 1M en un Mac de 48 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal vision-lenguaje, con cuantizacion GPTQ g64 (Cholesky) |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (modelo base A3B) |
-| Longitud de contexto | No disponible de forma explicita; la model card menciona pruebas NIAH a 77K y 154K y "1M contexto" en Mac de 48 GB |
-| Tipos de cuantizacion | 4,5 bits (g64, escalas BF16 nativas, sin FP16); el autor publica variantes QAT a 2,6, 3,5 y 5,2 bits |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors + configuracion mlx), cuantizado |
+| Arquitectura | MoE (mezcla de expertos) tipo transformer, multimodal image-text-to-text; nombre de arquitectura en tags: qwen4_moe |
+| Parametros totales | 35.000 millones (35B); backbone multimodal de 23,50 GB en este formato |
+| Parametros activos | ~3.000 millones (A3B segun la denominacion del modelo base) |
+| Longitud de contexto | Hasta 1M en Mac de 48 GB (segun el autor); no se detalla el valor nativo del modelo base |
+| Tipos de cuantizacion | 4,5 bits (pure g64 Cholesky-GPTQ, escalas nativas BF16); la suite del autor incluye tambien 3,5 bits, 2,6 bits y 5,2 bits |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | MLX (safetensors), con tabla ple4 de 4 bits streamed desde SSD |
+
+Otros datos del repositorio: tamano de 35,0 GB, 169 descargas, 1 like, creado el 2026-12-27, libreria mlx, pipeline image-text-to-text.
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen/Qwen4-35B-A3B: un transformer MoE de 35B de parametros totales con 3B activos, con rama de vision (pipeline image-text-to-text) y capa de embedding por capa (PLE, per-layer embedding) aislada en una tabla de 11,52 GB en disco. Segun la model card, esta variante concreta aplica cuantizacion Cholesky-GPTQ con grupos de 64 (g64) a 4,5 bits efectivos: 18 capas con 5 bits en MoE, 22 capas con 4 bits, y 6 bits en lm_head/QSA/embeddings, con la vision a BF16. El autor afirma que las 876 escalas y 876 sesgos se almacenan en BF16 nativo, sin ningun tensor FP16.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La cuantizacion de esta version emplea GPTQ con factorizacion de Cholesky y grupo g64: 18 capas MoE a 5 bits y 22 capas MoE a 4 bits, con lm_head, QSA y embeddings a 6 bits y la parte de vision en BF16. Todas las escalas son BF16 nativas (876/876), sin perdida por conversion a F16.
 
-Sobre el modelo base se aplica DPO (Direct Preference Optimisation) y RFT (Rejection Fine-Tuning) con criterio anti-sobrepensamiento, segun la documentacion, orientado a mejorar la fidelidad en tareas de codigo agentico multi-turno. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset de pretraining del base ni los hiperparametros de DPO (beta, pares de preferencia, etc.).
+Sobre el modelo base se ha aplicado un post-entrenamiento con DPO (Direct Preference Optimization) mas RFT anti-sobrepensamiento, segun el autor orientado a programacion agentica multi-turno. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni el volumen de pares de preferencia. La tabla de embeddings por capa (ple4, 11,52 GB en disco, 10,73 GiB, 4 bits g64) se transmite desde SSD con una cache en RAM de 32 a 199 MB, lo que reduce el consumo de memoria unificada en el momento de la inferencia. Tambien se menciona como modelo draft recomendado incoai/Qwen4-35B-A3B-DFlash2, para decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional (pipeline conversational).
-- Razonamiento de multiples pasos y codificacion agentica con multiples turnos.
-- Entrada multimodal imagen-texto (vision a BF16).
-- Llamadas a herramientas (tool calling); la model card reporta 10/10 en pruebas de herramientas sin proxy y con decodificacion "limpia" en temperaturas 0,7 y 1,0.
-- Contexto largo: NIAH completo a 77K y 154K segun el autor, y "1M contexto" en Mac de 48 GB en la descripcion en chino.
-- Soporte multilingue: no disponible como lista oficial; la model card incluye texto en ingles y chino, pero no documenta idiomas soportados.
-- Capacidades especiales: modo DPO anti-sobrepensamiento, decodificacion especulativa con modelo borrador oficial incoai/Qwen4-35B-A3B-DFlash2 (recomendado por el autor), y separacion del embedding PLE a disco para reducir residencia en memoria.
+- Generacion de texto conversacional y razonamiento multi-paso.
+- Programacion y generacion de codigo, con enfasis en tareas agenticas multi-turno (el autor reporta 108/175 en LiveCodeBench v6 y 92,04 % en un benchmark DeepSWE propio de 4 repositorios).
+- Capacidad multimodal de entrada imagen-texto (pipeline image-text-to-text).
+- Soporte de contexto largo, hasta 1M tokens en Mac de 48 GB segun el autor.
+- Orientado a tool calling y function calling en entornos de agentes como Cline o Claude Code, segun la model card.
+- Modo de esfuerzo de razonamiento (el autor reporta resultados con «effort=high»).
+- Modo de thinking: la model card referencia etiquetas think en el contexto del post-entrenamiento anti-sobrepensamiento, que busca reducir su uso excesivo.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Desarrollo de agentes de codigo sobre Mac: el modelo ejecuta llamadas a herramientas y razonamiento multi-turno con DPO para evitar bucles; encaja en harnesses como Cline, Claude Code o DeepSeek Harness, segun la propia model card lo orienta.
-- Atencion al cliente o asistentes conversacionales tecnicos: la ventana de contexto (verificada por el autor a 77K y 154K, y declarada 1M en 48 GB) permite mantener historicos largos de conversacion con documentos e imagenes adjuntas.
-- Revision de codigo y generacion de parches en pipelines de CI/CD: con tool calling y 92,04% en DeepSWE parcial, puede integrarse como componente de sugerencia de correcciones multi-repositorio en tres lenguajes.
-- Asistentes de analisis de imagen con texto (soporte de vision): capturas de interfaz, diagramas y planos pueden alimentarse en el mismo prompt que el texto de codigo, util para depuracion visual de front-ends.
-- Automatizacion de tareas de terminal en entornos locales: el modelo cabe en un MacBook Pro con 32 GB de RAM unificada, permitiendo ejecucion offline sin depender de servicios en la nube.
-- Generacion asistida de tests y scripts de migracion: el modelo escribe codigo y razona sobre errores devueltos por el entorno, con peticiones multi-turno y contexto largo sobre el repositorio.
-- Extraccion y resumen de documentacion tecnica multimodal: planos, tablas y texto en un mismo contexto, apoyandose en la rama vision a BF16.
+- Programacion asistida en editor: usar el modelo como backend de Cline o Claude Code en un Mac para autocompletar y refactorizar codigo con llamadas a herramientas, aprovechando el contexto largo para mantener varios archivos en memoria.
+- Agentes de codigo multi-turno en CI/CD: ejecutar tareas de reparacion de tests o migraciones sobre repositorios SSE, con el modelo interpretando la salida de comandos como observaciones.
+- Analisis de issues y pull requests: procesar el hilo completo de una issue junto con el diff asociado y generar una revisión o un plan de cambios.
+- Prototipado local sin GPU NVIDIA: desplegar un modelo de 35B en un Mac de 32 o 48 GB con MLX, evitando costes de API o la dependencia de hardware CUDA.
+- Documentacion tecnica a partir de capturas: gracias a la entrada imagen-texto, extraer diagramas o capturas de error y convertirlos en descripciones o pasos de reproduccion.
+- Procesado de repositorios grandes: usar el contexto de hasta 1M tokens para resumir o buscar informacion cruzada en conjuntos de archivos amplios.
+- Evaluacion y fine-tuning de investigadores: servir como punto de partida para experimentos de DPO o de cuantizacion, dado que el modelo base y el pipeline estan documentados y la licencia es Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no hay verificacion independiente disponible en la informacion proporcionada):
+Los datos siguientes proceden de la model card del autor y son mediciones propias del repositorio, no de un tercero independiente.
 
-| Benchmark | Métrica | Resultado (esta variante 4.5bit-MLX) |
-|---|---|---|
-| LiveCodeBench v6 (effort=high) | resueltos / total | 108/175 (61,71%) — Easy 41/43, Med 40/52, Hard 27/80 |
-| Hard30 (temp=0,0) | determinista | 30/30 (100%) @ 193,4 tok/s |
-| BigCodeBench-Hard v0.1.4 | full-dep Py3.11 | 37/148 (25,00%) / 36/131 (27,48%) canonicos ejecutables |
-| DeepSWE v1.1 (4 repos, 3 lenguajes) | macro partial | 92,04% (Micro F2P 383/392 = 97,70%; Macro P2P 99,95%) |
-| NIAH 77K / 154K | acierto | 3/3 y 3/3; TTFT tibio 0,110 s / 0,116 s; 118,6 / 130,8 tok/s |
-| Bare-model stress (T=0,7 y T=1,0) | sin proxy/min_p | 0/50 garble, 0 skip, 0 loop, 10/10 tools (100/100 limpio) |
+| Metrica | MLX-4bit (LMStudio) | GGUF UD-Q4_K_XL (Unsloth) | QAT-5.2bit (V1, Bill09219) | DPO-4.5bit (este repo) |
+|---|---|---|---|---|
+| LiveCodeBench v6 (175 tareas) | 81/175 (46,29 %) | 87/175 (49,71 %) | 96/175 (54,86 %) | 108/175 (61,71 %) |
+| LCB Easy (43 tareas) | 41/43 (95,35 %) | 39/43 (90,70 %) | 41/43 (95,35 %) | 41/43 (95,35 %) |
+| LCB Medium (52 tareas) | 28/52 (53,85 %) | 30/52 (57,69 %) | 36/52 (69,23 %) | 40/52 (76,92 %) |
+| LCB Hard (80 tareas) | 12/80 (15,00 %) | 18/80 (22,50 %) | 19/80 (23,75 %) | 27/80 (33,75 %) |
+| DeepSWE 4-Repo | no disponible | no disponible | no disponible | 92,04 % parcial (97,70 % Micro F2P) |
+| Hard30 (T=0) | no disponible | no disponible | 30/30 (100 %) | 30/30 (100 %) |
 
-Comparativa frente a otras cuantizaciones del mismo base, segun el autor:
-
-| Modelo | LCB v6 | Hard30 (temp=0) | Notas |
-|---|---|---|---|
-| `lmstudio-community/MLX-4bit` | 71/155 (45,81%) | 29/30 @ 190,0 tok/s | baseline MLX 4 bit |
-| `unsloth/UD-Q4_K_XL` (GGUF) | 87/175 (49,71%) | — | baseline GGUF Q4 dinámico |
-| Esta variante (DPO 4.5bit-MLX v2.5.0) | 108/175 (61,71%) | 30/30 @ 193,4 tok/s | diferencias de +12,00 pp vs Unsloth y +14,19 pp vs LMStudio en conjuntos emparejados |
+El autor tambien reporta 100/100 en una prueba de estrés del modelo sin herramientas a T=0,7 y T=1,0, y una velocidad media de decodificacion de 144,1 tok/s en un Mac M5 Pro (172,7 tok/s en tool calling en caliente, 167,4 tok/s en 4 vias). No se proporcionan resultados de MMLU, GSM8K ni HumanEval en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Apple Silicon con 32 GB o 48 GB+ de RAM unificada: perfil recomendado por el autor para esta variante (backbone 23,50 GB, total en disco 35,02 GB con PLE en SSD).
-- 24 GB de RAM unificada: viable con la variante hermana QAT-3.5bit-MLX del mismo autor (17,24 GB de backbone).
-- 16 GB y 8 GB: solo con variantes QAT-2.6bit del mismo autor; esta 4.5bit no se recomienda en esos perfiles segun el propio autor.
-- GPU NVIDIA (A100, H100, RTX 4090): la model card no cubre despliegue fuera de Apple Silicon ni MLX; no hay datos de latencia o VRAM para esos entornos en la informacion disponible.
-- Rendimiento observado en Mac con M5 Pro y ancho de banda de 307 GB/s: 144,1 tok/s de media de decodificacion limpia, 172,7 tok/s en modo herramientas tibio y 167,4 tok/s en 4-vias; 193,4 tok/s en Hard30 determinista (según el autor).
-- Modelo borrador recomendado por el autor para decodificacion especulativa: incoai/Qwen4-35B-A3B-DFlash2.
-- Opciones de despliegue: la libreria MLX, mas el repositorio GitHub del autor qwen4-mlx-qat; el soporte en vLLM, llama.cpp, Ollama o TGI para este checkpoint MLX no esta documentado en la informacion disponible.
-- Nota de contexto: la model card indica que la tabla PLE (11,52 GB) se transmite desde SSD con cache de 32-199 MB en RAM.
+- Backbone multimodal: 23,50 GB de memoria unificada; con la tabla ple4 en disco, 35,02 GB totales, aunque solo una cache de 32 a 199 MB de esa tabla se carga en RAM.
+- Mac de 32 GB y 48 GB o mas: tier objetivo declarado por el autor para esta version.
+- Mac de 24 GB: el autor recomienda en su lugar la variante QAT-3,5bit (17,24 GB en disco, 28,76 GB totales).
+- Mac de 16 GB y 8 GB: recomienda la variante QAT-2,6bit (13,56 GB en disco, 25,08 GB totales).
+- GPU NVIDIA o AMD: no hay soporte nativo en este formato; el repositorio MLX requiere Apple Silicon.
+- Opciones de despliegue: libreria MLX (mlx-lm), y segun la model card integraciones con Cline, Claude Code y un entorno propio denominado «DeepSeek Harness». No se menciona soporte vLLM, llama.cpp, Ollama ni TGI para estos pesos.
+- Rendimiento: ~144 tok/s de media y 167–173 tok/s con herramientas en un Mac M5 Pro con 307 GB/s de ancho de banda, segun el autor. Latencia de primer token: no disponible.
+- Decodificacion especulativa: se recomienda usar incoai/Qwen4-35B-A3B-DFlash2 como draft.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | LCB v6 (autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Punto fuerte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta variante (Bill09219 DPO 4.5bit-MLX) | 35B totales / 3B activos, cuant. 4,5 bits MLX | 77K/154K verificados; 1M declarado en 48 GB | 108/175 (61,71%) | Apache 2.0 | HF (MLX) |
-| Bill09219 QAT-3.5bit-MLX | 35B / 3B, cuant. 3,5 bits | no disponible | 27/35 (77,14%) en LCB-35 | Apache 2.0 | HF (MLX) |
-| Bill09219 QAT-2.6bit-MLX | 35B / 3B, cuant. 2,6 bits | no disponible | 20/35 (57,14%) en LCB-35 | Apache 2.0 | HF (MLX) |
-| Qwen4-35B-3B-DPO (para Unsloth UD-Q4_K_XL) | 35B / 3B, GGUF Q4 | no disponible | 87/175 (49,71%) | Apache 2.0 | HF (GGUF) |
-| Qwen4-35B-3B (LMStudio MLX-4bit) | 35B / 3B, MLX 4 bits | no disponible | 71/155 (45,81%) | Apache 2.0 | HF (MLX) |
+| DPO-4.5bit-MLX (este repo) | 35B totales / ~3B activos | hasta 1M en 48 GB | DPO + RFT post-entrenamiento, GPTQ g64 | Apache-2.0 | Hugging Face, formato MLX |
+| Qwen4-35B-A3B-QAT-3.5bit-MLX | 35B / ~3B activos | no disponible | 17,24 GB, sirve en Mac de 24 GB | Apache-2.0 | Hugging Face, MLX |
+| Qwen4-35B-A3B-QAT-2.6bit-MLX | 35B / ~3B activos | no disponible | 13,56 GB, sirve en Mac de 16 GB | Apache-2.0 | Hugging Face, MLX |
+| lmstudio-community/Qwen4-35B-A3B-MLX-4bit | 35B / ~3B activos | no disponible | cuantizacion plana 4-bit | no disponible en esta informacion | Hugging Face, MLX |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B / ~3B activos | no disponible | compatible con llama.cpp | no disponible en esta informacion | Hugging Face, GGUF |
 
-No se dispone de comparativas frente a modelos de otros proveedores (por ejemplo, Llama, Mistral o DeepSeek de tamano similar) en la informacion proporcionada.
+No se dispone de datos sobre modelos comparables de otros fabricantes (Llama, Mistral, DeepSeek) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son auto-reportados por el autor del repositorio y no se ha encontrado verificacion independiente; algunas cifras son parciales (por ejemplo, 155 frente a 175 casos en LCB v6), lo que afecta la comparabilidad directa.
-- La cuantizacion a 4,5 bits, pese a las escalas BF16, introduce perdida de precision frente al base en BF16; el autor no publica curvas de degradacion especificas por tarea.
-- La model card menciona "RFT anti-sobrepensamiento", lo que sugiere una modificacion del comportamiento del modelo respecto al base; el efecto sobre latencia en tareas no agenticas no esta cuantificado.
-- El soporte idiomatico no esta documentado; la model card mezcla ingles y chino, y no hay lista de idiomas verificados.
-- El despliegue fuera de Apple Silicon o de la libreria MLX no esta documentado y no hay conversiones GGUF propias del autor en el repositorio.
-- El requisito de streaming del PLE desde SSD (11,52 GB) puede degradar latencia en almacenamientos lentos o con poco cache en RAM; el autor indica cache de 32-199 MB.
-- La ventana de 1M se declara solo para Mac de 48 GB; en 32 GB el autor cita NIAH a 77K y 154K.
-- No se documentan sesgos conocidos ni restricciones adicionales a Apache 2.0; la licencia Apache 2.0 permite uso comercial sin restricciones adicionales explicitas.
-- La informacion sobre GPU NVIDIA (VRAM tipica, cuantizacion GGUF equivalent) no esta disponible en la ficha del repositorio.
-- El modelo borrador DFlash2 y otros checkpoints de la "suite" son recomendaciones del autor, no dependencias obligatorias, y sus tasas de exito no estan validadas de forma independiente.
+- Los benchmarks son declaraciones del propio autor del repositorio, con un harness propio («DeepSWE», «Hard30») no auditado de forma independiente.
+- La cuantizacion a 4,5 bits puede degradar el rendimiento en tareas fuera de codigo; no se han publicado metricas de razonamiento general ni multilingues para este formato.
+- El formato MLX es exclusivo de Apple Silicon; no se puede usar directamente en hardware NVIDIA.
+- La tabla ple4 streamed desde SSD introduce dependencia de la velocidad del disco y puede aumentar la latencia en arranque o en cambios de contexto.
+- El repositorio tiene 169 descargas y 1 like en el momento de la consulta, por lo que no existe una validacion amplia de la comunidad.
+- El contexto de 1M declarado solo aplica en configuraciones de 48 GB; su comportamiento real en contextos largos no esta verificado en la informacion disponible.
+- No se especifican los idiomas soportados ni los sesgos conocidos.
+- El post-entrenamiento DPO puede haber introducido sesgos hacia estilos de respuesta concretos o hacia el uso de herramientas; no hay datos independientes.
+- Licencia Apache-2.0 permite uso comercial con las condiciones habituales (incluir el aviso de licencia y el fichero de cambios), pero la procedencia del modelo base Qwen debe respetarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Bill09219/Qwen4-35B-A3B-DPO-4.5bit-MLX
+- Repositorio en Hugging Face: https://huggingface.co/Bill09219/Qwen4-35B-A3B-DPO-4.5bit-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Coleccion "Qwen4-35B-A3B Apple Silicon Precision Suite": https://huggingface.co/collections/Bill09219/qwen4-35b-a3b-apple-silicon-precision-suite-6b310aed16faac3c93c276db
-- Repositorio GitHub del toolkit qwen4-mlx-qat: https://github.com/heerte869-droid/qwen4-mlx-qat
-- Variante QAT-3.5bit-MLX: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-3.5bit-MLX
-- Variante QAT-2.6bit-MLX: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-2.6bit-MLX
-- Variante QAT-5.2bit-MLX (archivo heredado): https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-5.2bit-MLX
-- Modelo borrador recomendado DFlash2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Coleccion Apple Silicon Suite: https://huggingface.co/collections/Bill09219/qwen4-35b-a3b-apple-silicon-precision-suite-6b310aed16faac3c93c276db
+- Repositorio GitHub del toolkit: https://github.com/heerte869-droid/qwen4-mlx-qat
+- Variante QAT 3,5 bits: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-3.5bit-MLX
+- Variante QAT 2,6 bits: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-2.6bit-MLX
+- Variante QAT 5,2 bits: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-5.2bit-MLX
+- Cuantizacion MLX-4bit de LMStudio: https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-MLX-4bit
+- Cuantizacion GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo draft para decodificacion especulativa: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2

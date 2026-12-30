@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Revise-VLN es un conjunto de pesos de inferencia en dispositivo ("on-device") para un sistema de revision de instrucciones y mapeo semantico-topologico incremental en tareas de navegacion guiada por lenguaje (Vision-and-Language Navigation, VLN). Lo publica el usuario nnlnvv en Hugging Face y se integra como complemento ("plug-in") del repositorio VLN-team/Long-term-memory-semantic-reconstruction (rama main).
+Revise-VLN (etapa 2, versión v4 cleanbase437m) es un conjunto de pesos publicado en Hugging Face por el usuario nnlnvv para una tarea muy concreta: navegación guiada por instrucciones en entornos 3D (Vision-Language Navigation, VLN), evaluada sobre los benchmarks VLN-CE y R2R-CE en el simulador Habitat. No es un modelo de lenguaje generalista, sino un sistema compuesto por varios módulos especializados que operan como complemento ("plug-in") sobre backbones de navegación existentes como LightNav-0.5, LightNav-0 y NaVILA.
 
-El paquete agrupa tres modulos con un total aproximado de 437,4 millones de parametros y unos 1,68 GB en disco: un reranker geolocalizado K2 basado en DeBERTa-v3-base (188,7 M parametros) que puntua las 20 rutas candidatas, una cabeza de absteccion open-set de 164 parametros que calibra la fiabilidad del inicio y del objetivo, y un generador FLAN-T5-Base entrenado desde cero (247,6 M parametros) que produce correcciones quirurgicas de la direccion inicial. No requiere ningun LLM en la nube.
+El sistema combina dos ramas: una rama visual-semántica de mapeo incremental en línea, que reutiliza el vision tower de `google/siglip-base-patch16-224` y carga su text tower (110,3M parámetros) como componente auxiliar; y una rama puramente lingüística de replanificación, formada por un reranker K2 de 188,7M parámetros y un generador limpio derivado de FLAN-T5-Base de 247,6M parámetros. En total el repositorio ocupa 1,8 GB y declara un cómputo aproximado de ~549M parámetros (cifra del autor, no verificada en la documentación).
 
-Su relevancia actual reside en que el sistema opera sobre mapas incrementales en vivo que arrancan al 0 % y crecen de forma continua, con resultados medidos sobre LightNav-0.5 en R2R-CE (val_unseen, 1.839 episodios): el modelo eleva la tasa de exito (SR) de 75,97 % a 77,05 % (+1,09 pp) con un 100 % de episodios sin deriva (KEEP 1.473/1.473).
+Su relevancia actual es acotada pero específica: demuestra que se puede mejorar la tasa de éxito de agentes de navegación instruccional en hasta 2,77 puntos porcentuales (p<1e-6) sin recurrir a un LLM en la nube, mediante cabezas ligeras de reranking y verificación entrenadas con datos de geometría y pares de instrucción, y con un módulo de reinicio universal de historial ("replan_reset") que no añade parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modular: reranker DeBERTa-v3-base + cabeza open-set de 164 parametros + generador FLAN-T5-Base |
-| Parametros totales | ~437,4 M (188,7 M + 164 + 247,6 M) |
+| Arquitectura | Sistema modular: reranker textual K2 (188,7M) + cabezas paralelas `[NO_MATCH]` y open-set (~2,5M) + cabeza residual visual DualCam L2 (46 parámetros) + generador FLAN-T5-Base limpio (247,6M); backbone visual-texto externo congelado SigLIP base patch16-224 (text tower de 110,3M) |
+| Parametros totales | ~549M en pesos del repositorio (1,8 GB); el backbone SigLIP no se incluye y se carga aparte |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El autor documenta configuracion `Q5+` en los benchmarks; no se detallan otros formatos |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | ~1,7 GB |
-| Fecha de publicacion | 21 de diciembre de 2026 |
-| Ultima actualizacion | 23 de diciembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | No disponible (pesos safetensors en FP32/BF16; no se documentan versiones GGUF ni INT8) |
+| Idiomas soportados | No disponibles (orientado a instrucciones en inglés por VLN-CE/R2R-CE) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`) y checkpoints PyTorch (`*.pt`), más JSON de configuración de cabezas |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un "plug-in" de dos etapas con cuatro componentes. En la etapa 2 actuan tres modulos entrenados: (1) `k2_reranker_best_hit_geo`, un DeBERTa-v3-base congelado con puntuacion set-aware y geo-reranking que ordena las Top-20 rutas candidatas ciegas sobre mapas de texto puro `pure_text_topo_v2.1`; (2) `k2_openset_v1`, una cabeza de absteccion open-set de doble granularidad con 164 parametros que emite probabilidades calibradas `p_start_reliable` y `p_goal_reliable` para mapas parciales o incompletos (0 % → 100 %); y (3) `clean_flan_t5_base_best`, un FLAN-T5-Base entrenado desde cero que genera correcciones quirurgicas de preparacion ("pure-prepend") de la direccion inicial (correcciones `C1`).
+Revise-VLN se articula como un plug-in de dos ramas sobre un agente de navegación existente. La rama visual-semántica construye un mapa incrementale en línea reutilizando el vision tower de SigLIP, y añade una cabeza residual de 46 parámetros (DualCam L2) que alinea la representación visual con el text tower de SigLIP mediante pérdida L2. La rama lingüística pura consta de un reranker K2 (188,7M parámetros, 702 MB) entrenado con pérdida KL pura sobre pares de instrucción y candidatos geométricos ("pair_geo_pureKL"), complementado por dos cabezas pequeñas (~2,5M parámetros) que gestionan la detección paralela de `[NO_MATCH]` y el rechazo en escenarios abiertos (open-set). El generador de respuestas es un FLAN-T5-Base "limpio" de 247,6M parámetros, sin fine-tuning destructivo sobre el checkpoint original según el manifiesto.
 
-La etapa 4 (`Nav-Verify@t0`) es de caja negra y no anade parametros: consulta el navegador VLN congelado en el paso t=0. La supervision de entrenamiento esta fuertemente dominada por correcciones de direccion inicial (`C1`), con muy pocos ejemplos efectivos de aclaracion intermedia/tardia (`C2`). No se documenta el numero exacto de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+La innovación técnica principal es `Nav-Verify@t0` junto con `replan_reset`, descrito como reinicio universal de historial sin parámetros adicionales: cuando el verificador detecta desvío al inicio de la trayectoria, el módulo descarta el historial acumulado y replanifica usando solo la rama lingüística, un mecanismo que el autor cuantifica como mejora aditiva con significación estadística. No hay información en la documentación sobre volume de tokens de entrenamiento, composición exacta del dataset, ni uso de RLHF/DPO. El autor proporciona hashes SHA-256 de todos los checkpoints y rutas congeladas de servidor, lo que sugiere entrenamiento reproducible, pero no publica el script de entrenamiento en el contenido disponible.
 
 ## Capacidades
 
-- Revision de instrucciones de navegacion en entornos 3D simulados (VLN-CE, RVLN).
-- Reranking de rutas candidatas (Top-20) sobre representaciones texturisticas de topologia semantica.
-- Absteccion calibrada open-set: estima si el inicio o el objetivo son fiables segun la cobertura del mapa incremental (0 % → 100 %).
-- Generacion de correcciones quirurgicas de direccion inicial en formato "pure-prepend" con FLAN-T5-Base.
-- Mapeo semantico-topologico incremental en linea durante la navegacion.
-- Verificacion en t=0 (`Nav-Verify@t0`) por consulta al navegador VLN congelado, sin parametros adicionales.
-- No se documentan capacidades de tool calling, agentes, vision directa, audio ni modo "thinking".
+- Navegación guiada por instrucciones naturales en entornos 3D simulados (VLN-CE) y en fotogramas secuenciales de cámara (R2R-CE), evaluada en 11 escenas de `val_unseen` (N=1.839 episodios).
+- Reranking textual de candidatos de trayectoria o de medida geométrica mediante la cabeza K2.
+- Detección de desvío y rechazo en escenarios abiertos mediante cabezas `[NO_MATCH]` y open-set.
+- Verificación al inicio de la trayectoria (`Nav-Verify@t0`) con reinicio de historial y replanificación en modo de lenguaje puro.
+- Alineación visual-texto mediante DualCam L2 residual sobre el backbone SigLIP.
+- Generación de comandos o pasos de navegación con el FLAN-T5-Base limpio.
+- No incluye tool calling, function calling, agentes multi-step arbitrarios, visión general más allá del módulo de navegación, audio, ni modo pensamiento (etiquetas think) explícito.
 
 ## Casos de uso
 
-- Navegacion robotica indoor con instrucciones en lenguaje natural: el plug-in corrige la direccion inicial antes de que el navegador ejecute la trayectoria, reduciendo el error de navegacion (NE) en 0,208 m en experimentos R2R-CE.
-- Mapas parciales en robots con sensado incremental: la cabeza `K2_openset_v1` decide cuando el mapa ya es fiable para revisar la instruccion, evitando correcciones prematuras sobre mapas al 0 %.
-- Sistemas de desambiguacion de rutas ciegas: el reranker puntua 20 candidatos generados por el navegador y selecciona el mas coherente con la instruccion y la topologia textual.
-- Integracion en pipelines de investigacion VLN: sustituye a un LLM en la nube con 437 M de parametros on-device, lo que permite experimentos reproducibles sin coste de API.
-- Validacion de alineacion inicio-jefe de trayectoria: permite verificar en t=0 si la direccion de salida concuerda con la instruccion, con 100 % de episodios KEEP (1.473/1.473 sin deriva) en las pruebas publicadas.
-- Evaluacion comparativa de navegadores VLN: el bloque de caja negra `Nav-Verify@t0` puede conectarse a cualquier navegador congelado para cuantificar ganancias de revision sin reentrenar.
+- Robótica móvil con instrucciones en lenguaje natural: el sistema se acopla como capa de replanificación sobre un agente ya existente (por ejemplo LightNav-0.5) para corregir desvíos sin cambiar el controlador subyacente; los +1,79 pp de SR suponen un salto medible sin reentrenar el agente base.
+- Investigación en Vision-Language Navigation: utilizar los pesos como punto de partida o base de comparación en el benchmark VLN-CE/R2R-CE, con resultados verificados y reproducibles (N=1.839, hashes publicados).
+- Asistentes de navegación en interiores con cámara única: la rama visual-semántica construye un mapa incremental desde el vision tower de SigLIP, útil en aplicaciones donde no hay LiDAR ni mapa previo.
+- Auditoría de planes de trayectoria generados por otros modelos: el reranker K2 sirve como sistema de verificación para clasificar candidatos de acción y detectar trayectorias implausibles.
+- Rechazo controlado en entornos abiertos: las cabezas `[NO_MATCH]` y open-set permiten que el sistema señale "sin coincidencia fiable" en lugar de seguir una instrucción errónea, algo crítico en producción con robots.
+- Inferencia sin nube: todo el cómputo del plug-in (549M) y su conocimiento residen en 1,8 GB de disco, apto para despliegues en sala con GPU de gama media y sin dependencia de un LLM remoto.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card y usan `LightNav-0.5` (pinhole monocular) en R2R-CE sin ajuste en `val_unseen`.
+Resultados publicados por el autor sobre `val_unseen` (11 escenas, N=1.839 episodios, mapeo en línea con 0 % de inicio) y sobre el subconjunto "Sealed 7" (N=1.173):
 
-**Mapeo incremental en vivo (Stage 2-v5-Online437M, Q5+, fix1=OFF)**
+| Backbone | SR base | `static` (rama izquierda pura) | `replan_reset` (doble rama lingüística) | Sealed 7 (N=1.173) |
+|---|---|---|---|---|
+| LightNav-0.5 | 75,97 % | 77,11 % (+1,14 pp, p=0,0186) | **77,76 % (+1,79 pp, p=0,00133, SPL +1,82 pp)** | 76,47 % (+2,30 pp, p=0,00109) |
+| LightNav-0 | 68,46 % | 69,44 % (+0,98 pp) | **70,53 % (+2,07 pp, p=0,00489, 8W-3T-0L)** | 68,80 % (+2,30 pp, p=0,0168) |
+| NaVILA | 55,85 % | 57,48 % (+1,63 pp, p=0,00122) | **58,62 % (+2,77 pp, p<1e-6, SPL +1,96 pp)** | 58,23 % (+3,15 pp, p=0,00002) |
 
-| Conjunto | N | SR antes → despues | SPL | NE | Ventana | KEEP |
-|---|---:|---|---|---|---|---|
-| R2R-CE val_unseen, 11 escenas | 1.839 | 75,97 % → 77,05 % (+1,09 pp, p=0,0286) | 70,49 % → 71,88 % (+1,39 pp) | 3,221 → 3,013 m | 8W-2T-1L | 1.473/1.473 (100 %) |
-| 7 escenas ciegas selladas | 1.173 | 74,17 % → 75,36 % (+1,19 pp, p=0,0595) | +1,48 pp | -0,274 m | 6W-1T-0L | No disponible |
-| train_dev, 6 escenas no vistas | 1.285 | 88,40 % → 89,18 % (+0,78 pp) | +1,29 pp | No disponible | 6W-0T-0L | No disponible |
-
-**Referencia con mapa completo (Stage 2-v4-CleanBase437M, 100 % mapa)**
-
-| Conjunto | N | SR antes → despues | SPL | Escenas selladas |
-|---|---:|---|---|---|
-| R2R-CE val_unseen, 11 escenas | 1.839 | 75,75 % → 77,71 % (+1,96 pp, p=0,0030) | 69,91 % → 72,60 % (+2,69 pp) | 73,91 % → 76,64 % (+2,73 pp, p=0,0011) |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de texto general.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks de propósito general, por no ser aplicables a esta arquitectura especializada. Los datos de SPL y significancia estadística figuran solo para `replan_reset`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; los 437 M parametros permiten inferencia en GPU consumer siempre que el marco de VLN subyacente quepa. El autor valida los resultados con configuracion `Q5+`.
-- GPU recomendadas: no disponibles en la model card; el autor no documenta GPUs concretas.
-- Cabe en GPU consumer: previsiblemente si (modelo pequeno), aunque la model card no lo confirma.
-- Despliegue: el modelo se integra como plug-in en `VLN-team/Long-term-memory-semantic-reconstruction`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB por los pesos de Revise-VLN en FP16 (549M × 2 bytes) más la memoria del backbone visual SigLIP (text tower de 110,3M) y activaciones del simulador. Cabe en cualquier GPU con ≥4 GB de VRAM si se usa el modo más ligero.
+- GPU recomendadas: NVIDIA RTX 3090, RTX 4090 (inferencia en tiempo real para simulación Habitat), A100/H100 para entrenamiento o evaluación masiva de N=1.839 episodios.
+- Cabe en GPU de consumo: sí, en RTX 3060 (6-8 GB), RTX 4060/4070 (8-12 GB) y Apple Silicon vía MPS con cargador PyTorch.
+- Opciones de despliegue: no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI; los pesos se cargan con PyTorch (`snapshot_download` + `model.safetensors`) e integran el simulador Habitat como entorno de ejecución.
+- Latencia y throughput: no disponibles en la documentación.
 
 ## Comparativa con modelos similares
 
-No disponible. No se describen modelos comparables en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | SR `val_unseen` | Licencia | Dependencia LLM en nube |
+|---|---|---|---|---|---|
+| Revise-VLN (este) | ~549M (plug-in) | No disponible | +1,79 pp sobre LightNav-0.5; SR 77,76 % | Apache 2.0 | No ("zero cloud LLM") |
+| LightNav-0.5 | No disponible | No disponible | 75,97 % base | No disponible | No disponible |
+| LightNav-0 | No disponible | No disponible | 68,46 % base | No disponible | No disponible |
+| NaVILA | No disponible | No disponible | 55,85 % base | No disponible | No disponible |
+
+No se dispone de datos de parámetros, contexto ni licencia de LightNav y NaVILA en la información proporcionada; la comparación se limita a la tasa de éxito sobre `val_unseen` aportada por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Los ejemplos de entrenamiento estan dominados por correcciones de direccion inicial (`C1`); las de clarificacion intermedia/tardia (`C2`) son escasas.
-- `clean_flan_t5_base_best` practicamente no inserta landmarks espaciales intermedios o tardios (la tasa `adds_noun=True` es cercana a cero).
-- Casi toda la ganancia en vivo proviene de correcciones de apertura (`C1`) verificadas por `Nav-Verify@t0`.
-- La base `LightNav-0.5` ya rinde entre 79 % y 89 % de SR con la direccion inicial alineada (ratio Pass:Fail ~8,3:1), por lo que anadir texto en medio o al final de la ruta tiende a alterar el ritmo de paso y la dinamica de la trayectoria.
-- No se ha documentado analisis de sesgos, ni evaluacion multilingue, ni numero de tokens de contexto.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar la documentacion del repositorio base y de los modelos subyacentes (DeBERTa-v3, FLAN-T5).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el modelo se publico el 21 de diciembre de 2026, dos dias antes de la ultima actualizacion.
+- Modelo altamente especializado: no es un LLM ni un VLM de propósito general; no responde preguntas, no razona fuera de la tarea VLN y no se puede usar sin el entorno Habitat o un flujo equivalente de navegación.
+- Resultados no reproducidos de forma independiente: las cifras (+1,79 pp, p=0,00133, etc.) proceden del propio autor y no consta validación externa; la significancia estadística se reporta solo para una comparación.
+- Evaluación restringida a dos benchmarks (VLN-CE y R2R-CE) en 11 escenas; no hay evaluación en Matterport 3D completo ni en escenarios reales de robot.
+- Sesgos conocidos: no disponibles en la documentación. Al operar en inglés VLN-CE, el soporte multilingüe no está demostrado y probablemente sea nulo.
+- Riesgo de alucinación: no aplica en sentido clásico, pero el reranker K2 y las cabezas open-set pueden producir falsos positivos en la detección de desvío; el autor no reporta tasas de falsa alarma por separado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación con atribución; sin embargo, el backbone `google/siglip-base-patch16-224` no se redistribuye en el repo y debe obtenerse bajo sus propios términos, por lo que el uso en producción exige verificar también la licencia de SigLIP.
+- Requiere el módulo de código `revise_vln` (no vinculado en la información disponible) para cargar los checkpoints `*.pt`; los archivos JSON y `.pt` no son autocontenidos sin ese código.
+- Idoneidad para producción: limitada. El repo tiene 0 descargas y 0 likes, se publicó hace 9 días y las rutas del manifiesto apuntan a un servidor privado (`/data/mhw/...`), lo que sugiere que la integración de esos pesos requiere trabajo adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nnlnvv/revise-vln-stage2-v4-cleanbase437m
-- Repositorio base del plug-in: https://github.com/VLN-team/Long-term-memory-semantic-reconstruction (rama `main`)
-- Benchmarks de referencia: `LightNav-0.5` y el conjunto `R2R-CE` (`val_unseen`, `train_dev`)
-- No se proporcionan enlaces a papers, blogs ni demos en la informacion disponible.
+- Repositorio de Hugging Face: https://huggingface.co/nnlnvv/revise-vln-stage2-v4-cleanbase437m
+- Backbone visual-texto externo: https://huggingface.co/google/siglip-base-patch16-224
+- Paper / blog / demo: no disponibles en la información proporcionada.

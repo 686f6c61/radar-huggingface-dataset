@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Vox Mens 0.8B es un ajuste fino (fine-tune) del modelo Qwen3.5-0.8B, desarrollado por vox-foundation, especializado en la generación y reparación de código del lenguaje de programación Vox (`.vox`). Vox es un lenguaje full-stack en el que un único fichero define tablas de base de datos, consultas y mutaciones de backend, componentes de interfaz web y flujos de trabajo que compilan a Rust y TypeScript. Como Vox es más reciente que los lenguajes convencionales, los modelos de propósito general tienden a generar sintaxis de Rust o TypeScript que no compila; este modelo se ha entrenado sobre ejemplos verificados de `.vox` para paliar ese problema.
+Vox Mens 0.8B es un ajuste fino (finetune) del modelo Qwen/Qwen3.5-0.8B desarrollado por vox-foundation, especializado en la generacion y escritura del lenguaje de programacion Vox (`.vox`), un lenguaje que compila a Rust y TypeScript. Con 0.8B parametros, el modelo esta disenado para ejecutarse en navegador o en portatiles sin GPU, ofreciendo una alternativa ligera frente a modelos generalistas que, segun el autor, tienden a confundir la sintaxis de Vox con la de Rust o TypeScript.
 
-El modelo parte de la arquitectura Qwen3.5 (etiquetada como `qwen3_5_text` y con menciones a gated delta networks en los tags) y conserva el modo de razonamiento del modelo base, aunque el ajuste se orienta a la generación de código en modo no-thinking. Con 752.393.024 parámetros reales según los safetensors, es el miembro más ligero de la familia Vox Mens, pensado para ejecutarse en CPU de portátil, en el navegador a través de un playground o mediante despliegues locales con Ollama, vLLM o `vox mens serve`.
+El modelo ha sido entrenado con tecnicas de QLoRA y rsLoRA sobre el checkpoint base, incorporando verificacion del compilador durante el ajuste para reducir errores sintacticos. Su caso de uso principal es la generacion de funciones cortas, tablas, consultas, mutaciones y helpers que pasan la comprobacion del compilador (`vox check`).
 
-Su relevancia actual reside en que demuestra un salto notable en una tarea estrecha y verificable: sobre un banco held-out de 52 ítems, el pass@1 pasa de 0/52 (0,0 %) en el modelo base a 43/52 (82,7 %) tras el ajuste. La licencia Apache 2.0 y el formato de pesos estándar (safetensors más PEFT) facilitan su integración en flujos de desarrollo locales sin depender de APIs de pago por prompt.
+Es relevante ahora porque demuestra que un modelo de menos de mil millones de parametros puede alcanzar un 82.7% de pass@1 en un benchmark propio de generacion de codigo Vox (52 items), habilitando asistencia de codigo offline en dispositivos de bajos recursos y ofreciendo una API compatible con OpenAI a traves de Hugging Face Inference Providers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen3.5 (`qwen3_5_text`), con referencias a gated delta networks en los tags |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con gated delta networks (serie Qwen3.5); etiqueta `qwen3_5_text` |
+| Parametros totales | no disponible (el recuento del Hub no esta verificado; inferir del tamano del repo de 5.7 GB) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible de forma explícita; el entrenamiento usó QLoRA (cuantización de 4 bits durante el ajuste) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 4,9 GB) más adaptadores PEFT; compatible con transformers, candle, vLLM y text-generation-inference |
+| Tipos de cuantizacion | no disponible (entrenamiento con QLoRA; no se listan formatos cuantizados) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (etiqueta del repo); incluye adaptadores PEFT segun la model card |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint `Qwen/Qwen3.5-0.8B` (revisión `2fc06364715b967f1860aea9cf38778875588b17`) sobre la arquitectura Qwen3.5, un transformer decoder-only de 752 millones de parámetros. Los tags de la model card mencionan gated delta networks, lo que sugiere la presencia de mecanismos de atención lineal o híbridos propios de la familia Qwen3.5, aunque la model card no detalla la configuración exacta de capas ni la ventana de contexto.
+El modelo parte del checkpoint base Qwen/Qwen3.5-0.8B (commit `2fc06364715b967f1860aea9cf38778875588b17`) y se entrena como ajuste fino completo o adaptado sobre la arquitectura `qwen3_5_text`, que emplea gated delta networks segun las etiquetas del repositorio. La model card indica el uso de QLoRA y rsLoRA con verificacion del compilador Vox, de forma que el modelo aprende sintaxis de Vox validada, evitando construcciones erroneas tipicas de modelos generalistas (flechas, puntos y comas inventados). El pico de memoria medido durante el entrenamiento QLoRA fue de 13341 MiB.
 
-El ajuste se realizó con QLoRA y RS-LoRA (rank-stabilized LoRA), según los tags, sobre el dataset `vox-foundation/vox-mens-data-vox-lang`, compuesto por ejemplos verificados de código Vox. La memoria pico medida durante la ejecución de QLoRA para el modelo de 0.8B fue de 13.341 MiB, según el `run_summary` citado en la model card. No se especifican el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. El modelo conserva el modo de razonamiento (thinking) del base, y se han publicado comprobaciones de regresión específicas para ese modo.
+No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Los datasets declarados son `vox-foundation/vox-mens-data-vox-lang` (entrenamiento) y `vox-foundation/vox-mens-eval-vox-lang-bench` (evaluacion). El autor menciona un "gate" de publicacion (etiqueta `gate-passed`) y un play del playground en Spaces.
 
 ## Capacidades
 
-- Generación de código en Vox (`.vox`): funciones, tablas de base de datos, consultas, mutaciones, componentes de interfaz y flujos de trabajo.
-- Reparación de código: el bucle de feedback con `vox check` permite iterar hasta que la sintaxis y los tipos compilan.
-- Generación de código en modo no-thinking, optimizada para tareas cortas y feedback rápido del compilador.
-- Conserva el modo de razonamiento (thinking) del modelo base, con etiquetas think, aunque con rendimiento limitado en las pruebas de regresión publicadas.
-- Conversación multi-turno y generación de texto general, heredadas del modelo base.
-- Compatibilidad con tool calling y function calling: no disponible de forma explícita en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: el modelo está diseñado para encajar en un orquestador que delega tareas abiertas a modelos mayores (2B, 4B o en la nube).
-- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de codigo en lenguaje Vox (`.vox`): funciones, tablas, consultas, mutaciones y helpers.
+- Verificacion de sintaxis orientada al compilador (`vox check`), con salidas limpias sin marcadores de razonamiento cuando `enable_thinking=False`.
+- Modo de razonamiento (etiquetas think) habilitado para preguntas de planificacion.
+- Capacidades conversacionales y de dictado/limpieza de texto segun la model card.
+- Compatibilidad con clientes OpenAI a traves de Hugging Face Inference Providers (`:auto`, `:featherless-ai`).
+- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Aprendizaje del lenguaje Vox: un desarrollador puede pedir funciones cortas o definiciones de tablas y obtener código `.vox` válido, con la ventaja de ejecutarse en local sin coste por prompt.
-- Generación de funciones utilitarias en local: tareas como invertir una lista, calcular el n-ésimo primo o fusionar listas ordenadas, que el modelo resuelve con ejemplos publicados en la propia model card.
-- Reparación iterativa de código: integrado en un bucle que ejecuta `vox check` tras cada generación, el modelo corrige errores de sintaxis y tipos hasta que el código compila, lo que reduce la intervención manual.
-- Prototipado de esquemas de base de datos: generar tablas, consultas y mutaciones en un único fichero `.vox` para validar un diseño de datos antes de escribirlo a mano.
-- Pruebas en el navegador: el playground de Hugging Face Spaces permite probar el modelo sin instalar nada, útil para evaluar si encaja en un flujo de trabajo antes de descargar los pesos.
-- Despliegue en portátiles sin GPU dedicada: al ser el modelo más ligero de la familia, sirve para generar fragmentos de Vox en Windows, Linux o macOS con Ollama o `vox mens serve`, con memoria mínima.
-- Integración en pipelines de CI: un paso automatizado puede generar o reparar fragmentos `.vox` y validarlos con el compilador antes de fusionar cambios, usando el modelo como primer filtro y delegando casos complejos a modelos mayores.
-- Orquestación por capas: usar el 0.8B para tareas cortas y derivar handlers multi-paso al 2B o 4B, y arquitectura abierta a un modelo en la nube, según describe la propia model card.
+- **Asistente de codigo offline en navegador**: el modelo cabe en una pestana (playground Space y ejecucion local) y genera funciones Vox sin conexion, ideal para entornos donde no se puede llamar a la nube.
+- **Autocompletado de funciones cortas en editores**: con `enable_thinking=False` devuelve codigo `.vox` inmediato, reduciendo la latencia para sugerencias en linea.
+- **Limpieza de dictado y generacion de texto breve**: la model card lo menciona explicitamente para tareas cortas y memoria minima.
+- **Validacion de sintaxis en pipelines de compilacion**: al estar entrenado con retroalimentacion del compilador, puede integrarse como paso previo a `vox check` en CI para generar borradores que luego se verifican.
+- **Playground y demos educativas**: el modelo se enlaza desde un Space publico, util para mostrar Vox a nuevos usuarios y prototipar ejemplos.
+- **API compatible OpenAI**: mediante Hugging Face Inference Providers se puede invocar de forma remota con el cliente OpenAI, departamento de pruebas sin GPU local.
+- **Evaluacion comparativa en lenguajes emergentes**: sirve como referencia para medir capacidades de modelos pequenos en lenguajes poco representados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados):
 
-| Tarea | Dataset | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Generación de código Vox | Vox held-out bench (52 ítems) | pass@1 (qwen3_non_thinking_codegen_v1) | 0,8269 (43/52) |
-| Comprobación de regresión de razonamiento (thinking) | gsm8k_think (128 ítems) | accuracy | 0,3594 |
-| Comprobación de regresión de razonamiento (thinking) | math500_think (128 ítems) | accuracy | 0,1641 |
-| Comprobación de regresión de razonamiento (thinking) | vox_think (128 ítems) | accuracy | 0,2188 |
+| Vox code generation | Vox held-out bench (52 items) | pass@1 (`qwen3_non_thinking_codegen_v1`) | 0.8269 |
+| Reasoning regression check (thinking) | gsm8k_think (128 items) | accuracy | 0.3594 |
+| Reasoning regression check (thinking) | math500_think (128 items) | accuracy | 0.1641 |
+| Reasoning regression check (thinking) | vox_think (128 items) | accuracy | 0.2188 |
 
-El modelo base obtiene 0/52 (0,0 %) en el banco held-out de código Vox, frente al 82,7 % del modelo ajustado, según la tabla comparativa de la model card. No se han publicado resultados en benchmarks estándar como MMLU o HumanEval en la información disponible.
+La model card cita un salto desde 0/52 (0.0%) en el checkpoint base hasta 43/52 (82.7%) en pass@1 de codigo Vox. No se publican comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 752 millones de parámetros, en fp16 ocuparía aproximadamente 1,5 GB de pesos, y en cuantizaciones de 4 bits alrededor de 0,4-0,5 GB, aunque estos cálculos no los proporciona la model card.
-- Memoria de entrenamiento: 13.341 MiB de pico medidos durante el ajuste con QLoRA en la ejecución del 0.8B.
-- GPU recomendadas: no especificadas; el modelo está pensado para CPU de portátil y para el playground en navegador, por lo que no requiere GPU dedicada.
-- Cabe en GPU de consumo: sí, por tamaño, aunque no se detallan modelos concretos.
-- Opciones de despliegue: Ollama, vLLM, text-generation-inference, candle, Python con transformers, `vox mens serve` y Hugging Face Inference Providers (`:auto` o `:featherless-ai`) con clientes compatibles con OpenAI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 0.8B parametros y formato safetensors, el modelo es compatible con ejecucion en CPU; la cuantizacion no se documenta.
+- GPU recomendadas: no disponibles; el caso de uso declarado es CPU-only o navegador.
+- Cabe en GPU de consumo: previsiblemente si por tamano, aunque no se detallan GPUs concretas.
+- Opciones de despliegue: `vllm` (etiqueta del repo), transformers, clientes OpenAI contra Inference Providers de Hugging Face y un Space de demo. No se menciona llama.cpp, Ollama ni TGI.
+- Memoria de entrenamiento: pico QLoRA de 13341 MiB.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Pass@1 en código Vox | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Pass@1 Vox (bench propio) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vox Mens 0.8B | 752.393.024 | no disponible | 0,8269 (43/52, held-out) | Apache 2.0 | Hugging Face, playground, Inference Providers |
-| Qwen3.5-0.8B (base) | no disponible | no disponible | 0,0 (0/52, held-out) | no disponible en la información | Hugging Face |
-| Vox Mens 2B | no disponible | no disponible | no disponible | no disponible | mencionado en la model card |
-| Vox Mens 4B | no disponible | no disponible | no disponible | no disponible | mencionado en la model card |
+| Vox Mens 0.8B | 0.8B | no disponible | 82.7% (43/52) | Apache 2.0 | Hub, Space, Inference Providers |
+| Qwen3.5 base 0.8B | 0.8B | no disponible | 0.0% (0/52) | Segun Qwen | Hub |
+| Otros modelos Vox 2B / 4B (lineup) | 2B / 4B | no disponible | no disponible | no disponible | Lineup proprio |
 
-La model card menciona los modelos Vox Mens 2B y 4B como pasos superiores de la familia para tareas multi-paso, pero no aporta sus especificaciones ni sus resultados. No se dispone de datos de otros modelos comparables de propósito general especializados en Vox.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está ajustado para Vox y su rendimiento en tareas generales de código o razonamiento puede degradarse respecto al base.
-- Razonamiento en modo thinking limitado: las comprobaciones de regresión publicadas muestran una precisión baja (0,1641 en math500_think, 0,3594 en gsm8k_think, 0,2188 en vox_think), por lo que no es adecuado para matemáticas o razonamiento complejo.
-- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Riesgo de alucinación: como todo modelo generativo, puede producir código `.vox` sintácticamente plausible pero incorrecto; el flujo previsto incluye validación con `vox check`.
-- Longitud de contexto: no documentada, lo que impide garantizar el manejo de ficheros `.vox` largos o conversaciones extensas.
-- Resultados no verificados: los benchmarks del model-index figuran con `verified: false` y proceden del propio autor.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene revisar las condiciones del modelo base Qwen3.5-0.8B, cuyos términos no se detallan en la información disponible.
-- Ejemplos de la model card con posibles errores: algunos fragmentos publicados (por ejemplo, la implementación de `nth_prime`) no parecen correctos lógicamente, lo que refuerza la necesidad de validar la salida con el compilador.
+- Sesgos: no documentados.
+- Riesgo de alucinacion: la model card advierte de que modelos pequenos generalistas inventan sintaxis; a efectos practicos se recomienda verificar las salidas con `vox check`.
+- Limites de idioma: solo se declara ingles (`en`); el texto de prompts y respuestas esta en ingles.
+- Restricciones de licencia: Apache 2.0, sin restricciones documentadas para uso comercial; respetar los terminos del modelo base Qwen.
+- Cualquier uso en produccion debe tener en cuenta que los resultados de benchmark no estan verificados y proceden de datasets propios del autor; ademas, los ejemplos de la model card contienen salidas de codigo con posibles imprecisiones (por ejemplo, ordenacion en `reverse_list`), lo que refuerza la necesidad de validacion automatica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vox-foundation/vox-mens-qwen3.5-0.8b
-- Playground: https://huggingface.co/spaces/vox-foundation/vox-mens-playground?model=vox-foundation/vox-mens-qwen3.5-0.8b
-- Documentación de modelos Vox Mens: https://voxlang.org/reference/mens-models/
-- Lenguaje Vox: https://voxlang.org
-- Dataset de evaluación: https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench
-- Dataset de entrenamiento: https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- [Hugging Face: vox-foundation/vox-mens-qwen3.5-0.8b](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-0.8b)
+- [Playground Space](https://huggingface.co/spaces/vox-foundation/vox-mens-playground?model=vox-foundation/vox-mens-qwen3.5-0.8b)
+- [Documentacion de Vox](https://voxlang.org)
+- [Referencia de modelos Vox Mens](https://voxlang.org/reference/mens-models/)
+- [Dataset de evaluacion: vox-mens-eval-vox-lang-bench](https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench)
+- [Dataset de entrenamiento: vox-mens-data-vox-lang](https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang)
+- Modelo base: Qwen/Qwen3.5-0.8B (revision `2fc06364715b967f1860aea9cf38778875588b17`)

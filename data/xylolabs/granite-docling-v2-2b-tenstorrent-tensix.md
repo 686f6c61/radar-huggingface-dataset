@@ -1,104 +1,109 @@
 # Xylolabs/granite-docling-v2-2b-Tenstorrent-Tensix
 
 ## Resumen
-Granite Docling V2 2B Tenstorrent Tensix es una cuantización en formatos nativos de Tensix (`bfloat8_b` y `bfloat4_b`) del modelo IBM Granite Docling V2 2B, publicada por Xylolabs. El modelo original es un VLM compacto de 2.000 millones de parámetros creado por el equipo Docling de IBM que convierte una imagen de página en DocLang, un lenguaje de marcado que registra el tipo, la posición y el orden de lectura de cada elemento junto con su contenido. Esta variante cuantizada empaqueta 308 matrices en `bfloat8_b` y `bfloat4_b` para su ejecución en chips Tenstorrent (Blackhole), manteniendo en BF16 el resto de capas (embeddings, LM head, MLPs de visión de anchura 4304, normalizaciones y sesgos).
 
-El modelo base destaca por su precisión en extracción estructurada de documentos: alcanza un 95,8 % de contenido 1 − NED agrupado sobre 20.502 páginas de diez benchmarks, frente al 23,3 % de distancia de edición de Granite-Docling 258M. Es relevante ahora porque demuestra que la conversión de documentos se puede llevar a hardware alternativo al ecosistema CUDA con pérdidas controladas: la cuantización `bfp8-packed` mantiene una KL de 0,029 sobre WikiText-2 y un 92,26 % de top-1, mientras que la cuantización `bfp4-packed` reduce el tamaño a 2,80 GB con una KL de 0,253 y un 69,70 % de top-1.
+Granite-docling-v2-2b-Tenstorrent-Tensix es una distribucion cuantizada del modelo vision-lenguaje ibm-granite/granite-docling-v2-2b (revision 1188de9c73d1), un VLM de 2 mil millones de parametros orientado a la conversion de imagenes de documentos a DocLang, un lenguaje de marcado que preserva tipo de elemento, posicion, orden de lectura y contenido. La publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., que empaqueta los pesos en formato tile-packed para los aceleradores Tensix de Tenstorrent (por ejemplo, un chip Blackhole).
 
-El proyecto es comunitario e independiente, sin afiliación con Tenstorrent Inc., y publica sus pesos bajo licencia Apache-2.0. Su utilidad principal está en pipelines de digitalización de documentos sobre Blackhole que prioricen eficiencia de memoria y soberanía de hardware frente a la infraestructura de GPU convencional.
+El aporte de esta variante es la cuantizacion especifica para hardware Tensix: 308 matrices empaquetadas en `bfloat8_b` (`bfp8-packed/`, 3,63 GB) o `bfloat4_b` (`bfp4-packed/`, 2,80 GB), mientras que embeddings, LM head, MLPs de vision de anchura 4304, normalizaciones y sesgos permanecen en BF16. Es relevante porque permite ejecutar un modelo de parsing documental de 2B en un unico chip Blackhole mediante `tensix-runner` (v0.4.0 o superior), y porque la cuantizacion BFP8 conserva el 70/70 de los tokens DocLang frente al modelo BF16 con una correlacion de paso 0 de 0,999787.
+
+El modelo base, desarrollado por el equipo Docling de IBM, sustituye a SmolDocling-256M-preview y Granite-Docling 258M, y reporta un 95,8 % de 1 − NED de contenido agregado sobre 20.502 paginas de diez benchmarks. La licencia es Apache-2.0, igual que la del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (image-text-to-text) basada en transformer; cuantizacion tile-packed para Tenstorrent Tensix |
-| Parametros totales | 2B (modelo base); 308 matrices cuantizadas, resto en BF16 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bfloat8_b (bfp8-packed) y bfloat4_b (bfp4-packed); embeddings, LM head, MLPs de vision (anchura 4304), norms y sesgos en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Vision-language transformer (VLM) de tipo Granite, con decodificador de texto y torre de vision; pesos empaquetados para Tensix |
+| Parametros totales | 2B (modelo base granite-docling-v2-2b); 308 matrices empaquetadas en bfp8/bfp4, resto en BF16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `bfloat8_b` (bfp8-packed, 3,63 GB) y `bfloat4_b` (bfp4-packed, 2,80 GB); en bfp4-packed el decodificador de texto (192 matrices) usa bfloat4_b calibrado por activaciones y vision/connector (116 matrices) permanece en bfloat8_b; embeddings, LM head, MLPs de vision (anchura 4304), norms y biases en BF16 |
+| Idiomas soportados | no disponible (la model card no los enumera; el base es Granite, multilingue segun IBM) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors tile-packed (bfp8-packed/, bfp4-packed/) |
-| Tamano del repo | 6,4 GB (bfp8-packed: 3,63 GB; bfp4-packed: 2,80 GB) |
-| Modelo base | ibm-granite/granite-docling-v2-2b (revision 1188de9c73d1) |
-| Hardware objetivo | Tenstorrent Blackhole (Tensix) |
-| Runtime asociado | tensix-runner >= 0.2.1 (solo texto) |
+| Formato de pesos | safetensors con carpetas `bfp8-packed/` y `bfp4-packed/` (tile-packed para Tensix); exportable a BF16 con tensix-bfp-gptq; tamano del repo 6,4 GB |
 
 ## Arquitectura y entrenamiento
-El modelo base sigue una arquitectura de vision-language model compacta de 2.000 millones de parámetros que procesa imagen de página y genera DocLang. La cuantización de Xylolabs transforma 308 matrices lineales en representaciones tile-packed compatibles con el formato de bloque de Tensix. En `bfp8-packed/`, todas las matrices usan `bfloat8_b`. En `bfp4-packed/`, las 192 matrices del decodificador de texto emplean `bfloat4_b` con calibración por activaciones, mientras que las 116 matrices de visión y conector se mantienen en `bfloat8_b`. Los elementos no aptos para cuantización (embeddings, LM head, MLPs de visión de anchura 4304, normas y sesgos) permanecen en BF16.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO en el modelo original. La innovación técnica principal de esta distribución es el pipeline de cuantización desarrollado en el repositorio `tensix-bfp-gptq`, que permite empaquetar, verificar y desempaquetar los pesos a BF16 (`python -m tensix_bfp.packed unpack`). La cuantización se evaluó sobre NVIDIA H200 con PyTorch 2.15.0+cu132 sin TF32, midiendo KL, top-1 y PCC frente a BF16 en WikiText-2, texto reservado y un prompt de página DocLang.
+El modelo base es un VLM compacto de 2B parametros disenado para convertir una imagen de pagina en DocLang, un formato de marcado que registra para cada elemento su tipo, su caja delimitadora y su orden de lectura, ademas del contenido. Una sola generacion produce encabezados, parrafos, listas, tablas con celdas combinadas y de cabecera, formulas en LaTeX, codigo, imagenes con sus pies y el texto impreso dentro de ellas, y cabeceras y pies de pagina. El resultado se puede exportar a Markdown, HTML o JSON con `docling-core`.
+
+Sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) la informacion disponible no detalla nada: la model card remite al informe tecnico arXiv:2611.37727. Respecto a la capa de cuantizacion de Xylolabs, si hay detalle: se empaquetan 308 matrices en `bfloat8_b` o `bfloat4_b` con la libreria `tensix-bfp-gptq`, y en la variante bfp4 el decodificador de texto usa `bfloat4_b` calibrado con activaciones mientras que las 116 matrices de vision y connector quedan en `bfloat8_b`. La integracion con hardware se hace via `tensix-runner` (v0.4.0+), que compila kernels en la primera ejecucion y sirve el modelo como texto de entrada y texto de salida.
 
 ## Capacidades
-- Conversión de páginas a DocLang con estructura: tipo de elemento, bounding box y orden de lectura.
-- Extracción de encabezados, párrafos, listas y tablas con celdas combinadas y cabeceras detectadas.
-- Reconocimiento de fórmulas LaTeX, código, marcas de subíndice y superíndice dentro del texto.
-- Procesamiento de imágenes: tipo de imagen, caption y texto impreso dentro de la imagen.
-- Extracción de cabeceras y pies de página de documento.
-- Exportación del resultado a Markdown, HTML o JSON mediante `docling-core`.
-- Generación dirigida por prompt: se puede pedir solo el contenido deseado.
-- Modo adicional de descripción detallada de imágenes con el prompt `[<detailed>]`.
-- En esta variante concreta, el runtime `tensix-runner` solo admite texto: no lee imágenes ni documentos.
+
+- Conversion de pagina a DocLang: extrae encabezados, parrafos, listas, codigo, cabeceras y pies de pagina con tipo, bounding box y orden de lectura.
+- Tablas complejas: conserva la estructura completa de celdas, incluidas celdas combinadas y de cabecera.
+- Formulas matematicas: emite formulas en LaTeX e identifica matematicas en linea, subindices y superindices dentro del texto.
+- Imagenes: describe figuras, incluidos sus pies y el texto impreso en su interior.
+- Exportacion: el DocLang generado se convierte a Markdown, HTML o JSON mediante `docling-core`.
+- Generacion de texto: el pipeline es `text-generation` y `tensix-runner` funciona como modelo texto-a-texto.
+- Capacidades multilingues: no disponibles como lista explicita en la informacion proporcionada.
+- Tool calling / function calling: no disponible.
+- Modo thinking o vision en tiempo de ejecucion con tensix-runner: no disponible; el runner sirve el modelo de texto, no la torre de vision.
 
 ## Casos de uso
-- Digitalización masiva de archivo administrativo: el modelo convierte cada imagen de página en DocLang con estructura y bounding boxes, permitiendo reconstruir el orden de lectura y exportar a Markdown o JSON sin heurísticas de layout ad hoc.
-- Extracción de tablas de informes financieros: la preservación de celdas combinadas y cabeceras permite llevar tablas a JSON para análisis posterior sin reescribir la estructura en código a medida.
-- Conversión de documentación técnica con fórmulas LaTeX: el modelo marca matemáticas en línea, subíndices y superíndices, adecuado para manuales científicos donde arrastrar errores de notación es crítico.
-- OCR de etiquetas y texto en imágenes: al conservar el texto impreso dentro de imágenes y figuras, es útil en catálogos, prospectos y publicaciones que mezclan gráficos con leyendas.
-- Despliegue sobre hardware Tenstorrent Blackhole: las cuantizaciones `bfp8-packed/` y `bfp4-packed/` están preparadas para ejecutarse en chips Tensix con 3,63 GB y 2,80 GB de peso respectivamente, útiles en entornos que priorizan soberanía de hardware o eficiencia energética.
-- Verificación y desempaquetado para integración en PyTorch: el pipeline `tensix-bfp-gptq` permite validar los pesos tile-packed y descomprimirlos a BF16 para pruebas de integración en un stack transformers estándar.
-- Evaluación de la pérdida de precisión de cuantización: los informes `quant_report.json` y `BENCHMARKS.md` del repositorio permiten estimar el impacto de `bfp4-packed/` (KL 0,253 y top-1 69,70 % sobre WikiText-2) frente a `bfp8-packed/` (KL 0,029 y top-1 92,26 %) antes de desplegar.
+
+- Digitalizacion masiva de archivos empresariales: procesar lotes de PDF escaneados y convertirlos a Markdown o JSON estructurado con `docling-core`; el modelo base reporta 95,8 % de 1 − NED de contenido sobre 20.502 paginas de diez benchmarks, por lo que es adecuado para pipelines de ingesta documental.
+- Extraccion de tablas financieras: conservar celdas combinadas y cabeceras en informes trimestrales o estados contables, que luego se cargan en una base de datos estructurada sin reconstruccion manual.
+- Conversion de articulos cientificos: extraer formulas en LaTeX, figuras con pies y referencias en un unico paso, reduciendo el trabajo de transcripcion manual en repositorios academicos.
+- Generacion de documentacion tecnica a partir de manuales escaneados: pasar imagenes de pagina a Markdown con bloques de codigo preservados, integrable en un repositorio de documentacion.
+- Procesamiento en el borde con aceleradores Tenstorrent: ejecutar el parsing en un chip Blackhole con `bfp4-packed/` (2,80 GB) o `bfp8-packed/` (3,63 GB) mediante `tensix-runner`, util en entornos donde no se quiere depender de GPU de NVIDIA.
+- Evaluacion de cuantizacion en pipelines de vision-lenguaje: usar los informes `quant_report.json` y `BENCHMARKS.md` para medir la perdida de fidelidad de bfp8 frente a bfp4 en tareas de DocLang antes de desplegar en produccion.
+- Verificacion de integridad de pesos empaquetados: `python -m tensix_bfp.packed verify` y `unpack` permiten auditar la exportacion a BF16 en un entorno CI antes de subir artefactos.
 
 ## Benchmarks y rendimiento
-Resultados publicados de precisión de la cuantización frente a BF16 (medidos sobre NVIDIA H200 con PyTorch 2.15.0+cu132 y TF32 desactivado):
 
-| Carpeta | Tamano | WikiText-2 KL | Top-1 WikiText-2 | Held-out KL | Top-1 held-out | DocLang tokens | Step-0 PCC |
+La model card publica metricas de fidelidad de la cuantizacion medidas en NVIDIA H200 (PyTorch 2.15.0+cu132, TF32 desactivado) contra el modelo BF16, en WikiText-2 (40x512), texto held-out (40x512) y un prompt de pagina DocLang.
+
+| Carpeta | Tamano | WikiText-2 KL | top-1 | Held-out KL | top-1 | Tokens DocLang | Step-0 PCC |
 |---|---:|---:|---:|---:|---:|---|---:|
-| bfp8-packed/ | 3,63 GB | 0,029164 | 92,26 % | 0,014018 | 93,44 % | 70/70 | 0,999787 |
-| bfp4-packed/ | 2,80 GB | 0,252727 | 69,70 % | 0,409505 | 68,81 % | 66/70 | 0,990294 |
+| Xylolabs BFP8 `bfp8-packed/` | 3,63 GB | 0,029164 | 92,26 % | 0,014018 | 93,44 % | 70/70 | 0,999787 |
+| Xylolabs BFP4 `bfp4-packed/` | 2,80 GB | 0,252727 | 69,70 % | 0,409505 | 68,81 % | 66/70 | 0,990294 |
 
-Rendimiento del modelo base en la tarea de conversión de documentos: 95,8 % de contenido 1 − NED agrupado sobre 20.502 páginas de diez benchmarks (frente al 23,3 % de distancia de edición de Granite-Docling 258M). Este dato procede del modelo base y no de la versión cuantizada.
-
-No se publican resultados de MMLU, HumanEval, GSM8K ni métricas de latencia o throughput específicas de esta cuantización en la información disponible.
+Para el modelo base no se detallan en la informacion disponible tablas de MMLU, HumanEval o GSM8K; solo se cita el 95,8 % de 1 − NED de contenido agregado sobre 20.502 paginas de diez benchmarks, frente a 23,3 % de distancia de edicion en Granite-Docling 258M (que baja a 4,2 %). El informe tecnico arXiv:2611.37727 y docling.ai/benchmarks contienen el resto.
 
 ## Requisitos de hardware
-- VRAM/Peso de modelo: `bfp8-packed/` ocupa 3,63 GB y `bfp4-packed/` 2,80 GB en disco. No se especifican requisitos de memoria de activaciones.
-- GPU recomendadas: Tenstorrent Blackhole es el objetivo principal (se ejecuta con `tensix-runner` >= 0.2.1). Para verificación o experimentación de la cuantización se cita NVIDIA H200, aunque no se indica compatibilidad general con GPU CUDA.
-- ¿Cabe en consumer GPU? No se especifica; el diseño objetivo es el acelerador Tensix, no GPU de consumo.
-- Opciones de despliegue: `tensix-runner` (v0.2.1 o superior; solo texto en esta versión), `tensix-bfp-gptq` para verificar y desempaquetar a BF16 y, tras desempaquetar, potencial uso en transformers.
-- Latencia y throughput: no disponible.
+
+- Inferencia en Tensix: un unico chip Blackhole con `tensix-runner` v0.4.0 o superior; la primera ejecucion compila los kernels y tarda mas.
+- Huella de pesos: 3,63 GB en `bfp8-packed/` y 2,80 GB en `bfp4-packed/`.
+- GPU recomendadas: no disponible; la model card solo documenta la ejecucion en Tensix.
+- Cabida en GPU de consumo: no disponible como dato de la model card; la medicion de fidelidad se hizo en H200 pero no se indican requisitos de VRAM para inferencia en GPU.
+- Opciones de despliegue: `tensix-runner` (texto a texto sobre Tensix) y `tensix-bfp-gptq` para verificar o desempaquetar a BF16; el modelo base es compatible con `transformers` y el pipeline `text-generation`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento DocLang | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Granite Docling V2 2B (esta cuantizacion) | 2B | No disponible | image-text-to-text (DocLang) | Apache-2.0 | Pesos tile-packed `bfp8`/`bfp4` para Tensix; solo texto en `tensix-runner` actual |
-| ibm-granite/granite-docling-v2-2b | 2B | No disponible | image-text-to-text (DocLang) | Apache-2.0 | Modelo original en BF16; 95,8 % de contenido 1 − NED agrupado |
-| ibm-granite/granite-docling-v2-500m | 500M (según nombre) | No disponible | image-text-to-text | Apache-2.0 | Hermano pequeño del modelo base |
-| Granite-Docling 258M | 258M | No disponible | conversión de documentos | No disponible | Distancia de edición del 23,3 % frente al 4,2 % de V2 2B |
-| SmolDocling-256M-preview | 256M | No disponible | conversión de documentos | No disponible | Predecesor del modelo base |
+| granite-docling-v2-2b-Tenstorrent-Tensix (este) | 2B, 308 matrices en bfp8/bfp4, resto BF16 | no disponible | 70/70 tokens en bfp8; 66/70 en bfp4 | Apache-2.0 | Hugging Face; ejecucion via tensix-runner |
+| ibm-granite/granite-docling-v2-2b (base) | 2B | no disponible | 95,8 % 1 − NED en 20.502 paginas | Apache-2.0 | Hugging Face |
+| ibm-granite/granite-docling-v2-500m | 500M | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Granite-Docling 258M | 258M | no disponible | 23,3 % de distancia de edicion | Apache-2.0 | Hugging Face |
+| SmolDocling-256M-preview | 256M | no disponible | no disponible | no disponible | Hugging Face (docling-project) |
 
 ## Limitaciones y advertencias
-- `tensix-runner` solo admite texto en esta versión: no puede leer imágenes ni documentos, por lo que la tarea principal (DocLang desde imagen) no está operativa con ese runtime en las instrucciones publicadas.
-- La cuantización `bfp4-packed/` degrada notablemente la precisión: KL de 0,2527 y top-1 del 69,70 % en WikiText-2 frente a KL de 0,0292 y 92,26 % de `bfp8-packed/`; además obtiene 66/70 tokens DocLang correctos frente a 70/70 de `bfp8-packed/`.
-- Los benchmarks publicados miden fidelidad de cuantización, no una evaluación completa de precisión de extracción de documentos de la versión cuantizada.
-- Riesgo de alucinación en el modelo base al ser un VLM pequeño de 2B; no se documenta evaluación específica de tasas de alucinación.
-- No se informa de los idiomas soportados ni de sesgos conocidos en la información disponible.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar `NOTICE` para conocer la revisión origen y las modificaciones aportadas por Xylolabs.
-- Proyecto comunitario independiente, sin respaldo de Tenstorrent Inc. (marcas mencionadas en el aviso legal).
-- Dependencia de hardware específico (Tensix/Blackhole) y de las herramientas propias de Xylolabs; no se documenta compatibilidad con entornos CUDA de producción ni con servidores de inferencia como vLLM, TGI u Ollama.
+
+- Solo pesos empaquetados para Tensix: la model card indica que `tensix-runner` sirve el modelo de texto; la torre de vision queda fuera de ese runner, por lo que la tarea de conversion de imagen a DocLang necesita un flujo distinto al documentado.
+- Fidelidad degradada en bfp4: el top-1 en WikiText-2 baja al 69,70 % y el held-out al 68,81 %, con KL de 0,25 y 0,41 frente a BF16; solo se conservan 66 de 70 tokens DocLang. Para tareas sensibles conviene bfp8.
+- Riesgo de alucinacion en la descripcion de imagenes y la transcripcion de formulas: inherente a un VLM de 2B, no documentado cuantitativamente en la informacion disponible.
+- Sesgos: no disponibles; el modelo hereda los del base Granite, no se detallan.
+- Idiomas: no disponibles como lista explicita; no conviene asumir cobertura fuera de los idiomas del base sin verificacion.
+- Caja negra de entrenamiento: el numero de tokens, la composicion del dataset y el uso de RLHF/DPO no se detallan en la informacion proporcionada.
+- Marca: proyecto comunitario independiente no afiliado, patrocinado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Licencia Apache-2.0: permite uso comercial, pero exige conservar LICENSE y NOTICE con la revision de origen y las modificaciones.
+- Estado: creado el 2026-12-20 con 0 descargas y 0 likes; sin evidencia comunitaria de produccion.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/granite-docling-v2-2b-Tenstorrent-Tensix
-- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Informe técnico (arXiv): https://arxiv.org/abs/2611.37727
-- Benchmark Explorer Docling: https://docling.ai/benchmarks
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ibm-granite/granite-docling-v2-playground
-- Proyecto Docling: https://github.com/docling-project/docling
-- Docling Core: https://github.com/docling-project/docling-core
-- Hermano 500M: https://huggingface.co/ibm-granite/granite-docling-v2-500m
-- Predecesor SmolDocling: https://huggingface.co/docling-project/SmolDocling-256M-preview
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/granite-docling-v2-2b-Tenstorrent-Tensix
+- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b (revision 1188de9c73d1944d15bbd03ea8691fffe9d1ac09)
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/granite-docling-v2-2b-tenstorrent-tensix/
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Informe tecnico: https://arxiv.org/abs/2611.37727
+- Benchmark Explorer: https://docling.ai/benchmarks
+- Demo: https://huggingface.co/spaces/ibm-granite/granite-docling-v2-playground
+- Docling: https://github.com/docling-project/docling
+- docling-core: https://github.com/docling-project/docling-core
+- Hermano de 500M: https://huggingface.co/ibm-granite/granite-docling-v2-500m
 - Granite-Docling 258M: https://huggingface.co/ibm-granite/granite-docling-258M
-- Referencia arXiv adicional citada en tags: https://arxiv.org/abs/2305.03393
+- SmolDocling-256M-preview: https://huggingface.co/docling-project/SmolDocling-256M-preview
+- Artefactos de evaluacion de cuantizacion citados en la model card: BENCHMARKS.md, quant_report.json, MANIFEST, LICENSE y NOTICE en el repositorio del modelo
+- Paper adicional citado en las etiquetas: arXiv:2305.03393

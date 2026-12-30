@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "sync-strata/Sync-v2-L",
+  "slug": "sync-strata-sync-v2-l",
+  "author": "sync-strata",
+  "url": "https://huggingface.co/sync-strata/Sync-v2-L",
+  "created_at": "2026-12-30T12:01:12.000Z",
+  "updated_at": "2026-12-30T13:51:06.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "sync-strata",
+    "fitq-v2",
+    "moe",
+    "sync-v2",
+    "qwen3.8-flash-next",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 47591826944,
+  "storage_human": "47.6 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Secure Cloud Storage & Internet Storage Services | Sync",
+      "url": "https://www.sync.com/",
+      "snippet": "We started Sync in 2011 with the goal of creating a secure cloud storage platform designed to protect your privacy. Sync has grown …"
+    },
+    {
+      "title": "Sync | Download Sync",
+      "url": "https://www.sync.com/install",
+      "snippet": "Upload, sync, and share files from your Windows desktop, laptop or tablet. Supports Windows 10+, including CloudFiles. Download …"
+    },
+    {
+      "title": "Sync - Sign In",
+      "url": "https://spin.sync.com/",
+      "snippet": "Authenticate using @sync.com Sign in with a Google Account"
+    },
+    {
+      "title": "SYNC | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/sync",
+      "snippet": "SYNC definition: 1. moving or happening at the same time and speed as someone or something else: 2. agreeing with…. Learn more."
+    },
+    {
+      "title": "sync. labs - ai lipsync and visual dubbing",
+      "url": "https://sync.so/",
+      "snippet": "sync. labs is an ai video lipsync and visual dubbing platform. generate studio-grade lipsync for films, ads, and content via api or web …"
+    }
+  ]
+}

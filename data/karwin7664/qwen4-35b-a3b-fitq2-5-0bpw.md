@@ -1,98 +1,93 @@
 # karwin7664/Qwen4-35B-A3B-FITQ2-5.0bpw
 
 ## Resumen
-Qwen4-35B-A3B-FITQ2-5.0bpw es una cuantizacion trellis en formato FITQ 2.0 del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario karwin7664. El modelo base es un MoE multimodal (pipeline image-text-to-text) de 35.000 millones de parametros totales con 3.000 millones activos, segun la nomenclatura A3B. Esta version Reduce el peso de los pesos GPU de texto a 21,11 GiB (22,66 GB) con una tasa efectiva de 5,00 bpw, lo que permite ejecutarlo en GPU de 24-32 GB de VRAM junto con 48-64 GB de RAM del host.
+Qwen4-35B-A3B-FITQ2-5.0bpw es una cuantización de la variante MoE Qwen4-35B-A3B (Qwen) realizada por karwin7664 mediante el formato FITQ 2.0 (trellis quantization) a una tasa efectiva de 5,00 bpw. El checkpoint reduce los pesos GPU a 22,03 GiB (21,11 GiB de texto, 0,32 GiB de visión y 0,61 GiB de MTP drafter), permitiendo ejecutar el modelo base en GPUs de 24-32 GB de VRAM.
 
-La relevancia de esta publicacion es practica: ofrece un checkpoint cuantizado "near-lossless" del modelo base, con una evaluacion frente al BF16 original sobre 94.347 tokens que reporta un KL medio de 0,02061, una tasa de acuerdo top-1 del 95,86 % y un delta de perplejidad relativo del -0,14 %. El checkpoint utiliza decodificacion trellis con redondeo bilateral H_out y mantiene una tabla Engram BF16 sin perdida en el host (38,15 GiB).
+Es relevante porque la model card reporta una evaluación sobre 94.347 tokens held-out con 0,02061 KL medio, 95,86 % de acuerdo top-1 y una variación relativa de PPL de -0,14 % (2,3911 a 2,3877), es decir, prácticamente sin degradación frente al BF16 original. La inferencia depende del ecosistema CUDAXceed (forks por arquitectura: VoltaXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed), no de las herramientas habituales como llama.cpp o vLLM.
 
-La ficha corresponde a un lanzamiento reciente (27 de diciembre de 2026) sin descargas ni likes, y depende de un ecosistema de inferencia en desarrollo (CUDAXceed v1.1) para soporte nativo FITQ 2.0. Es relevante para desarrolladores que quieran evaluar el modelo base en hardware de gama alta pero con menos memoria que la requerida por BF16.
+El modelo base parte de Qwen/Qwen4-35B-A3B bajo licencia Apache-2.0, pipeline image-text-to-text, y el checkpoint conserva el LICENSE verbatim.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos); cuantizacion trellis FITQ 2.0 |
-| Parametros totales | 35B en el nombre del modelo; 28.094.055.624 en los metadatos del Hub (no se aclara la discrepancia) |
-| Parametros activos | 3B (segun la nomenclatura A3B del nombre) |
+| Arquitectura | MoE (Qwen4-35B-A3B), cuantizacion trellis FITQ 2.0 (container v2) |
+| Parametros totales | 28.094.055.624 (metadatos del Hub); nominales 35B en el nombre del modelo |
+| Parametros activos | no disponible (nombre A3B sugiere ~3B activos, no confirmado en la info) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 2.0 (trellis) a 5,00 bpw; pesos de vision y MTP en fq6; tabla Engram BF16 exacta en host |
+| Tipos de cuantizacion | FITQ 2.0 trellis a 5,00 bpw; vision y MTP drafter en fq6; cabeza de salida plain8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (19 shards, formato FITQ 2.0) |
+| Formato de pesos | safetensors (19 shards, formato FITQ 2.0, herramienta fitq v2.0.1) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE multimodal con 35B de parametros totales y 3B activos, segun la nomenclatura del repositorio. El checkpoint cuantizado emplea FITQ 2.0, una cuantizacion trellis con redondeo bilateral basada en H_out, producida con la herramienta Morrowmake/fitq v2.0.1. La distribucion de pesos GPU es de 21,11 GiB para el texto, 0,32 GiB para vision en fq6 y 0,61 GiB para MTP en fq6, sumando 22,03 GiB (23,66 GB) en total; la tabla Engram BF16 ocupa 38,15 GiB en host y el total en disco es de 60,21 GiB. La salida utiliza cabeza plain8.
+El parámetro base es un modelo MoE de Qwen (Qwen/Qwen4-35B-A3B). Esta ficha cuantiza sus pesos mediante FITQ 2.0 (trellis quantization de 15 códigos, container v2), con redondeo trellis de dos lados H_out y verificación posterior con `fitq eval`. El checkpoint incluye tres componentes: pesos de texto, torre de visión (fq6, 0,32 GiB), drafter MTP (fq6, 0,61 GiB) y una tabla Engram de 38,15 GiB en host RAM/storage en modo `exact`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La calidad de la cuantizacion se evalua frente al BF16 original con `fitq eval`: 0,02061 de KL medio, 0,01984 de KL macro por dominio, 95,86 % de acuerdo top-1, 99,92 % top-5, 0,015 % de tasa de inversion en alta confianza y una variacion de perplejidad relativa del -0,14 % (de 2,3911 a 2,3877).
+No hay datos en la model card sobre el entrenamiento del modelo base: número de tokens, composición del dataset, RLHF/DPO ni innovaciones de atención. Tampoco se detalla la arquitectura interna del transformer ni la configuración de expertos.
 
 ## Capacidades
-- Generacion de texto y razonamiento en un MoE de 3B parametros activos.
-- Procesamiento multimodal image-text-to-text, con pesos de vision en fq6.
-- Decodificacion especulativa o MTP (multi-token prediction), segun la mencion de pesos MTP en el checkpoint.
-- Tabla Engram exacta en BF16 para memoria o recuperacion, segun el nombre y la especificacion del checkpoint.
-- Capacidades de codigo, matematicas y tool calling: no disponible en la informacion proporcionada.
-- Idiomas y capacidades multilingues: no disponible.
+- Generación de texto y conversación multilingüe (capacidad heredada del base; idiomas no especificados en la card).
+- Procesamiento de imagen y texto (`image-text-to-text`, torre de visión cuantizada en fq6).
+- Modalidad de razonamiento y decodificación especulativa mediante el drafter MTP incluido.
+- Generación de código, matemáticas y razonamiento general: no hay pruebas específicas publicadas en la card.
+- Soporte de tool calling y agentes: no documentado en la información disponible.
+- Modo thinking con etiquetas think: no mencionado en la información disponible.
+- Compatible con los motores CUDAXceed por arquitectura (Volta, Turing, Ampere, Ada, Hopper, Blackwell).
 
 ## Casos de uso
-- Inferencia de modelos MoE de 35B en GPU de 24 GB: el checkpoint ocupa 22,03 GiB en GPU, por lo que cabe en una RTX 4090 de 24 GB o en una L40S de 48 GB, con la tabla Engram en host (38,15 GiB de RAM).
-- Despliegue de modelo multimodal en entornos con 48-64 GB de RAM de host: permite procesar entradas texto-imagen sin depender de un servidor de gama H100.
-- Evaluacion de calidad de cuantizacion: la comparacion con BF16 (KL de 0,02061, top-1 del 95,86 %) sirve como referencia en estudios de compresion trellis frente a otras cuantizaciones.
-- Prototipado de agentes o generacion asistida con 3B parametros activos: el coste por token es bajo al activar solo 3B de los 35B, adecuado para experimentos con MTP.
-- Investigacion en formatos FITQ 2.0: el checkpoint se puede validar con Morrowmake/fitq v2.0.1 para reproducir la evaluacion o generar variantes de bpw.
-- Servicio de atencion al cliente con contexto multimodal: no se conoce la longitud de contexto, por lo que este uso queda condicionado a confirmar ese dato; el formato image-text-to-text sirve para capturas o documentos.
-- Inferencia en V100, T4 o Ampere mediante los forks de CUDAXceed (VoltaXceed, TuringXceed, AmpereXceed): util para granjas de GPU existentes, aunque el soporte nativo FITQ 2.0 esta planificado para v1.1.
+- Despliegue en GPU de consumo de gama alta: con 22,03 GiB de pesos GPU cabe en tarjetas de 24-32 GB (RTX 4090, RTX 5090, RTX PRO 6000), emulando el comportamiento BF16 sin descargar al host.
+- Servicio de visión por imagen: la torre de visión en fq6 permite pipelines image-text-to-text (descripción de imágenes, VQA, extracción de datos) con el backbone MoE cuantizado.
+- Chat multimodal e interno: adecuado cuando se prioriza fidelidad (0,02 KL, 95,86 % top-1) sobre tamaño, sirviendo como reemplazo casi sin pérdida del BF16 en entornos de 24-32 GB.
+- Investigación sobre cuantización trellis: útil como caso de referencia FITQ 2.0 con métricas KL, top-1 top-5 y PPL frente al original.
+- Evaluación de decodificación especulativa: el drafter MTP incluido (0,61 GiB) permite experimentar con aceleración de latencia en la cadena CUDAXceed.
+- Prototipado de aplicaciones MoE con requisitos de memoria contenidos: reduce la huella GPU en más de la mitad respecto al BF16 (~76,3 GiB equivalentes de tabla Engram más pesos), aunque exige 48-64 GB de RAM host.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica evaluacion es la fidelidad frente al BF16:
 
 | Metrica | Valor |
 |---|---|
-| Tokens evaluados | 94.347 |
+| Tokens evaluados (held-out) | 94.347 |
 | KL medio | 0,02061 |
 | KL macro por dominio | 0,01984 |
 | Acuerdo top-1 | 95,86 % |
 | Acuerdo top-5 | 99,92 % |
-| Tasa de inversion en alta confianza | 0,015 % |
-| Variacion de perplejidad relativa | -0,14 % (2,3911 -> 2,3877) |
+| Tasa de flip de alta confianza | 0,015 % |
+| Delta PPL relativo | -0,14 % (2,3911 -> 2,3877) |
+
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
-- VRAM: 22,03 GiB (23,66 GB) de pesos GPU en el tier de 5,00 bpw; 21,11 GiB para texto, 0,32 GiB para vision fq6 y 0,61 GiB para MTP fq6.
-- RAM del host: 48-64 GB recomendados; la tabla Engram BF16 sin perdida ocupa 38,15 GiB.
-- Disco: 60,21 GiB en total para el repositorio y los pesos descomprimidos.
-- GPU: orientado a 24-32 GB o mas de VRAM. Cabe en RTX 4090 (24 GB), RTX 6000 Ada (48 GB), L40S (48 GB) y A100/H100. No cabe en GPU consumer de 8-16 GB.
-- Despliegue: FITQ 2.0 nativo en CUDAXceed v1.1 (pendiente) y sus forks VoltaXceed, TuringXceed, AmpereXceed, AdaXceed y BlackwellXceed. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: 22,03 GiB de pesos GPU (21,11 GiB texto + 0,32 GiB visión + 0,61 GiB MTP); RAM host mínima recomendada de 48-64 GB para la tabla Engram exacta (38,15 GiB) en modo `exact`.
+- GPU recomendadas: GPUs de 24-32 GB (RTX 4090, RTX 5090, RTX PRO 6000, L40S); también H100/A100 con soporte CUDAXceed/HopperXceed o AmpereXceed.
+- GPUs de consumo: cabe en RTX 4090 (24 GB) y RTX 5090 (32 GB) con overhead reducido; no cabe en tarjetas de 16 GB sin offload.
+- Despliegue: motores CUDAXceed y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed); no se mencionan llama.cpp, Ollama, vLLM ni TGI.
+- Almacenamiento: repositorio de 64,7 GB (60,23 GiB) en disco.
 - Latencia y throughput: no disponibles.
-- Verificacion y evaluacion: Morrowmake/fitq v2.0.1, disponible ya.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 35B totales, 3B activos | no disponible | Referencia de fidelidad: KL 0,02061; PPL 2,3911 | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-FITQ2-5.0bpw | 35B (28,09B en metadatos) | no disponible | PPL 2,3877 (-0,14 %) | Apache-2.0 | Hugging Face, requiere CUDAXceed v1.1 para inferencia nativa |
-| Otras cuantizaciones del base (GGUF, AWQ) | 35B | no disponible | no disponible | Apache-2.0 (heredada) | no disponible |
-
-No se dispone de datos sobre otras alternativas comparables en la informacion proporcionada.
+| Qwen4-35B-A3B-FITQ2-5.0bpw | 28,09B (metadatos Hub) | no disponible | FITQ 2.0 5,00 bpw | Apache-2.0 | Hugging Face, CUDAXceed |
+| Qwen/Qwen4-35B-A3B (BF16) | mismo base | no disponible | None | Apache-2.0 | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- El modelo base es un MoE multimodal con 3B parametros activos; su capacidad puede ser inferior a la de un denso de 35B.
-- La cuantizacion introduce una perdida minima pero no nula: KL de 0,02061 y tasa de inversion en alta confianza del 0,015 %.
-- El soporte de inferencia nativo FITQ 2.0 en CUDAXceed y sus forks no esta disponible hasta v1.1; hoy solo hay herramientas de verificacion (Morrowmake/fitq v2.0.1).
-- Requiere 48-64 GB de RAM de host por la tabla Engram BF16, lo que limita el despliegue en equipos de escritorio.
-- Longitud de contexto e idiomas no disponibles; no se puede garantizar el uso en conversaciones largas ni multilingues.
-- La licencia Apache-2.0 permite uso comercial, pero el ecosistema CUDAXceed y los forks son de terceros y su mantenimiento no esta garantizado.
-- Repositorio recien creado, con 0 descargas y 0 likes; no hay validacion comunitaria.
-- Discrepancia entre los 35B del nombre y los 28,09B de los metadatos del Hub: hay que confirmar la arquitectura real antes de planificar hardware.
-- Riesgo de alucinacion: no disponible; es un modelo base sin datos de alineacion publicados.
-- Sesgos conocidos: no disponibles.
+- El formato FITQ 2.0 requiere los motores CUDAXceed (v1.1 en desarrollo) y no es directamente consumible por llama.cpp, vLLM, TGI u Ollama.
+- Necesita 48-64 GB de RAM host para la tabla Engram `exact`; sin ella, el comportamiento puede cambiar.
+- La cuantización introduce 0,015 % de flips de alta confianza y 4,14 % de desacuerdo top-1, aceptable pero no nulo.
+- No hay datos de contexto máximo, idiomas soportados ni sesgos del modelo base en la información disponible.
+- Riesgo de alucinación inherente al base no evaluado en la card.
+- Licencia Apache-2.0: uso comercial permitido manteniendo el LICENSE; los derechos sobre el modelo base de Qwen deben verificarse en su repositorio.
+- Es un checkpoint de un tercero (karwin7664), no oficial de Qwen; conviene verificar reproducibilidad y métricas antes de producción.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/karwin7664/Qwen4-35B-A3B-FITQ2-5.0bpw
+- Checkpoint: https://huggingface.co/karwin7664/Qwen4-35B-A3B-FITQ2-5.0bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Herramienta FITQ: https://github.com/Morrowmake/fitq
-- Forks de arquitectura: https://github.com/wjsghk7664/VoltaXceed, https://github.com/wjsghk7664/TuringXceed, https://github.com/wjsghk7664/AmpereXceed, https://github.com/wjsghk7664/AdaXceed, https://github.com/wjsghk7664/BlackwellXceed
-- Simulador de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Simulador/setup: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (Twitter): https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
+- X del autor: https://x.com/CudaXceed
+- Herramienta fitq: https://github.com/Morrowmake/fitq
+- Forks: https://github.com/wjsghk7664/VoltaXceed · https://github.com/wjsghk7664/TuringXceed · https://github.com/wjsghk7664/AmpereXceed · https://github.com/wjsghk7664/AdaXceed · https://github.com/wjsghk7664/HopperXceed · https://github.com/wjsghk7664/BlackwellXceed
+- Sponsors: https://github.com/sponsors/wjsghk7664

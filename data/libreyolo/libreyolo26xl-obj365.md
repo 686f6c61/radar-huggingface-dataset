@@ -1,97 +1,123 @@
 # LibreYOLO/LibreYOLO26xl-obj365
 
 ## Resumen
-LibreYOLO26xl-obj365 es un detector de objetos en tiempo real de la familia LibreYOLO26, desarrollado por LibreYOLO (autor del modelo: Xuban Ceccon). Se trata del modelo de mayor tamano de la serie (variante extra large) y esta preentrenado sobre Objects365 v2, un dataset de 365 clases, lo que lo convierte en un punto de partida pensado para el fine-tuning en dominios propios.
 
-El modelo procesa imagenes de 640 x 640 pixeles y esta implementado sobre la libreria `libreyolo` (a partir de la version 1.10.0), con pesos de 223,3 MB y un total de 55,50 M de parametros y 175,3 GFLOPs. Alcanza 40,65 de Box mAP 50:95 sobre la validacion de Objects365 v2, el mejor resultado de la familia en ese dataset.
+LibreYOLO26xl-obj365 es el detector de objetos de tamano extra grande (xl) de la familia LibreYOLO26, publicado por LibreYOLO y entrenado sobre las 365 clases de Objects365 v2. Se distribuye como pesos preentrenados pensados como punto de partida para ajuste fino (fine-tuning) en conjuntos de datos propios, con una resolucion de entrada fija de 640x640 pixeles. Su licencia Apache 2.0 y su empaquetado en el paquete `libreyolo` (Python) lo sitian como alternativa abierta a otros detectores en tiempo real orientados a produccion.
 
-Su relevancia actual radica en que combina licencia Apache 2.0 con un modelo preentrenado de cobertura amplia (365 clases frente a las 80 de COCO), lo que reduce el coste de adaptacion a tareas de deteccion especificas. La variante COCO de 80 clases, LibreYOLO26xl, se fine-tuneo precisamente desde este checkpoint.
+Con 55,50 millones de parametros y 175,3 GFLOPs, alcanza 40,65 de box mAP 50:95 en la validacion de Objects365 v2, lo que lo convierte en el modelo de mayor precision de la gama Objects365 de LibreYOLO26. Es relevante ahora porque el ecosistema de deteccion en tiempo real mantiene una tension entre modelos cerrados y modelos abiertos con licencias permisivas; esta variante ofrece una base de preentrenamiento de 365 categorias, muy superior a las 80 de COCO, para tareas de dominio amplio.
+
+La ficha resume la informacion publicada por el autor en la model card y en el model-index del repositorio. No hay datos disponibles sobre composicion exacta del dataset de entrenamiento, esquema de aumentos, hiperparametros ni latencias medidas.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector YOLO de la familia LibreYOLO26 con backbone HGNetv2 (inicializado desde D-FINE Objects365) |
+| Arquitectura | Detector tipo YOLO (familia LibreYOLO26), backbone HGNetv2 |
 | Parametros totales | 55,50 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; resolucion de entrada de 640 x 640 pixeles |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No aplica; entrada de imagen de 640 x 640 pixeles |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de vision; sin etiquetas de idioma en el repo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (libreria `libreyolo`), fichero `LibreYOLO26xl-obj365.pt` de 223,3 MB |
+| Formato de pesos | PyTorch (`.pt`), 223,3 MB; disponible via `libreyolo` |
+| Familia / variante | LibreYOLO26 tamano xl, preentrenada en Objects365 v2 |
+| Clases | 365 (Objects365 v2) |
+| Tarea (pipeline) | object-detection |
+| Biblioteca | `libreyolo` (>= 1.10.0) |
+| FLOPs | 175,3 G |
+| Hash SHA-256 de los pesos | `47059c9a971a53c8bcc1753e5e4360cb377c8bb70279b0961a39dc50460dafb7` |
+| Tamano del repositorio | 0,2 GB |
+| Descargas / likes (a fecha de consulta) | 236 / 1 |
+| Fecha de creacion / actualizacion | 2026-12-24 / 2026-12-28 |
 
 ## Arquitectura y entrenamiento
-LibreYOLO26xl-obj365 es un detector de objetos de una etapa, del tipo YOLO, con backbone HGNetv2. El backbone parte del checkpoint de D-FINE entrenado sobre Objects365 (`dfine_x_obj365.pth`), que a su vez se inicializo con pesos de PaddleClas sobre ImageNet. Sobre esa base, el detector completo se entreno sobre Objects365 v2, con 365 clases y resolucion de entrada de 640 x 640 pixeles.
 
-Los datos de entrenamiento son exclusivamente Objects365 v2 (version 2 del dataset de Objects365). No se indica en la informacion disponible el numero total de tokens, imagenes ni composicion detallada del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un detector). Tampoco se detallan innovaciones como decodificacion especulativa o mecanismos de atencion lineal. La familia LibreYOLO26 incluye variantes para deteccion, segmentacion, pose, orientacion (OBB) y clasificacion, con cinco tamanos (n, s, m, l, xl); este modelo corresponde a la variante extra large especializada en Objects365.
+LibreYOLO26xl-obj365 es un detector de un solo estadio de la familia LibreYOLO26, construido sobre un backbone HGNetv2 y orientado a deteccion en tiempo real. La model card no detalla la arquitectura del cuello (neck) ni de la cabeza de deteccion, ni el uso de mecanismos como attention lineal o asignacion dinamica de etiquetas, por lo que esos extremos deben considerarse no disponibles.
+
+El proceso de entrenamiento publicado consta de dos etapas. Primero, el backbone HGNetv2 parte del checkpoint de Objects365 de D-FINE (`dfine_x_obj365.pth`), que a su vez arranca de pesos ImageNet de PaddleClas. Segundo, el detector completo se entrena sobre Objects365 v2 con sus 365 clases para producir este modelo. No hay informacion disponible sobre numero de tokens o imagenes vistas, composicion del dataset, tecnicas de aumento de datos, estrategia de RLHF/DPO (no aplica en deteccion) ni sobre decodificacion especulativa. El modelo `LibreYOLO26xl` para las 80 clases de COCO se obtuvo por ajuste fino a partir de este mismo checkpoint, lo que confirma la cadena de transferencia.
+
+Entrenamiento e inferencia se realizan mediante el paquete `libreyolo` (a partir de la version 1.10.0), con API de tipo `model = LibreYOLO("LibreYOLO26xl-obj365.pt")` y `model.train(data="dataset.yaml", epochs=100)`. Los pesos se descargan en el primer uso.
 
 ## Capacidades
-- Deteccion de objetos en tiempo real sobre imagenes de 640 x 640 pixeles, con 365 clases de Objects365 v2.
-- Salidas de cajas delimitadoras con puntuaciones de confianza (pipeline `object-detection`).
-- Preentrenamiento para fine-tuning: el modelo esta concebido como inicializacion para entrenar sobre datasets propios con la API `model.train(data="dataset.yaml", epochs=100)` de `libreyolo`.
-- Integracion en la familia LibreYOLO26, que ofrece variantes de segmentacion, pose, rotacion y clasificacion bajo la misma libreria.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
-- Capacidades multilingues: no disponibles (modelo de vision).
-- Capacidad especial: el modelo es la base de la que deriva LibreYOLO26xl (variante COCO de 80 clases), lo que permite reutilizar el checkpoint en problemas con clases distintas.
+
+- Deteccion de objetos en imagen con cajas delimitadoras, entrenada sobre las 365 categorias de Objects365 v2.
+- Resolucion de entrada fija de 640 x 640 pixeles.
+- Punto de partida para ajuste fino en dominios propios mediante `model.train(...)` con ficheros YAML de dataset.
+- Arquitectura orientada a inferencia en tiempo real (categoria "real-time" en las etiquetas del repositorio).
+- Compatible con la gama LibreYOLO26, que cubre tareas de deteccion, segmentacion, pose, orientacion (OBB) y clasificacion en distintos tamanos.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling, agentes ni capacidades multilingues: es un modelo exclusivamente de vision por computador.
+- No se documentan capacidades especiales como modo de razonamiento, audio o multilingue.
 
 ## Casos de uso
-- Fine-tuning para deteccion de objetos en un dominio propio: el checkpoint cubre 365 clases de Objects365 v2 y sirve como inicializacion para entrenar un detector con las clases concretas de un cliente (por ejemplo, piezas industriales o productos de retail) con menos datos y menos epocas que desde cero.
-- Deteccion generica en aplicaciones de vision en produccion: el modelo puede desplegarse en pipelines de camara o video para localizar objetos de las 365 clases con 40,65 de Box mAP 50:95, suficiente como capa de deteccion en sistemas de conteo o supervision.
-- Inspeccion industrial: adaptando las clases a defectos o componentes, se emplea el backbone preentrenado en objetos genericos para acelerar la convergencia de un detector de defectos en linea de produccion.
-- Retail y analisis de estanterias: la cobertura de 365 clases de Objects365 (mucha de ellas relacionadas con objetos cotidianos y productos) permite reconocer articulos y elementos de mobiliario sin entrenamiento adicional, o like base para afinar la taxonomia de SKUs.
-- Sistemas de vigilancia y seguridad: deteccion de personas, vehiculos y objetos de interes en secuencias de video, con la posibilidad de reentrenar las clases para un entorno concreto (parkings, almacenes, recintos).
-- Automatizacion de anotacion / preetiquetado: usar el modelo como generador de propuestas de cajas sobre imagenes nuevas para acelerar la creacion de datasets propios, que despues alimentan el fine-tuning de la variante afinada.
-- Prototipos con la API de `libreyolo`: por su licencia Apache 2.0 y la simplicidad de la libreria, es adecuado para prototipar rapido un detector en un entorno de investigacion antes de decidir el tamano de modelo definitivo (n, s, m, l o xl).
+
+- **Ajuste fino en deteccion de dominio especifico (retail, industria, agricultura)**: el modelo sirve como inicializacion con 365 clases ya aprendidas; en lugar de entrenar desde cero, se ajusta con un dataset propio y se mantiene la cabeza o se reemplaza por la de las clases objetivo, reduciendo episodios de entrenamiento y datos etiquetados necesarios.
+- **Sistemas de vision en produccion con requisitos de tiempo real**: con 175,3 GFLOPs y 640 x 640 de entrada, encaja en pipelines de video en directo donde se necesita procesar varios fotogramas por segundo en GPU media o alta, siempre que se valide la latencia real en el hardware objetivo (no disponible en la model card).
+- **Preetiquetado y asistencia a la anotacion**: al cubrir 365 clases, puede generar cajas candidatas sobre imagenes nuevas y usarse como autoetiquetador en herramientas de anotacion, con revision humana posterior, acelerando la creacion de datasets propios.
+- **Tareas de recuperacion y conteo de objetos en grandes volumenes de imagenes**: el modelo permite indexar detecciones por clase (365 disponibles) para busqueda, auditoria de inventario o control de stock a partir de fotografias, alimentando una base de datos con las cajas y confidencias.
+- **Sistemas de vigilancia y analisis de escenas con muchas categorias**: en escenarios con muchos tipos de objetos distintos (no solo las 80 de COCO), la cobertura de 365 clases reduce la necesidad de modelos especializados por categoria, aunque no se garantiza el rendimiento en clases raras.
+- **Integracion en flujos de CI/CD de modelos de vision**: el paquete `libreyolo` permite instalar (`pip install -U libreyolo`), cargar el checkpoint, evaluar sobre un conjunto de validacion y entrenar dentro de un pipeline automatizado, con versionado de pesos mediante el SHA-256 publicado.
+- **Prototipado rapido y notebooks**: existe un notebook de inicio rapido en Colab en el repositorio `libreyolo26`, lo que facilita la evaluacion inicial sin infraestructura local.
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor en el `model-index` de la model card (Box mAP 50:95 = 40,65 sobre Objects365 v2 val; el autor marca el resultado como no verificado). La tabla de la model card compara las cinco variantes de la familia sobre Objects365 v2:
+
+Resultados declarados por el autor en el model-index y en la model card, sobre la validacion de Objects365 v2 (los propios autores advierten que no son comparables con las puntuaciones de COCO):
 
 | Modelo | Box mAP 50:95 | Box mAP 50 | Parametros (M) | FLOPs (G) |
-|:--|--:|--:|--:|--:|
+|---|---:|---:|---:|---:|
 | LibreYOLO26n-obj365 | 21,7 | 30,6 | 3,46 | 9,1 |
 | LibreYOLO26s-obj365 | 30,8 | 41,0 | 9,30 | 28,1 |
 | LibreYOLO26m-obj365 | 32,9 | 43,1 | 12,53 | 39,6 |
 | LibreYOLO26l-obj365 | 37,5 | 48,4 | 31,67 | 96,4 |
-| LibreYOLO26xl-obj365 | 40,6 | 51,6 | 55,50 | 175,3 |
+| **LibreYOLO26xl-obj365** | **40,6** (40,65 declarado en el model-index) | **51,6** | **55,50** | **175,3** |
 
-Nota del autor: las puntuaciones son sobre las imagenes de validacion de Objects365 v2 y no son comparables con las de COCO. No se han publicado resultados de benchmarks en otros datasets (COCO, MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; los modelos de la familia tienen puntuaciones COCO propias, pero corresponden a las variantes especificas de 80 clases (por ejemplo, LibreYOLO26xl con 57,7 de box mAP COCO), no a este checkpoint.
+El modelo tambien aparece en la tabla de la familia LibreYOLO26 como variante Objects365 dentro del tamano xl, con 40,6 de box mAP. Las otras tareas del tamano xl en COCO (detect 57,7; segment 49,5; pose 72,4; orient 43,3; classify top-1 84,3) corresponden a modelos distintos de la misma familia y no son directamente comparables con esta variante de 365 clases.
+
+No hay datos publicados en la informacion disponible sobre latencia, throughput, evaluaciones por clase, ni sobre benchmarks de terceros que verifiquen los resultados (el model-index marca los resultados como `verified: false`).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 55,50 M de parametros y pesos de 223,3 MB en `.pt`, la inferencia en precision completa (fp32) requiere aproximadamente 0,22 GB solo para los pesos, mas activaciones y buffers; el equivalente en fp16 es de unos 0,11 GB de pesos. La huella efectiva de memoria no se ha publicado.
-- GPU recomendadas: no disponible. Por tamano de modelo y FLOPs (175,3 GFLOPs a 640 x 640), el perfil encaja con GPU de datacenter o de gama alta (A100, H100, L40S) para entrenamiento y con GPU consumer de gama alta (RTX 4090, RTX 4080) para inferencia.
-- Cabe en GPU consumer: si, presumiblemente, por el tamano de pesos (223,3 MB); la informacion disponible no incluye mediciones que lo confirmen.
-- Opciones de despliegue: la libreria oficial `libreyolo` (`pip install -U libreyolo`, desde la version 1.10.0), con carga mediante `LibreYOLO("LibreYOLO26xl-obj365.pt")`. La informacion disponible no menciona integracion con vLLM, llama.cpp, Ollama ni TGI (lo cual es esperable al no ser un modelo de lenguaje).
-- Latencia y throughput estimados: no disponibles.
+
+- **VRAM estimada**: no publicada por el autor. Como referencia orientativa, un modelo de 55,50 M de parametros en precision de 16 bits ocupa del orden de 110 MB en pesos, mas activaciones y batching; la memoria real dependera del tamano de lote, la resolucion y el motor de inferencia (no confirmado por el autor).
+- **GPU recomendadas**: no disponibles. Por el numero de FLOPs (175,3 G por imagen a 640 x 640) es un modelo orientado a GPU con cierto margen de rendimiento; en CPU la latencia sera previsiblemente alta, aunque no hay mediciones en la informacion aportada.
+- **Cabe en GPU de consumo**: el tamano del conjunto de pesos (223,3 MB) hace plausible su ejecucion en GPU de consumo modernas (gama RTX), pero el autor no publica requisitos ni pruebas especificas con modelos concretos.
+- **Opciones de despliegue**: la via oficial es el paquete Python `libreyolo`. No se mencionan integraciones oficiales con vLLM, llama.cpp, Ollama ni TGI, ni exportaciones a formatos como ONNX, TensorRT o GGUF. La cuantizacion no esta documentada.
+- **Latencia y throughput estimados**: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros (M) | Dataset de evaluacion | Box mAP 50:95 | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| LibreYOLO26xl-obj365 | 55,50 | Objects365 v2 val | 40,65 | Apache 2.0 | Hugging Face (`LibreYOLO/LibreYOLO26xl-obj365`) |
-| LibreYOLO26l-obj365 | 31,67 | Objects365 v2 val | 37,5 | Apache 2.0 | Hugging Face (`LibreYOLO/LibreYOLO26l-obj365`) |
-| LibreYOLO26xl | no disponible | COCO (80 clases) | 57,7 | Apache 2.0 | Hugging Face (`LibreYOLO/LibreYOLO26xl`) |
-| D-FINE (checkpoint inicial `dfine_x_obj365.pth`) | no disponible | no disponible | no disponible | no disponible | Hugging Face (`Peterande/D-FINE`) |
 
-La comparativa justa es con las demas variantes de LibreYOLO26 sobre el mismo dataset Objects365 v2; frente a COCO no es comparable, segun advierte el propio autor. No se dispone de datos de otros detectores de referencia (YOLO de otras familias, DETR, etc.) sobre Objects365 v2 en la informacion proporcionada.
+No hay comparativas de terceros en la informacion proporcionada. La unica comparacion disponible es interna a la familia Objects365 de LibreYOLO26:
+
+| Modelo | Parametros (M) | FLOPs (G) | Objects365 box mAP 50:95 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| LibreYOLO26s-obj365 | 9,30 | 28,1 | 30,8 | Apache 2.0 | Hugging Face |
+| LibreYOLO26l-obj365 | 31,67 | 96,4 | 37,5 | Apache 2.0 | Hugging Face |
+| LibreYOLO26xl-obj365 | 55,50 | 175,3 | 40,65 | Apache 2.0 | Hugging Face |
+| LibreYOLO26xl (COCO) | No disponible | No disponible | No aplica (COCO, 57,7 mAP en 80 clases) | Apache 2.0 | Hugging Face |
+
+Para comparativas con modelos de otras familias (por ejemplo, detectores comerciales o de terceros) la informacion disponible no incluye datos verificables, por lo que se marca como no disponible.
 
 ## Limitaciones y advertencias
-- Las puntuaciones de la model card estan marcadas como no verificadas en el `model-index` (`"verified": false`).
-- El modelo esta preentrenado sobre Objects365 v2 y no esta afinado para las 80 clases de COCO; para ese uso hay que emplear LibreYOLO26xl.
-- Las metricas sobre Objects365 v2 no son comparables con las de COCO, segun indica el autor.
-- No se especifican sesgos conocidos ni analisis de errores del modelo en la informacion disponible.
-- Riesgo de falsos positivos o alucinaciones de deteccion en dominios fuera de la distribucion de Objects365: no hay datos publicados; es un caveat general de los detectores preentrenados en un dataset generico.
-- La resolucion de entrada es fija a 640 x 640 pixeles; no se documentan esquemas multi-escala ni resoluciones alternativas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, pero exige incluir el aviso de licencia y los creditos de trabajos derivados (recogidos en el fichero NOTICE del repositorio).
-- El modelo esta disponible unicamente en formato `.pt` para la libreria `libreyolo`; no se documentan conversiones a ONNX, TensorRT u otros formatos para despliegue en produccion.
-- El modelo es de fecha reciente (creado el 24 de diciembre de 2026) y no registra descargas ni likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+
+- **Datos de entrenamiento parcialmente documentados**: solo se describe la cadena de inicializacion (D-FINE Objects365 y PaddleClas ImageNet) y el entrenamiento sobre Objects365 v2; se desconoce la composicion exacta del dataset, el numero de imagenes, los hiperparametros y las tecnicas de aumento, lo que dificulta reproducir o auditar el entrenamiento.
+- **Resultados no verificados**: el model-index marca los resultados como `verified: false`. No hay evaluacion independiente que confirme los valores de 40,65 y 51,6.
+- **Riesgo de sesgo**: no se publica analisis de sesgos por clase ni de rendimiento diferencial entre categorias de Objects365, ni sobre dominios poco representados (pocas imagenes por clase).
+- **Rendimiento en clases raras**: Objects365 v2 tiene 365 clases; las categorias con menor frecuencia en el dataset pueden presentar una precision muy inferior a la media, algo que no se reporta por clase.
+- **Resolucion fija**: la entrada es de 640 x 640; objetos muy pequenos o escenas de alta resolucion pueden requerir redimensionado y perder detalle.
+- **No es un modelo multimodal ni de lenguaje**: no genera texto, no acepta instrucciones en lenguaje natural ni soporta tool calling; cualquier caso de uso debe construirse sobre las cajas detectadas.
+- **Licencia Apache 2.0**: permite uso comercial y distribucion, pero conviene revisar el fichero NOTICE, que recoge los creditos de la obra previa (D-FINE, PaddleClas), y cumplir las condiciones del paquete `libreyolo` utilizado.
+- **Dependencia de la biblioteca**: la carga se hace via `libreyolo` >= 1.10.0; el formato de los pesos es `.pt` propietario y no se documentan exportaciones estandar.
+- **Latencia sin medir**: no hay cifras oficiales de latencia ni de throughput, por lo que cualquier despliegue en produccion debe medirse en el hardware objetivo.
+- **Uso recomendado por el autor**: el propio autor indica que esta variante es un punto de partida para ajuste fino; usarla tal cual con las 365 clases solo tiene sentido si el dominio objetivo se parece a Objects365.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/LibreYOLO/LibreYOLO26xl-obj365
+
+- Hugging Face del modelo: https://huggingface.co/LibreYOLO/LibreYOLO26xl-obj365
 - Repositorio GitHub de LibreYOLO: https://github.com/LibreYOLO/libreyolo
-- Repositorio GitHub del paper/repo LibreYOLO26: https://github.com/LibreYOLO/libreyolo26
-- Documentacion oficial de LibreYOLO26: https://www.libreyolo.com/docs/models/libreyolo26
-- Notebook de inicio rapido en Colab: https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
-- Coleccion de todos los modelos LibreYOLO26: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
-- Modelo derivado para COCO (80 clases), LibreYOLO26xl: https://huggingface.co/LibreYOLO/LibreYOLO26xl
-- Checkpoint inicial del backbone HGNetv2 (D-FINE): https://huggingface.co/Peterande/D-FINE/blob/main/dfine_x_obj365.pth
-- Variantes de la familia Objects365: https://huggingface.co/LibreYOLO/LibreYOLO26n-obj365, https://huggingface.co/LibreYOLO/LibreYOLO26s-obj365, https://huggingface.co/LibreYOLO/LibreYOLO26m-obj365, https://huggingface.co/LibreYOLO/LibreYOLO26l-obj365
+- Repositorio GitHub de LibreYOLO26 (paper repo): https://github.com/LibreYOLO/libreyolo26
+- Documentacion de modelos LibreYOLO26: https://www.libreyolo.com/docs/models/libreyolo26
+- Notebook de inicio rapido (Colab): https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
+- Coleccion de todos los modelos LibreYOLO26 en Hugging Face: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
+- Modelo LibreYOLO26xl (80 clases COCO): https://huggingface.co/LibreYOLO/LibreYOLO26xl
+- Checkpoint de D-FINE Objects365 usado para inicializar el backbone: https://huggingface.co/Peterande/D-FINE/blob/main/dfine_x_obj365.pth
+- DOI de cita (Zenodo): https://doi.org/10.5281/zenodo.25725781
+- Imagen de portada: https://huggingface.co/datasets/LibreYOLO/LibreYOLO26-assets/resolve/main/banner-LibreYOLO26xl-obj365.png
+- Ilustracion de tareas y tamanos: https://huggingface.co/datasets/LibreYOLO/LibreYOLO26-assets/resolve/main/strip-LibreYOLO26xl-obj365.webp

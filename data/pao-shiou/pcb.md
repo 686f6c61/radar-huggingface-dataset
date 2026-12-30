@@ -1,77 +1,81 @@
 # Pao-Shiou/PCB
 
 ## Resumen
-PCB es un repositorio de pesos preentrenados para deteccion de defectos en placas de circuito impreso (PCB) publicado por el usuario Pao-Shiou en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo de lenguaje, sino de checkpoints de vision por computador destinados al repositorio de GitHub franzeskawang/PCB, que implementa un pipeline de deteccion de defectos basado en RF-DETR-Large con 9 clases.
+Pao-Shiou/PCB es un repositorio de pesos (no una librería de inferencia ni un modelo de lenguaje) publicado en Hugging Face por el usuario Pao-Shiou el 27 de diciembre de 2026 y actualizado el 29 de diciembre del mismo año. Contiene los checkpoints entrenados para un pipeline de detección de defectos en placas de circuito impreso (PCB, *printed circuit boards*) basado en RF-DETR-Large, un detector de objetos transformer en tiempo real. El repositorio acompaña al proyecto de código abierto `franzeskawang/PCB` y al dataset `datasets/Pao-Shiou/PCB`, y está pensado para reproducir los experimentos de ajuste fino descritos en la model card.
 
-El repositorio incluye dos ficheros `.pth` de 128,05 MB cada uno: un punto de partida con adaptadores fusionados DoRA/LoRA sobre backbone y un adaptador MorphFeatureFusion de 5 canales, y un baseline RGB oficial de BoardEye. El tamano total del repositorio es de 0,3 GB y no se indica informacion sobre idiomas, pipeline declarado ni resultados de evaluacion en la model card.
+Los pesos se organizan en dos grupos: pesos de partida (`pcb_morph_lora_best_merged.pth` y `checkpoint_best_ema.pth`, este último como línea base oficial de BoardEye en RGB de 3 canales y 9 clases) y pesos entrenados en carpetas `outputs/` con cuatro configuraciones (Exp 2 y Exp 3 sobre PKU de 6 clases con preprocesado de cobre o RGB crudo, y Exp 4 con 10 clases unificadas y *experience replay*). La innovación técnica principal es la adaptación de un detector DETR a un dominio industrial muy específico mediante un adaptador de fusión de características morfológicas de 5 canales y ajuste fino con DoRA/LoRA fusionado.
 
-Su relevancia actual radica en el creciente interes por modelos de deteccion de objetos basados en transformers (como RF-DETR) en entornos industriales de inspeccion optica automatizada (AOI), donde estos pesos sirven como inicializacion para experimentos de ajuste fino.
+El repositorio ocupa 1,7 GB y no registra descargas ni *likes* en el momento de la ficha. Su relevancia es práctica para equipos de visión artificial industrial: ofrece checkpoints listos para inferencia (LoRA ya fusionado) y reanudación de entrenamiento, con licencia Apache 2.0, en un nicho (inspección de PCB) donde escasean los pesos abiertos de detección.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RF-DETR-Large (detector de objetos basado en transformer, segun la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (pesos en `.pth`, sin variantes GGUF/ONNX documentadas) |
-| Idiomas soportados | no aplica (vision por computador) |
+| Arquitectura | Detector de objetos RF-DETR-Large (transformer type DETR) con adaptador `MorphFeatureFusionAdapter` de 5 canales y ajuste DoRA/LoRA fusionado |
+| Parámetros totales | No disponible (el repositorio no publica recuento de parámetros) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No aplica (visión por computador; sin soporte lingüístico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pth`), ficheros `pcb_morph_lora_best_merged.pth` y `checkpoint_best_ema.pth` |
+| Formato de pesos | `.pth` (PyTorch), con checkpoints `*_best_merged.pth` y `*_best_raw.pth` |
 
 ## Arquitectura y entrenamiento
-Segun la model card, el checkpoint principal `pcb_morph_lora_best_merged.pth` corresponde a un RF-DETR-Large de 9 clases entrenado sobre DsPCBSD+, con un adaptador MorphFeatureFusionAdapter de 5 canales y adaptadores DoRA/LoRA fusionados en el backbone. El segundo fichero, `checkpoint_best_ema.pth`, es el baseline RGB de 3 canales denominado BoardEye, empleado como referencia zero-shot en el experimento 1.
+El modelo es un detector de objetos basado en RF-DETR-Large, una arquitectura de la familia DETR (transformer *end-to-end*, sin anclas ni NMS obligatorio) orientada a detección en tiempo real. Sobre ese esqueleto, el proyecto incorpora un `MorphFeatureFusionAdapter` que pasa de 3 canales RGB a 5 canales, lo que indica la inyección de dos mapas derivados de la imagen (consistente con el preprocesado de cobre por umbralizado de Otsu mencionado en la model card). El ajuste se realizó con DoRA/LoRA sobre el *backbone* y, para inferencia, las adaptaciones se fusionan en los pesos finales (`*_best_merged.pth`), mientras que se conservan versiones sin fusionar (`*_best_raw.pth`) para continuar el entrenamiento.
 
-La model card no detalla el numero de parametros totales, el volumen de datos de entrenamiento, la composicion del dataset ni los hiperparametros del proceso de ajuste. Los pesos estan pensados para copiarse en los directorios `weights/` y `PCB_Project/weights/` del repositorio franzeskawang/PCB, desde donde se ejecutan los experimentos descritos (Exp 1 a 4).
+Los datos proceden de los datasets DsPCBSD+, PKU (6 clases) y de un conjunto unificado de 10 clases en el experimento 4, con la técnica de *experience replay* para mitigar el olvido catastrófico al añadir clases. La model card no detalla el número de imágenes, el desglose exacto por clase, los hiperparámetros de entrenamiento ni si hubo aumentos de datos o validación cruzada. Tampoco se documentan métricas de validación ni curvas de entrenamiento.
 
 ## Capacidades
-- Deteccion de objetos en imagenes de placas de circuito impreso con 9 clases de defecto (segun la model card).
-- Procesamiento de entradas de 3 canales RGB (baseline BoardEye) y de 5 canales mediante el adaptador MorphFeatureFusion.
-- Punto de partida para ajuste fino con adaptadores DoRA/LoRA fusionados.
-- Evaluacion zero-shot mediante el checkpoint baseline.
-- Soporte de tool calling: no aplica.
-- Soporte de agentes: no aplica.
-- Capacidades multilingues: no disponible (no es un modelo de lenguaje).
-- Capacidades especiales: no disponibles mas alla de las descritas.
+- Detección de defectos en placas de circuito impreso, con modelos de 9 clases (DsPCBSD+/BoardEye), 6 clases (PKU) y 10 clases unificadas (Exp 4).
+- Detección basada en imagen RGB de 3 canales o en representación de 5 canales con características morfológicas del cobre.
+- Inferencia en tiempo real por la naturaleza RF-DETR/DETR.
+- Reanudación de entrenamiento (carpeta `_checkpoints/` del experimento 4).
+- Ajuste fino incremental con *experience replay* para añadir nuevas clases sin degradar las existentes.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es exclusivamente un modelo de visión.
+- Capacidades especiales: fusión de adaptadores LoRA/DoRA en punto de inferencia; no se documentan modos *thinking*, audio ni vídeo.
 
 ## Casos de uso
-- Inspeccion optica automatizada (AOI) en linea de produccion: usar los pesos como inicializacion para detectar automaticamente defectos en PCB capturadas por camaras industriales, aprovechando el modelo RF-DETR-Large preentrenado en 9 clases.
-- Fine-tuning con datos propios de fabrica: partir del checkpoint `pcb_morph_lora_best_merged.pth` y ajustar adaptadores DoRA/LoRA sobre imagenes especificas del fabricante para adaptar el detector a un catalogo de defectos propio.
-- Marco de comparacion experimental: reproducir los experimentos 1 a 4 del repositorio franzeskawang/PCB comparando el baseline RGB BoardEye frente a la variante con MorphFeatureFusion de 5 canales.
-- Evaluacion zero-shot de deteccion de defectos: emplear `checkpoint_best_ema.pth` como referencia sin entrenamiento previo para medir la distancia de rendimiento frente a un modelo ajustado.
-- Investigacion aplicada en vision industrial: servir como punto de partida para estudios que fusionen informacion RGB con mapas morfologicos (5 canales) en detectores DETR.
-- Integracion en pipelines de control de calidad: exportar el detector a formatos de inferencia (por ejemplo ONNX o TensorRT, aunque no documentados en la model card) para desplegar la deteccion en sistemas de vision embebidos en planta.
+- Inspección automatizada en línea de producción de PCB: el modelo recibe capturas de la placa y devuelve cajas con la clase de defecto (cortos, circuitos abiertos, restos de cobre, etc.) en un único pase de inferencia, aprovechando la naturaleza end-to-end de DETR que evita NMS y simplifica la integración en cadenas de visión.
+- Control de calidad en laboratorio de prototipos: con los checkpoints de 6 clases de PKU se pueden clasificar defectos en placas de pequeño lote antes de pasar a fabricación, usando el preprocesado de cobre (Otsu) o RGB crudo según la calidad de la iluminación.
+- Detección con iluminación variable: el experimento 2 (preprocesado de cobre) frente al experimento 3 (RGB crudo) permite elegir la configuración más robusta según el entorno de captura del cliente.
+- Extensión a nuevas clases de defecto: el experimento 4 con *experience replay* sirve como base para incorporar nuevas categorías manteniendo el rendimiento en las clases originales, algo crítico en líneas de fabricación que cambian de producto.
+- Investigación y reproducción: los checkpoints de partida y las recetas de los cuatro experimentos permiten reproducir resultados y comparar variantes de preprocesado y adaptación LoRA/DoRA en un dominio de visión industrial poco cubierto por pesos abiertos.
+- Integración en pipelines de inspección con reentrenamiento continuo: al conservar los pesos sin fusionar (`*_best_raw.pth`) y los checkpoints de reanudación, se puede seguir entrenando con datos de planta acumulados.
+- Benchmarking de detectores DETR en dominio industrial: sirve como referencia para comparar RF-DETR-Large frente a YOLO u otros detectores en tareas de defectos de PCB.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo describe los experimentos y los ficheros, sin métricas como mAP, precisión, recall ni latencia.
 
 ## Requisitos de hardware
-- Los checkpoints ocupan 128,05 MB cada uno; el repositorio completo, 0,3 GB. No se proporcionan datos de VRAM en inferencia.
-- Para un modelo RF-DETR-Large, se recomienda estimar el requisito de VRAM empiri­camente segun el tamano de imagen de entrada, ya que no se especifica en la model card (no disponible).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ejecucion con PyTorch en el repositorio franzeskawang/PCB; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de vision).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la documentación; el repositorio pesa 1,7 GB y contiene varios checkpoints, por lo que el tamaño de un único `*_best_merged.pth` es inferior a esa cifra. Para RF-DETR-Large se espera un consumo de VRAM en inferencia del orden de varios GB, pero no hay medición publicada.
+- GPU recomendadas: no especificadas por el autor; por la arquitectura RF-DETR-Large, serían razonables GPUs con al menos ~8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) y, para entrenamiento, A100/H100 o GPUs de 24 GB o más.
+- Cabe en GPU de consumo: no confirmado por el autor; probablemente sí en GPUs de 12 GB o más en inferencia, sin datos publicados.
+- Opciones de despliegue: el proyecto referencia PyTorch (`.pth`) y el repositorio `franzeskawang/PCB`; no se documentan exportaciones a ONNX, TensorRT, llama.cpp, vLLM ni Ollama (no aplicables a un modelo de visión de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de informacion detallada de los modelos comparables en los datos proporcionados; a continuacion se indica lo que se puede contrastar solo con la model card.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pao-Shiou/PCB | no disponible | no aplica (vision) | no disponible | Apache 2.0 | Hugging Face, repo GitHub franzeskawang/PCB |
-| RF-DETR-Large (base) | no disponible | no aplica | no disponible en esta busqueda | no disponible | no disponible |
-| BoardEye baseline (incluido en el repo) | no disponible | no aplica | no disponible | Apache 2.0 (segun license del repo) | empaquetado en este repo |
+| Modelo | Categoría | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Pao-Shiou/PCB (RF-DETR-Large) | Detección de defectos PCB | No disponible | No aplica | No publicado | Apache 2.0 | Pesos en HF |
+| YOLO (v8/v11) ajustado a PCB | Detección de defectos PCB | No disponible (depende de variante) | No aplica | No disponible | AGPL-3.0 o Ultralytics | Pesos y código abiertos |
+| BoardEye (línea base citada) | Detección de defectos PCB | No disponible | No aplica | No disponible | No disponible | Usado como baseline |
+| DETR / RF-DETR genéricos | Detección de objetos | No disponible | No aplica | Benchmarks en COCO, no en PCB | Apache 2.0 / MIT (según repo) | Repositorios oficiales |
+
+La comparación cuantitativa no es posible con la información proporcionada: no hay métricas de mAP ni datos de parámetros para ninguno de los modelos en el contexto de PCB.
 
 ## Limitaciones y advertencias
-- No hay resultados de evaluacion publicados en la model card: el rendimiento real de deteccion (mAP u otras metricas) no esta verificado.
-- Los pesos estan especializados en deteccion de defectos de PCB; no son un modelo generalista de vision para otros dominios.
-- El repositorio tiene 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion comunitaria.
-- El contenido del repo son checkpoints de PyTorch (`.pth`), con riesgo de ejecucion de codigo arbitrario si se cargan con `torch.load` sin `weights_only=True` o fuente confiable.
-- La model card no detalla la composicion del dataset de entrenamiento (DsPCBSD+ se menciona pero sin descripcion), por lo que no se puede evaluar riesgo de sesgo ni cobertura de tipos de defectos.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del repositorio franzeskawang/PCB (datasets y codigo de terceros) antes de un despliegue en produccion.
-- No se documentan requisitos de hardware, formatos de exportacion ni metricas, lo que dificulta una planificacion directa de despliegue.
+- Sesgos conocidos: no documentados; los sesgos vendrán del dataset de entrenamiento (DsPCBSD+, PKU) y de las condiciones de captura de las imágenes originales, probablemente iluminación y cámara de laboratorio.
+- Riesgo de alucinación: como detector, puede producir falsos positivos en objetos o texturas que se parezcan a defectos; no hay estudio de tasas de falsos positivos publicado.
+- Limitaciones de contexto o idioma: no aplica idioma; el dominio de clases está limitado a los conjuntos 9, 6 y 10 clases descritos, y no hay garantías fuera de ese dominio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del código `franzeskawang/PCB` y de los datasets subyacentes (DsPCBSD+, PKU), que no se detallan en la model card.
+- Caveats para producción: la model card no reporta métricas de validación, número de imágenes de entrenamiento ni pruebas en condiciones reales de planta, por lo que no se recomienda desplegar en producción sin una evaluación propia.
+- Los pesos están en formato `.pth` de PyTorch; no hay versiones cuantizadas ni exportadas a formatos de despliegue (ONNX, TensorRT).
+- El repositorio no indica los parámetros totales ni el tamaño exacto de cada archivo, lo que dificulta planificar el hardware.
+- Hay que respetar la estructura de rutas (`PCB_Project/weights/`, `outputs/`) para que los scripts del proyecto encuentren los ficheros.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Pao-Shiou/PCB
-- Repositorio GitHub citado en la model card: https://github.com/franzeskawang/PCB
+- Repositorio en Hugging Face: https://huggingface.co/Pao-Shiou/PCB
+- Dataset: https://huggingface.co/datasets/Pao-Shiou/PCB
+- Repositorio de código: https://github.com/franzeskawang/PCB
+- No se encontraron otros enlaces (paper, blog, demo) en la información proporcionada.

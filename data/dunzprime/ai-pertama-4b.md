@@ -2,89 +2,86 @@
 
 ## Resumen
 
-ai-pertama-4b es un ajuste fino (fine-tuning) publicado por el usuario DUNZPRIME sobre el modelo Qwen3-4B-Instruct-2507 en su variante cuantizada a 4 bits de Unsloth (unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit). El modelo se ha entrenado con la libreria Unsloth, que segun la propia model card acelera el entrenamiento 2x respecto a un pipeline convencional. El repositorio ocupa 0,3 GB y usa el formato de pesos safetensors, con libreria transformers y compatibilidad declarada con text-generation-inference y endpoints compatibles.
+ai-pertama-4b es un ajuste fino (fine-tuning) de Qwen3-4B-Instruct-2507 publicado por el usuario DUNZPRIME en Hugging Face. El modelo parte de la variante cuantizada en 4 bits de Unsloth (`unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`) y se ha entrenado sobre dos datasets propios centrados en Flutter: `DUNZPRIME/ai-pertama-flutter-v2` y `DUNZPRIME/flutter-agent-20k`. El objetivo declarado es especializar un modelo de 4.000 millones de parametros en generacion de codigo y asistencia para el framework Flutter.
 
-El modelo pertenece a la familia Qwen3 desarrollada por Alibaba Qwen, cuya arquitectura base es un transformer decoder-only de 4.000 millones de parametros. Al tratarse de un fine-tuning de una variante cuantizada en 4 bits, el checkpoint no contiene los pesos originales en precision completa, sino una adaptacion sobre la representacion BNB de 4 bits. La licencia declarada es Apache 2.0 y el idioma indicado en los metadatos es exclusivamente ingles.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un modelo comunitario con 0 descargas y 1 like en el momento de la consulta, creado el 27 de diciembre de 2026 y actualizado un dia despues. Su interes tecnico reside en mostrar el flujo habitual de especializacion con Unsloth + TRL sobre un modelo Qwen3 ya cuantizado, manteniendo la licencia Apache 2.0 del modelo base y un tamano de repositorio de solo 0,3 GB.
 
-Su relevancia actual es limitada pero ilustrativa: se trata de un modelo experimental de autor individual, con 0 descargas y 1 "like" en el momento de la consulta, publicado el 27 de diciembre de 2026. Sirve como ejemplo del flujo de trabajo que Unsloth y Qwen3-4B permiten en GPUs de consumo, aunque no hay documentacion sobre el dataset, la tarea de ajuste ni los resultados obtenidos.
+No se dispone de informacion publicada sobre la arquitectura interna, el numero de tokens de entrenamiento ni resultados de evaluacion; los datos que siguen se limitan a lo que consta en la model card y en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507); no disponible la configuracion detallada del fine-tuning |
-| Parametros totales | 4.000 millones (modelo base Qwen3-4B); el checkpoint publicado pesa 0,3 GB por estar cuantizado en 4 bits |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507; detalles internos no disponibles) |
+| Parametros totales | 4.000 millones (segun el nombre del modelo; no se detalla en la model card) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible (no se especifica en la ficha; el modelo base Qwen3-4B-Instruct-2507 declara contexto nativo de 262.144 tokens, dato no confirmado para este fine-tuning) |
-| Tipos de cuantizacion | Pesos base cuantizados en 4 bits (bitsandbytes, via Unsloth bnb-4bit); no se indican otras cuantizaciones publicadas |
-| Idiomas soportados | Ingles (segun el campo language de los metadatos) |
+| Longitud de contexto | No disponible (el modelo base Qwen3-4B-Instruct-2507 suele soportar contextos largos, pero no se especifica aqui) |
+| Tipos de cuantizacion | El modelo base de partida esta cuantizado en 4 bits (bnb-4bit); no se enumeran otros formatos en la model card |
+| Idiomas soportados | Ingles (`en`) e indonesio (`id`) segun las etiquetas; el campo `language` de la model card solo declara `en` e `id` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (etiqueta `safetensors`), compatible con Transformers y text-generation-inference |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B-Instruct-2507, un transformer decoder-only con atencion por query y key/value y atencion causal, disenado para generacion de texto e instrucciones. El autor no detalla cambios estructurales en la model card; el fine-tuning se ha realizado con Unsloth sobre la version pre-cuantizada en 4 bits del modelo base, lo que implica que el entrenamiento opera sobre pesos comprimidos mediante bitsandbytes en lugar de la precision completa.
+El modelo es un fine-tuning de `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`, que a su vez deriva de Qwen3-4B-Instruct-2507. La model card no describe la arquitectura interna (numero de capas, dimensiones, atencion, etc.) ni el esquema de entrenamiento; unicamente indica que se ha entrenado con Unsloth y TRL (etiquetas `unsloth` y `trl`), lo que habitualmente implica LoRA/QLoRA sobre pesos cuantizados en 4 bits.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre hiperparametros o duracion del ajuste. La unica afirmacion tecnica de la model card es que el entrenamiento fue 2x mas rapido gracias a Unsloth. No se documentan innovaciones tecnicas adicionales ni resultados de evaluacion.
+Los datos de entrenamiento son dos datasets publicados por el mismo autor: `DUNZPRIME/flutter-agent-20k` (dataset inicial) y `DUNZPRIME/ai-pertama-flutter-v2` (version 2, descrita como "bersih + contoh guru Flutter", es decir, limpia y con ejemplos de "guru Flutter"). No se especifica el numero de tokens, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. La model card menciona que el entrenamiento fue "2x faster with Unsloth", pero no aporta cifras de duracion, GPU utilizadas ni hiperparametros.
 
 ## Capacidades
 
-- Generacion de texto en ingles, fundamentada en las capacidades instruccionales del modelo base Qwen3-4B-Instruct-2507.
-- Conversacion multi-turno en ingles, siempre que se respete el formato de plantilla heredado del modelo base.
-- Razonamiento y resolucion de instrucciones basicas, segun las capacidades del base; no hay evaluacion especifica del fine-tuning.
-- Soporte de tool calling y function calling no documentado en la ficha.
-- Soporte de agentes y razonamiento multi-paso no documentado en la ficha.
-- Capacidades multilingues limitadas al ingles segun los metadatos; no se declaran otros idiomas.
-- Compatibilidad con text-generation-inference y endpoints compatibles declarada en los tags.
-- Capacidades especiales como modo de pensamiento o etiquetas think no se documentan; el modelo base las incorpora, pero no hay confirmacion para este fine-tuning.
+- Generacion de texto en ingles e indonesio, segun las etiquetas del repositorio.
+- Asistencia en codigo Flutter, presumiblemente orientada a la generacion de widgets, gestion de estado y estructura de proyectos Flutter, dado el nombre de los datasets.
+- Posible soporte de comportamiento tipo agente (el dataset se llama `flutter-agent-20k`), aunque la model card no documenta tool calling ni function calling de forma explicita.
+- Capacidades de razonamiento y modo "thinking": no documentadas para este ajuste; el modelo base Qwen3-Instruct-2507 suele emplear etiquetas think, pero no hay confirmacion en la informacion disponible.
+- Capacidades multilingues: limitadas a `en` e `id` segun las etiquetas; no se declara soporte para castellano ni otros idiomas.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles: el checkpoint puede servir para pruebas rapidas en entornos de investigacion o desarrollo donde se necesite un modelo de 4 bits de baja huella de memoria, aunque sin garantia de calidad tras un fine-tuning no documentado.
-- Experimentacion con pipelines de Unsloth y TRL: sirve como referencia para replicar el flujo de ajuste sobre Qwen3-4B en GPUs de consumo y medir tiempos de entrenamiento 2x.
-- Evaluacion comparativa de fine-tunings comunitarios: util para investigadores que analizan hasta que punto un ajuste sobre pesos BNB 4-bit altera el comportamiento del modelo base frente a ajustes en precision completa.
-- Generacion de texto corto y tareas de reescritura en ingles: el modelo puede atender instrucciones simples de redaccion o resumen si el ajuste no ha degradado excesivamente las capacidades del base.
-- Despliegue en entornos con VRAM muy limitada: al estar en 4 bits y pesar 0,3 GB, puede cargarse en GPUs de consumo modestas para pruebas offline o demos locales.
-- Base para futuros fine-tunings en dominio especifico: el checkpoint puede utilizarse como punto de partida en tareas de ajuste adicionales sobre el mismo flujo de Unsloth, aunque habria que validar previamente la calidad resultante.
+- Generacion de widgets Flutter: el modelo puede completar o crear widgets a partir de una descripcion en lenguaje natural, aprovechando los ejemplos del dataset de entrenamiento centrado en Flutter.
+- Asistencia en tareas de refactorizacion de codigo Dart/Flutter: el modelo puede proponer cambios estructurales en archivos de proyecto Flutter, aunque la ausencia de datos de evaluacion hace recomendable validar el resultado.
+- Explicacion de errores comunes de Flutter: dado el dataset de "ejemplos de guru Flutter", podria usarse para responder dudas sobre errores de compilacion o de layout en ingles e indonesio.
+- Integracion en pipelines de generacion de codigo: al estar disponible en formato safetensors y con etiqueta `text-generation-inference`, se puede servir detras de TGI o Transformers para autocompletado orientado a Flutter.
+- Prototipado de agentes para tareas especificas de Flutter: el dataset `flutter-agent-20k` sugiere que el modelo se ha entrenado para seguir instrucciones encadenadas o multi-paso en el dominio Flutter, aunque no hay confirmacion de tool calling nativo.
+- Generacion de documentacion y comentarios en proyectos Flutter: el modelo puede redactar descripciones de funciones y clases a partir del codigo fuente, en ingles o indonesio.
+- Uso educativo en entornos de habla indonesia: el soporte declarado de `id` lo hace adecuado para explicar conceptos de Flutter a desarrolladores indonesios, siempre que se verifiquen las respuestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de evaluacion ni metricas comparativas. El modelo base Qwen3-4B-Instruct-2507 tiene referencias publicas en la documentacion de Qwen, pero no se proporcionan en esta ficha y no deben atribuirse al fine-tuning sin verificacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa aproximadamente 0,3 GB en 4 bits; con overhead de activaciones y cache KV, se estima un uso de entre 2 y 4 GB para secuencias moderadas, aunque no hay mediciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo base Qwen3-4B en precision completa requiere aproximadamente 8-10 GB, pero esta version cuantizada reduce el requisito.
-- Gpu de consumo: cabe en GPUs de gama media como RTX 3060, RTX 4060 o superiores, y probablemente en GPUs integradas con mas de 4 GB de memoria compartida.
-- Opciones de despliegue: transformers con bitsandbytes (formato original), text-generation-inference segun los tags, y conversiones potenciales a GGUF mediante llama.cpp u Ollama no documentadas por el autor.
-- Latencia y throughput: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia: alrededor de 3-4 GB en cuantizacion de 4 bits (el modelo base de partida es bnb-4bit), y aproximadamente 8-9 GB en precision 16 bits si se de-cuantiza.
+- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 (para mayor margen y contextos largos), A10G, L4 o superiores en entornos de servidor.
+- Compatibilidad con GPU de consumo: si, cabe en tarjetas consumer de 8 GB o mas con cuantizacion de 4 bits, siempre que el contexto no sea muy largo.
+- Opciones de despliegue: Transformers, text-generation-inference (etiqueta `text-generation-inference` en el repo), y tecnicas tipo vLLM o llama.cpp si se convierte a GGUF, aunque este ultimo formato no se menciona en la model card.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DUNZPRIME/ai-pertama-4b | 4B (4 bits) | no disponible | Apache 2.0 | Publico, 0 descargas | Fine-tuning sin documentar sobre Qwen3-4B-Instruct-2507 bnb-4bit |
-| Qwen/Qwen3-4B-Instruct-2507 | 4B | 262.144 tokens (segun documentacion de Qwen) | Apache 2.0 | Publico, ampliamente descargado | Modelo base de referencia; mantenido por Alibaba Qwen |
-| unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit | 4B (4 bits) | 262.144 tokens (segun documentacion de Qwen) | Apache 2.0 | Publico | Version cuantizada del base distribuida por Unsloth; origen directo del fine-tuning |
-| Otros fine-tunings de Qwen3-4B | 4B | Variable | Mayoritariamente Apache 2.0 | Comunidad | Calidad y proposito no comparables sin evaluacion publica |
+| DUNZPRIME/ai-pertama-4b | ~4B (no detallado) | No disponible | Apache 2.0 | Hugging Face (0 descargas, 1 like) | Fine-tuning comunitario de Qwen3-4B para Flutter |
+| Qwen3-4B-Instruct-2507 | 4B | No disponible en esta ficha | Apache 2.0 | Hugging Face (modelo base oficial) | Modelo base general, no especializado en Flutter |
+| unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit | 4B (4-bit) | No disponible en esta ficha | Apache 2.0 | Hugging Face | Variante cuantizada que sirve de base a este ajuste |
+| Modelos especializados en Flutter de otros autores | No disponible | No disponible | Variable | No disponibles en la informacion | No se han identificado alternativas comparables concretas |
 
 ## Limitaciones y advertencias
 
-- El fine-tuning no esta documentado: se desconoce el dataset, el objetivo, la duracion y los hiperparametros, lo que impide evaluar su calidad o seguridad.
-- Riesgo de alucinacion: al igual que el modelo base, puede generar contenido inventado; no hay evaluacion especifica del fine-tuning.
-- Sesgos: no se han medido sesgos; hereda los del modelo base y puede amplificar los del dataset de ajuste, que se desconoce.
-- Idioma: los metadatos declaran solo ingles; el comportamiento en castellano u otros idiomas no esta validado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la compatibilidad con la licencia del modelo base y de los datos usados en el ajuste.
-- Estado experimental: 0 descargas y 1 "like" sugieren un modelo no validado por la comunidad; no es recomendable para produccion sin evaluacion propia.
-- Cuantizacion BNB: el checkpoint fue ajustado sobre pesos cuantizados en 4 bits, lo que puede degradar la precision numerica y complicar la conversion a otros formatos de inferencia.
-- Sin benchmarks ni documentacion de tool calling: no se puede asumir soporte de function calling, agentes o razonamiento multi-paso sin pruebas.
-- Contexto no especificado: no se confirma la longitud de contexto real del fine-tuning, por lo que conviene limitar las secuencias a valores conservadores.
+- Sesgos conocidos: no documentados por el autor; al derivar de Qwen3-4B-Instruct-2507, hereda los sesgos del modelo base, que no se detallan en esta ficha.
+- Riesgo de alucinacion: elevado en codigo generado, ya que no hay evaluacion publicada y el ajuste se ha hecho sobre datasets propios sin validacion externa conocida.
+- Limitaciones de idioma: el campo `language` de la model card solo declara `en` e `id`; no hay soporte declarado para castellano.
+- Limitaciones de contexto: no se especifica la longitud de contexto efectiva tras el ajuste; no se garantiza que coincida con la del modelo base.
+- Restricciones de licencia: la licencia es Apache 2.0, por lo que se permite uso comercial con atribucion, pero conviene revisar tambien las condiciones del modelo base y del dataset.
+- Caveats para produccion: el modelo tiene 0 descargas y no ha superado evaluaciones conocidas; no se recomienda su uso en produccion sin validacion propia. Ademas, el hecho de partir de una version cuantizada en 4 bits puede degradar la calidad respecto al modelo original en tareas fuera del dominio Flutter.
+- No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el ajuste se hizo con LoRA; todo ello limita la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DUNZPRIME/ai-pertama-4b
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit
-- Repositorio de Unsloth (mencionado en la model card): https://github.com/unslothai/unsloth
-- Repositorio de TRL (tag en los metadatos): https://github.com/huggingface/trl
-- Documentacion de Qwen3 (referencia del modelo base): https://qwen.readthedocs.io/
-- No se han encontrado en la model card enlaces a papers, blogs, demos ni otros recursos adicionales.
+- Dataset v2: https://huggingface.co/datasets/DUNZPRIME/ai-pertama-flutter-v2
+- Dataset inicial: https://huggingface.co/datasets/DUNZPRIME/flutter-agent-20k
+- Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

@@ -1,107 +1,91 @@
 # RogueWeights/Loom-Core-150M-v1
 
 ## Resumen
+Loom-Core-150M-v1, identificado internamente como LoomVResLoopPlus, es un modelo de lenguaje de 144,33 millones de parametros unicos desarrollado por RogueWeights. Se presenta como el primer "Contractive Looped Reasoning Core OS" construido desde cero, orientado a razonamiento multi-salto y a la carga de modulos de conocimiento denominados knowledge cartridges sin anadir capas al modelo base.
 
-Loom-Core-150M-v1 (nombre interno `LoomVResLoopPlus`) es un modelo de lenguaje de 144,33 millones de parámetros únicos desarrollado por RogueWeights. Se presenta como un "Contractive Looped Reasoning Core OS", es decir, un transformer con un bloque central de capas recurrentes (looped transformer) diseñado para razonamiento multi-salto y copia verbatim de contexto largo. El modelo se distribuye en formato MLX para Apple Silicon y está pensado para ejecutarse en hardware de consumo.
+La arquitectura es un transformer con atencion completa combinado con un nucleo iterativo (looped core) de profundidad variable: 2 capas de preludio, 3 capas de nucleo repetidas k veces (k entre 2 y 16) y 2 capas de salida, lo que permite pasar de 10 a 52 capas efectivas. El modelo fue entrenado sobre 3.000 millones de tokens en una unica GPU H200 durante 5,37 horas, con una ventana de contexto de 32.768 tokens segun los tags de la model card.
 
-Su rasgo distintivo es la arquitectura `2L + 3L x k + 2L` con una profundidad efectiva ajustable en tiempo de inferencia (`k=2..16`, equivalente a 10-52 capas), junto con un mecanismo de "Knowledge Cartridges" de coste cero en FLOPs que permite montar módulos de conocimiento de dominio sin modificar el chasis del modelo. Se entrenó sobre 3.000 millones de tokens en una única H200 durante 5,37 horas.
-
-Es relevante ahora porque propone una alternativa de bajo coste computacional a los modelos densos de tamaño similar para tareas de razonamiento estructurado y copia de contexto, con pesos FP32 completos (551 MiB) y una versión cuantizada de 100 MiB, aunque su naturaleza de modelo base sin ajuste de instrucciones limita su uso directo en aplicaciones conversacionales.
+Su relevancia actual radica en dos ideas tecnicas: un mecanismo de control de contraccion (ContractiveGate) que permite iterar el nucleo sin divergencia numerica, y un sistema de cartuchos SwiGLU plegados que inyectan conocimiento especializado manteniendo intacto el chasis del modelo. Ofrece pesos en FP32 (551 MiB) y una cuantizacion propia GeoQ4 de 100 MiB, compatible exclusivamente con MLX y Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer contractivo: 2 capas de preludio con atención completa + 3 capas de núcleo recurrente repetidas k veces + 2 capas de salida con atención completa (`2L + 3L x k + 2L`) |
-| Parametros totales | 144,33 M (parámetros únicos) |
-| Parametros activos | No aplica (no es MoE; la profundidad efectiva varía con k entre 10 y 52 capas) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP32 completo (`weights_fp32.safetensors`) y `GeoQ4` (cuantización de 4 bits con geometría, manteniendo `ContractiveGate`, `g_proj` y normas en precisión completa) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP32) y directorio `geoq4/`; librería MLX |
-| Dimensiones del modelo | `d=1024`, 16 cabezas de query / 4 KV, `d_ff=4096` |
-| Tokenizador | BPE de dígitos únicos con vocabulario de 32.768 tokens |
-| Tamano del repositorio | 0,8 GB |
+| Arquitectura | Looped transformer con atencion completa: 2L preludio + 3L nucleo iterado k veces + 2L salida (10-52 capas efectivas) |
+| Parametros totales | 144,33 M unicos |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | FP32 (551 MiB) y GeoQ4 (100 MiB, cuantizacion propia con geometria) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (FP32) y carpeta geoq4/ para MLX |
 
 ## Arquitectura y entrenamiento
+El modelo sigue un esquema de transformer iterado (looped transformer) con atencion GQA (16 cabezas de query, 4 de key/value), dimension de modelo d=1024 y dimension de feed-forward d_ff=4096. El preludio de 2 capas captura de forma literal una cinta de valores V0 de solo lectura; el nucleo de 3 capas se reutiliza k veces (ajustable en vivo entre 2 y 16) con Softmax1 exacto, QK-Norm, SandwichNorm, proyeccion g_proj por cabeza, una compuerta contractual guiada por un mecanismo de Krasnoselskii-Mann con g_max=0.92 y un "CartridgeSlot" SwiGLU plegado que anade cero capas al chasis. La salida aplica un soft-cap de logits de 30.0 y un readout Split-RAM de V0.
 
-La arquitectura es un transformer de tipo looped: un preludio de 2 capas de atención completa (la capa L0 usa GQA cruzada para capturar un "tape" V0 de solo lectura), un núcleo de 3 capas que se repite k veces (`k=2..16`), y una salida de 2 capas de atención completa. Incorpora innovaciones técnicas específicas: Softmax1 exacto, QK-Norm, SandwichNorm, `g_proj` por cabeza, Split-RAM `v_lambda` sobre V0, una `ContractiveGate` de tipo Krasnoselskii-Mann habilitada para reset con `g_max=0.92`, y un `CartridgeSlot` de coste cero en FLOPs. La capa de salida aplica un logit soft-cap de 30,0.
-
-El entrenamiento se realizó sobre 3.000 millones de tokens en una sola GPU H200 durante 5,37 horas, con un dataset compuesto por FineWeb-Edu, Cosmopedia-v2, CodeParrot y FineMath-4plus. Las pruebas de múltiples saltos se entrenaron hasta 3 saltos. El autor reporta una métrica de salud espectral "scry" de 0/112 cabezas muertas, un `pole_margin` de 0,9967 (holomorfa estricta en el disco unidad) y un `CV` de altura de bucle de 4,2e-5. No se menciona el uso de RLHF ni DPO.
-
-Además, el modelo emplea 7 "Knowledge Cartridges" FP32 de 12,6 MB cada uno, montables sin coste en FLOPs: 4 dominios (tensor_math, mlx_pytorch, exp_design, bash_git_sql) mantenidos fuera del pretraining base, y 3 cartuchos destilados en BF16 desde otros modelos (tarot_wf2, welsh_wf2, finnish_wf2) con un regulador de apilamiento de 0,99062.
+Se traino sobre 3.000 millones de tokens procedentes de FineWeb-Edu, Cosmopedia-v2, CodeParrot y FineMath-4plus, con un tokenizador BPE "single-digit" de 32.768 entradas. No se especifica en la informacion disponible si hubo RLHF o DPO, ni la composicion exacta del dataset. El autor publica dos herramientas de analisis estatico (scry --loop y un espectro Euler log-det) para comprobar en CPU la salud de las 112 cabezas de atencion y la holomorfia del operador de nucleo, tanto en FP32 como en GeoQ4.
 
 ## Capacidades
-
-- Generación de texto para completado de lenguaje natural y código (modelo base, sin ajuste de instrucciones).
-- Razonamiento multi-salto sobre entidades de vocabulario abierto: 100% en 1 salto, 98,4% en 2 saltos y 90,6% en 3 saltos con k=4.
-- Generalización fuera de distribución a 4 saltos: 48,4% (50,0% con parada adaptativa), pese a no haberse entrenado con más de 3 saltos.
-- Copia verbatim de contexto largo: 100% en copia verbatim de 3x, estable desde k=2 (10 capas) hasta k=16 (52 capas) con 7 cartuchos montados.
-- Trazado de ejecución de Python: 51,6% en 4 pasos y 28,1% en 8 pasos fuera de distribución, midiendo el valor exacto del registro final (mod 32).
-- Montaje de Knowledge Cartridges: enrutamiento exacto top-1 de 24/24 con el router Weber-Fechner 3D SwiGLU de loop-0, y divergencia KL de 0,00000 en inglés neutro.
-- Profundidad adaptativa en tiempo de inferencia (parada adaptativa) y control de k entre 2 y 16.
-- Soporte de tool calling: no disponible.
-- Capacidades de agentes: no disponibles de forma explícita (las cartuchos de bash_git_sql son conocimiento, no agentes).
-- Capacidades multilingües: solo inglés declarado; los cartuchos welsh_wf2 y finnish_wf2 sugieren cierto traspaso léxico desde otros modelos, sin que se documente como capacidad multilingüe general.
-- Capacidad especial: modelo "base completion", pensado para prefijos limpios y no para plantillas de chat.
+- Generacion de texto y completado en ingles con prefijos naturales o de codigo; no es un modelo de chat.
+- Razonamiento multi-salto con vocabulario abierto: 100/98,4/90,6 % en saltos de 1, 2 y 3 con entidades de 5.000 a 10.600 entidades alfanumericas.
+- Generalizacion fuera de distribucion en saltos de 4 nunca vistos en entrenamiento (48,4 % con k=4, 50,0 % con parada adaptativa).
+- Copia literal verbatim triple (100 %) estable desde k=2 (10 capas) hasta k=16 (52 capas).
+- Trazas de codigo Python: 51,6 % en 4 pasos y 28,1 % en 8 pasos fuera de distribucion (valor final de registro mod 32).
+- Montaje de hasta 7 cartuchos de conocimiento SwiGLU plegados (4 de dominios de AI-Researcher y 3 destilados en BF16 desde otros modelos, cubriendo tarot, galés y finlandes) sin incrementar el conteo de capas.
+- Enrutado de cartuchos mediante un router inline de energia de escritura SwiGLU 3D (Weber-Fechner) con 24/24 aciertos top-1 y KL neutro de 0,00000 sobre ingles.
+- Sin soporte documentado de tool calling, function calling, vision, audio ni modo thinking; no ha recibido ajuste de instrucciones.
 
 ## Casos de uso
-
-- Completado de código en local sobre Apple Silicon: el modelo en FP32 corre a 162-185 tok/s en MLX, y la versión GeoQ4 de 100 MiB permite integrarlo en editores y scripts de autocompletado sin dependencia de nube.
-- Razonamiento multi-salto sobre grafos de entidades: los resultados de 1/2/3 saltos (100/98,4/90,6%) lo hacen adecuado para consultas encadenadas sobre bases de conocimiento en inglés, como resolución de entidades o trazado de relaciones en pipelines de análisis.
-- Copia y transformación verbatim de documentos largos: la copia 3x al 100% desde k=2 habilita tareas de reescritura controlada, extracción con preservación exacta de cadenas y plantillas.
-- Experimentación con modelos looped y profundidad adaptativa: es un banco de pruebas pequeño y reproducible para investigar transformers recurrentes, gates contractivos y mounted cartridges en entornos académicos.
-- Enrutamiento y mezcla de dominios con cartuchos: los 4 cartuchos de dominio (tensor_math, mlx_pytorch, exp_design, bash_git_sql) permiten montar conocimiento especializado sin reentrenar, útil en asistentes internos de documentación técnica.
-- Verificación e integridad de pesos en entornos regulados: la CLI incluye `inspect --verify` con SHA-256, pensado para pipelines donde importa la trazabilidad del artefacto.
-- Educación e investigación sobre salud espectral de transformers: las métricas scry (cabezas muertas, pole_margin, CV) pueden usarse como indicadores de diagnóstico en estudios reproducibles.
+- Evaluacion de arquitecturas looped: el modelo sirve como banco de pruebas reproducible (144 M parametros, entrenamiento de 5,37 h en una H200) para estudiar el efecto de la profundidad iterativa k sobre el rendimiento, gracias a la compuerta contractual y al analisis estatico scry.
+- Investigacion de copia y recuperacion verbatim: una tasa del 100 % en copia literal triple lo hace util para tareas de extraccion o reescritura fiel dentro de documentos largos de hasta 32.768 tokens.
+- Trazado de codigo Python: permite seguir la evolucion de registros mod 32 en ejecuciones de 4 y 8 pasos, util en validacion simbologica o en la generacion de trazas de depuracion para pipelines ligeros.
+- Prototipado local en Apple Silicon: con la cuantizacion GeoQ4 (100 MiB) y la libreria MLX se puede ejecutar en portatiles con Apple Silicon a 162,3 tok/s, ideal para experimentos de conocimiento modular sin GPU dedicada.
+- Demostracion de inyeccion de conocimiento sin reentrenamiento: montando los cartuchos tarot_wf2, welsh_wf2 o finnish_wf2 el modelo responde correctamente a 14 de 24 formulaciones no vistas sin cargar el modelo donante, lo que sirve como prueba de concepto de destilacion por cartuchos.
+- Investigacion en multilingue de bajo recurso: aunque el chasis es solo en ingles, los cartuchos destilados permiten anadir capacidad en galés o finlandes con un coste de memoria adicional de unos 12,6 MB por cartucho.
+- Estudios de seguridad de modelos: el analisis estatico de cabezas muertas (0/112) y la verificacion SHA-256 permiten auditar integridad y colapso de atencion en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor | Notas |
 |---|---|---|
-| PPL de validación (held-out) | 9,44 | FineWeb-Edu, Cosmopedia-v2, CodeParrot, FineMath-4plus |
-| Razonamiento 1/2/3 saltos (no visto) | 100 / 98,4 / 90,6% | Entidades de vocabulario abierto (5k/10.6k + alnum), k=4 |
-| Razonamiento 4 saltos OOD zero-shot | 48,4% (50,0% adaptativo) | No visto en entrenamiento (entrenado hasta 3 saltos) |
-| Copia verbatim 3x | 100,0% | Plano de k=2 (10L) a k=16 (52L) con 7 cartuchos montados |
-| Trazado Python 4 pasos / 8 pasos OOD | 51,6% / 28,1% | Valor final exacto del registro (mod 32) |
-| Stack de 7 cartuchos FP32 (top1, thr=0.25) | 14/24 WF2, 0,00000 KL neutro | Enrutamiento exacto 24/24, Regulator 0,99062, 162,3 tok/s |
-| Velocidad FP32 en Apple Silicon MLX | 162-185 tok/s | Con todos los cartuchos montados: 162,3 tok/s |
+| PPL de validacion | 9,44 | FineWeb-Edu, Cosmopedia-v2, CodeParrot, FineMath-4plus |
+| Razonamiento 1/2/3 saltos | 100 / 98,4 / 90,6 % | Entidades de vocabulario abierto, k=4 |
+| Generalizacion 4 saltos (OOD) | 48,4 % (50,0 % adaptativo) | Solo se entreno hasta 3 saltos |
+| Copia literal 3x | 100,0 % | Estable de k=2 a k=16 con 7 cartuchos |
+| Traza Python 4/8 pasos | 51,6 / 28,1 % | Valor final de registro exacto (mod 32) |
+| Stack de 7 cartuchos FP32 | 14/24 WF2, KL 0,00000 | 24/24 enrutado top-1, Regulator 0,99062 |
+| Reduccion de PPL por cartucho | tensor_math -16,7 %, mlx_pytorch -34,3 %, exp_design -18,3 %, bash_git_sql -2,0 % | Frente a control aleatorio 0,00 % |
 
-No hay comparaciones con modelos de referencia (MMLU, HumanEval, GSM8K) en la información proporcionada.
+No se han publicado comparativas con otros modelos (por ejemplo MMLU, HumanEval o GSM8K) en la informacion disponible. El autor reporta throughput de 162-185 tok/s en Apple Silicon MLX con FP32 y 162,3 tok/s con los 7 cartuchos montados.
 
 ## Requisitos de hardware
-
-- VRAM estimada: alrededor de 0,6 GB para la versión FP32 (551 MiB de pesos); alrededor de 0,12 GB para GeoQ4 (100 MiB) más los cartuchos de 12,6 MB cada uno.
-- GPU recomendadas: cualquier GPU de consumo moderna; la implementación publicada es MLX para Apple Silicon (M1 y superiores).
-- Cabe en GPU de consumo: sí, holgadamente en cualquier Apple Silicon y en GPUs con 1 GB o más de memoria para FP32.
-- Opciones de despliegue: MLX con la librería `rogueweights-loom` (comandos `loom pull`, `loom native console`, `loom native generate`). No se documentan opciones para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 162-185 tok/s en Apple Silicon MLX con los pesos FP32; 162,3 tok/s con los 7 cartuchos montados. No se reporta latencia específica.
+- VRAM estimada: los pesos FP32 ocupan 551 MiB, por lo que la inferencia completa cabe en unos 0,6-0,7 GB de memoria unificada o VRAM, mas el coste de KV-cache para 32.768 tokens.
+- GPU recomendadas: no hay requisitos publicados; el entrenamiento se realizo en una unica NVIDIA H200 durante 5,37 horas, y la inferencia documentada se basa en Apple Silicon con MLX.
+- Cabe en GPU de consumo: si, por tamano, pero la implementacion oficial es MLX, orientada a Apple Silicon; no hay soporte documentado para CUDA.
+- Opciones de despliegue: MLX mediante el paquete rogueweights-loom (comandos loom pull, loom native generate y loom native inspect para verificar SHA-256); no consta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput estimado: 162-185 tok/s en FP32 y 162,3 tok/s con 7 cartuchos; la latencia no esta publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Capacidad destacada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Loom-Core-150M-v1 | 144,33 M (profundidad efectiva 10-52L) | No disponible | PPL 9,44; razonamiento 1/2/3 saltos 100/98,4/90,6% | Apache 2.0 | Hugging Face, MLX |
-| GPT-2 124M | 124 M | 1.024 | No comparable en los mismos benchmarks | MIT | Hugging Face |
-| SmolLM2-135M | 135 M | 32.768 (según versión) | No comparable en los mismos benchmarks | Apache 2.0 | Hugging Face |
-| Pythia-160M | 160 M | 2.048 | No comparable en los mismos benchmarks | Apache 2.0 | Hugging Face |
+| Loom-Core-150M-v1 | 144,33 M | 32.768 | Razonamiento multi-salto y cartuchos plegados | Apache-2.0 | MLX / Hugging Face |
+| Modelos tipo Pythia-160M | 160 M | No disponible | Modelo base clasico, sin cartuchos | Apache-2.0 | multi-backend |
+| SmolLM2-135M | 135 M | No disponible | Modelo base denso, solo ingles | Apache-2.0 | llama.cpp, MLX, transformers |
 
-La comparación directa es limitada: los benchmarks reportados por Loom-Core (razonamiento multi-salto y copia verbatim) no tienen equivalentes publicados en los modelos alternativos de la misma escala, y los benchmarks estándar (MMLU, HumanEval, GSM8K) no están disponibles para Loom-Core.
+No se dispone de cifras comparativas detalladas de estos modelos dentro de la informacion proporcionada; la comparativa debe interpretarse como estructural. Loom-Core-150M-v1 destaca por su mecanismo de profundidad iterativa k y los cartuchos SwiGLU, pero carece de soporte en la mayoria de los backends estandar.
 
 ## Limitaciones y advertencias
-
-- Es un modelo base, no instruido: rinde mejor con prefijos de completado natural o de código que con plantillas de chat. Su uso en aplicaciones conversacionales requiere ajuste previo.
-- La información solo declara soporte de inglés; los resultados en otros idiomas no están documentados.
-- La precisión en tareas de razonamiento profundo se estanca: los saltos 5 y 6 y el trazado Python de 8 pasos presentan un plateau, y el propio autor anuncia una versión v1.2 para corregirlo con Householder de rango 2.
-- Riesgo de alucinación inherente a un modelo de 144 M de parámetros con solo 3.000 millones de tokens de entrenamiento; no se documentan mediciones de calibración de confianza salvo la KL neutra del enrutador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; la reproducibilidad de los benchmarks depende únicamente del material del autor (paper en Zenodo y cargas en Hugging Face).
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no ha sido evaluado en producción ni se han publicado auditorías de sesgo.
-- El stack de cartuchos destilados (`tarot_wf2`, `welsh_wf2`, `finnish_wf2`) se apoya en destilación desde modelos donantes no identificados; los resultados de 14/24 en WF2 son prometedores pero no se acompañan de una evaluación independiente.
-- La estacionalidad: el modelo es reciente (creado el 27 de diciembre de 2026) y no cuenta con ecosistema de herramientas fuera de MLX.
+- Es un modelo de completado puro, no ajustado a instrucciones: no debe usarse con plantillas de chat; conviene alimentarlo con prefijos naturales o de codigo.
+- El rendimiento en trazas de profundidad superior (hop5/hop6 y 8 pasos) satura por encima de k=4; el autor reconoce este limite y lo vincula a un futuro upgrade v1.2.
+- Idioma: solo ingles en el chasis; el multilingue depende de los cartuchos destilados (tarot, galés y finlandes), que son capacidades puntuales y no generales.
+- Riesgo de alucinacion: es un modelo de 144 M parametros entrenado con 3.000 M tokens; los valores de PPL y saltos OOD (48,4 %) indican margen para errores fuera de la distribucion de entrenamiento.
+- Licencia Apache-2.0: permite uso comercial, pero no se documentan requisitos adicionales de atribucion ni restricciones de redistribucion en la model card.
+- Despliegue restringido: la unica implementacion publicada es la libreria MLX para Apple Silicon; en entornos CUDA o Linux sin Apple Silicon no hay ruta de ejecucion documentada.
+- La cuantizacion GeoQ4 no es estandar y solo se valida con la herramienta propia scry; su interoperabilidad con otros runtimes no esta garantizada.
+- Los 0,8 GB del repositorio incluyen pesos FP32 (551 MiB), geoq4 (100 MiB) y 7 cartuchos de unos 12,6 MB cada uno; el montaje completo de todos los cartuchos incrementa el consumo de memoria aunque el rendimiento se mantenga.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/RogueWeights/Loom-Core-150M-v1
-- Paper de referencia (DOI): https://doi.org/10.5281/zenodo.25676413
-- Paquete Python (instalación MLX): `pip install "rogueweights-loom[mlx]"`
+- Hugging Face: https://huggingface.co/RogueWeights/Loom-Core-150M-v1
+- Repositorio de codigo (referenciado en la model card): https://github.com/rogueweights/loom
+- Paper/serie "The Hidden Operating System Inside Large Language Models": https://doi.org/10.5281/zenodo.25676413

@@ -2,104 +2,102 @@
 
 ## Resumen
 
-`vishnujha/tirhuta-ocr-baselines` es un repositorio de checkpoints de referencia para OCR de manuscritos historicos en escritura tirhuta (mithilakshar), utilizado para maithili y sanscrito. Lo publica el usuario vishnujha el 25 de diciembre de 2026 con licencia Apache 2.0 y un pipeline de `image-to-text`.
+`vishnujha/tirhuta-ocr-baselines` es un repositorio de checkpoints de referencia para OCR histórico de escritura tirhuta (también llamada mithilakshar), la escritura histórica empleada para lenguas como el maithili y el sánscrito. Lo publica el usuario `vishnujha` el 25 de diciembre de 2026 y agrupa cinco sistemas de línea base entrenados y evaluados sobre un conjunto de test bloqueado de 74 muestras: CRNN v1 sin relleno, CRNN v1 con escala fijada, CRNN v2, HTR-VT y HTR-ViTRNN.
 
-El repositorio no contiene un unico modelo, sino cinco lineas base archivadas: CRNN v1 (unpadded y scale-fixed), CRNN v2, HTR-VT y HTR-ViTRNN. El autor las delimita explicita y repetidamente como material de reproducibilidad cientifica y comparacion de benchmarks; recomienda no usarlas como solucion productiva y remite a modelos mas recientes de su coleccion (`Qwen3-VL-8B LoRA`, `TrOCR-Base`, `SVTRv2`, `PARSeq` y un ensemble MBR Top-4 con 36,36 % CER) para OCR real.
+El propósito del repositorio no es el despliegue en producción, sino la reproducibilidad científica y la comparación de referencia: el propio autor indica que para OCR real de manuscritos se utilicen los modelos insignia de su colección (con CER entre el 36,36 % y el 47,59 %), mientras que estas líneas base presentan CER entre el 89,84 % y el 50,27 %. Su interés radica en documentar el suelo de rendimiento de paradigmas clásicos (CTC con CRNN, ViT+CTC e híbridos ViT+RNN+CTC) antes de pasar a modelos basados en visión-lenguaje.
 
-Su relevancia es acotada pero concreta: documenta una tarea de HTR historico de bajos recursos sobre un conjunto de test bloqueado de N = 74 con CER entre 50,27 % y 89,84 %, y sirve como linea base reproducible para evaluar mejoras posteriores en la misma escritura.
+El repo ocupa 0,4 GB, usa la licencia Apache 2.0 y se etiqueta como pipeline `image-to-text`, con idiomas `mai` y `sa`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de 5 lineas base: CRNN con CTC (v1 y v2), HTR-VT (ViT + CTC) e HTR-ViTRNN (hibrido + CTC) |
-| Parametros totales | no disponible (el conjunto de checkpoints ocupa 0,4 GB en el repositorio) |
-| Parametros activos | no disponible (no son modelos MoE) |
-| Longitud de contexto | no disponible (modelo de imagen a texto; la entrada es un recorte de imagen, no una secuencia de tokens) |
-| Tipos de cuantizacion | no disponible; se distribuyen pesos PyTorch en el repositorio |
+| Arquitectura | Cinco checkpoints con paradigmas distintos: CRNN (CNN + RNN + CTC), HTR-VT (ViT + CTC) y HTR-ViTRNN (hibrido ViT + RNN + CTC) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen a texto por lineas, sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | maithili (`mai`) y sanscrito (`sa`) en escritura tirhuta / mithilakshar |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch (checkpoints; no se declara safetensors ni GGUF). El repositorio incluye `infer_baselines.py` y la descarga se hace con `hf download` |
-
-Vocabulario declarado por checkpoint: v1 con 73 caracteres y v2 con 77 caracteres. Valores de `pad_y` bloqueados en evaluacion: 0.0 para `crnn_v1_unpadded` y `crnn_v2`; 0.4 para `crnn_v1_scalefixed`, `htrvt` y `htrvitrnn`.
+| Formato de pesos | no disponible en la informacion proporcionada (distribuido con `infer_baselines.py` y descarga mediante `hf download`) |
 
 ## Arquitectura y entrenamiento
 
-Se archivan tres familias de arquitectura de reconocimiento de texto: CRNN (red convolucional recurrente con decodificacion CTC), HTR-VT (Vision Transformer con cabeza CTC) y HTR-ViTRNN (hibrido convolucional/recurrente con CTC). No hay en la informacion disponible un modelo generativo grande ni un transformer decoder, ni tampoco rasgos de decodificacion especulativa o atencion lineal.
+El repositorio reúne tres familias de arquitectura. La familia CRNN sigue el esquema clásico convolucional-recurrente con pérdida CTC, con dos variantes de vocabulario: v1 con 73 caracteres y v2 con 77 caracteres, y dos configuraciones de entrenamiento para v1 (27k y 38k pasos o muestras, según la tabla del autor). HTR-VT plantea un enfoque zero-shot de ViT con CTC sobre el vocabulario v2. HTR-ViTRNN es un híbrido ViT + RNN con CTC que decodifica en modo greedy.
 
-Los nombres de los checkpoints indican volumen de entrenamiento y regimen: CRNN v1 con 27k ejemplos y CRNN v2 con 38k, ambos en el conjunto S2; HTR-VT evaluado en regimen zero-shot sobre S1; HTR-ViTRNN con decodificacion greedy sobre S1. No se detallan la composicion del dataset, el numero de tokens ni el uso de RLHF/DPO, que no son aplicables a este tipo de modelo. La evaluacion se hizo sobre un conjunto de test historico bloqueado de N = 74. El propio autor advierte que estos modelos son referencia cientifica y que para OCR real existen modelos mas precisos en la coleccion del mismo autor.
+No se detallan en la información disponible el número de tokens, la composición del dataset ni el uso de RLHF o DPO; estos modelos no emplean alineamiento por preferencias, sino entrenamiento supervisado con CTC. Sí se documenta el detalle metodológico relevante de cada checkpoint: el valor de `pad_y` bloqueado en la evaluación (0,0 o 0,4 según la variante), que afecta drásticamente al resultado y explica por qué CRNN v1 sin relleno cae al 89,84 % de CER mientras que la misma arquitectura con escala fijada baja al 60,96 %.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagen (image-to-text) sobre recortes de manuscritos historicos en escritura tirhuta / mithilakshar.
-- Transcripcion en maithili (`mai`) y sanscrito (`sa`) usando alfabeto tirhuta; el vocabulario de salida es de 73 caracteres (v1) o 77 (v2).
-- Transcripcion a nivel de akshara o de linea, con metricas CER, CER sin espacios (NoSp) y WER.
-- Inferencia por linea de comando via `infer_baselines.py` con seleccion de checkpoint mediante `--model`.
-- Integracion en canalizaciones de evaluacion y comparacion de benchmarks; el repositorio esta pensado para reproducibilidad.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni vision generalista.
+- Reconocimiento óptico de texto de líneas de manuscrito impreso o escrito en escritura tirhuta / mithilakshar.
+- Transcripción a texto Unicode en maithili y sánscrito (etiquetas `mai` y `sa`).
+- Decodificación CTC greedy en todos los checkpoints, con decodificación beam-4 documentada para CRNN en la tabla de referencia (59,46 % de Exact en la variante con escala fijada).
+- Soporte de dos vocabularios: v1 con 73 caracteres y v2 con 77 caracteres.
+- Inferencia mediante script propio (`infer_baselines.py`) con selección de modelo por línea de comandos (`--model`).
+- No dispone de tool calling, function calling, modo thinking, capacidades de agente ni multimodalidad más allá de imagen a texto.
 
 ## Casos de uso
 
-- Reproduccion de resultados de articulo: ejecutar `infer_baselines.py` con los cinco checkpoints sobre el conjunto de test bloqueado de N = 74 para reconstruir la tabla 1 del articulo y verificar cifras (de 89,84 % CER en CRNN v1 unpadded a 50,27 % en HTR-ViTRNN).
-- Comparacion de lineas base para nuevas investigaciones: usar estos CER como suelo de comparacion al evaluar modelos como `TrOCR-Base` (45,99 % CER) o `SVTRv2` (46,52 % CER) sobre el mismo test.
-- Estudio de impacto de la normalizacion de escala y del relleno (`pad_y` 0.0 frente a 0.4): la diferencia entre `crnn_v1_unpadded` (89,84 % CER) y `crnn_v1_scalefixed` (60,96 % CER) sirve como control experimental documentado.
-- Analisis de errores en OCR historico: comparar salidas de CRNN con CTC frente a ViT+CTC e hibridos ViT+RNN para caracterizar que fallos son atribuibles al paradigma arquitectonico.
-- Preservacion digital de archivo a escala piloto: transcribir lotes pequenos de documentos tirhuta con `htrvitrnn` y revisar manualmente, aceptando la limitacion de calidad (50,27 % CER) solo en tareas de indexacion y busqueda aproximada.
-- Docencia y experimentacion con CTC: el repositorio ofrece un baseline ligero y ejecutable en CPU para practicas de entrenamiento y evaluacion de CRNN/CTC sobre alfabetos de bajos recursos.
-- Validacion de canalizaciones de preprocesado: comprobar que el recorte, la binarizacion y el escalado de imagenes producen CER coherentes antes de pasar a modelos mas costosos.
+- Reproducción de resultados de publicación: ejecuta cada checkpoint con el `pad_y` bloqueado indicado en la tabla y el conjunto de test de 74 muestras para verificar las cifras de CER y WER publicadas.
+- Línea base de comparación en nuevos experimentos: sirve como referencia inferior al evaluar arquitecturas modernas (TrOCR, SVTRv2, PARSeq o modelos visión-lenguaje) sobre el mismo conjunto bloqueado.
+- Investigación sobre robustez de CTC: mide el efecto del padding de altura (`pad_y` 0,0 frente a 0,4) sobre el CER, útil para diseñar protocolos de preprocesado de imágenes históricas.
+- Docencia y formación en HTR: ilustra la diferencia práctica entre CRNN con CTC, ViT con CTC y arquitecturas híbridas en un caso real de escritura de bajos recursos.
+- Estudio de vocabulario y expansión de alfabeto: compara la mejora de CRNN v1 (73 caracteres) a CRNN v2 (77 caracteres), de 60,96 % a 55,08 % de CER, para decidir la cobertura de caracteres de un sistema nuevo.
+- Auditoría de conjuntos de datos de escrituras históricas: los checkpoints permiten detectar imágenes anómalas o mal etiquetadas en el conjunto bloqueado cuando el error es desproporcionado respecto al resto.
+- Análisis de coste computacional en CPU: los modelos CRNN y SVTR pueden ejecutarse sin GPU y servir para estimar el coste mínimo de un pipeline de digitalización archivística.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto de test historico bloqueado (`N = 74`). CER y WER en porcentaje; Exact como porcentaje de transcripciones exactas. Menor CER/WER es mejor; mayor Exact es mejor.
+Resultados sobre el conjunto de test histórico bloqueado con `N = 74` muestras, tal como los publica el autor:
 
-| CLI (`--model`) | Sistema (tabla 1 del articulo) | Paradigma | Vocab | `pad_y` | CER (%) | NoSp CER (%) | WER (%) | Exact (%) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `crnn_v1_unpadded` | CRNN v1 (27k, unpadded S2) | CTC | v1 (73) | 0.0 | 89,84 | 89,19 | 106,58 | 1,35 |
-| `crnn_v1_scalefixed` | CRNN v1 (27k, scale-fixed S2) | CTC | v1 (73) | 0.4 | 60,96 | 59,46 | 76,32 | 28,38 |
-| `crnn_v2` | CRNN v2 (38k, S2) | CTC | v2 (77) | 0.0 | 55,08 | 53,51 | 64,47 | 39,19 |
-| `htrvt` | HTR-VT (S1 zero-shot) | ViT+CTC | v2 (77) | 0.4 | 56,15 | 55,68 | 67,11 | 33,78 |
-| `htrvitrnn` | HTR-ViTRNN (S1 greedy) | Hibrido+CTC | v2 (77) | 0.4 | 50,27 | 47,03 | 60,53 | 45,95 |
+| CLI (`--model`) | Paradigma | Vocab | `pad_y` | CER real (%) | CER sin espacios (%) | WER (%) | Exact (%) |
+|---|---|---|---|---|---|---|---|
+| `crnn_v1_unpadded` | CTC | v1 (73 chars) | 0.0 | 89.84 | 89.19 | 106.58 | 1.35 |
+| `crnn_v1_scalefixed` | CTC | v1 (73 chars) | 0.4 | 60.96 | 59.46 | 76.32 | 28.38 |
+| `crnn_v2` | CTC | v2 (77 chars) | 0.0 | 55.08 | 53.51 | 64.47 | 39.19 |
+| `htrvt` | ViT+CTC | v2 (77 chars) | 0.4 | 56.15 | 55.68 | 67.11 | 33.78 |
+| `htrvitrnn` | Hibrido+CTC | v2 (77 chars) | 0.4 | 50.27 | 47.03 | 60.53 | 45.95 |
 
-Como referencia, la model card indica que los modelos de la coleccion principal alcanzan 36,36 % CER el ensemble MBR Top-4, 42,78 % `Qwen3-VL-8B LoRA`, 45,99 % `TrOCR-Base`, 46,52 % `SVTRv2` y 47,59 % `PARSeq`. No se publican resultados de benchmarks distintos de estas metricas de OCR.
+Para contexto, el autor cita en la misma model card sus modelos insignia con CER inferior: Top-4 MBR Ensemble (36,36 %), Qwen3-VL-8B LoRA (42,78 %), TrOCR-Base (45,99 %, con 59,46 % de Exact en beam-4), SVTRv2 (46,52 %) y PARSeq (47,59 %).
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 0,4 GB, lo que corresponde a cinco checkpoints de OCR ligeros; el peso individual de cada uno no esta desglosado en la informacion disponible.
-- VRAM estimada: no disponible en la model card; por el tipo de arquitectura (CRNN, ViT base con cabeza CTC) y el tamano del repositorio, la inferencia cabe con holgura en GPU de consumo (8-24 GB) y previsiblemente tambien en GPU de 4-8 GB.
-- GPU recomendadas: no se especifican. No se citan A100, H100 ni RTX 4090 en la documentacion; la evaluacion del autor describe modelos alternativos para CPU y GPU, no requisitos de estos baselines.
-- Cabe en GPU de consumo: si, por tamano del artefacto, aunque el dato de VRAM exacta no esta publicado.
-- Opciones de despliegue: script propio `infer_baselines.py` con PyTorch, torchvision, OpenCV y aksharamukha; descarga de pesos con `hf download`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM: no disponible de forma explícita; por el tamaño del repo (0,4 GB para cinco checkpoints) los pesos son ligeros y compatibles con inferencia en CPU.
+- GPU recomendadas: no disponibles en la información proporcionada; los checkpoints CRNN, ViT y ViTRNN pueden ejecutarse en GPU de consumo (por ejemplo, RTX 4090 o inferiores), aunque no se especifican cifras oficiales.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM.
+- Opciones de despliegue: el repositorio distribuye un script propio de inferencia (`infer_baselines.py`) con dependencias `torch`, `torchvision`, `opencv-python`, `aksharamukha` y `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | CER (%) | Licencia / disponibilidad | Notas |
-|---|---|---:|---|---|
-| `vishnujha/tirhuta-ocr-baselines` (HTR-ViTRNN) | Hibrido+CTC, baseline | 50,27 | Apache 2.0, abierto | Solo referencia/reproducibilidad |
-| `vishnujha/trocr-base-tirhuta-ocr` | TrOCR-Base | 45,99 | No disponible en la informacion | Recomendado como opcion CPU+GPU de un solo akshara; 59,46 % Exact con Beam-4 |
-| `vishnujha/svtrv2-tirhuta-ocr` | SVTRv2 | 46,52 | No disponible en la informacion | Opcion ligera y rapida en CPU/GPU |
-| `vishnujha/qwen3-vl-8b-tirhuta-ocr-lora` | VLM 8B con LoRA | 42,78 | No disponible en la informacion | Requiere GPU de 16 GB segun el autor |
-| Ensemble MBR Top-4 | Ensemble | 36,36 | No disponible en la informacion | Mejor resultado global del autor; consume GPU de 16 GB |
-
-No hay datos de parametros, contexto ni licencia para los modelos comparables en la informacion proporcionada.
+| Modelo | CER (%) | Paradigma | Licencia | Fuente |
+|---|---|---|---|---|
+| Top-4 MBR Ensemble | 36.36 | Ensemble + MBR | no disponible (misma colección) | Colección `tirhuta-mithilakshar-historical-ocr-suite` |
+| Qwen3-VL-8B LoRA | 42.78 | Modelo visión-lenguaje con LoRA | no disponible en esta ficha | `vishnujha/qwen3-vl-8b-tirhuta-ocr-lora` |
+| TrOCR-Base | 45.99 | Transformer encoder-decoder | no disponible en esta ficha | `vishnujha/trocr-base-tirhuta-ocr` |
+| SVTRv2 | 46.52 | CTC ligero | no disponible en esta ficha | `vishnujha/svtrv2-tirhuta-ocr` |
+| PARSeq | 47.59 | CTC con modelado de lenguaje implícito | no disponible en esta ficha | `vishnujha/parseq-tirhuta-ocr` |
+| HTR-ViTRNN (este repo) | 50.27 | ViT + RNN + CTC | Apache 2.0 | este repositorio |
+| CRNN v2 (este repo) | 55.08 | CRNN + CTC | Apache 2.0 | este repositorio |
 
 ## Limitaciones y advertencias
 
-- Estos checkpoints son material de archivo y reproducibilidad; el propio autor indica que no deben emplearse para OCR real y remite a modelos de la coleccion principal.
-- Calidad baja: CER entre 50,27 % y 89,84 % y Exact entre 1,35 % y 45,95 % en el test bloqueado de N = 74. El WER alcanza el 106,58 %, por encima del 100 %, lo que implica sustituciones e inserciones que exceden el total de palabras de referencia.
-- La evaluacion se limita a 74 muestras; las cifras tienen alta incertidumbre estadistica y no deben extrapolarse a volumenes mayores.
-- Cobertura linguistica restringida a maithili y sanscrito en tirhuta; no hay indicacion de manejo de otros idiomas ni de texto impreso moderno.
-- Sesgos y datos de entrenamiento no documentados: no se detallan la composicion del dataset ni los posibles sesgos de las fuentes manuscritas.
-- No se indica el formato de distribucion de cada checkpoint de forma desglosada (no se declara safetensors); conviene revisar los ficheros del repositorio antes de integrarlo.
-- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios, pero la utilidad practica es dudosa por la baja precision.
-- No se documentan latencias, requisitos de VRAM ni comportamiento en GPU concretas.
+- Los checkpoints son de referencia archivística; el propio autor desaconseja su uso para OCR real y recomienda los modelos insignia de la colección.
+- El CER es muy alto: entre 50,27 % y 89,84 %, con un Exact de solo 1,35 % a 45,95 %. En la práctica, la transcripción no es utilizable sin corrección humana.
+- El resultado depende críticamente de `pad_y`: `crnn_v1_unpadded` con `pad_y=0.0` obtiene 89,84 % de CER, mientras que con escala fijada (`0.4`) obtiene 60,96 %. Reutilizar mal este parámetro invalida cualquier comparación.
+- El conjunto de evaluación es muy pequeño (`N = 74` muestras); las diferencias de décimas de CER no son estadísticamente significativas.
+- Solo cubre dos idiomas (`mai`, `sa`) y una escritura (tirhuta / mithilakshar); no hay capacidades plurilingües generales.
+- No se especifica el origen, la licencia ni la composición exacta de los datos de entrenamiento; la licencia Apache 2.0 del repo no necesariamente cubre los datos originales de los manuscritos.
+- La decodificación es CTC greedy en la mayoría de variantes, lo que penaliza aún más la precisión en clases con caracteres visualmente similares.
+- No se documentan sesgos lingüísticos concretos ni métricas por clase; no disponible información sobre robustez a ruido, manchas o degradaciones del papel.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/vishnujha/tirhuta-ocr-baselines
-- Coleccion principal (modelos recomendados por el autor): https://huggingface.co/collections/vishnujha/tirhuta-mithilakshar-historical-ocr-suite
-- Dataset y benchmark bloqueado: https://huggingface.co/datasets/vishnujha/tirhuta-mithilakshar-historical-ocr
-- `qwen3-vl-8b-tirhuta-ocr-lora`: https://huggingface.co/vishnujha/qwen3-vl-8b-tirhuta-ocr-lora
-- `trocr-base-tirhuta-ocr`: https://huggingface.co/vishnujha/trocr-base-tirhuta-ocr
-- `svtrv2-tirhuta-ocr`: https://huggingface.co/vishnujha/svtrv2-tirhuta-ocr
-- `parseq-tirhuta-ocr`: https://huggingface.co/vishnujha/parseq-tirhuta-ocr
+- Modelo en Hugging Face: https://huggingface.co/vishnujha/tirhuta-ocr-baselines
+- Colección OCR histórico tirhuta: https://huggingface.co/collections/vishnujha/tirhuta-mithilakshar-historical-ocr-suite
+- Qwen3-VL-8B LoRA para tirhuta: https://huggingface.co/vishnujha/qwen3-vl-8b-tirhuta-ocr-lora
+- TrOCR-Base para tirhuta: https://huggingface.co/vishnujha/trocr-base-tirhuta-ocr
+- SVTRv2 para tirhuta: https://huggingface.co/vishnujha/svtrv2-tirhuta-ocr
+- PARSeq para tirhuta: https://huggingface.co/vishnujha/parseq-tirhuta-ocr
+- Conjunto de datos y benchmark bloqueado: https://huggingface.co/datasets/vishnujha/tirhuta-mithilakshar-historical-ocr
+- Repositorio de referencia: no disponible (no se ha enlazado un paper ni un repositorio GitHub en la información proporcionada)

@@ -2,114 +2,111 @@
 
 ## Resumen
 
-Sleight-2B es un modelo de vision-lenguaje de 2.000 millones de parametros afinado por el usuario xyrod6 sobre Qwen3.5-2B, disenado como agente de uso de ordenador (computer use) para macOS y Windows. Su tarea es leer el estado de la pantalla —bien como lista de controles obtenida de la API de accesibilidad, bien como captura de imagen— y decidir el siguiente paso de una tarea: que control pulsar, donde escribir texto o que atajo de teclado usar.
+Sleight-2B es un modelo de vision-lenguaje de 2.000 millones de parametros, desarrollado por el usuario xyrod6, especializado en computer use y agentes GUI. A partir de una peticion del usuario y del estado actual de la pantalla —ya sea el arbol de accesibilidad del sistema o una captura—, el modelo devuelve la siguiente accion concreta: que boton pulsar, donde escribir texto o que atajo de teclado usar. El codigo del integrador se encarga de ejecutarla.
 
-El modelo destaca por su eficiencia: el autor reporta 42 ms por paso en un Apple M5 Max y versiones cuantizadas desde 1,3 GB (GGUF Q4_K_M). Una caracteristica diferencial es que emite una senal de confianza que permite delegar los pasos dudosos en un modelo mayor ("planner"), lo que facilita montar un sistema en cascada local.
+Es un fine-tuning de Qwen/Qwen3.5-2B entrenado sobre los datasets Screen2AX-Tree, Screen2AX-Task y UiPad de macpaw-research, con soporte para macOS y Windows. Su relevancia actual radica en que hace viable la automatizacion de escritorio local: las versiones cuantizadas ocupan entre 1,1 y 2,7 GB y deciden un paso en 25-70 ms en un Apple M5 Max, lo que permite ejecutar agentes GUI sin depender de la nube.
 
-Es relevante ahora porque propone una alternativa open source y ligera (licencia Apache 2.0) a los agentes GUI propietarios, ejecutable en hardware de consumo. No obstante, en el momento de redactar esta ficha los pesos todavia no estan publicados: la model card indica que los archivos llegaran el 28 de diciembre de 2026, mientras que la pagina y el codigo de ejemplo ya estan disponibles.
+La version 0.3, publicada en diciembre de 2026, mejora la generalizacion a aplicaciones no vistas (89 % de pasos correctos frente al 81 % de la 0.1) y puede delegar en un modelo planificador mayor aquellos pasos en los que su confianza es baja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (afinado sobre Qwen3.5-2B, modelo de vision-lenguaje; detalles de la arquitectura base no disponibles) |
-| Parametros totales | 2.000 millones (2B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 8-bit (2,7 GB), MLX 6-bit (2,2 GB, recomendada), MLX 4-bit (1,7 GB), GGUF Q8_0 (2,1 GB), GGUF Q4_K_M (1,3 GB); pesos completos en la carpeta principal |
-| Idiomas soportados | ingles unicamente (en) |
+| Arquitectura | Transformer multimodal (base: Qwen/Qwen3.5-2B, image-text-to-text) |
+| Parametros totales | 2B (segun el nombre y el modelo base; recuento de parametros sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 4, 6 y 8 bits; GGUF Q4_K_M, Q8_0 y otros tamanos de 3 a 6 bits; pesos completos en BF16/FP16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (pesos completos), MLX, GGUF (con archivo mmproj de 0,7 GB para vision) |
+| Formato de pesos | safetensors (pesos completos y MLX), GGUF (llama.cpp), mmproj f16 para vision en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen3.5-2B, una base multimodal de tipo image-text-to-text. La model card no detalla la arquitectura interna del transformer, el numero de capas ni la longitud de contexto efectiva. El pipeline declarado en Hugging Face es image-text-to-text, por lo que el modelo acepta texto e imagen como entrada.
+Sleight-2B parte de Qwen3.5-2B, un transformer multimodal de 2.000 millones de parametros, y se ajusta mediante fine-tuning supervisado sobre tres conjuntos de datos de macpaw-research: Screen2AX-Tree y Screen2AX-Task (arboles de accesibilidad y tareas de escritorio) y UiPad. El modelo aprende a mapear el estado de una interfaz, representada como arbol de accesibilidad o como imagen, a una accion atomica (clic, escritura o atajo).
 
-El entrenamiento se realizo sobre tres conjuntos de datos de macpaw-research: Screen2AX-Tree, Screen2AX-Task y UiPad. El autor indica que las preguntas de evaluacion se mantuvieron fuera del entrenamiento, aunque las 14 aplicaciones usadas en las pruebas si formaron parte de los datos. No se especifica el numero de tokens, el uso de RLHF, DPO u otras tecnicas de alineacion.
-
-La innovacion mas destacable es el mecanismo de "pass": el modelo informa de su nivel de confianza y, por debajo del umbral (95 % por defecto, configurable), puede devolver la accion `planner` para que un modelo mayor resuelva ese paso. Ademas, el modelo trabaja en dos modos de lectura: estructura de accesibilidad (AXUIElement en macOS, UI Automation en Windows, traducida al esquema AX) y captura de pantalla.
+El entrenamiento se orienta a la prediccion de un unico paso, no de tareas completas: tras cada accion el modelo recibe la nueva pantalla y vuelve a decidir. La version 0.3, entrenada como continuacion del proyecto en el que la model card indica que ya hay una siguiente iteracion en curso, incorpora generalizacion a aplicaciones no vistas y una senal de confianza con umbral configurable (`hand.certain`, por defecto 95 %) que permite derivar los pasos dudosos a un modelo planificador de mayor tamano. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Lectura de pantalla en dos modalidades: lista de controles de accesibilidad (rol y nombre) o captura de imagen.
-- Prediccion de acciones discretas: click sobre un control, escritura de texto, pulsacion de atajo de teclado, marcado de tarea finalizada o derivacion a planner.
-- Agente de GUI de un solo paso: el bucle multi-paso lo implementa el codigo del usuario (funcion `hand.run`).
-- Estimacion de confianza por paso para enrutamiento entre modelos.
-- Localizacion de elementos en capturas de pantalla (`hand.look`).
-- Soporte nativo de ejecucion local en Apple silicon (MLX) y en Windows/Linux con NVIDIA (transformers).
-- No se documentan capacidades de tool calling general, razonamiento matematico ni otros dominios fuera del control de interfaz.
+- Prediccion de acciones GUI: devuelve clics, texto a escribir o atajos de teclado a partir del estado de la pantalla.
+- Lectura multimodal: acepta tanto el arbol de accesibilidad del sistema como capturas de pantalla.
+- Computer use en macOS y Windows, incluidas aplicaciones no vistas durante el entrenamiento.
+- Clasificacion de confianza por paso para delegacion a modelos mayores (patron de planner + executor).
+- Deteccion de peticiones habladas incompletas: espera cuando la solicitud aun no esta terminada (88 % de acierto en la version 0.3).
+- Soporte de conversacion multi-turno (tag `conversational`).
+- Enfoque de accesibilidad: el modelo esta orientado a automatizar y asistir en interfaces de escritorio.
+- Idiomas: solo ingles.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio en macOS: el codigo lee los controles via AXUIElement, llama a `hand.next` y ejecuta clicks o atajos; con 42 ms por paso en Apple silicon cabe en el bucle interactivo.
-- Automatizacion de escritorio en Windows: mediante UI Automation y el diccionario `WINDOWS` que traduce tipos de control al esquema AX, el modelo decide acciones sobre ventanas nativas.
-- Asistencia de accesibilidad: como planificador de acciones para usuarios con movilidad reducida, traduciendo peticiones en lenguaje natural a clicks y atajos sobre la aplicacion activa.
-- Enrutamiento en cascada con modelo planner: pasos con confianza inferior al 95 % se derivan a un LLM mayor, recortando coste y latencia en escritorios con hardware modesto.
-- Agentes de prueba RPA sobre aplicaciones de escritorio: automatico de flujos internos (abrir notas, rellenar formularios) en entornos controlados, sustituyendo scripts fragiles por seleccion semantica de controles.
-- Operacion de escritorio sin conexion: al ser un modelo de 1,3 GB en GGUF Q4_K_M, puede ejecutarse en portatiles sin GPU, lo que encaja en escenarios de privacidad donde no se puede salir a la nube.
-- Investigacion en agentes GUI: linea base pequeña y abierta para comparar estrategias de lectura (arbol de accesibilidad frente a pixeles) con un modelo de 2B.
+- Agentes de escritorio locales: el modelo actua como ejecutor rapido de pasos en macOS y Windows, integrado en un bucle en el que el codigo del usuario ejecuta cada accion y vuelve a consultar al modelo con la nueva pantalla; su latencia de 25-70 ms permite decenas de decisiones por segundo.
+- Asistencia de accesibilidad: control por voz o por texto de aplicaciones nativas leyendo el arbol de accesibilidad, util para usuarios con dificultades motoras, ya que el modelo resuelve directamente en que control actuar.
+- Automatizacion de tareas administrativas repetitivas: rellenar formularios, gestionar notas o listas de lectura en aplicaciones de escritorio en las que el modelo esta entrenado, con un 95 % de pasos correctos en apps practicadas.
+- Orquestacion hibrida con modelo planificador: configurado con `hand.certain`, solo resuelve los pasos con alta confianza y delega el resto en un LLM mayor, reduciendo coste y latencia en pipelines de agentes.
+- Asistentes con entrada por voz: dado que el modelo espera cuando la peticion hablada aun no ha terminado (88 % de acierto), encaja en interfaces en las que el usuario dicta la instruccion despues de iniciar el agente.
+- Testing de aplicaciones de escritorio: como parte de una suite que recorre flujos de interfaz, el modelo identifica los controles correctos en capturas y arboles AX para validar o ejecutar pasos de regresion.
+- Automatizacion en equipos sin GPU: las cuantizaciones GGUF Q4_K_M (1,3 GB) y MLX 4-bit (1,7 GB) permiten ejecutar el agente en portatiles y equipos de escritorio convencionales, manteniendo la confidencialidad de pantallas sensibles.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en su model card, medidos en formato de paso unico (no tarea completa):
+Los datos publicados por el autor corresponden a evaluaciones propias sobre tareas excluidas del entrenamiento, contando pasos individuales (no tareas completas). En una prueba de 1.469 peticiones sobre pantallas de aplicaciones reales de macOS para localizar el boton correcto, Sleight-2B obtiene un 94 %, frente al 70 % de Skyfall 1.1 y al 32 % de Qwen3.5-2B, el modelo base.
 
-| Metrica | Sleight-2B | Qwen3.5-2B (base) |
+| Metrica | Sleight-2B 0.3 | Sleight-2B 0.1 |
 |---|---|---|
-| Siguiente paso de tarea, 14 apps cotidianas | 92 % | 1 % |
-| Elemento correcto en captura, mismas 14 apps | 93 % | no probado |
-| Elemento correcto en captura, otras apps de macOS | 64 % | 48 % |
-| Elemento correcto en captura, 10 programas, principalmente Windows | 69 % | no probado |
+| Siguiente paso de una tarea, en apps practicadas | 95 % | 95 % |
+| Siguiente paso de una tarea, en apps no vistas | 89 % | 81 % |
+| Punto correcto en captura, apps practicadas | 93 % | 96 % |
+| Punto correcto en captura, otras apps de macOS | 65 % | 62 % |
+| Punto correcto en captura, otros programas (mayoritariamente Windows) | 70 % | 69 % |
+| Espera cuando una peticion hablada aun no esta completa | 88 % | 83 % |
 
-Ademas, con el mecanismo de confianza activo (umbral 95 %), sobre 700 pasos: 608 correctos, 27 incorrectos y 65 derivados al planner.
+| Version de despliegue | Pasos correctos de 700 | Tiempo por paso |
+|---|---|---|
+| MLX 6 bits (2,2 GB) | 664 | 67 ms |
+| MLX 8 bits (2,7 GB) | 665 | 64 ms |
+| MLX 4 bits (1,7 GB) | 662 | 64 ms |
+| GGUF Q8_0 (2,1 GB) | 663 | 96 ms |
+| GGUF Q4_K_M (1,3 GB) | 667 | 100 ms |
+| GGUF otros tamanos (3-6 bits) | 663-667 | No disponible |
 
-Rendimiento por version, segun el autor:
-
-| Version | Tamano | Pasos correctos de 700 | Tiempo por paso |
-|---|---|---|---|
-| mlx-8bit | 2,7 GB | 651 | 42 ms |
-| mlx-6bit (recomendada) | 2,2 GB | 652 | 42 ms |
-| mlx-4bit | 1,7 GB | 655 | 45 ms |
-| GGUF Q8_0 | 2,1 GB | 652 | 62 ms |
-| GGUF Q4_K_M | 1,3 GB | 650 | 64 ms |
-
-En la comparativa de localizacion de boton (1.469 peticiones en pantallas de apps reales de macOS) la model card cita Sleight-2B con 93 %, Skyfall 1.1 con 70 % y Qwen3.5-2B con 32 %.
+Con el umbral de delegacion a un 95 % de confianza en apps practicadas, el modelo acierta 640 de 700 pasos, falla 16 y cede 44 al planificador. Las mediciones de tiempo se realizaron en un Apple M5 Max con pantallas de aproximadamente 50 controles y comandos; con pantallas de hasta 10 controles la latencia baja a unos 23 ms y con hasta 25 a 35 ms (MLX 6 bits). Las capturas de pantalla tardan mas que el arbol de accesibilidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no inferior a 1,3 GB para GGUF Q4_K_M; 2,2 GB para MLX 6-bit; 2,7 GB para MLX 8-bit. En capturas de imagen, anadir el mmproj de 0,7 GB en los GGUF.
-- GPU recomendadas: Apple silicon (M5 Max medido por el autor, 42 ms/paso); tarjetas NVIDIA con pesos completos via transformers. No se publican cifras para A100, H100 ni RTX 4090.
-- Compatibilidad con tarjetas de consumo: el tamano (1,3-2,7 GB) lo hace apto para GPUs de consumo de 4 GB o mas, aunque solo se publican tiempos de MLX en M5 Max.
-- Despliegue: MLX-VLM en Mac; PyTorch + transformers + pillow en Windows/Linux con NVIDIA; llama.cpp para GGUF; Ollama y vLLM no estan documentados.
-- Latencia y throughput: 42-45 ms por paso en MLX (8/6/4 bits) y 62-64 ms por paso en GGUF (Q8_0/Q4_K_M) segun el autor.
+- VRAM estimada: 1,1-1,7 GB para cuantizaciones GGUF de 3-6 bits; 1,3 GB para Q4_K_M; 1,7 GB para MLX 4 bits; 2,1 GB para GGUF Q8_0; 2,2-2,7 GB para MLX 6 y 8 bits; 4,5 GB para pesos completos. Si se usa vision con GGUF hay que sumar el mmproj f16 de 0,7 GB.
+- GPU recomendadas: Apple Silicon (M5 Max, donde se midieron los tiempos) para MLX; cualquier GPU NVIDIA para los pesos completos y para fine-tuning.
+- Cabe en GPU de consumo: si, cualquier GPU con 4-6 GB de VRAM puede ejecutar las cuantizaciones, y las versiones GGUF y MLX funcionan tambien en CPU o GPU integrada via llama.cpp.
+- Opciones de despliegue: MLX (macOS, Apple Silicon), llama.cpp y aplicaciones basadas en el (con mmproj para vision), biblioteca transformers, y endpoints compatibles segun los tags del repositorio.
+- Latencia y throughput: 25-70 ms por paso en Apple M5 Max con MLX; 64-67 ms con MLX 8/4/6 bits; 96-100 ms con GGUF Q8_0 y Q4_K_M en el mismo hardware. El throughput equivalente es de 10-40 decisiones por segundo segun cuantizacion y tamano de pantalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GUI | Licencia |
-|---|---|---|---|---|
-| Sleight-2B | 2B | no disponible | 92 % siguiente paso / 93 % localizacion en 14 apps | Apache 2.0 |
-| Qwen3.5-2B (base) | 2B | no disponible | 1 % siguiente paso / 32-48 % localizacion | Apache 2.0 |
-| Skyfall 1.1 | no disponible | no disponible | 70 % localizacion segun la model card | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento en localizacion de controles | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sleight-2B 0.3 | 2B | No disponible | 94 % (1.469 peticiones, apps reales de macOS) | Apache 2.0 | MLX, GGUF, safetensors |
+| Skyfall 1.1 | No disponible | No disponible | 70 % en la misma prueba | No disponible | No disponible en la informacion proporcionada |
+| Qwen3.5-2B (base) | 2B | No disponible | 32 % en la misma prueba | Apache 2.0 | Hugging Face (Qwen/Qwen3.5-2B) |
 
-No se dispone de datos publicados sobre otras alternativas (CogAgent, UI-TARS u otras) en la informacion proporcionada.
+La comparativa se limita a los tres modelos citados en la model card; no se dispone de datos sobre otras alternativas de agentes GUI de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Solo ingles; cualquier instruccion o UI en otro idioma queda fuera del alcance documentado.
-- Windows: las metricas proceden de capturas de programas de Windows, no de ejecuciones reales en un PC con Windows.
-- Rendimiento inferior en aplicaciones no vistas durante el entrenamiento (64 % en capturas de apps desconocidas de macOS) y con objetivos pequenos en la pantalla.
-- Puede declarar el paso como seguro y estar equivocado: 27 pasos incorrectos de 700 cuando se combina con el mecanismo de confianza.
-- No pide confirmacion antes de enviar, pagar o borrar: el control y los limites de seguridad deben implementarse en el codigo del usuario.
-- Los pesos no estaban publicados en el momento de escribir la ficha (previstos para el 28 de diciembre de 2026); las cifras proceden exclusivamente de las pruebas del autor y no son verificables de forma independiente.
-- No se documenta longitud de contexto ni calidad del razonamiento multi-paso; el modelo solo decide un paso cada vez.
-- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de licencia, sin clausulas de uso aceptable adicionales en la informacion disponible.
+- El modelo solo soporta ingles; las instrucciones y el reconocimiento de texto en otros idiomas no estan garantizados.
+- Los benchmarks provienen de pruebas propias del autor en el formato de entrenamiento y miden pasos aislados, no tareas completas; no hay evaluacion independiente.
+- En aplicaciones de macOS distintas de las practicadas, la localizacion en capturas cae al 65 %, y la generalizacion depende del arbol de accesibilidad.
+- Las cifras de capturas pueden variar por azar en unos pocos puntos, segun advierte la propia model card.
+- El recuento de parametros es sin verificar; el tamano del repositorio (19,8 GB) incluye todas las versiones y artefactos y no debe usarse para inferir requisitos de VRAM.
+- Riesgo de alucinacion en controles o campos inexistentes: el modelo puede proponer acciones sobre elementos que no existen, por lo que se recomienda el umbral de confianza y un planificador para pasos criticos.
+- El modelo no ejecuta acciones: solo las propone; la responsabilidad de validar y ejecutar cada paso recae en el codigo integrador.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican en la informacion disponible las condiciones de los datasets o del modelo base mas alla de lo indicado en los tags.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xyrod6/Sleight-2B
-- Video de demostracion: https://huggingface.co/xyrod6/Sleight-2B/resolve/main/video/sleight-2b.mp4
-- Imagen explicativa del flujo: https://huggingface.co/xyrod6/Sleight-2B/resolve/main/images/how-it-works.png
-- Grafico de benchmarks: https://huggingface.co/xyrod6/Sleight-2B/resolve/main/images/one-click.png
+- Version MLX: https://huggingface.co/xyrod6/Sleight-2B-MLX
+- Version GGUF: https://huggingface.co/xyrod6/Sleight-2B-GGUF
+- Demo en vivo del entrenamiento: https://huggingface.co/spaces/xyrod6/Sleight-2B-live
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset Screen2AX-Tree: https://huggingface.co/datasets/macpaw-research/Screen2AX-Tree
-- Dataset Screen2AX-Task: https://huggingface.co/datasets/macpaw-research/Screen2AX-Task
-- Dataset UiPad: https://huggingface.co/datasets/macpaw-research/UiPad
+- Datasets de entrenamiento: https://huggingface.co/datasets/macpaw-research/Screen2AX-Tree, https://huggingface.co/datasets/macpaw-research/Screen2AX-Task, https://huggingface.co/datasets/macpaw-research/UPad
+- Video de demostracion: https://huggingface.co/xyrod6/Sleight-2B/resolve/main/video/sleight-2b.mp4

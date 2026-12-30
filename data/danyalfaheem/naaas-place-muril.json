@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "danyalfaheem/naaas-place-muril",
+  "slug": "danyalfaheem-naaas-place-muril",
+  "author": "danyalfaheem",
+  "url": "https://huggingface.co/danyalfaheem/naaas-place-muril",
+  "created_at": "2026-12-30T13:34:22.000Z",
+  "updated_at": "2026-12-30T15:00:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ur"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "news",
+    "pakistan",
+    "urdu",
+    "geoparsing",
+    "geolocation",
+    "toponym-resolution",
+    "reranker",
+    "muril",
+    "text-ranking",
+    "en",
+    "ur",
+    "base_model:google/muril-base-cased",
+    "base_model:finetune:google/muril-base-cased",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 237556993,
+  "parameters_human": "237.6M",
+  "storage_bytes": 1766855689,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": "google/muril-base-cased",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Main place of a news article",
+      "dataset": "NAaaS development set, English (4,085 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Agreement with the labelling model",
+      "value": 80.6
+    },
+    {
+      "task": "Main place of a news article",
+      "dataset": "NAaaS development set, English (4,085 articles, labels by Qwen4-35B-A3B)",
+      "metric": "MRR when the labelled place is among the options",
+      "value": 91.8
+    },
+    {
+      "task": "Main place of a news article",
+      "dataset": "NAaaS development set, Urdu (131 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Agreement with the labelling model",
+      "value": 84.7
+    },
+    {
+      "task": "Main place of a news article",
+      "dataset": "NAaaS development set, Urdu (131 articles, labels by Qwen4-35B-A3B)",
+      "metric": "MRR when the labelled place is among the options",
+      "value": 92.7
+    }
+  ],
+  "sources": []
+}

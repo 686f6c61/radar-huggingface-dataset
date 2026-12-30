@@ -2,92 +2,104 @@
 
 ## Resumen
 
-`yicheng768617/qwen3.8-flash-next-jlens` no es un modelo de lenguaje, sino un artefacto de interpretabilidad: un Jacobian Lens ajustado sobre el modelo `Qwen/Qwen3.8-Flash-Next-FP8`. El autor, Yicheng Xia, aplica el método descrito por Gurnee et al. (2026) en "Verbalizable Representations Form a Global Workspace in Language Models" para construir, capa a capa, el jacobiano medio de la corriente residual final respecto a la corriente residual de cada bloque. El resultado permite proyectar estados residuales intermedios al espacio de vocabulario y observar qué está "preparando" cada capa mucho antes de que el logit lens produzca tokens legibles.
+Jacobian Lens para Qwen3.8-Flash-Next-FP8 es un artefacto de interpretabilidad (no un modelo generativo en si) publicado por Yicheng Xia en el repositorio `yicheng768617/qwen3.8-flash-next-jlens`. Consiste en un conjunto de matrices jacobianas por capa que permiten proyectar el estado residual de cada bloque del modelo `Qwen/Qwen3.8-Flash-Next-FP8` hacia el espacio de logits finales, revelando que representacion esta "preparando" el modelo para emitir en capas posteriores.
 
-El artefacto cubre los 48 bloques decodificadores más el embedding de tokens (49 mapas en total) y se ajustó sobre 1.000 prompts de WikiText-103. Su interés es doble: por un lado sirve como herramienta de análisis mecanicista para estudiar cómo Qwen3.8-Flash-Next representa conceptos intermedios; por otro, documenta una arquitectura poco habitual, el residual gated de 4 flujos (`hc_count=4`), para el que el autor publica tanto la versión colapsada (media de los 4 flujos) como el mapa completo por flujo.
+El lens cubre las 48 capas del decoder mas el embedding de tokens (49 mapas), y se ajusto sobre 1.000 prompts de WikiText-103. Su interes radica en que Qwen3.8-Flash-Next utiliza un residual gated de 4 flujos (`hc_count=4`), con estado por capa de dimension `4x2560`; el repositorio ofrece tanto la version colapsada (formato Neuronpedia, 642 MB) como los mapas completos por flujo en safetensors (3,2 GB).
 
-El repositorio pesa 3,9 GB y contiene un fichero `.pt` en formato Neuronpedia (642 MB) y un `.safetensors` con los mapas completos por flujo (3,2 GB), además de los logs de convergencia y la configuración del ajuste. No incluye pesos del modelo base: es un complemento que requiere descargar `Qwen3.8-Flash-Next-FP8` por separado.
+El repositorio tiene 0 descargas y 0 likes, con licencia `qwen-community-1.0` heredada del modelo base, y no se ha publicado evaluacion cuantitativa del propio lens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Jacobian Lens (mapas lineales por capa) sobre un transformer con residual gated de 4 flujos |
-| Parametros totales | no disponible (el artefacto no contiene pesos del modelo; el repo ocupa 3,9 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible para el modelo base; el ajuste usa secuencias de 128 tokens con `skip_first=16` |
-| Tipos de cuantizacion | no aplica al lens; los mapas se almacenan en fp16 y se acumulan en fp32 |
-| Idiomas soportados | no disponible (el lens se ajustó sobre WikiText-103, mayoritariamente inglés) |
-| Licencia | `qwen-community-1.0` (etiquetada como `other` en la model card) |
-| Formato de pesos | `.pt` (formato Neuronpedia) y `.safetensors` (mapas por flujo) |
+| Arquitectura | Artefacto de interpretabilidad (Jacobian Lens) para Qwen3.8-Flash-Next-FP8 (decoder con 4-stream gated residual, `hc_count=4`) |
+| Parametros totales | No aplica (no es un modelo; matriz `J_l` de `[2560, 2560]` fp16 por capa, 49 mapas; version safetensors: `[2560, 10240]` por capa) |
+| Parametros activos | No aplica (el modelo base es MoE con expertos FP8, segun la model card) |
+| Longitud de contexto | No aplica al lens; ajuste realizado con secuencias de 128 tokens y `skip_first=16` |
+| Tipos de cuantizacion | No aplica; matriz almacenada en fp16, acumulacion en fp32, computo en bf16 |
+| Idiomas soportados | No disponible |
+| Licencia | `qwen-community-1.0` (identificada como `other` en metadatos) |
+| Formato de pesos | `.pt` (formato Neuronpedia) y `.safetensors` (4 flujos por capa) |
 
 ## Arquitectura y entrenamiento
 
-El lens es un conjunto de matrices jacobianas medias `J_l = E[∂h_final / ∂H_l]` para `l = -1..47`, donde `l = -1` corresponde al embedding de tokens y `0..47` a la salida de cada bloque decodificador. La dimensión del modelo es 2560 (`d_model = 2560`) y el objetivo `h_final` se define como `hyper_connection_mixer(H_47)`, es decir, la mezcla de los 4 flujos residuales tras el bloque 47, antes de la normalización final. El fichero `.pt` almacena la versión colapsada `J[l] = Σ_b J_l[:, b, :]` en fp16 de `[2560, 2560]`, que es la proyección correcta cuando se opera sobre la media de los 4 flujos; el `.safetensors` conserva el mapa completo `[2560, 10240]` por flujo.
+El artefacto se compone de 49 matrices jacobianas `J_l = E[∂h_final / ∂H_l]` calculadas como el jacobiano medio del flujo residual final respecto al flujo residual de cada capa `l`, con `l = -1` correspondiendo al embedding de tokens. Como Qwen3.8-Flash-Next mantiene cuatro flujos residuales por capa (`H_l ∈ R^{4×2560}`), el fichero safetensors conserva `J.layer_XX` y `J.embed` con forma `[2560, 10240]` (un mapa por flujo) mas la version colapsada `J_collapsed.*` de `[2560, 2560]`. El fichero `.pt` almacena la suma sobre flujos `J[l] = Σ_b J_l[:, b, :]`, que es el mapa correcto para leer el promedio de los cuatro flujos, siguiendo la convencion de Neuronpedia para DeepSeek-V4-Flash.
 
-El ajuste se realizó sobre 1.000 prompts de `Salesforce/wikitext` (`wikitext-103-raw-v1`, split `train`), seleccionando párrafos de al menos 600 caracteres y con offset 0. Cada prompt se trunca a 128 tokens y se descartan las 16 primeras posiciones (`skip_first=16`) para evitar artefactos de attention sink. El cómputo se hizo en bf16 con acumulación en fp32 sobre una única NVIDIA A100-SXM4-80GB (Google Colab), con los expertos MoE en FP8 repartidos entre HBM y RAM del host fijada; el tiempo medio fue de 40 s por prompt, unas 11,7 GPU-horas en total. El criterio de parada temprana (10 prompts consecutivos con cambio relativo < 0,002) no se alcanzó: el cambio relativo mediano en los últimos 100 prompts fue de 3,7e-3, medido como el máximo sobre las 49 capas.
+El ajuste se realizo sobre 1.000 prompts extraidos de `Salesforce/wikitext` (`wikitext-103-raw-v1`, split `train`), seleccionando parrafos de al menos 600 caracteres, con longitud de secuencia de 128 tokens, sin prefijo BOS y excluyendo los primeros 16 tokens (`skip_first=16`, posiciones de attention sink). El objetivo de la proyeccion es `h_final = hyper_connection_mixer(H_47)`, es decir, la mezcla de los cuatro flujos tras el bloque 47 antes de la normalizacion final. El computo se ejecuto en bf16 con acumulacion fp32 en una unica NVIDIA A100-SXM4-80GB (Google Colab), con los expertos MoE en FP8 repartidos entre HBM y RAM fijada del host, a una mediana de 40 s por prompt y unas 11,7 GPU-horas totales. El ajuste no activo la regla de parada temprana (10 prompts consecutivos con cambio relativo < 0,002): el cambio relativo mediano en los ultimos 100 prompts fue de 3,7e-3, medido como maximo sobre las 49 capas. Algunos prompts produjeron jacobianos anormalmente grandes (por ejemplo, el prompt 990 con `max‖J‖/√d = 895` frente a un valor tipico de ~50).
 
 ## Capacidades
 
-- Proyección interpretativa de estados residuales intermedios al espacio de vocabulario, capa a capa, para los 48 bloques y el embedding.
-- Lectura de representaciones latentes varios niveles antes de que el logit lens muestre tokens legibles (en el ejemplo de la model card, "Italy" aparece en L24 con el J-lens y no es legible con el logit lens hasta L46).
-- Soporte de dos convenciones de uso: colapsada sobre la media de los 4 flujos (`.pt`) y completa por flujo (`.safetensors`).
-- Compatibilidad con el servidor de inferencia de Neuronpedia en su formato de lens.
-- No realiza generación de texto, tool calling, razonamiento ni ninguna tarea propia de un LLM: es exclusivamente una herramienta de análisis.
-- No soporta visión, audio ni capacidades multimodales.
+- Lectura interpretativa de representaciones internas: proyecta el estado residual de cada capa al espacio de logits para anticipar que tokens emitira el modelo en capas posteriores.
+- Cobertura completa del modelo base: 49 mapas que abarcan embedding (`l=-1`) y las 48 capas del decoder (`0..47`).
+- Soporte para residual de 4 flujos: mapas independientes por flujo en `.safetensors` y mapa colapsado equivalente a la media de flujos en `.pt`.
+- Compatibilidad con el formato de inferencia de Neuronpedia, incluido el servidor de inferencia de Neuronpedia.
+- Analisis de trayectorias latentes multi-paso (por ejemplo, el ejemplo documentado "boot shape → Italy → euro").
+- No genera texto ni soporta tool calling, agentes, vision, audio ni capacidades linguisticas propias: es un artefacto de analisis.
+- Uso programatico desde Python: `torch.load` sobre el `.pt` y combinacion con `final_norm` y `lm_head` del modelo base.
 
 ## Casos de uso
 
-- Análisis mecanicista de Qwen3.8-Flash-Next: inspeccionar en qué capa emerge un concepto intermedio (por ejemplo, el país antes de la moneda) y comparar la trayectoria de representación con la del logit lens.
-- Investigación de representaciones verbalizables: replicar o extender el experimento de Gurnee et al. (2026) sobre un modelo concreto y contrastar si el "global workspace" se manifiesta en las mismas capas.
-- Depuración de fallos de razonamiento multi-paso: identificar en qué capa se pierde o se desvía un paso intermedio antes de que el error sea visible en la salida final.
-- Estudio de arquitecturas con residual gated multi-flujo: el `.safetensors` permite comparar qué flujo transporta qué información y cómo se mezclan en `hyper_connection_mixer`.
-- Construcción de herramientas de visualización tipo Neuronpedia para el modelo base, usando el `.pt` como entrada del servidor de inferencia.
-- Evaluación comparativa de métodos de interpretabilidad: contrastar J-lens frente a logit lens sobre los mismos prompts de WikiText-103 y medir la diferencia de legibilidad por capa.
-- Auditoría de sesgos latentes: leer representaciones intermedias para detectar asociaciones que el modelo no verbaliza en la salida final pero que están codificadas en capas medias.
+- Analisis de circuitos y representaciones latentes: aplicar `J[l]` a las activaciones capturadas por capa de Qwen3.8-Flash-Next y observar el ranking de tokens "previstos", permitiendo localizar en que capa se forma una representacion intermedia antes de que el logit lens muestre algo legible.
+- Investigacion en interpretabilidad mecanicista: comparar la trayectoria del J-lens frente al logit lens y frente a tecnicas de probing para validar hipotesis sobre representaciones verbalizables.
+- Depuracion de alucinaciones: identificar si una respuesta incorrecta se "prepara" en capas intermedias y desaparece en las finales, o si nunca llega a formarse, para caracterizar el modo de fallo.
+- Seguridad y alineacion de modelos: auditar que representaciones se activan antes de que el modelo produzca contenido sensible, como paso previo a tecnicas de steering o actuacion sobre el estado residual.
+- Integracion en pipelines de observabilidad de inferencia: el formato Neuronpedia y la estructura `.pt` permiten encajar el lens en herramientas existentes de visualizacion de activaciones para monitorizar modelos en produccion.
+- Docencia y divulgacion tecnica: el ejemplo documentado (prompt del pais con forma de bota → Italia → euro) sirve como demostracion reproducible de informacion latente legible en capas intermedias.
+- Reproduccion y extension del metodo: reutilizar el codigo de ajuste (`xiayicheng3-code/Qwen3.8FlashNextJ-lens`, commit `443b4b0`) para ajustar lentes similares sobre otros modelos con residual multi-flujo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el lens no ha sido evaluado con la métrica de latent-readout del paper (por ejemplo pass@10 o Recall@10), por lo que no hay cifras cuantitativas de calidad del artefacto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el lens no se ha evaluado con la evaluacion de lectura latente del articulo de referencia (por ejemplo pass@10 o Recall@10 frente al logit lens).
+
+Los unicos datos cuantitativos del ajuste son los siguientes:
+
+| Metrica de ajuste | Valor |
+|---|---|
+| Prompts | 1.000 (WikiText-103) |
+| Longitud de secuencia / `skip_first` | 128 tokens / 16 |
+| Cambio relativo mediano (ultimos 100 prompts) | 3,7e-3 (maximo sobre las 49 capas) |
+| Regla de parada temprana alcanzada | No (criterio: 10 prompts consecutivos < 0,002) |
+| Valor atipico de jacobiano | Prompt 990: `max‖J‖/√d = 895` (tipico ~50) |
+| Hardware y tiempo | 1x A100-SXM4-80GB, mediana 40 s/prompt, ~11,7 GPU-horas |
 
 ## Requisitos de hardware
 
-- Almacenamiento: 3,9 GB para el repositorio completo; 642 MB si solo se descarga el `.pt` colapsado.
-- VRAM para cargar el `.pt`: los 49 mapas fp16 de `[2560, 2560]` ocupan aproximadamente 642 MB; con overhead de PyTorch, menos de 2 GB.
-- VRAM para cargar el `.safetensors` completo: los mapas `[2560, 10240]` por capa y flujo suman 3,2 GB en fp16.
-- VRAM adicional: se necesita cargar también el modelo base `Qwen3.8-Flash-Next-FP8` para extraer los estados residuales, con los requisitos propios de ese modelo (no disponibles en esta ficha).
-- GPU: cualquier GPU consumer con ≥ 8 GB puede alojar el lens; el modelo base requiere hardware muy superior.
-- Despliegue: el `.pt` es compatible con el servidor de inferencia de Neuronpedia; el uso directo se hace con PyTorch (`torch.load(..., weights_only=True)`) y `huggingface_hub`.
-- Latencia y throughput del lens: no disponibles; el coste relevante es el del ajuste original (40 s por prompt en A100-80GB), no el de inferencia del lens, que es una multiplicación de matrices.
+- VRAM para cargar el lens: el fichero `.pt` (642 MB) y el `.safetensors` (3,2 GB) caben en cualquier GPU consumer de 4 GB o superior; el cuello de botella es el modelo base Qwen3.8-Flash-Next-FP8, no el lens.
+- Modelo base: la model card documenta el ajuste con los expertos MoE en FP8 repartidos entre HBM y RAM fijada del host, ejecutandose en una A100-SXM4-80GB; en GPUs consumer sera necesario offload o uso de rama cuantizada.
+- GPU recomendadas: A100-SXM4-80GB (hardware de referencia del ajuste), H100 para inferencia agregada del modelo base; el lens en si funciona en CPU.
+- Inferencia del lens: puramente matricial (`[2560, 2560]` fp16), con coste despreciable frente a un forward pass del modelo base.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load(..., weights_only=True)`) o con Hugging Face `huggingface_hub`; el `.pt` es compatible con el servidor de inferencia de Neuronpedia.
+- Latencia y throughput del modelo base: no disponibles; el unico dato temporal publicado es el del ajuste (mediana de 40 s por prompt en A100-SXM4-80GB).
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelo base | Capas cubiertas | Formato | Licencia |
-|---|---|---|---|---|
-| `yicheng768617/qwen3.8-flash-next-jlens` | Qwen3.8-Flash-Next-FP8 | 49 (embedding + 48 bloques) | `.pt` + `.safetensors` | qwen-community-1.0 |
-| Lens de DeepSeek-V4-Flash en Neuronpedia | DeepSeek-V4-Flash | no disponible | formato Neuronpedia | no disponible |
-| Logit lens (referencia metodológica) | cualquiera | todas | cálculo directo con `lm_head` | no aplica |
+No disponibles datos comparativos directos en la informacion proporcionada. La unica referencia en la model card es el lens de DeepSeek-V4-Flash en Neuronpedia, con el que comparte convencion de colapsado de flujos; no se aportan metricas para comparar.
 
-No se dispone de datos de rendimiento comparativo entre estos artefactos en la información proporcionada.
+| Artefacto | Modelo base | Capas cubiertas | Tamaño | Licencia | Evaluacion |
+|---|---|---|---|---|---|
+| `yicheng768617/qwen3.8-flash-next-jlens` | Qwen3.8-Flash-Next-FP8 (48 bloques) | 49 mapas (`-1..47`) | 642 MB (.pt) / 3,2 GB (safetensors) | qwen-community-1.0 | No publicada |
+| Lens de DeepSeek-V4-Flash en Neuronpedia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sin evaluación cuantitativa: el autor no ha aplicado la métrica de latent-readout del paper (pass@10, Recall@10), por lo que la calidad del lens no está medida de forma objetiva.
-- El ajuste no convergió según el criterio de parada temprana: el cambio relativo mediano en los últimos 100 prompts fue 3,7e-3 frente al umbral de 2e-3, y la métrica es el máximo sobre 49 capas, más estricta que una media por capa.
-- Outliers en los jacobianos: algunos prompts presentan normas muy superiores a la típica (prompt 990 con `max‖J‖/√d = 895` frente a ~50), lo que introduce ruido en la media aunque el autor lo considera menor con 1.000 prompts.
-- Dominio limitado: ajustado exclusivamente sobre WikiText-103 en inglés, con párrafos de ≥ 600 caracteres; el comportamiento sobre otros idiomas, código o diálogo no está caracterizado.
-- Longitud de secuencia corta: 128 tokens por prompt y descarte de las 16 primeras posiciones, lo que limita el análisis de dependencias de largo alcance.
-- Dependencia de la arquitectura exacta: el lens está acoplado a `Qwen3.8-Flash-Next-FP8` y a su residual de 4 flujos; no es transferible a otras variantes del modelo.
-- Licencia `qwen-community-1.0`: hereda las restricciones del modelo base de Qwen; conviene revisar el enlace de licencia antes de uso comercial o redistribución.
-- El artefacto no incluye pesos del modelo: sin descargar `Qwen3.8-Flash-Next-FP8` por separado no es funcional.
+- Sin evaluacion cuantitativa publicada de la calidad del lens (no hay pass@10 ni Recall@10 frente al logit lens).
+- El ajuste no convergio segun la regla de parada temprana definida; el cambio relativo mediano final es de 3,7e-3 medido como maximo sobre las 49 capas, umbral estricto que dificulta la comparacion con otros lentes.
+- Presencia de prompts con jacobianos anormalmente grandes (prompt 990, `max‖J‖/√d = 895` frente a ~50 tipico); aunque su impacto en la media es pequeno con 1.000 prompts, introduce varianza.
+- El lens esta ajustado exclusivamente sobre WikiText-103 en ingles (parrafos >= 600 caracteres); no hay datos sobre comportamiento en otros dominios o idiomas, y los idiomas soportados figuran como no disponibles.
+- Longitud de ajuste limitada a 128 tokens, por lo que las lecturas en ventanas mas largas no estan validadas.
+- Depende estrictamente del modelo base `Qwen/Qwen3.8-Flash-Next-FP8` y de su convencion de 4 flujos residuales; el uso del `.pt` colapsado asume que se lee la media de los cuatro flujos y seria incorrecto para otro punto de lectura.
+- Licencia `qwen-community-1.0` (heredada del modelo base, enlazada en la model card de Qwen): no es una licencia permisiva estandar; hay que revisar sus condiciones antes de cualquier uso comercial o redistribucion.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de comunidad que haya validado los artefactos.
+- Otros datos de la ficha (pipeline, idiomas del repo, parametros del modelo base) figuran como no disponibles en la metadata de Hugging Face.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/yicheng768617/qwen3.8-flash-next-jlens
+- Carpeta de ficheros: https://huggingface.co/yicheng768617/qwen3.8-flash-next-jlens/tree/main/qwen3.8-flash-next/jlens/Salesforce-wikitext
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/main/LICENSE
-- Paper de referencia (Gurnee et al., 2026): https://transformer-circuits.pub/2026/workspace/index.html
-- Código de referencia del método: https://github.com/anthropics/jacobian-lens
-- Código de ajuste del autor: https://github.com/xiayicheng3-code/Qwen3.8FlashNextJ-lens (commit `443b4b0`)
-- Dataset de ajuste: https://huggingface.co/datasets/Salesforce/wikitext
-- Perfil del autor: https://huggingface.co/yicheng768617
+- Perfil del autor del ajuste: https://huggingface.co/YichengXia
+- Articulo de referencia (Gurnee et al., 2026): https://transformer-circuits.pub/2026/workspace/index.html
+- Codigo de referencia del metodo: https://github.com/anthropics/jacobian-lens
+- Codigo de ajuste: https://github.com/xiayicheng3-code/Qwen3.8FlashNextJ-lens (commit `443b4b0`)
+- Dataset: Salesforce/wikitext (split `wikitext-103-raw-v1`, `train`)

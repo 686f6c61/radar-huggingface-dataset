@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "dainedwards747/Cydonia-24B-v4.3",
+  "slug": "dainedwards747-cydonia-24b-v4-3",
+  "author": "dainedwards747",
+  "url": "https://huggingface.co/dainedwards747/Cydonia-24B-v4.3",
+  "created_at": "2026-12-30T15:36:46.000Z",
+  "updated_at": "2026-12-30T15:36:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "base_model:mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+    "base_model:finetune:mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 414720,
+  "parameters_human": "414720",
+  "storage_bytes": 47161926909,
+  "storage_human": "47.2 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

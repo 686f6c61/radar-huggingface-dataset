@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Pneumonia-Xray-ensemble es un conjunto de tres redes neuronales convolucionales (ResNet-18, una CNN pequena de 2,4 millones de parametros y ConvNeXt-Tiny) publicadas por perceptrons-lab para clasificar radiografias de torax infantiles en dos clases: Normal y Neumonia. El modelo fue entrenado sobre el conjunto de datos pediatrico de Kermany et al. (2018) y los pesos publicados son exactamente los evaluados en el articulo *What a 0.98 AUC hides: a shortcut audit of a paediatric pneumonia classifier* (Muhammadi, 2026).
+Pneumonia-Xray-ensemble es un conjunto de tres redes neuronales convolucionales (ConvNeXt-Tiny ajustada con Optuna, ResNet-18 y una CNN pequeña, ambas entrenadas desde cero) publicadas por perceptrons-lab para clasificar radiografías de tórax infantiles en dos clases: normal o neumonía. El modelo se entrenó sobre el conjunto de datos pediátrico de Kermany et al. (2018) y se distribuye como módulos TorchScript trazados que aceptan lotes uint8 de forma (B, 1, 256, 256) y devuelven directamente la probabilidad de neumonía promediada sobre tres vistas de test-time augmentation (centro, completa y zoom).
 
-El interes de esta ficha no reside en su rendimiento bruto, sino en que el propio autor documenta de forma explicita los atajos de aprendizaje (shortcut learning) detectados: existe una diferencia en la compresion JPEG entre clases en los datos de entrenamiento y los mapas de oclusion apuntan a la zona del mediastino en lugar de a los pulmones. El repositorio ocupa 0,2 GB e incluye los tres pesos en formato TorchScript, el codigo de inferencia, el contrato de preprocesado y el mapa de etiquetas.
+Su relevancia no reside en el rendimiento bruto (ROC AUC de 0,986 en la mitad de evaluación del split oficial de test), sino en que acompaña a un estudio de auditoría sobre atajos de formato de fichero y brechas de transferencia externa: el propio autor documenta que, sobre 1.077 radiografías pediátricas del conjunto externo VinDr-PCXR (Hanói), el AUC cae a 0,722 y el umbral de cribado solo detecta 1 de 170 imágenes con neumonía. Es, por tanto, un artefacto de investigación y docencia, no un dispositivo médico.
 
-Se trata de un modelo de investigacion y docencia, no de un dispositivo medico, y no ha sido validado fuera de los datos de un unico hospital con pacientes pediatricos de uno a cinco anos.
+El repositorio ocupa 0,2 GB e incluye los tres pesos, un script `inference.py`, un fichero `preprocessing.json` con la regla de redimensionado, la temperatura y los umbrales, y un `label_map.json` con el mapeo 0 = NORMAL, 1 = PNEUMONIA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Ensemble de tres CNN: ResNet-18 (fine-tuned desde ImageNet), CNN pequena de 2,4 M de parametros entrenada desde cero y ConvNeXt-Tiny con hiperparametros ajustados con Optuna |
-| Parametros totales | No disponible de forma agregada; la CNN pequena tiene 2,4 M de parametros, ResNet-18 y ConvNeXt-Tiny no especifican recuento en la model card |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, entrada de imagen 256 x 256 redimensionada, tres vistas de 224 px por modelo) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en TorchScript (float32 presumiblemente) |
-| Idiomas soportados | No aplica (clasificacion de imagenes) |
-| Licencia | MIT (pesos y codigo); datos de Kermany et al. bajo CC BY 4.0 |
-| Formato de pesos | TorchScript (.pt): `01_final_resnet_18_imagenet.torchscript.pt` (45 MB), `02_final_small_cnn_scratch.torchscript.pt` (10 MB), `03_final_convnext_tiny_optuna_tuned.torchscript.pt` (112 MB) |
+| Arquitectura | Ensemble de tres CNN: ConvNeXt-Tiny (inicializada con pesos ImageNet y ajustada con Optuna), ResNet-18 desde cero y una CNN pequeña desde cero |
+| Parámetros totales | No disponible (tamaños de fichero: 112 MB, 45 MB y 10 MB en TorchScript) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificación de imagen; entrada fija de 256 x 256 píxeles en escala de grises) |
+| Tipos de cuantización | No disponible; los pesos se distribuyen en float32 trazados con TorchScript |
+| Idiomas soportados | No disponible (modelo de imagen, sin componente de texto) |
+| Licencia | MIT (pesos y código); las imágenes de entrenamiento son CC BY 4.0 |
+| Formato de pesos | TorchScript (`.torchscript.pt`), tres ficheros |
 
 ## Arquitectura y entrenamiento
 
-El ensemble combina tres arquitecturas convolucionales de distinta naturaleza: una ResNet-18 inicializada con pesos de ImageNet y afinada, una CNN pequena de 2,4 millones de parametros entrenada desde cero y una ConvNeXt-Tiny cuyos hiperparametros se ajustaron mediante Optuna. La inferencia convierte la imagen a escala de grises, la redimensiona a 256 x 256 sin preservar el ratio de aspecto y genera tres vistas de 224 px (centro, completa y zoom) por cada modelo. Las nueve salidas softmax resultantes se promedian. La normalizacion se realiza dentro de cada modelo TorchScript, por lo que no se necesitan definiciones de clase externas.
+El ensemble combina tres clasificadores binarios de imagen entrenados de forma independiente y promedia sus salidas tras aplicar una escala de temperatura. Cada módulo TorchScript incorpora internamente la normalización y realiza test-time augmentation sobre tres vistas (centro, imagen completa y zoom), de modo que la probabilidad devuelta ya es la media de esas vistas. La inferencia decodifica la imagen a escala de grises mediante decodificación borrador de JPEG, la redimensiona a 256 x 256 con interpolación por área de OpenCV y aplica después la temperatura T = 0,3555 y el umbral de cribado 0,7062, ambos ajustados sobre la mitad de calibración del split de test de Kermany. El autor advierte de que usar el filtro BOX de PIL en lugar del redimensionado de OpenCV reduce el AUC de 0,986 a 0,984.
 
-El entrenamiento utilizo 5.824 imagenes tras eliminar 32 duplicados, divididas por paciente en 4.452 de entrenamiento y 754 de validacion. El split de test oficial se dividio en 310 imagenes de calibracion y 308 de evaluacion. Se empleo AdamW, label smoothing de 0,1, pesos de clase, precision mixta bfloat16 y aumentos suaves de rotacion y escalado sin volteos horizontales. La seleccion de los miembros del ensemble se hizo sobre la parte de calibracion porque la AUC de validacion estaba entre 0,994 y 0,999 para todas las redes y no permitia ordenarlas. El entrenamiento se realizo en una NVIDIA RTX PRO 6000 con PyTorch 2.11.
-
-La calibracion de probabilidades usa temperature scaling con T = 0,473, un umbral de cribado de 0,8998 sobre la probabilidad de neumonia y un conjunto conforme condicional por clase (LAC, objetivo del 95%). El indicador `defer_to_human` se activa cuando la probabilidad maxima cae por debajo de 0,909, lo que ocurrio en 56 de las 308 imagenes de evaluacion.
+El entrenamiento partió de 5.824 imágenes tras eliminar duplicados, divididas por paciente en 4.452 de entrenamiento y 754 de validación; el split oficial de test se partió en 310 imágenes de calibración y 308 de evaluación. Se ejecutaron 70 entrenamientos (7 redes x 5 semillas x 2 versiones de datos: ficheros originales y todos reguardados a JPEG q75). La configuración usó AdamW, label smoothing de 0,1, pesos de clase, precisión bfloat16, rotaciones y escalados suaves, sin volteos, y una única RTX PRO 6000. Este ensemble es el mejor de los ensembles de semilla 0 sobre la mitad de calibración con ficheros originales.
 
 ## Capacidades
 
-- Clasificacion binaria de radiografias de torax pediatricas en Normal (0) y Neumonia (1).
-- Salida de probabilidad calibrada mediante temperature scaling.
-- Conjunto de prediccion conforme (conformal prediction set) que indica incertidumbre cuando contiene dos etiquetas.
-- Mecanismo de derivacion a revision humana (`defer_to_human`) basado en umbral de confianza.
-- Inferencia autocontenida en TorchScript sin necesidad de codigo de definicion de clases.
-- Preprocesado integrado (normalizacion dentro del modelo) y contrato de preprocesado en JSON.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un clasificador de imagenes puro.
+- Clasificación binaria de radiografías de tórax infantiles en normal frente a neumonía, con salida de probabilidad calibrada y etiqueta según umbral.
+- Integración de tres vistas de test-time augmentation (centro, completa, zoom) dentro del propio módulo exportado.
+- Normalización incluida en el grafo TorchScript: la entrada esperada es un lote uint8 de forma (B, 1, 256, 256).
+- Inferencia por lotes sin código de entrenamiento, mediante `inference.py` o llamando directamente a los módulos con `torch.jit.load`.
+- Calibración de probabilidades mediante escalado de temperatura (ECE de 0,029 tras escalar, frente a 0,159 antes).
+- No dispone de generación de texto, tool calling, capacidades de agente, visión general ni soporte multilingüe: es exclusivamente un clasificador de imagen médica de una única modalidad.
 
 ## Casos de uso
 
-- Docencia e investigacion sobre shortcut learning: el modelo y su articulo asociado sirven como caso de estudio para ensenar como una AUC de 0,98 puede ocultar atajos de compresion JPEG y sesgos de adquisicion en datos medicos.
-- Auditoria de pipelines de datos medicos: el contrato de preprocesado y el analisis de bytes JPEG por pixel permiten reproducir la auditoria y aplicar la misma metodologia a otros conjuntos de datos propios.
-- Prototipado de sistemas de cribado en entornos academicos: el codigo `inference.py` y el formato TorchScript permiten integrar el clasificador en un cuaderno o script sin dependencias de definicion de clases, util para validar hipotesis en un entorno controlado.
-- Evaluacion de calibracion y conjuntos conformes: el modelo implementa temperature scaling y prediccion conforme LAC al 95%, por lo que es un ejemplo practico para comparar metodos de cuantificacion de incertidumbre en clasificacion medica.
-- Estudio de robustez ante ruido: el autor reporta que la precision balanceada cae a 0,53 con ruido gaussiano anadido, lo que convierte al modelo en un banco de pruebas para tecnicas de aumento y regularizacion.
-- Analisis de mapas de oclusion: al documentarse que los mapas apuntan al mediastino en lugar de a los pulmones, el modelo sirve para ilustrar tecnicas de interpretabilidad y sus limitaciones en imagenes medicas.
-- No debe usarse como dispositivo medico ni en decisiones clinicas reales; cualquier uso en produccion sanitaria requeriria validacion externa, ajuste de umbral por prevalencia y supervision profesional.
+- Docencia e investigación sobre atajos de aprendizaje: el modelo sirve como caso de estudio reproducible de cómo un clasificador puede alcanzar AUC de 0,986 en validación interna y degradarse a 0,722 en un hospital distinto, gracias a que el repositorio incluye los pesos exactos evaluados en el artículo.
+- Auditoría de conjuntos de datos médicos: comparar el rendimiento con ficheros originales frente a ficheros reguardados a JPEG q75 permite medir cuánto depende un pipeline del formato de compresión y de los metadatos, un atajo que en este conjunto separa las clases con AUC de 0,9996 usando solo metadatos.
+- Evaluación de calibración y umbrales en investigación clínica: el fichero `preprocessing.json` documenta temperatura y umbral, lo que permite reproducir experimentos de cribado con margen y estudiar la variabilidad de umbrales fijados sobre 310 imágenes.
+- Prototipado de pipelines de triaje en entornos controlados de laboratorio: con una sola GPU de consumo se puede procesar un lote de radiografías y obtener probabilidades calibradas para estudiar curvas ROC y PR antes de plantear cualquier validación externa.
+- Análisis de sensibilidad a la resolución y al tamaño de imagen: el autor documenta que las imágenes normales de test son más grandes que las de neumonía y que las redes empeoran en imágenes normales de tamaño pequeño (AUC de 0,86 frente a 0,94 en subconjuntos aleatorios del mismo tamaño), lo que convierte al modelo en una herramienta para estudiar sesgos por tamaño.
+- Referencia negativa en transferencia entre dominios: sirve para ilustrar que reajustar temperatura y umbral sobre datos de otro hospital corrige la calibración pero no el ordenamiento (AUC de 0,722 en VinDr-PCXR), útil al diseñar protocolos de validación externa.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre las 308 imagenes de evaluacion del split de test oficial, no utilizadas para entrenamiento, seleccion de modelo ni eleccion de umbral:
+Evaluación sobre la mitad de 308 imágenes del split oficial de test, no usada para entrenamiento, selección de modelo, temperatura ni umbrales, verificada con `inference.py` del repositorio:
 
-| Metrica | Valor | IC 95% |
+| Métrica | Valor | IC 95% |
 |---|---|---|
-| ROC AUC | 0,983 | 0,968 a 0,994 |
-| AUC a nivel de paciente | 0,987 | No disponible |
-| Sensibilidad con umbral 0,90 | 0,927 (178 de 192) | 0,881 a 0,956 |
-| Especificidad con umbral 0,90 | 0,922 (107 de 116) | 0,859 a 0,959 |
-| Error de calibracion esperado (ECE) | 0,027 | No disponible |
-| Precision balanceada con ruido gaussiano anadido | 0,53 | No disponible |
+| ROC AUC | 0,986 | 0,972 a 0,996 (bootstrap por paciente) |
+| Sensibilidad con umbral 0,706 | 0,943 (181 de 192) | 0,900 a 0,968 |
+| Especificidad con umbral 0,706 | 0,940 (109 de 116) | 0,881 a 0,970 |
+| ECE tras escalado de temperatura | 0,029 (0,159 antes del escalado) | No disponible |
 
-El umbral se fijo para al menos un 95% de sensibilidad en la otra mitad del split de test (donde alcanzo 95,4%), pero en la mitad de evaluacion se quedo en 92,7% y dejo pasar 14 casos de neumonia. Con umbral 0,5 no se perdio ningun caso pero se marcaron 20 de 116 imagenes normales.
+Resultado en el conjunto externo VinDr-PCXR (1.077 radiografías pediátricas, Hanói):
+
+| Métrica | Valor | IC 95% |
+|---|---|---|
+| ROC AUC | 0,722 | 0,677 a 0,766 |
+| Probabilidad media | 0,008 | No disponible |
+| Imágenes con neumonía detectadas con el umbral 0,706 | 1 de 170 | No disponible |
+
+Diferencias de entrenamiento frente a exportación: el código de entrenamiento en bfloat16 dio T = 0,356 y umbral 0,708; los ficheros exportados en float32 dieron T = 0,3555 y umbral 0,7062, con una diferencia máxima de probabilidad de 0,0035 sobre las imágenes de evaluación.
+
+No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval y similares no aplican a esta tarea) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, inferior a 1 GB en float32 para los tres modelos combinados (45 MB + 10 MB + 112 MB de pesos). El cuello de botella es el preprocesado y la generacion de tres vistas por modelo, no la memoria.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el autor uso una NVIDIA RTX PRO 6000 para entrenamiento, pero la inferencia cabe en GPUs consumer de gama baja.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna (GTX 1050 Ti, RTX 3050, RTX 4090, etc.) e incluso en CPU para lotes pequenos.
-- Opciones de despliegue: TorchScript con PyTorch nativo (via `torch.jit.load`), el script `inference.py` incluido en el repo, o exportacion adicional a ONNX si se requiere. No hay soporte oficial de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la model card; por el tamano de los modelos (ResNet-18, CNN de 2,4 M y ConvNeXt-Tiny) se espera latencia de milisegundos por imagen en GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los ficheros (112 MB, 45 MB y 10 MB) y una entrada de 256 x 256 en float32, el conjunto cabe holgadamente en cualquier GPU con 2-4 GB de VRAM.
+- GPU recomendadas: el entrenamiento se realizó en una RTX PRO 6000; para inferencia basta una GPU de consumo, ya que el mayor de los tres modelos es ConvNeXt-Tiny.
+- Caben en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 o similares con al menos unos pocos GB de VRAM; también es viable en CPU para lotes pequeños.
+- Opciones de despliegue: TorchScript con `torch.jit.load`, que requiere torch 2.11 o cualquier versión que conserve `torch.jit.load`; el repositorio incluye `inference.py` con dependencias numpy, pillow, opencv-python-headless y huggingface_hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de imagen de este tipo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Pneumonia-Xray-ensemble (este) | Ensemble de 3 CNN | 2,4 M (CNN pequena) + ResNet-18 + ConvNeXt-Tiny | Imagen 256 x 256, 3 vistas de 224 px | ROC AUC 0,983; sensibilidad 0,927; especificidad 0,922 | MIT | Hugging Face |
-| ResNet-18 estandar fine-tuned en Kermany | CNN unica | ~11,7 M | Imagen 224 x 224 | No disponible en la informacion | MIT / BSD segun implementacion | Amplia |
-| ConvNeXt-Tiny estandar | CNN | ~28 M | Imagen 224 x 224 | No disponible en la informacion | MIT | Amplia |
-| Modelos de radiologia pediatrica genericos | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pneumonia-Xray-ensemble (perceptrons-lab) | No disponible (3 CNN; 167 MB de pesos) | Imagen 256 x 256 en escala de grises | ROC AUC 0,986 interno; 0,722 en VinDr-PCXR | MIT | Hugging Face y GitHub |
+| ConvNeXt-Tiny ajustada (componente del ensemble) | No disponible | Imagen 256 x 256 | Incluida en el AUC 0,986 del ensemble (sin métrica individual publicada) | MIT | Incluida en el repositorio |
+| ResNet-18 desde cero (componente del ensemble) | No disponible | Imagen 256 x 256 | Incluida en el AUC 0,986 del ensemble (sin métrica individual publicada) | MIT | Incluida en el repositorio |
+| CNN pequeña desde cero (componente del ensemble) | No disponible | Imagen 256 x 256 | Incluida en el AUC 0,986 del ensemble (sin métrica individual publicada) | MIT | Incluida en el repositorio |
 
-No se han publicado comparativas directas con otros modelos de neumonia pediatrica en la informacion disponible. La comparativa anterior se limita a las arquitecturas base que componen el ensemble.
+No se han proporcionado en la información disponible otros modelos comparables externos de clasificación de neumonía pediátrica en radiografía de tórax.
 
 ## Limitaciones y advertencias
 
-- El umbral no alcanzo su objetivo: se fijo para 95% de sensibilidad pero en evaluacion logro 92,7% y dejo pasar 14 casos de neumonia.
-- Existe un atajo de formato de archivo en los datos de entrenamiento: las imagenes normales tenian aproximadamente tres veces mas bytes JPEG por pixel que las de neumonia. Aunque el split de test no presenta esa brecha, el tamano de imagen sigue separando las clases alli (AUC de 0,77 a 0,81 solo con metadatos), por lo que parte de la AUC de test puede deberse a este atajo.
-- Los mapas de oclusion para los casos de neumonia son mas brillantes sobre el mediastino que sobre los pulmones, lo que sugiere que el modelo no esta mirando la region anatomica relevante.
-- Entrenado con datos de un unico hospital y pacientes pediatricos de uno a cinco anos; el rendimiento en adultos, otros escaneres o vistas laterales es desconocido.
-- La prevalencia del split de test es del 62% de neumonia; en una clinica real el valor predictivo positivo seria muy inferior al 0,95 medido.
-- La precision balanceada cae a 0,53 con ruido gaussiano anadido, lo que indica fragilidad ante perturbaciones de imagen.
-- No es un dispositivo medico y no ha sido probado fuera de los datos de un hospital; no debe usarse en decisiones clinicas.
-- Restricciones de licencia: los pesos y el codigo son MIT, pero los datos de Kermany et al. son CC BY 4.0, lo que exige atribucion en cualquier uso derivado.
-- El modelo no ha sido validado para uso comercial en entornos sanitarios; cualquier despliegue real requeriria validacion externa, ajuste de umbral por prevalencia local y supervision de profesionales.
+- No es un dispositivo médico: el propio autor lo describe como modelo de investigación y docencia.
+- Rendimiento en datos externos: en 1.077 radiografías pediátricas de VinDr-PCXR el AUC cayó a 0,722 (IC 0,677 a 0,766), las probabilidades colapsaron a una media de 0,008 y el umbral de cribado solo detectó 1 de 170 casos de neumonía. Reajustar temperatura y umbral en mitad de esos datos corrigió la calibración pero no el ordenamiento. No debe reutilizarse este umbral en imágenes de otro hospital.
+- Atajo de formato de fichero en los datos: las imágenes normales se guardaron a calidad JPEG ~95 con etiqueta DPI y las de neumonía a ~75 sin ella; un modelo basado solo en metadatos separa las clases con AUC 0,9996. Las redes lo usan poco (reguardar una imagen con la calidad de la otra clase mueve la probabilidad menos de 0,005 de media), pero el sesgo subyacente está en el conjunto de entrenamiento.
+- Sesgo por tamaño de imagen: las imágenes normales de test son más grandes que las de neumonía; en imágenes normales de tamaño pequeño el rendimiento baja (AUC de 0,86 frente a 0,94 en subconjuntos aleatorios del mismo tamaño), por lo que cabe esperar más falsos positivos en películas normales pequeñas.
+- Umbrales frágiles: los umbrales fijados sobre 310 imágenes son ruidosos; un umbral de sensibilidad del 95 % solo alcanzó el 95 % en las siguientes 308 imágenes en 3 de 10 ensembles. Para garantías, el autor remite a la regla de cribado con margen del artículo.
+- Dominio restringido: una sola procedencia hospitalaria, pacientes infantiles de 1 a 5 años y una prevalencia de neumonía del 62 % en el split de test, muy por encima de la esperable en una clínica real, lo que reduce drásticamente el valor predictivo positivo en producción.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos con consecuencias clínicas si se usa sin supervisión.
+- Licencia: MIT permite uso comercial y modificación, pero la licencia no cubre las imágenes de entrenamiento (CC BY 4.0) ni los datos de VinDr-PCXR, que tienen licencia restringida y no se incluyen en el repositorio.
+- Compatibilidad de despliegue: los módulos dependen de `torch.jit.load`, con riesgo de rotura en versiones futuras de PyTorch; el autor recomienda explícitamente torch 2.11.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/perceptrons-lab/Pneumonia-Xray-ensemble
-- Articulo citado: Muhammadi, M. E. (2026). *What a 0.98 AUC hides: a shortcut audit of a paediatric pneumonia classifier* (sin URL disponible en la informacion proporcionada)
-- Conjunto de datos: Kermany D, Zhang K, Goldbaum M. Mendeley Data v3, 2018, https://data.mendeley.com/datasets/rscbjbr9sj/3 (CC BY 4.0)
-- Resultado de busqueda web no relevante: https://liora.io/perceptron (articulo generico sobre perceptrones, no relacionado con el modelo)
+- Repositorio de código y notebooks: https://github.com/Muhammad-Elias-Muhammadi/pneumonia-xray-shortcut-audit
+- Conjunto de datos Kermany et al. (2018), Mendeley Data v3: https://doi.org/10.17632/rscbjbr9sj.3
+- Artículo citado: *Beyond Saturated Validation: Auditing File Format Shortcuts and External Transfer Gaps in Paediatric Pneumonia Classifiers* (Muhammadi, M. E., 2026); no se proporciona enlace directo en la información disponible.

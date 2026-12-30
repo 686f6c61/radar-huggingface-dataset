@@ -2,98 +2,98 @@
 
 ## Resumen
 
-vggt-1b-light-metric-head-lora es un artefacto de investigación derivado de facebook/VGGT-1B, el modelo de estimación de profundidad y reconstrucción 3D de Meta. Consiste en una cabeza ligera de profundidad métrica (128 canales, capas [11, 17, 23]) junto con adaptadores LoRA (rango 16, alpha 32.0) insertados en los últimos 8 bloques de frame y globales, todo ello sobre el backbone VGGT-1B congelado. El modelo toma dos imágenes sin calibrar y devuelve profundidad en metros.
+`pritom-banik/vggt-1b-light-metric-head-lora` es un adaptador LoRA junto con una cabeza ligera de profundidad métrica montada sobre el checkpoint base `facebook/VGGT-1B` de Meta. El modelo base es un transformer de visión que estima geometría y profundidad directamente a partir de una o varias imágenes, y este adaptador reentrena parte de sus representaciones para producir profundidad en unidades métricas (metros reales) en lugar de profundidad relativa.
 
-Su relevancia es acotada: se trata de un artefacto de tesis orientado a la investigación, no de un modelo general de profundidad métrica. El repositorio solo contiene los tensores entrenados (la cabeza y los adaptadores LoRA); el backbone se descarga por separado desde facebook/VGGT-1B. El entrenamiento se realizó sobre Microsoft 7-Scenes con un split por escena, y la evaluación se limita a un conjunto reducido de escenas de test.
+El ajuste se ha realizado exclusivamente con datos Kinect de interiores del conjunto 7-Scenes, y el propio autor advierte de que no debe esperarse una escala métrica correcta en otras cámaras u otras escenas. La relevancia de este tipo de ajuste es práctica: la predicción de profundidad métrica permite reconstrucción 3D, medición de distancias, navegación y control robótico sin necesitar estimar la escala a posteriori.
 
-La propuesta técnica es interesante porque demuestra que es posible convertir un modelo de profundidad relativa en métrica mediante un ajuste ligero (cabeza nueva + LoRA) sin reentrenar el backbone, reduciendo el error AbsRel del 49,976 % al 8,274 % en el dominio de entrenamiento.
+El repositorio tiene un tamaño de 0,0 GB, 19 descargas y 0 likes en el momento de redactar esta ficha, por lo que se trata de un artefacto experimental de autor individual, no de un modelo publicado por un laboratorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone VGGT-1B congelado + cabeza de profundidad ligera (128 canales, capas [11, 17, 23]) + adaptadores LoRA (rango 16, alpha 32.0) en los últimos 8 bloques de frame y globales |
-| Parametros totales | No disponible (solo se publican los tensores entrenados de la cabeza y los LoRA; el backbone VGGT-1B se descarga aparte) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión; entrada de dos imágenes a ancho 392) |
-| Tipos de cuantizacion | No disponible (inferencia en float16 con AMP) |
-| Idiomas soportados | No disponible (modelo de visión, sin componente de lenguaje) |
-| Licencia | vggt-1b-original-checkpoint-license (hereda la restricción no comercial de facebook/VGGT-1B) |
-| Formato de pesos | Tensores PyTorch / safetensors (repo de 0.0 GB, solo tensores entrenados) |
+| Arquitectura | Transformer de visión con cabeza ligera de profundidad métrica y adaptador LoRA sobre `facebook/VGGT-1B` |
+| Parámetros totales | no disponible (el nombre indica base de 1B parámetros; el tamaño exacto del LoRA y de la cabeza no se detalla) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; el número de imágenes de entrada no se especifica) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (tarea de estimación de profundidad, sin entrada textual) |
+| Licencia | other (se aplica también la licencia del checkpoint VGGT-1B) |
+| Formato de pesos | pesos PyTorch (librería `pytorch`); formato concreto de los ficheros no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone VGGT-1B de Meta, congelado, y añade una cabeza de profundidad métrica de 128 canales que agrega características de las capas [11, 17, 23]. Además, se insertan adaptadores LoRA de rango 16 y alpha 32.0 en los últimos 8 bloques de frame y globales. La cabeza DPT original de VGGT permanece intacta y congelada, de modo que el modelo conserva la ruta original y añade una ruta métrica paralela.
+El modelo parte de `facebook/VGGT-1B`, un transformer de visión que procesa una o varias imágenes y produce mapas geométricos, incluida la profundidad. Sobre esa base se añade una cabeza de predicción de profundidad métrica de tamaño reducido ("light") y un adaptador LoRA entrenado para ajustar las representaciones internas a la escala métrica. El repositorio no detalla el rango, los módulos objetivo ni el número de parámetros entrenables del LoRA.
 
-El entrenamiento se realizó sobre Microsoft 7-Scenes (profundidad aproximadamente registrada con RGB), con un split por escena y secuencia: entrenamiento en ['chess/seq-01', 'chess/seq-02', 'fire/seq-01', 'fire/seq-02'], validación en ['heads/seq-01'] y test en ['office/seq-01']. El ancho de entrada fue de 392 píxeles. La función de pérdida combina L1 enmascarada en metros, log-RMSE (sensible a la escala) y gradiente de log-profundidad (invariante a la escala). Se usó semilla 0, hash de pares `7277700564` y el commit `a288dd0f14786c93483e45524328726ab7b1b4ce` de VGGT.
+El entrenamiento se ha hecho con datos de interiores capturados con Kinect del conjunto 7-Scenes. La model card no menciona número de tokens ni de imágenes, composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO (procedimiento no habitual en visión). Los resultados declarados por el autor muestran una reducción fuerte del error de escala: AbsRel pasa de 49,976 en el VGGT sin ajustar a 9,693 con cabeza + LoRA, y el ratio de escala se acerca a la unidad (0,947 frente a 0,502).
 
 ## Capacidades
 
-- Estimación de profundidad métrica en metros a partir de dos imágenes sin calibrar.
-- Aprovechamiento de la representación multi-vista del backbone VGGT-1B (atención entre frames).
-- Inferencia en float16 con AMP sobre GPU CUDA.
-- Carga modular: el backbone se descarga desde facebook/VGGT-1B y los tensores ligeros desde este repositorio.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
-- No dispone de modo de razonamiento ni etiquetas think.
+- Estimación de profundidad métrica (en metros) a partir de imágenes, tarea declarada en el pipeline `depth-estimation`.
+- Predicción de profundidad relativa, heredada del modelo base VGGT-1B.
+- Procesamiento de entradas visuales de interiores similares a las del conjunto de entrenamiento (7-Scenes, Kinect).
+- No hay soporte de tool calling ni de function calling documentado.
+- No hay capacidades de agente ni de razonamiento multi-paso documentadas.
+- Sin capacidades multilingües aplicables: la entrada es visual, no textual.
+- No se declaran capacidades de vídeo, audio ni modo "thinking".
 
 ## Casos de uso
 
-- Reconstrucción métrica en interiores controlados: el modelo está entrenado en escenas Kinect de 7-Scenes (0,2-6,0 m), por lo que puede usarse para medir distancias en entornos indoor similares con dos cámaras sin calibrar.
-- Investigación en adaptación ligera de modelos de profundidad: sirve como referencia para estudiar cómo una cabeza pequeña más LoRA convierte un modelo de profundidad relativa en métrica sin reentrenar el backbone.
-- Prototipado de pipelines de percepción 3D: integrable en scripts de PyTorch que cargan dos imágenes y obtienen un mapa de profundidad en metros para tareas de navegación o manipulación en laboratorio.
-- Evaluación comparativa de métodos de ajuste: el repositorio documenta métricas RAW y median-aligned, útil para reproducir experimentos de calibración de escala.
-- Docencia y tesis: artefacto reproducible (semilla, hash de pares, commit del backbone) para ilustrar fine-tuning con LoRA en modelos de visión.
-- Generación de datos sintéticos de profundidad en dominios acotados: puede emplearse para etiquetar pares de imágenes de escenas indoor similares a 7-Scenes, siempre que se valide la escala.
+- Medición de distancias en interiores: el ajuste a escala métrica permite obtener distancias aproximadas en metros para escenas de interior capturadas con sensores tipo Kinect, lo que es útil en escaneo de espacios y levantamiento de planos.
+- Reconstrucción 3D a escala: al disponer de profundidad métrica se pueden generar nubes de puntos o mallas con escala real sin post-procesado de alineación.
+- Navegación de robots en interiores: un robot puede usar la profundidad métrica para estimar distancias a obstáculos, siempre que su cámara y escena se parezcan a las del dominio de entrenamiento.
+- Investigación en visión por computador: sirve como punto de partida para experimentar con adaptadores LoRA sobre VGGT-1B en tareas de profundidad.
+- Evaluación comparativa de métodos de ajuste fino: el repositorio publica métricas antes/después (AbsRel, RMSE, d1-d3) que permiten reproducir y comparar el efecto del LoRA más la cabeza ligera.
+- Prototipado de realidad aumentada en interiores: la estimación de profundidad métrica facilita la colocación de objetos virtuales a distancias coherentes con la escena.
 
 ## Benchmarks y rendimiento
 
-Resultados en test (profundidad RAW, sin alineación de escala; media sobre escenas de test):
+El autor publica en la model card una comparación entre el VGGT sin ajustar y su versión con cabeza + LoRA. Los valores corresponden a la evaluación sobre el conjunto de entrenamiento/validación descrito como 7-Scenes (Kinect), y no se especifica el protocolo exacto.
 
-| Metrica | Este modelo | VGGT RAW (DPT congelado) | Este modelo, median-aligned (diagnostico) |
-|---|---|---|---|
-| AbsRel (%) | 8.274 | 49.976 | 5.812 |
-| SqRel | 0.021 | 0.515 | 0.012 |
-| RMSE (m) | 0.200 | 1.032 | 0.149 |
-| RMSE-log | 0.104 | 0.708 | 0.077 |
-| δ<1.25 (%) | 95.864 | 0.200 | 98.547 |
-| δ<1.25² (%) | 99.905 | 3.512 | 99.932 |
-| δ<1.25³ (%) | 99.993 | 39.476 | 99.995 |
-| median pred/GT | 0.987 | 0.502 | n/a |
+| Métrica | raw VGGT | head + LoRA |
+|---|---|---|
+| loss | 1,704 | 0,321 |
+| AbsRel | 49,976 | 9,693 |
+| SqRel | 0,515 | 0,029 |
+| RMSE | 1,032 | 0,236 |
+| RMSElog | 0,708 | 0,122 |
+| d1 | 0,200 | 91,611 |
+| d2 | 3,512 | 99,863 |
+| d3 | 39,476 | 99,995 |
+| scale_ratio | 0,502 | 0,947 |
+| scale_error | 49,818 | 7,814 |
+| AbsRel_aligned | 5,127 | 6,405 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no ser un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la información disponible más allá de esta tabla del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el backbone VGGT-1B se ejecuta en float16 con AMP, lo que sitúa el requisito en el rango de varias GPU con memoria suficiente para un modelo de ~1B parámetros más activaciones de dos imágenes a ancho 392.
-- GPU recomendadas: no disponible en la documentación; el ejemplo de inferencia usa `device="cuda"` y `torch.float16`.
-- Cabe en GPU de consumo: no confirmado; el backbone de ~1B parámetros en float16 requiere aproximadamente 2 GB solo en pesos, más activaciones, por lo que es plausible en GPUs de 8-12 GB, pero no está verificado en la información disponible.
-- Opciones de despliegue: inferencia directa con PyTorch (`vggt_metric_head.load_metric_vggt`), dependencias `einops`, `safetensors` y `huggingface_hub`, más el repositorio `facebookresearch/vggt`. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El modelo base tiene del orden de 1.000 millones de parámetros, por lo que en fp32 rondaría los 4 GB de pesos y en fp16/bf16 unos 2 GB, más el coste de activaciones; el adaptador LoRA y la cabeza añaden una cantidad marginal, pero el dato no está confirmado.
+- GPU recomendadas: no disponible. Por tamaño, cabría razonablemente en GPU de consumo como RTX 3090 o RTX 4090 en fp16, pero el autor no lo indica.
+- Compatibilidad con GPU de consumo: probable por el tamaño del modelo base, sin confirmación oficial.
+- Opciones de despliegue: el repositorio usa PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas principalmente a modelos de lenguaje).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento (AbsRel test) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vggt-1b-light-metric-head-lora | Backbone VGGT-1B + cabeza ligera + LoRA | Dos imágenes a ancho 392 | 8.274 % (RAW), 5.812 % (median-aligned) | vggt-1b-original-checkpoint-license (no comercial) | Hugging Face (pritom-banik) |
-| facebook/VGGT-1B (DPT original) | ~1B | Dos imágenes | 49.976 % (RAW en el mismo test) | Restricción no comercial según README de VGGT | Hugging Face (facebook) |
-| Otros modelos de profundidad métrica | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparativa directa solo es posible frente al backbone base, ya que no se han proporcionado datos de otros modelos de profundidad métrica en la información disponible.
+| `pritom-banik/vggt-1b-light-metric-head-lora` | base ~1B + LoRA y cabeza ligera | imágenes | AbsRel 9,693; d1 91,611 (7-Scenes, datos del autor) | other (hereda la del VGGT-1B) | Hugging Face, 19 descargas |
+| `facebook/VGGT-1B` | ~1B | imágenes | AbsRel 49,976 sin ajuste (según la tabla del autor) | licencia del checkpoint original | Hugging Face |
+| Otros modelos de profundidad métrica (p. ej. variantes de Depth Anything o ZoeDepth) | no disponible en la información proporcionada | imágenes | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La escala absoluta no es observable a partir de imágenes solas; el modelo usa un prior aprendido del dominio de entrenamiento (Kinect, escenas indoor de 7-Scenes, 0,2-6,0 m). No debe esperarse precisión métrica en otros sensores, escenas o distancias.
-- Evaluado en muy pocas escenas de test (una escena de test: 'office/seq-01'), por lo que la generalización no está demostrada.
-- Es un artefacto de investigación/tesis, no un modelo general de profundidad métrica.
-- Licencia heredada de facebook/VGGT-1B con restricción no comercial; no apto para uso comercial sin revisar los términos del modelo base.
-- Riesgo de alucinación de escala en dominios fuera de distribución (outdoor, distancias largas, sensores distintos de Kinect).
-- El repositorio solo contiene los tensores entrenados; requiere descargar el backbone facebook/VGGT-1B y clonar el repositorio de VGGT para la inferencia.
-- El ancho de entrenamiento es 392 píxeles; usar otras resoluciones puede degradar los resultados.
-- No dispone de soporte multilingüe ni de capacidades de texto, agentes o tool calling.
+- El autor advierte explícitamente de que el modelo se entrenó con datos Kinect de interiores (7-Scenes) y que no debe esperarse escala métrica correcta en otras cámaras u otras escenas.
+- El repositorio describe el ajuste como "light" y experimental, con muy pocas descargas y sin validación externa conocida.
+- Riesgo alto de sobreajuste al dominio de entrenamiento: los resultados de la tabla pueden no generalizar a escenas exteriores, cámaras con otras ópticas o condiciones de iluminación distintas.
+- El valor de `AbsRel_aligned` empeora ligeramente tras el ajuste (6,405 frente a 5,127), lo que sugiere que la mejora se concentra en la escala métrica y no en la forma de la profundidad.
+- La licencia es "other" y hereda las restricciones del checkpoint VGGT-1B; no se detallan los términos exactos, por lo que conviene revisar la licencia original antes de cualquier uso comercial.
+- El tamaño del repositorio aparece como 0,0 GB, lo que puede indicar que los pesos del adaptador no se han subido o que el cálculo de tamaño no se ha actualizado; conviene verificar los ficheros reales antes de usarlo.
+- No se documentan sesgos, idiomas ni requisitos de hardware; la información disponible es muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pritom-banik/vggt-1b-light-metric-head-lora
+- Repositorio en Hugging Face: https://huggingface.co/pritom-banik/vggt-1b-light-metric-head-lora
 - Modelo base: https://huggingface.co/facebook/VGGT-1B
-- Repositorio VGGT: https://github.com/facebookresearch/vggt
-- Commit de VGGT referenciado: `a288dd0f14786c93483e45524328726ab7b1b4ce`
+- Conjunto de datos citado (7-Scenes): no se incluye enlace en la información disponible

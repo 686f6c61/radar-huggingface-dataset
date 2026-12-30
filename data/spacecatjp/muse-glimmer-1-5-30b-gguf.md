@@ -2,117 +2,124 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B, desarrollado por Meta y cuantizado por spacecatjp. El modelo base es un transformer de 27.854.794.240 parametros (aproximadamente 27,85 mil millones) con capacidad de entrada de imagen y texto, orientado a tareas conversacionales y de razonamiento, segun los metadatos del Hub (pipeline `image-text-to-text`).
+Muse-Glimmer-1.5-30B es un modelo multimodal de tipo image-text-to-text desarrollado por meta-models, publicado en diciembre de 2026. Esta ficha cubre `spacecatjp/Muse-Glimmer-1.5-30B-GGUF`, la cuantizacion GGUF elaborada por el usuario spacecatjp a partir de los pesos originales `meta-models/Muse-Glimmer-1.5-30B` y de la variante `meta-models/Muse-Glimmer-1.5-30B-NVFP4`. El modelo resuelve tareas de generacion de texto y comprension de imagenes con un flujo de razonamiento configurable (niveles de esfuerzo medium y xhigh), orientado a usos conversacionales y de agentes.
 
-El repositorio publica 15 variantes GGUF de texto (desde Q3_K_S de 12,512 GB hasta Q8_0 de 29,613 GB) mas un proyector multimodal `mmproj` en F16 de 3,85 GB, creadas con llama.cpp b13717 y matrices de importancia (imatrix) propias y de Unsloth. Incluye una variante especial `Q3-protect` optimizada para presupuestos de 16 GB de VRAM, y una variante NVFP4 a partir del checkpoint NVFP4 de Meta.
+La publicacion es relevante porque el autor ofrece 16 variantes GGUF con distintos metodos de cuantizacion -incluidas tecnicas imatrix (IM), importance-based (UIM) y Q3-Protect-QEP con proteccion selectiva de capas FFN y atencion- con mediciones publicas sobre una RTX 5090: velocidad de decodificacion de 101,58 tokens/s en promedio con llama-bench, y resultados de tareas SQL ejecutadas en paralelo. El peso completo del modelo es de 27.854.794.240 parametros (~27,85 mil millones), con licencia Apache 2.0.
 
-Su relevancia practica radica en que permite ejecutar un modelo de ~28B con vision en GPUs de consumo (16-32 GB) mediante cuantizacion agresiva, con mediciones reales en una RTX 5090 sobre una bateria de tareas SQLite y datos de divergencia KL frente al BF16. El repositorio ocupa 265,6 GB y acumula 1.453 descargas desde su creacion el 24 de diciembre de 2026.
+La model card proporcionada no detalla la arquitectura (si es densa o MoE), la longitud de contexto nativa, los idiomas oficiales ni el esquema de entrenamiento. Tampoco se han publicado resultados de benchmarks estandar como MMLU o HumanEval.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (imagen-texto), no disponible el detalle exacto |
-| Parametros totales | 27.854.794.240 (metadatos del Hub) |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; familia `muse_glimmer`; no se especifica transformer denso, MoE o hibrido) |
+| Parametros totales | 27.854.794.240 (~27,85 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (en las pruebas se usaron 4.608 y 9.216 tokens de contexto por slot) |
-| Tipos de cuantizacion | GGUF: Q3_K_S, Q3_K_S-IM, Q3-protect, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0, UIM (Q3_K_S-UIM, Q4_K_M-UIM, Q5_K_M-UIM, Q6_K-UIM), Mix-IQ4_XS, Mix-Q4_K_XL y NVFP4; proyector mmproj en F16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en formato no disponible (BF16 y NVFP4 segun la model card) |
+| Longitud de contexto | no disponible como valor nativo; en las pruebas del autor se usan 4.608 y 9.216 tokens por slot (`-c 9216 -np 1`) |
+| Tipos de cuantizacion | GGUF: Q3_K_S, Q3_K_S-IM, Q3-protect, Q3-Protect-QEP, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0, Q3_K_S-UIM, Q4_K_M-UIM, Q5_K_M-UIM, Q6_K-UIM, Mix-IQ4_XS, Mix-Q4_K_XL, NVFP4; proyector multimodal mmproj en F16 |
+| Idiomas soportados | no disponible (la model card incluye evaluacion en japones e ingles, pero no declara lista oficial de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (texto) + mmproj F16 (3,85 GB) para entrada de imagen |
 
 ## Arquitectura y entrenamiento
 
-La model card disponible corresponde al repositorio de cuantizacion, no al modelo base, por lo que no detalla la arquitectura interna del transformer de Meta ni los datos de entrenamiento (numero de tokens, composicion del dataset, RLHF, DPO u otras fases de alineacion): esos datos no estan disponibles en la informacion proporcionada. Lo que si se documenta es que el modelo acepta entrada de imagen y texto (`image-text-to-text`) y que dispone de un modo de razonamiento configurable por peticion (niveles `medium` y `xhigh`), cuyo presupuesto de salida incluye los tokens de razonamiento.
+La informacion disponible indica que Muse-Glimmer-1.5-30B es un modelo multimodal de pipeline `image-text-to-text` con capacidades de razonamiento configurable: la model card menciona niveles de esfuerzo ("medium" y "xhigh") que se ajustan en la peticion de chat, y un presupuesto de salida que incluye las etiquetas think del razonamiento. La variante GGUF es una cuantizacion de los pesos originales `meta-models/Muse-Glimmer-1.5-30B` y `meta-models/Muse-Glimmer-1.5-30B-NVFP4`. No se especifica el tipo de transformer (denso frente a MoE), el numero de capas, el mecanismo de atencion ni si existe decodificacion especulativa.
 
-En cuanto al proceso de cuantizacion, spacecatjp cuantizo directamente su propia conversion a BF16 del checkpoint original de Meta con llama.cpp b13717. Las variantes con sufijo IM usan una matriz de importancia propia (calibracion de spacecatjp) y las UIM usan los presets de llama.cpp b13683 con la matriz de importancia de Unsloth. La variante especial `Q3-protect` aplica una mezcla de precision: 104 pesos K/V de atencion en Q5_K, el embedding de entrada en Q4_K, la capa de salida en Q6_K, 312 tensores Q3_K y 313 tensores F32. Frente a Q3_K_S-IM, y por unas 224 MB adicionales, la divergencia KL media reportada frente a BF16 baja de 0,086599 a 0,074316 y la concordancia top-1 sube de 92,026% a 93,203% en las mismas 1.530 posiciones de codigo Python (PPL de 2,828012 para Q3-protect). Las variantes Mix parten tambien de la conversion BF16 propia, aunque la descripcion de su receta queda cortada en la model card.
+El autor documenta el proceso de cuantizacion con detalle tecnico: las variantes IM aplican matrices de importancia (imatrix), las UIM aplican un enfoque unificado de importancia, y Q3-Protect-QEP protege selectivamente capas FFN (la variante FFN28 reduce la divergencia KL media respecto a BF16 un 46,2 % en texto en japones y un 36,2 % en Python) y cuantiza la atencion en Q4_K. La model card no describe los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo RLHF, DPO o entrenamiento con refuerzo, por lo que estos puntos quedan como no disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta `conversational`).
-- Comprension de imagenes junto con texto mediante el proyector multimodal `mmproj-Muse-Glimmer-1.5-30B-F16.gguf` (3,85 GB).
-- Razonamiento con presupuesto configurable: niveles de esfuerzo `medium` (por ejemplo, 4.096 tokens de salida) y `xhigh` (8.192 tokens), segun la model card.
-- Generacion de codigo SQL y tareas de bases de datos SQLite (bateria `muse-sql-v1` de 8 tareas con verificacion de filas y orden).
-- Compatibilidad con endpoints de Hugging Face (etiqueta `endpoints_compatible`) y con llama.cpp.
-- Decodificacion especulativa mediante el asistente drafter `ggml-org/Muse-Glimmer-1.5-30B-GGUF` DFlash-2 Q4_0, probado en un slot unico con 8 tokens de borrador.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, audio ni el detalle de cobertura multilingue.
+- Generacion de texto conversacional (tag `conversational`).
+- Comprension de imagenes y texto combinados (pipeline `image-text-to-text`), mediante el proyector multimodal `mmproj-Muse-Glimmer-1.5-30B-F16.gguf`.
+- Razonamiento configurable con niveles de esfuerzo "medium" y "xhigh" y presupuesto de tokens de salida controlable (la model card sugiere 4.096 tokens para tareas SQL en modo medium y 8.192 en modo xhigh).
+- Generacion de codigo orientada a SQL: en las pruebas del autor el modelo resuelve tareas de escritura y ejecucion de consultas SQLite (muse-sql-v1).
+- Ejecucion con llama.cpp: las pruebas usan `llama.cpp` b13683/b13717 con Flash Attention, temperatura 0 y semilla fija.
+- Compatibilidad con endpoints (`endpoints_compatible`) segun las etiquetas del Hub.
+- Soporte de tool calling, function calling, agentes multi-paso, vision avanzada o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local en GPU de 24 GB: con Q4_K_M (16,935 GB de archivo) se puede servir texto e imagenes en una RTX 4090 o RTX 5090 con margen para el contexto y el proyector mmproj; la model card recomienda Q5_K_M para texto y Q4_K_M para imagenes a 8K de contexto en 24 GB.
-- Despliegue en GPU de 16 GB: la variante Q3_K_S-IM o Q3-protect (12,5-12,7 GB) permite inferencia de texto; para imagen se indica Q3_K_S-IM con la opcion `--no-mmproj-offload`. Como referencia, con drafter especulativo activo la lectura maxima de VRAM tras respuesta fue de 15.902 MiB en una RTX 5090, aunque no se probo en una GPU fisica de 16 GB.
-- Asistente de SQLite y bases de datos: la bateria de pruebas da 8/8 tareas SQLite resueltas con Q3-protect, Q3_K_M, Q5_K_M, Q6_K, Q8_0, las cuatro UIM y las variantes Mix-Q4_K_XL y NVFP4 en modo `medium`, con tiempos de 27,78 s (Mix-IQ4_XS) a 61,81 s (Q8_0) para ocho peticiones concurrentes sobre una RTX 5090.
-- Documentos con imagenes: escaner de facturas, capturas de pantalla o figuras tecnicas en un pipeline local con llama.cpp, usando el mmproj F16 y contexto de 8K con Q4_K_M en 24 GB o Q6_K en 32 GB.
-- Inferencia serverless o en endpoints gestionados: la etiqueta `endpoints_compatible` permite publicar variantes GGUF a traves de la infraestructura de endpoints de Hugging Face sin gestionar el hardware propio.
-- Optimizacion de costes con decodificacion especulativa: emparejando la variante cuantizada con el drafter DFlash-2 Q4_0 se obtiene un modo de baja latencia para cargas de un solo slot, util en asistentes interactivos.
-- Evaluacion y experimentacion academica: las recetas reproducibles (imatrix propia, UIM, Mix, Q3-protect) y las metricas de KL y concordancia top-1 permiten estudiar el impacto de la cuantizacion a 3-4 bits sobre un modelo multimodal de ~28B en hardware de consumo.
+- Generacion de consultas SQL en produccion: el modelo resuelve tareas SQLite (8 tareas concurrentes en las pruebas del autor con resultados 8/8 en varias cuantizaciones). Puede integrarse como generador de SQL supervisado en pipelines de analitica donde las consultas se validan contra la base de datos.
+- Asistente conversacional autoalojado: la etiqueta `conversational` y la disponibilidad de cuantizaciones de 12,5 a 29,6 GB permiten desplegarlo en una estacion de trabajo con 16-32 GB de VRAM como chatbot de codigo abierto con licencia Apache 2.0.
+- Descripcion y analisis de imagenes: con el mmproj F16 (3,85 GB) el modelo acepta entradas de imagen y texto, util para clasificacion asistida, extraccion de informacion de capturas o revision de contenido visual en flujos automatizados.
+- Razonamiento con presupuesto controlable para tareas de extraccion de datos: el modo "medium" con 4.096 tokens de salida sirve para tareas cerradas y rapidas, y "xhigh" con 8.192 tokens para tareas que requieren mas pasos de razonamiento antes de emitir la respuesta.
+- Evaluacion y comparacion de cuantizaciones en investigacion: el repositorio incluye mediciones de PPL y KL respecto a BF16 en japones y Python, lo que permite a investigadores reproducir el analisis de degradacion por cuantizacion y elegir variante segun memoria disponible.
+- Despliegue en entornos con VRAM limitada: la variante Q3-Protect-QEP (12,5 GiB) cabe en una GPU de 16 GB y mantiene resultados 8/8 en las tareas SQL probadas, adecuada para servidores modestos o GPUs de consumo de gama alta.
+- Servicio local en Windows con llama.cpp: la model card documenta el flujo exacto (llama.cpp b13717, Flash Attention, `-c 9216 -np 1`) para montar un servidor de inferencia local con un solo usuario concurrente.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K). Publica una evaluacion propia de 8 tareas SQLite concurrentes (`muse-sql-v1`) en Windows, RTX 5090, llama.cpp b13717, Flash Attention, temperatura 0 y semilla 1. Los tiempos incluyen la correccion y excluyen la carga del modelo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. El autor publica, en cambio, mediciones propias de tareas SQLite y metricas de fidelidad de cuantizacion:
 
-| GGUF | Tamano (GB) | medium 4096 | xhigh 8192 |
-|---|---:|---:|---:|
-| Q3_K_S | 12,512 | 7/8 · 62,01 s | 8/8 · 178,54 s |
-| Q3_K_S-IM | 12,512 | 7/8 · 61,59 s | 8/8 · 116,21 s |
-| Q3-protect | 12,737 | 8/8 · 56,00 s | 8/8 · 113,90 s |
-| Q3_K_M | 13,681 | 8/8 · 40,40 s | 8/8 · 104,85 s |
-| Q4_K_M | 16,935 | 7/8 · 35,08 s | 8/8 · 107,88 s |
-| Q5_K_M | 19,811 | 8/8 · 47,00 s | 8/8 · 79,14 s |
-| Q6_K | 22,867 | 8/8 · 50,62 s | 8/8 · 92,30 s |
-| Q8_0 | 29,613 | 8/8 · 61,81 s | 8/8 · 113,52 s |
-| Q3_K_S-UIM | 12,512 | 7/8 · 45,06 s | 8/8 · 168,64 s |
-| Q4_K_M-UIM | 16,935 | 8/8 · 38,62 s | 8/8 · 81,42 s |
-| Q5_K_M-UIM | 19,811 | 8/8 · 33,77 s | 8/8 · 102,85 s |
-| Q6_K-UIM | 22,867 | 8/8 · 61,09 s | 8/8 · 80,15 s |
-| Mix-IQ4_XS | 15,679 | 8/8 · 27,78 s | 7/8 · 94,09 s |
-| Mix-Q4_K_XL | 15,686 | 8/8 · 29,74 s | 8/8 · 85,95 s |
-| NVFP4 | 17,620 | 8/8 · 35,40 s | 8/8 · 75,86 s |
+Resultados en tareas SQL (8 tareas SQLite concurrentes, RTX 5090, llama.cpp b13717, Flash Attention, temperatura 0, semilla 1):
 
-El propio autor advierte de que son resultados de muestra pequena, no latencias de peticion unica ni un ranking general. Aparte, se reportan metricas de fidelidad frente a BF16 en 1.530 posiciones de codigo Python: Q3_K_S-IM con KL 0,086599 y top-1 92,026%; Q3-protect con KL 0,074316, top-1 93,203% y PPL 2,828012.
+| GGUF | Tamano (GB) | medium 4.096 |
+
+|---|---|---|
+| Q3_K_S | 12,512 | 7/8 - 62,01 s |
+| Q3_K_S-IM | 12,512 | 7/8 - 61,59 s |
+| Q3-protect | 12,737 | 8/8 - 56,00 s |
+| Q3-Protect-QEP | 13,419 | 8/8 - 34,67 s |
+| Q3_K_M | 13,681 | 8/8 - 40,40 s |
+| Q4_K_M | 16,935 | 7/8 - 35,08 s |
+| Q5_K_M | 19,811 | 8/8 - 47,00 s |
+| Q6_K | 22,867 | 8/8 - 50,62 s |
+| Q8_0 | 29,613 | 8/8 - 61,81 s |
+| Q3_K_S-UIM | 12,512 | 7/8 - 45,06 s |
+| Q4_K_M-UIM | 16,935 | 8/8 - 38,62 s |
+| Q5_K_M-UIM | 19,811 | 8/8 - 33,77 s |
+| Q6_K-UIM | 22,867 | 8/8 - 61,09 s |
+| Mix-IQ4_XS | 15,679 | 8/8 - 27,78 s |
+| Mix-Q4_K_XL | 15,686 | 8/8 - 29,74 s |
+| NVFP4 | 17,620 | 8/8 - 35,40 s |
+
+Fidelidad de cuantizacion (PPL y divergencia KL respecto a BF16):
+
+| Modelo | JA PPL | JA KL | Python PPL | Python KL | Top-1 JA / Python |
+|---|---|---|---|---|---|
+| Q3-protect | 7,0809 | 0,098296 | 2,8280 | 0,074316 | 85,46 % / 93,20 % |
+| QEP only | 6,8592 | 0,081592 | 2,7802 | 0,069636 | 86,73 % / 92,94 % |
+| AttnQ4_K + QEP | 6,7333 | 0,064773 | 2,7098 | 0,057245 | 87,81 % / 93,99 % |
+| Q3-Protect-QEP (FFN28) | 6,6378 | 0,052909 | 2,6691 | 0,047397 | 89,61 % / 94,90 % |
+| Q3_K_M + QEP + IM | 6,6354 | 0,052381 | 2,6900 | 0,047280 | 88,63 % / 94,31 % |
+| Q4_K_M | no disponible (dato truncado en la model card) | no disponible | no disponible | no disponible | no disponible |
+
+Velocidad de decodificacion: 101,58 tokens/s promedio en cinco ejecuciones con llama-bench b13717 (sin prompt, 256 tokens generados); 101,86 tokens/s en Q3-Protect-QEP a profundidad de contexto cero en una RTX 5090.
 
 ## Requisitos de hardware
 
-- VRAM segun la tabla del autor: 16 GB (Q3_K_S-IM o Q3-protect para texto; imagenes solo con Q3_K_S-IM y `--no-mmproj-offload`), 24 GB (Q5_K_M para texto, Q4_K_M para imagenes a 8K), 32 GB (Q6_K con margen o Q8_0 para maxima fidelidad en texto; Q6_K para imagenes).
-- Proyector multimodal: `mmproj-Muse-Glimmer-1.5-30B-F16.gguf`, 3,85 GB adicionales.
-- GPU de referencia: todas las mediciones se hicieron en una unica RTX 5090; las cifras de 16 y 24 GB son estimaciones del autor, no mediciones. Con el drafter especulativo y contexto 9.216 la lectura maxima de VRAM tras respuesta fue de 15.902 MiB.
-- GPU de consumo: si, en el rango de 16 a 32 GB, dependiendo de la cuantizacion elegida; no se han publicado pruebas en GPUs de gama media o en A100/H100.
-- Despliegue: llama.cpp (b13717, con Flash Attention) es el runtime documentado; tambien hay compatibilidad con endpoints de Hugging Face. No se mencionan vLLM, Ollama ni TGI.
-- Latencia: los tiempos de la tabla corresponden a ocho peticiones SQLite concurrentes, de 27,78 s a 61,81 s en modo `medium` y de 75,86 s a 178,54 s en `xhigh`; no se publica throughput por token ni latencia de peticion unica.
-- Ajuste practico: la card recomienda partir de `medium` con 4.096 tokens de salida para SQL y subir a `xhigh` con 8.192 si el razonamiento agota el presupuesto, reservando contexto para el prompt (por ejemplo `-c 9216 -np 1`).
-- Espacio en disco: el repositorio completo ocupa 265,6 GB, pero basta con descargar un archivo GGUF (12,5-29,6 GB) mas el mmproj si se quiere vision.
+- VRAM por variante (valores de la model card, decimal GB, incluyendo uso de escritorio):
+  - 16 GB: Q3_K_S-IM o Q3-protect para texto; imagenes a 8K con Q3_K_S-IM y `--no-mmproj-offload`.
+  - 24 GB: Q5_K_M para texto; Q4_K_M para imagenes a 8K.
+  - 32 GB: Q6_K para margen extra o Q8_0 para maxima fidelidad; Q6_K para imagenes a 8K.
+- GPU recomendadas: RTX 5090 (mediciones reales del autor). Las indicaciones de 16 y 24 GB son estimaciones, no mediciones. No se publican datos para A100, H100 ni RTX 4090.
+- Cabe en GPUs de consumo: si, con Q3-Protect-QEP (12,4976 GiB) o Q3_K_S/Q3_K_M en tarjetas de 16 GB procedentes de gama alta; las variantes Q4-Q5 quedan en el rango de 24 GB.
+- Opciones de despliegue: llama.cpp (entorno documentado) y el runtime compatible con GGUF; la etiqueta `endpoints_compatible` indica compatibilidad con endpoints del Hub. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: 101,58 tokens/s promedio en decodificacion a contexto cero; las tareas SQL de 8 unidades tardan entre 27,78 s (Mix-IQ4_XS) y 62,01 s (Q3_K_S) en modo medium, y entre 75,86 s (NVFP4) y 178,54 s (Q3_K_S) en modo xhigh. Los tiempos incluyen calificacion y excluyen carga del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-GGUF (spacecatjp) | 27,85B | no disponible | GGUF (15 variantes + mmproj) | Apache-2.0 | Mediciones en RTX 5090; 8/8 en SQLite con casi todas las variantes |
-| meta-models/Muse-Glimmer-1.5-30B (modelo base) | 27,85B | no disponible | Peso completo | Apache-2.0 (heredada) | Fuente de la cuantizacion; sin datos de rendimiento en la informacion disponible |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 27,85B | no disponible | NVFP4 | Apache-2.0 (heredada) | Checkpoint NVFP4 de Meta del que parte la variante NVFP4 |
-| unsloth/Muse-Glimmer-1.5-30B-GGUF | no disponible | no disponible | GGUF con matriz de importancia | Apache-2.0 (heredada) | Usado como fuente de la imatrix para las variantes UIM |
-| ggml-org/Muse-Glimmer-1.5-30B-GGUF (DFlash-2 Q4_0) | no disponible | no disponible | GGUF (drafter) | no disponible | Asistente de decodificacion especulativa citado en la model card |
+No disponible: la model card no compara con otros modelos y no se proporcionan alternativas en la informacion recibida.
 
-No se han identificado en la informacion disponible modelos comparables de otros autores de la misma categoria o tamano, por lo que las alternativas listadas son variantes o derivados del mismo modelo base.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-GGUF | ~27,85 mil millones | no disponible | 8/8 tareas SQL propias | Apache 2.0 |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos: no hay informacion sobre sesgos del modelo en la model card; al ser cuantizaciones de un modelo de Meta, hereda los sesgos del modelo base.
-- Alucinacion y fiabilidad: la evaluacion publicada se limita a 8 tareas SQLite y a 1.530 posiciones de codigo Python; el propio autor advierte de que son muestras pequenas y no una clasificacion general. En modo `medium`, varias variantes fallan una de las 8 tareas (Q3_K_S, Q3_K_S-IM, Q3_K_S-UIM y Q4_K_M); en `xhigh`, Mix-IQ4_XS cae a 7/8.
-- Razonamiento y presupuesto de salida: el presupuesto de salida incluye los tokens de razonamiento, por lo que un limite bajo puede truncar la respuesta final; el autor recomienda `xhigh` con 8.192 tokens cuando `medium` no basta.
-- Contexto: no se especifica la longitud de contexto nativa del modelo; las pruebas usaron 4.608 y 9.216 tokens por slot. No se indica el coste en memoria del cache KV para contextos mayores.
-- Vision: no se probo la entrada de imagen con la variante Q3-protect ni en una GPU fisica de 16 GB; la combinacion de imagenes y 16 GB solo esta soportada segun la tabla con Q3_K_S-IM y `--no-mmproj-offload`.
-- Hardware: las cifras de 16 y 24 GB son estimaciones no medidas; todas las mediciones se hicieron en RTX 5090 con llama.cpp b13717 en Windows y con uso de escritorio incluido en el pico, por lo que las cifras pueden variar en otros entornos. La VRAM reportada con drafter (15.902 MiB) deja muy poco margen en una GPU de 16 GB.
-- Licencia: Apache-2.0 (segun el Hub y la model card), permisiva para uso comercial; conviene verificar los pesos del modelo base de Meta antes de un uso comercial, ya que su licencia no esta confirmada en la informacion disponible.
-- Idiomas: los idiomas soportados figuran como no disponibles; no se garantiza cobertura de castellano mas alla de la que tenga el modelo base.
-- Repositorio: ocupa 265,6 GB en total; hay que descargar solo el archivo GGUF deseado y el proyector mmproj si se necesita vision. El README presenta los enlaces en ingles y japones, sin version en castellano.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: el modelo usa razonamiento con etiquetas think que consume presupuesto de salida; la model card advierte que en modo medium el razonamiento puede agotar el presupuesto de 4.096 tokens en tareas SQL, lo que obliga a subir a xhigh o ampliar el presupuesto.
+- Limitaciones de contexto: no se especifica el contexto nativo; las pruebas del autor usan 4.608 o 9.216 tokens por slot y un unico usuario concurrente (`-np 1`). El uso con mas concurrencia no esta validado.
+- Limitaciones de idioma: no hay lista oficial de idiomas; las pruebas de fidelidad de cuantizacion cubren japones y Python, pero no garantizan calidad en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permitiria uso comercial, pero conviene verificar la licencia de los pesos originales `meta-models/Muse-Glimmer-1.5-30B` y de la variante NVFP4, que no se detalla en la informacion disponible.
+- Caveats para produccion: los resultados de las tareas SQL son de muestra pequena (8 tareas) y no equivalen a fiabilidad en produccion; las estimaciones de VRAM para 16 y 24 GB son aproximadas; el proyector multimodal anade 3,85 GB de VRAM adicional; el metodo de cuantizacion afecta a la calidad (KL de Q3-protect es el doble que el de Q3-Protect-QEP en japones).
+- Publicacion de terceros: el repositorio lo mantiene un usuario independiente (spacecatjp), no el autor original del modelo, por lo que conviene verificar los pesos originales y el SHA-256 publicado en el repositorio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/spacecatjp/Muse-Glimmer-1.5-30B-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
-- Repositorio de construccion y evaluacion: https://github.com/spacecatjp/muse-glimmer-1.5-30b-gguf
-- Sumas de verificacion SHA-256: https://huggingface.co/spacecatjp/Muse-Glimmer-1.5-30B-GGUF/blob/main/SHA256SUMS
+- Repositorio Hugging Face: https://huggingface.co/spacecatjp/Muse-Glimmer-1.5-30B-GGUF
 - README en japones: https://huggingface.co/spacecatjp/Muse-Glimmer-1.5-30B-GGUF/blob/main/README.ja.md
-- Proyector multimodal mmproj F16: https://huggingface.co/spacecatjp/Muse-Glimmer-1.5-30B-GGUF/blob/main/mmproj-Muse-Glimmer-1.5-30B-F16.gguf
-- Matriz de importancia de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/tree/3fd47b689ebdc2e160b537717cae869a85e1811a
-- Drafter especulativo DFlash-2 Q4_0: https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF
+- Modelo fuente: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
+- Repositorio de construccion y evaluacion: https://github.com/spacecatjp/muse-glimmer-1.5-30b-gguf
+- Sumas SHA-256: https://huggingface.co/spacecatjp/Muse-Glimmer-1.5-30B-GGUF/blob/main/SHA256SUMS

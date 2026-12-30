@@ -2,128 +2,131 @@
 
 ## Resumen
 
-Agent Venus 35B A3B for Basalt es un paquete AutoContained para el runtime Basalt de Agent Venus, un ajuste fino orientado al uso de herramientas (tool calling) sobre Qwen4-35B-A3B, desarrollado por el equipo Venus de inclusionAI. Esta release comunitaria la publica el usuario FP8Enjoyer en Hugging Face y no entrena modelos: se limita a convertir, verificar y evaluar localmente dos variantes cuantizadas a partir del GGUF Sakura Q4_K_M de terceros.
+Agent Venus 35B A3B Basalt es un pack autocontenido de cuantizacion publicado por el usuario FP8Enjoyer a partir del modelo Agent Venus, un ajuste fino orientado al uso de herramientas (tool calling y function calling) desarrollado por Venus Team sobre Qwen4-35B-A3B. El modelo base es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos, y esta disenado para tareas agente de varios pasos.
 
-El modelo es un MoE de 35B parametros totales y 3B activos, con ventana de contexto nativa de 262 144 tokens y soporte de entrada imagen-texto. La relevancia de este empaquetado reside en que integra en un unico archivo `.basalt` el tokenizador, el codificador de vision y un drafter DFlash 2 para decodificacion especulativa, ademas de permitir KV cache en NVFP4 independiente de los pesos.
+La relevancia de esta publicacion concreta esta en el formato: el autor distribuye dos ficheros `.basalt` para el runtime Basalt, uno en NVFP4 (32,02 GiB) y otro en Q4_K_M (33,81 GiB), que integran en un unico archivo los pesos cuantizados, el tokenizer, el codificador de vision y un borrador de decodificacion especulativa DFlash 2. El entorno de referencia es un portatil con GPU RTX 5070 Ti (12 GB de VRAM) y 32 GB de RAM, con velocidades reportadas de 103,5 a 133,4 tokens/s en ventanas de 65.536 tokens.
 
-La release se apoya en Apache-2.0 y se distribuye con dos variantes: NVFP4 (32,02 GiB), que recuantiza los expertos enrutados a NVFP4 para mayor rendimiento, y Q4_K_M nativa (33,81 GiB), que conserva los 912 tensores originales y los bloques nativos Q4_K y Q6_K.
+Se trata de una publicacion comunitaria de conversion, verificacion y evaluacion local: el entrenamiento del modelo proviene de inclusionAI y del Venus Team, y los pesos GGUF de partida son la release comunitaria Sakura Q4_K_M. La licencia declarada es apache-2.0 y los idiomas soportados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) sobre Qwen4, con codificador de vision (image-text-to-text) |
-| Parametros totales | 35B (denominacion 35B en el identificador; no se detalla el recuento exacto) |
-| Parametros activos | 3B (denominacion A3B) |
-| Longitud de contexto | 262 144 tokens en configuracion de servidor (benchmarks hasta 262 144 totales) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados) y Q4_K_M nativa (bloques Q4_K / Q6_K); KV cache seleccionable en NVFP4 |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (Basalt runtime); origen previo GGUF Sakura Q4_K_M |
-
-Notas adicionales: tamano del repo 70,7 GB (incluye ambas variantes); variante NVFP4 32,02 GiB; variante Q4_K_M 33,81 GiB; libreria `basalt`; pipeline `text-generation`; 45 descargas y 1 like en el momento de la consulta.
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivado de Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (A3B) |
+| Longitud de contexto | Hasta 262.144 tokens (configuracion `--max-context 262144`); la model card no declara un contexto nativo distinto |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados) y Q4_K_M nativo (bloques Q4_K y Q6_K); cache KV seleccionable con `--kv nvfp4` |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.basalt` (runtime Basalt); el base GGUF de origen es Q4_K_M; el modelo base usa safetensors |
+| Tamano de los ficheros | NVFP4: 32,02 GiB; Q4_K_M: 33,81 GiB |
+| Tamano del repositorio | 70,7 GB |
+| Modalidades | Texto e imagen-entrada a texto (image-text-to-text); el codificador de vision va incluido en ambos packs |
+| Runtime | Basalt 0.7.3 (Python 3.12+, CUDA 13, cuBLAS) |
+| Decodificacion especulativa | DFlash 2, incluida en ambos ficheros |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer con capas Mixture of Experts en los componentes enrutados: 35B parametros totales con 3B activos por token. Es un ajuste fino de inclusionAI sobre Qwen4-35B-A3B especializado en agentes y en invocacion de herramientas. La release incorpora ademas un codificador de vision (entrada imagen-texto) y un drafter DFlash 2 para decodificacion especulativa, ambos empaquetados dentro del archivo `.basalt`.
+El modelo sigue una arquitectura de mezcla de expertos derivada de Qwen4-35B-A3B: aproximadamente 35.000 millones de parametros totales con 3.000 millones activos por token. Sobre esa base, el Venus Team aplico un ajuste fino orientado a uso de herramientas, function calling y flujos agente. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens procesados, ni si se emplearon etapas de RLHF, DPO o refuerzo por verificacion.
 
-El entrenamiento no lo realizan los autores de esta ficha: el ajuste fino original corresponde al equipo Venus y al proyecto inclusionAI; la cuantizacion a Q4_K_M procede de un release comunitario (Sakura GGUF de webmp3); y esta release comunitaria solo documenta conversion, verificacion y evaluacion local. No se han facilitado datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. Se afirma que la variante Q4_K_M conserva los 912 tensores del GGUF fuente y los bloques cuantizados nativos.
+La innovacion practica de esta publicacion es de formato e integracion, no de arquitectura. El pack `.basalt` empaqueta en un unico fichero los pesos del modelo, el tokenizer, el codificador de vision y un borrador especulativo DFlash 2 que acelera la generacion decodificando varios tokens y validandolos contra el modelo principal. La variante NVFP4 recuantiza unicamente los expertos enrutados en formato FP4 de NVIDIA, manteniendo el resto del modelo; la variante Q4_K_M conserva los 912 tensores originales y los bloques cuantizados nativos Q4_K y Q6_K. El runtime permite desacoplar la precision de la cache KV (`--kv nvfp4`) del fichero de pesos y fijar un presupuesto de expertos residentes en RAM (`--resident-budget-gib 9`), paginando el resto desde SSD.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Razonamiento avanzado, configurable mediante el parametro `reasoning_effort` (por ejemplo `xhigh`), con etiquetas think.
-- Invocacion de herramientas y function calling, orientado a entornos de agentes.
-- Razonamiento multi-paso y uso de herramientas encadenadas (confirmado por los benchmarks BFCL y AutomationBench).
-- Entrada multimodal imagen-texto: el paquete incluye el codificador de vision; el modo de vision es dinamico (`--vision dynamic`).
-- Decodificacion especulativa mediante el drafter DFlash 2, integrado en el archivo `.basalt`.
-- Contexto largo extensible hasta 262 144 tokens con KV cache configurable en precision NVFP4.
-- Servidor inferencia compatible con la API OpenAI (`/v1/chat/completions`).
+- Generacion de texto en ingles y chino con modo de razonamiento configurable (`reasoning_effort`, con valor `xhigh` en el ejemplo de la model card).
+- Razonamiento de varios pasos orientado a agentes.
+- Tool calling y function calling: la especialidad principal del ajuste fino respecto al Qwen4 original.
+- Entrada multimodal de imagen y texto: el codificador de vision esta incluido en el pack y se activa con `--vision dynamic`.
+- Decodificacion especulativa mediante el borrador DFlash 2 incluido.
+- Interfaz compatible con la API de OpenAI (`/v1/chat/completions`) servida por el runtime Basalt.
+- Contexto largo operativo: el ejemplo de despliegue fija 262.144 tokens y los benchmarks cubren hasta 258.048 tokens de entrada.
+- No hay informacion disponible sobre capacidades de audio ni sobre soporte de enrutamiento nativo a herramientas por nombre.
 
 ## Casos de uso
 
-- Agente de atencion al cliente: gestion de conversaciones multi-turno con contexto de hasta 262 144 tokens permite arrastrar historial extenso sin truncar; el soporte de function calling permite consultar sistemas internos (pedidos, cuentas, devoluciones) mediante herramientas.
-- Automatizacion de flujos de negocio (workflows): el modelo se ha evaluado especificamente en AutomationBench, lo que indica un diseno para orquestar tareas multi-paso con estados intermedios y herramientas.
-- Generacion y mantenimiento de codigo en entornos de agentes: el tool calling y el razonamiento multi-paso lo hacen apto para integrarse en pipelines de CI/CD donde el modelo invoca scripts, ejecuta tests o consulta documentacion.
-- Extraccion y analisis de documentos con imagenes (facturas, formularios, capturas): el codificador de vision embebido y el contexto largo permiten procesar documentos mixtos texto/imagen sin preprocesado externo.
-- Asistente de desarrollo local en portatil con GPU de gama alta: en una RTX 5070 Ti Laptop (12 GB) alcanza 130-133 tokens/s en NVFP4 con 64K tokens, suficiente para copiloto de codigo en local sin depender de la nube.
-- Evaluacion de agentes con BFCL: el empaquetado permite comparar directamente la fidelidad de la cuantizacion NVFP4 frente a Q4_K_M en conversaciones de function calling dentro de un entorno reproducible.
-- Despliegue con API compatible OpenAI: el servidor Basalt expone `http://127.0.0.1:8005/v1` con ID de modelo `agent-venus`, facilitando la integracion en aplicaciones existentes que ya usan la API de OpenAI.
+- Automatizacion de flujos de trabajo empresariales: el modelo puede ejecutar cadenas de llamadas a herramientas en tareas de aprovisionamiento o revision de procesos. La evaluacion del autor en AutomationBench reporta 62 de 120 flujos superados por ambas variantes, con un 26,3% menos de tiempo por flujo en NVFP4.
+- Agentes de atencion al cliente con contexto largo: el soporte de 262.144 tokens permite mantener historiales extensos y multiples documentos de referencia en una misma conversacion, con velocidades de 86,4 a 133,4 tokens/s segun variante y longitud.
+- Asistentes de codigo con invocacion de funciones: el ajuste fino en tool calling permite conectar el modelo a herramientas de compilacion, ejecucion de tests o consulta de repositorios mediante la API compatible con OpenAI.
+- Analisis documental con imagenes: al incluir codificador de vision y el perfil `--vision dynamic`, puede procesar capturas, diagramas o documentos escaneados junto con texto, aunque el reparto de VRAM debe calibrarse en el presupuesto de 12 GB.
+- Despliegue local en portatil de desarrollo: con 12 GB de VRAM y 32 GB de RAM de sistema, el modelo funciona a velocidades aprovechables para prototipado de agentes sin depender de servicios en la nube.
+- Evaluacion comparativa de cuantizaciones: los dos packs permiten medir en el mismo hardware el compromiso entre velocidad (NVFP4, 133,4 tokens/s a 65K tokens) y fidelidad conductual (Q4_K_M supera a NVFP4 en 10 conversaciones BFCL).
+- Generacion asistida en tubos de procesamiento por lotes: el servidor Basalt con `--max-running 1` y procesamiento de prompts de 1.024 tokens a 1.715-1.743 tokens/s en NVFP4 permite precalentamientos y tareas por lotes de longitud corta.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card y fueron medidos localmente por el autor de la release en un portatil con GeForce RTX 5070 Ti Laptop GPU (12 GB VRAM), Intel Core Ultra 9 275HX, 32 GB de RAM y SSD, usando Basalt 0.7.3 con DFlash 2, vision dinamica, KV cache NVFP4 y un presupuesto de 9 GiB de expertos residentes. Los prompts de prueba son de texto.
+Todos los datos proceden de mediciones locales del autor en un sistema con GeForce RTX 5070 Ti Laptop (12 GB de VRAM), Core Ultra 9 275HX y 32 GB de RAM, ejecutando Basalt 0.7.3 con DFlash 2, vision dinamica, cache KV en NVFP4 y 9 GiB de presupuesto de expertos residentes.
 
-### Velocidad de inferencia (prompts cortos; procesado / generacion en tokens/s)
+Velocidad en prompts cortos (procesamiento de prompt / generacion, en tokens/s; mediana de tres ejecuciones en caliente, 512 tokens generados, decodificacion voraz, sin razonamiento):
 
 | Tokens de entrada | Qwen4 NVFP4 | Venus NVFP4 | Venus Q4_K_M |
 |---:|---:|---:|---:|
-| 1 024 | 1 715 / 141,0 | 1 743,6 / 130,6 | 1 233 / 109,0 |
-| 16 384 | 6 289 / 142,1 | 5 603,9 / 128,7 | 1 880,5 / 100,6 |
+| 1.024 | 1.715 / 141,0 | 1.743,6 / 130,6 | 1.233 / 109,0 |
+| 16.384 | 6.289 / 142,1 | 5.603,9 / 128,7 | 1.880,5 / 100,6 |
 
-Nota: decodificacion greedy, razonamiento desactivado, 512 tokens generados, mediana de tres ejecuciones en caliente.
-
-### Contexto largo (generacion en tokens/s)
+Barrido de contexto largo (tokens/s de generacion con 4.096 tokens de salida incluidos en el total; una ejecucion voraz por celda):
 
 | Tokens totales | Tokens de entrada | Qwen4 NVFP4 | Venus NVFP4 | Venus Q4_K_M |
 |---:|---:|---:|---:|---:|
-| 32 768 (ilustrativo) | 28 672 | 153,3 | 124,6 | 104,3 |
-| 65 536 | 61 440 | 142,4 | 133,4 | 103,5 |
-| 131 072 | 126 976 | 135,2 | 116,8 | 101,5 |
-| 262 144 | 258 048 | 115,5 | 112,2 | 86,4 |
+| 32.768 | 28.672 | 153,3 | 124,6 | 104,3 |
+| 65.536 | 61.440 | 142,4 | 133,4 | 103,5 |
+| 131.072 | 126.976 | 135,2 | 116,8 | 101,5 |
+| 262.144 | 258.048 | 115,5 | 112,2 | 86,4 |
 
-Nota: 4 096 tokens de salida incluidos en cada total; una ejecucion greedy por celda; razonamiento desactivado. La fila de 32K corresponde a un reintento con prompt distinto y se marca como ilustrativa.
+Nota del autor: la fila de 32.768 tokens es ilustrativa, porque Venus NVFP4 se detuvo antes de tiempo con el prompt original y la repeticion se hizo con otro prompt de la misma longitud.
 
-### Evaluaciones de tareas
+Evaluacion en tareas agente:
 
-| Tarea | Venus NVFP4 | Venus Q4_K_M |
-|---|---|---|
-| BFCL (conversaciones pasadas) | - | +10 respecto a NVFP4 |
-| AutomationBench (workflows pasados) | +4 respecto a Q4_K_M | - |
+| Metrica | Venus NVFP4 | Venus Q4_K_M |
+|---|---:|---:|
+| BFCL (conversaciones) | 10 conversaciones menos que Q4_K_M | 10 conversaciones mas que NVFP4 |
+| AutomationBench (flujos superados) | 62 de 120 | 62 de 120 |
+| Tiempo medio por flujo | 26,3% inferior a Q4_K_M | referencia |
 
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM disponible: 12 GB en la GPU de pruebas (RTX 5070 Ti Laptop), con parte de la ejecucion y de los expertos en RAM y disco. El presupuesto de expertos residentes se configura por parametro (`--resident-budget-gib 9`).
-- RAM recomendada: 32 GB de sistema en la configuracion probada.
-- GPU: NVIDIA Blackwell con drivers actuales, CUDA 13 y cuBLAS en `PATH`, segun los requisitos de plataforma documentados para Basalt. Las GPU Blackwell de portatil con 12 GB son el escenario verificado; GPU de escritorio Blackwell y A100/H100 se presuponen compatibles por la plataforma CUDA, pero no se han probado en la informacion disponible.
-- Cabe en GPU consumer Blackwell de 12 GB (RTX 5070 Ti Laptop); no se documenta su ejecucion en GPU consumer de arquitectura anterior (RTX 4090/A100/H100) en los datos proporcionados.
-- Almacenamiento: SSD recomendado, ya que Basalt lee la tabla de n-gramas directamente y puede paginar expertos a disco.
-- Software: Python 3.12 o superior, Basalt 0.7.3 (Windows x64 en la configuracion de pruebas).
-- Despliegue: servidor Basalt compatible con la API OpenAI. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI con los archivos `.basalt`.
-- Rendimiento: 133,4 tokens/s (NVFP4, 64K, contexto largo) y 103,5 tokens/s (Q4_K_M, 64K); 141-143 tokens/s en prompts cortos de 1K (NVFP4 frente a Qwen4 NVFP4). Latencia de primer token y prefill completos se remiten a los ficheros CSV de benchmarks.
+- VRAM: el entorno validado dispone de 12 GB (RTX 5070 Ti Laptop) y funciona con vision dinamica, cache KV NVFP4 y 9 GiB de presupuesto de expertos residentes en RAM. Los modelos pesan 32,02 GiB (NVFP4) y 33,81 GiB (Q4_K_M), por lo que no caben completos en VRAM de consumo y dependen de Resident/paginacion desde SSD.
+- GPU recomendadas: el autor solo ha probado GPU NVIDIA Blackwell en Windows x64, concretamente la RTX 5070 Ti Laptop. No hay datos publicados para A100, H100, RTX 4090 ni otras arquitecturas; el requisito de runtime es CUDA 13 con cuBLAS en `PATH`.
+- RAM de sistema: el sistema probado tiene 32 GB (31,4 GiB utilizables). La RAM aloja los 9 GiB de expertos residentes mas el servidor, la cache y el sistema operativo.
+- Almacenamiento: SSD practicamente obligatorio, porque Basalt lee la tabla de n-gramas directamente y puede paginar expertos desde disco.
+- Opciones de despliegue: servidor Basalt (`basalt serve`) con API compatible con OpenAI. No hay informacion disponible sobre soporte en vLLM, llama.cpp, Ollama o TGI para el formato `.basalt`; el GGUF de origen Q4_K_M si es susceptible de usarse con runtimes GGUF, pero no se documenta en esta ficha.
+- Latencia y rendimiento esperados: 133,4 tokens/s a 65.536 tokens totales en NVFP4 y 103,5 tokens/s en Q4_K_M; 86,4 a 104,3 tokens/s en Q4_K_M a contextos largos; procesamiento de prompts entre 1.233 y 6.289 tokens/s segun longitud y variante.
+- Entorno de software: Windows x64, Python 3.12 o superior, CUDA 13 y Basalt 0.7.3. No hay informacion disponible sobre soporte en Linux o macOS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (64K, generacion) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Agent Venus 35B A3B NVFP4 | 35B totales / 3B activos | 262 144 | 133,4 tok/s | Apache-2.0 | Repo Hugging Face, descargas bajas (45) |
-| Agent Venus 35B A3B Q4_K_M | 35B / 3B activos | 262 144 | 103,5 tok/s | Apache-2.0 | Repo Hugging Face |
-| Qwen4-35B-A3B Basalt (referencia) | 35B / 3B activos | 262 144 | 142,4 tok/s | Apache-2.0 (base) | Repo Hugging Face (jesdga/Qwen4-35B-A3B-Basalt) |
-| inclusionAI/Agent-Venus-35BA3B | 35B / 3B activos | no disponible en la informacion | no disponible | Apache-2.0 | Repo Hugging Face |
+| Modelo | Parametros | Activos | Contexto | Licencia | Rendimiento reportado | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Agent Venus 35B A3B (NVFP4, este pack) | 35B | 3B | 262.144 tokens en configuracion | apache-2.0 | 133,4 tokens/s a 65K; 62/120 AutomationBench | Hugging Face, formato `.basalt` |
+| Agent Venus 35B A3B (Q4_K_M, este pack) | 35B | 3B | 262.144 tokens en configuracion | apache-2.0 | 103,5 tokens/s a 65K; 62/120 AutomationBench; +10 BFCL sobre NVFP4 | Hugging Face, formato `.basalt` |
+| Qwen4-35B-A3B (referencia NVFP4) | 35B | 3B | 262.144 tokens en configuracion | apache-2.0 | 142,4 tokens/s a 65K; sin datos de BFCL ni AutomationBench | Hugging Face, via `jesdga/Qwen4-35B-A3B-Basalt` |
+| inclusionAI/Agent-Venus-35BA3B (base) | 35B | 3B | no disponible en esta ficha | apache-2.0 | no disponible | Hugging Face, safetensors |
 
-La comparacion principal es con la referencia Qwen4 NVFP4 del mismo autor y con el modelo base sin empaquetar. En tareas de function calling (BFCL), la variante Q4_K_M supera a NVFP4 en 10 conversaciones; en workflows (AutomationBench), NVFP4 supera a Q4_K_M en 4.
+No hay datos de benchmarks academicos publicados para ninguno de los cuatro en la informacion disponible, por lo que la comparativa se limita a velocidad medida en el mismo hardware y a las tareas agente evaluadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; como modelo entrenado con datos web de en y zh, es probable que herede sesgos, pero no hay evidencia publicada.
-- Riesgo de alucinacion: no se han medido tasas de alucinacion; la naturaleza de agente con tool calling puede amplificar errores si las herramientas no validan las salidas.
-- Cobertura idiomatica limitada: solo en y zh; el rendimiento en castellano no esta evaluado ni documentado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar la licencia de la cadena original (Qwen4 y Agent Venus) y de la cuantizacion intermedia (Sakura GGUF de webmp3).
-- Requisitos de plataforma: el empaquetado se ha probado solo en Windows x64 con Basalt 0.7.3, CUDA 13 y GPU Blackwell; el soporte en otros entornos (Linux, GPU anteriores) no esta documentado.
-- Rendimiento dependiente del disco y de la RAM: al paginar expertos y leer la tabla de n-gramas en SSD, la latencia puede degradarse con almacenamiento lento.
-- Un prompt de 32K en NVFP4 termino prematuramente en una de las ejecuciones; el autor marca esa fila como ilustrativa.
-- Los benchmarks provienen de una unica maquina portatil y de una o tres ejecuciones por celda, sin repeticiones extensas; los numeros no deben extrapolarse a otros sistemas.
-- La release lleva muy pocas descargas (45) y un like: validacion comunitaria escasa en el momento de la consulta.
+- Benchmark con muestras pequenas y hardware unico: todas las cifras provienen de un solo portatil con RTX 5070 Ti y de una unica ejecucion por celda en el barrido largo; la fila de 32K se marca como ilustrativa por un fallo del prompt.
+- Requisito de GPU Blackwell: el runtime Basalt solo se ha probado con CUDA 13 y GPU Blackwell, lo que excluye de facto tarjetas de generaciones anteriores sin validacion. No hay datos para A100, H100 ni RTX 4090.
+- Q4_K_M supera a NVFP4 en 10 conversaciones BFCL: la variante mas rapida no es la mas fiel en la tarea de tool calling, y el autor no especifica el tamano total de muestra BFCL ni el margen absoluto.
+- Vision no evaluada: la model card indica que todos los benchmarks usaron entradas de texto, por lo que el rendimiento con imagenes esta sin medir.
+- Idiomas: solo ingles y chino. No hay informacion sobre calidad en castellano ni en otros idiomas.
+- Contexto operativo condicionado: alcanzar 262.144 tokens exige cache KV NVFP4, paginacion de expertos desde SSD y un presupuesto de VRAM/RAM cuidadosamente fijado; en Q4_K_M la velocidad cae a 86,4 tokens/s a 262K.
+- Riesgo de alucinacion: no se publican evaluaciones de fidelidad, ni datos de tasas de alucinacion o de sesgos. Siendo un modelo de tool calling en produccion, conviene validar las llamadas generadas antes de ejecutarlas.
+- Licencia: apache-2.0 heredada del base. El autor declara que la release cubre conversion, verificacion y evaluacion local, no el entrenamiento. Conviene revisar las condiciones de inclusionAI y Qwen para uso comercial, aunque no hay restricciones adicionales documentadas en la model card.
+- Infraestructura: dependencia fuerte de Windows x64, Python 3.12+ y del runtime Basalt; el rendimiento depende de la SSD por la tabla de n-gramas y la paginacion de expertos.
+- Pico de popularidad bajo: 16.637 descargas y 4 likes en tres dias, con comunidad pequena y sin auditoria independiente de los pesos recuantizados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/FP8Enjoyer/Agent-Venus-35B-A3B-Basalt
-- Modelo base (Agent Venus): https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF fuente (Sakura Q4_K_M): https://huggingface.co/webmp3/Sakura-Agent-Venus-35BA3B-GGUF
-- Referencia Qwen4 NVFP4 en Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Runtime Basalt (repositorio): https://github.com/jesdga95/basalt
-- Estado del runtime Basalt (repositorio de soluciones): https://github.com/jesdga95/basalt-troubleshooting
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Modelo Qwen4 base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF de origen: https://huggingface.co/webmp3/Sakura-Agent-Venus-35BA3B-GGUF
+- Runtime Basalt: https://github.com/jesdga95/basalt
 - Release Basalt 0.7.3: https://github.com/jesdga95/basalt/releases/tag/v0.7.3
+- Requisitos de plataforma de Basalt: https://github.com/jesdga95/basalt/blob/fc721dec25adfb0ea7fb1dcbc2bd05c6508599af/docs/platforms.md#release-archives
+- Pack de referencia Qwen4: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Resultados de prompts cortos: `./benchmarks/short-context.csv` (relativo al repositorio del modelo)

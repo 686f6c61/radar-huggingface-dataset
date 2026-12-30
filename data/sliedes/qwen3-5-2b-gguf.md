@@ -1,118 +1,116 @@
 # sliedes/Qwen3.5-2B-GGUF
 
 ## Resumen
-`sliedes/Qwen3.5-2B-GGUF` es una cuantización GGUF en formato Q3_K_XL del modelo base `Qwen/Qwen3.5-2B`, publicada por el usuario sliedes bajo licencia Apache 2.0. Se trata de un archivo de 1,205 GB y aproximadamente 1.943 millones de parámetros, pensado para ejecutarse en versiones estándar de llama.cpp y en entornos donde el presupuesto de memoria o de disco es reducido.
 
-Su relevancia radica en el método de cuantización: es un archivo dinámico (cada tensor recibe su propio tipo de cuantización) calibrado y evaluado mediante divergencia KL frente al modelo original en BF16. El autor reporta una divergencia KL entre un 37 % y un 46 % inferior a la del archivo generado por la herramienta propia de llama.cpp al mismo tamaño, y entre un 72 % y un 82 % inferior a los archivos de Unsloth para este modelo. Incluye la capa de predicción adicional (MTP) del modelo original y una plantilla de chat sin modificar.
+Qwen3.5-2B-GGUF es la publicacion en formato GGUF de una cuantizacion dinamica Q3 del modelo base Qwen/Qwen3.5-2B, realizada por el usuario sliedes. Se trata de un archivo de 1,205 GB con 4,72 bits por peso en las capas, pensado para ejecutarse en llama.cpp estandar conservando el comportamiento del modelo original. El autor lo presenta como una alternativa optimizada frente a las herramientas de cuantizacion propias de llama.cpp y frente a los archivos de Unsloth para el mismo modelo.
 
-Se publica con cero descargas y cero likes en el momento de la consulta, y no dispone de resultados de benchmarks de tareas ni de pruebas con agentes reales; las métricas disponibles miden únicamente la fidelidad respecto al modelo original.
+El problema que aborda es la perdida de fidelidad que introduce la cuantizacion agresiva a 3 bits: el archivo emplea tipos por tensor (dynamic) y calibracion con imatrix sobre una mezcla de texto web, codigo, matematicas y respuestas de chat del propio modelo. El resultado es una divergencia KL de 0,015 nats por token en texto web, un 30-41% inferior a la mejor alternativa generada con llama-quantize --target-size al mismo tamano y un 72-82% inferior a los archivos de Unsloth.
+
+Es relevante ahora porque permite ejecutar un modelo conversacional de 2B con soporte de tool calling en equipos modestos: el archivo cabe en 1,2 GB y la cuantizacion mantiene las puntuaciones de tareas dentro de los 2 puntos del modelo original en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (según modelo base Qwen3.5-2B; detalles de capas y atención no disponibles) |
-| Parametros totales | 1.942.653.248 (aproximadamente 1,94 B) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de ejecución usa `-c 16384` |
-| Tipos de cuantizacion | GGUF dinámico Q3_K_XL (4,72 bits por peso en las capas), con cuantización por tensor |
-| Idiomas soportados | No disponible (la evaluación usa texto web en cinco idiomas, código y matemáticas, sin listar los idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del archivo | 1,205 GB |
-| Modelo base | Qwen/Qwen3.5-2B (relación: quantized) |
-| Capa MTP | Incluida (sin probar la escritura con `--spec-type draft-mtp`) |
-| Visión / multimodal | No incluida (no se distribuye mmproj; solo texto) |
-| Compatibilidad | Verificada en llama.cpp b9180 (16 mayo 2026) y 1.1.0; versiones anteriores no probadas |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-2B; cuantizacion GGUF de un transformer conversacional) |
+| Parametros totales | 1.942.653.248 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ejemplo de ejecucion con -c 16384 en llama-server) |
+| Tipos de cuantizacion | Q3_K_XL dinamico (4,72 bits por peso en las capas, 1,205 GB) |
+| Idiomas soportados | no disponible (el texto de calibracion cubre cinco idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
-El archivo es una cuantización del modelo `Qwen/Qwen3.5-2B`, no un modelo entrenado desde cero. El autor no documenta la arquitectura interna del modelo base en esta ficha; lo que sí detalla es el método de cuantización: un esquema dinámico ("D" en el nombre del archivo) en el que a cada tensor se le asigna su propio tipo de cuantización, con un presupuesto total de 4,72 bits por peso en las capas. El token embedding se almacena con menos bits que en los archivos de Unsloth del mismo tamaño, lo que permite dedicar más bits a las capas.
 
-La calibración se realizó con texto web en cinco idiomas, código y matemáticas, respuestas propias del modelo con el modo de razonamiento desactivado y prompts de codificación a nivel de repositorio con las primeras respuestas del modelo. Se excluyeron las respuestas en las que el modelo quedaba atrapado repitiéndose. No se emplearon transcripciones de agentes para generar este archivo. El límite de tokens dedicados a respuestas en bucle se ajustó del 5 % al 10 %, y el autor indica que el archivo supera igualmente la prueba de finalización de turnos. Existe un `calibration-manifest.json` con las fuentes, revisiones, licencias y hashes de calibración.
+No se dispone en la informacion proporcionada de detalles sobre la arquitectura interna del modelo base Qwen/Qwen3.5-2B ni sobre sus datos de entrenamiento. La model card se centra en el proceso de cuantizacion, no en el entrenamiento del modelo original.
+
+El proceso de cuantizacion consiste en asignar a cada tensor su propio tipo de cuantizacion ("D" de dynamic) con el metodo imatrix, calibrando con una mezcla de texto web multilingue (cinco idiomas), codigo, matematicas y una parte de respuestas de chat del propio modelo (con etiquetas think activadas y desactivadas) y prompts de codigo con sus respuestas. El autor indica que la mezcla de calibracion mejora la fidelidad en chat frente a la calibracion solo con texto web, codigo y matematicas. Existe un documento METHOD.md que describe el procedimiento, y el autor anuncia un informe tecnico y una implementacion limpia en preparacion.
+
+Los datos tecnicos de validacion reportados incluyen la divergencia KL frente al modelo original BF16 (0,015 nats por token en texto web, 0,024 para la herramienta de llama.cpp y 0,063 para el archivo de Unsloth de mayo), la coincidencia exacta de los primeros 32 tokens en prompts de codigo y documentos largos (11,0% con thinking off y 23,6% con thinking on, frente a 1,7% y 5,9% del archivo de Unsloth) y la tasa de turnos de agente truncados en sesiones de texto plano (4 de 480, el 0,8%, frente a 2 del original).
 
 ## Capacidades
-- Generación de texto y conversación multi-turno mediante la plantilla de chat original del modelo Qwen3.5-2B.
-- Razonamiento con etiquetas think: el modo de pensamiento está activado por defecto en llama-server, aunque la plantilla original del modelo lo deja desactivado; se puede desactivar con `--reasoning off` o por petición con `"chat_template_kwargs": {"enable_thinking": false}`.
-- Llamada a herramientas (tool calling), verificada en llama.cpp b9180 y 1.1.0.
-- Generación de código: la evaluación de fidelidad incluye prompts de codificación a nivel de repositorio y salidas de código.
-- Razonamiento matemático: incluido en el conjunto de evaluación de fidelidad (texto web, código y matemáticas).
-- Capacidades multilingües: la evaluación emplea texto web en cinco idiomas, aunque no se listan los idiomas concretos.
-- Decodificación especulativa mediante la capa MTP incluida en el archivo; el autor ha comprobado que carga, pero no ha probado la escritura con esa capa.
-- Solo texto: no hay soporte de visión ni se incluye archivo mmproj.
+
+- Generacion de texto conversacional multilingue (el modelo base se calibro con cinco idiomas; la lista oficial no esta disponible).
+- Razonamiento y resolucion de problemas matematicos, con puntuaciones GSM8K de 69,1-70,5 en las variantes evaluadas.
+- Generacion de codigo, con pruebas de coincidencia en prompts de codigo y agentes.
+- Modo de razonamiento con etiquetas think, activable o desactivable.
+- Soporte de tool calling / function calling, evaluado con BFCL (72,5 en este archivo).
+- Seguimiento de instrucciones (IFEval 66,7 en este archivo).
+- Uso como agente con transcripciones de otros modelos evaluadas en la prueba de divergencia.
+- Despliegue en llama.cpp estandar, con endpoints compatibles con OpenAI segun los tags del repositorio.
 
 ## Casos de uso
-- Asistente conversacional local en portátil o estación de trabajo sin GPU dedicada: con 1,205 GB de tamaño y cuantización Q3, el archivo cabe en memoria RAM convencional y puede servirse con llama-server o cualquier cliente compatible con GGUF.
-- Atención al cliente o chatbot de dominio cerrado en despliegues con presupuesto de memoria muy limitado: el modelo ofrece conversación multi-turno y tool calling en versiones estándar de llama.cpp, lo que permite integrarlo en servicios ligeros.
-- Generación de código asistida dentro de un IDE o editor: el modelo base está evaluado con prompts de codificación y el archivo es compatible con llama.cpp, por lo que puede conectarse a extensiones que hablen con la API de llama-server.
-- Automatización de tareas de programación en pipelines locales: el soporte de tool calling verificado permite invocar utilidades o scripts desde el propio chat en entornos de desarrollo.
-- Prototipado e investigación sobre cuantización: el archivo y el `METHOD.md` asociado sirven como referencia reproducible para estudiar el efecto de la cuantización dinámica sobre la fidelidad al modelo original (divergencia KL y coincidencia de los primeros 32 tokens).
-- Evaluación comparativa de métodos de cuantización: el autor publica tablas de divergencia KL frente a los archivos de llama.cpp y de Unsloth, útiles para validar metodologías de cuantización en modelos pequeños.
-- Inferencia en el borde o contenedores con límite de espacio en disco: el archivo de 1,205 GB se integra en contenedores ligeros con llama.cpp y permite servir un modelo de 1,94 B de parámetros con licencia Apache 2.0.
+
+- Atencion al cliente automatizada en entornos con recursos limitados: el archivo de 1,2 GB se ejecuta en un servidor con poca CPU o GPU integrada, y el modelo puede gestionar conversaciones multi-turno con soporte de tool calling para consultas a sistemas externos.
+- Copiloto de codigo integrado en el IDE o en el flujo de desarrollo: el archivo mantiene el 11% de coincidencia exacta en los primeros 32 tokens con thinking off, lo que es suficiente para autocompletado y sugerencias de bajo riesgo en un portatil sin GPU dedicada.
+- Agentes automatizados de flujo multi-paso: el modelo obtiene 72,5 en BFCL, lo que permite construir agentes que llaman a herramientas y encadenan pasos en entornos con presupuesto de memoria muy ajustado.
+- Procesamiento local de documentos confidenciales: al ejecutarse integramente en local con llama.cpp, no requiere enviar datos a la nube, lo que es adecuado para textos bajo cumplimiento regulatorio.
+- Asistente de razonamiento en tareas de matematicas basicas: el modo thinking permite resolver problemas de aritmetica y algebra con una puntuacion GSM8K cercana al original (69,1 frente a 69,4), adecuado para tutoria o validacion automatica.
+- Prototipado rapido de pipelines de extraccion de informacion: la combinacion de instruct following y tool calling permite generar salidas estructuradas en laboratorios de investigacion o entornos de desarrollo sin acceso a clusters de GPU.
+- Educacion y pruebas de concepto en huggingface: la licencia Apache 2.0 y el tamano reducido facilitan el uso en cursos de machine learning y pruebas de integracion con llama-server.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las métricas publicadas miden la fidelidad respecto al modelo original en BF16 mediante divergencia KL; se reproducen a continuación tal como aparecen, con el cociente entre la divergencia KL del archivo propio y la del archivo comparado (valores inferiores a 1 indican mayor cercanía al original):
 
-| Evaluación | llama.cpp mismo tamaño | Unsloth, mayo | Unsloth, marzo |
-|---|---|---|---|
-| Texto web en cinco idiomas, código y matemáticas | 0,63 (0,60-0,66) | 0,237 (0,226-0,249) | 0,244 (0,234-0,255) |
-| Respuestas propias del modelo, pensamiento activado | 0,54 (0,52-0,55) | 0,175 (0,170-0,181) | 0,198 (0,193-0,205) |
-| Respuestas propias del modelo, pensamiento desactivado | 0,62 (0,60-0,63) | 0,215 (0,209-0,221) | 0,224 (0,217-0,231) |
-| Respuestas propias a prompts de código, pensamiento desactivado | - | 0,213 (0,210-0,215) | - |
-| Transcripciones de agentes escritas por otros modelos | - | 0,279 (0,260-0,301) | 0,252 (0,233-0,273) |
+Datos reportados por el autor (thinking off, mismas configuraciones para todos los archivos, precision en %):
 
-En términos absolutos, la divergencia KL sobre texto web es de 0,015 nats por token para el archivo propio, 0,024 para el de llama.cpp y 0,063 para el de Unsloth de mayo. El autor advierte que la comparación principal frente a llama.cpp es la justa, y que la ventaja sobre Unsloth procede en su mayor parte de que sus archivos usan un método anterior (Dynamic 2.0): al emplear la opción `llama-quantize --target-size` de diciembre de 2026, el archivo comparable de llama.cpp ya queda en 0,38 de la KL del de Unsloth de mayo en texto web.
+| Archivo | Tamano | MMLU-Pro | GSM8K | IFEval | Tool calls (BFCL) |
+|---|---|---|---|---|---|
+| Original (BF16) | 3,897 GB | 33,0 | 69,4 | 65,6 | 74,2 |
+| Este archivo (Q3_K_XL) | 1,205 GB | 32,3 | 69,1 | 66,7 | 72,5 |
+| llama.cpp --target-size, mezcla del autor | 1,205 GB | 32,4 | 68,8 | 65,1 | 70,6 |
+| llama.cpp --target-size, web/codigo/mates | 1,205 GB | no ejecutado | no ejecutado | no ejecutado | 74,8 |
+| Unsloth Q3, mayo 2026 | 1,205 GB | no ejecutado | no ejecutado | no ejecutado | 51,9 |
+| Unsloth Q8_0 | 2,012 GB | 33,1 | 70,5 | 66,9 | 74,4 |
 
-| Coincidencia de los primeros 32 tokens (700 prompts de código y documentos largos) | Propio | Unsloth, mayo | Diferencia (puntos) |
-|---|---|---|---|
-| Pensamiento desactivado | 11,0 % | 1,7 % | +9,3 (+6,9 a +11,7) |
-| Pensamiento activado | 23,6 % | 5,9 % | +17,7 (+14,3 a +21,1) |
+Divergencia KL frente al modelo original BF16 (ratio de este archivo dividido por el archivo comparado; por debajo de 1 indica mayor fidelidad del archivo de este repositorio):
 
-| Finalización de turnos (480 turnos, agente en texto plano, pensamiento desactivado) | Turnos cortados |
-|---|---|
-| Original | 2 (0,4 %) |
-| Este archivo | 4 (0,8 %) |
-| Unsloth, mayo | 0 |
-
-El autor señala que estos resultados no constituyen puntuaciones de tareas.
+| Texto de evaluacion | Frente a llama.cpp (web/codigo/mates) | Frente a llama.cpp (mezcla del autor) | Frente a Unsloth mayo | Frente a Unsloth marzo |
+|---|---|---|---|---|
+| Texto web en cinco idiomas, codigo y matematicas | 0,63 (0,59-0,66) | 0,56 (0,54-0,58) | 0,237 (0,226-0,249) | 0,244 (0,234-0,255) |
+| Respuestas de chat del modelo, thinking on | 0,53 (0,51-0,55) | 0,59 (0,57-0,61) | 0,175 (0,170-0,181) | 0,198 (0,193-0,205) |
+| Respuestas de chat, thinking off | 0,66 (0,64-0,68) | 0,70 (0,67-0,73) | 0,215 (0,209-0,221) | 0,224 (0,217-0,231) |
+| Respuestas a prompts de codigo, thinking off | no disponible | no disponible | 0,213 (0,210-0,215) | no disponible |
+| Transcripciones de agente de otros modelos | no disponible | no disponible | 0,279 (0,260-0,301) | 0,252 (0,233-0,273) |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible como cifra explícita; el archivo pesa 1,205 GB en disco, por lo que la VRAM mínima práctica será ligeramente superior a ese tamaño más la memoria de contexto y de activaciones (no cuantificada en la ficha).
-- GPU recomendadas: no se listan; la única referencia es una NVIDIA RTX 4090, donde el autor mide aproximadamente 440 tokens/s de escritura, un 2 % más lento que el archivo de Unsloth de mayo, y una lectura de prompts largos alrededor de un 1 % más rápida.
-- Cabe previsiblemente en GPU de consumo: no hay datos específicos para modelos concretos; con 1,205 GB de pesos, encaja en GPUs con más de 2 GB de VRAM disponible, aunque el autor no aporta medidas para esas tarjetas.
-- Opciones de despliegue: llama.cpp (`llama-server`) en sus versiones b9180 (16 de mayo de 2026) y 1.1.0; no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 440 tokens/s en RTX 4090 (escritura) y lectura de prompts largos un 1 % más rápida que el archivo de Unsloth de mayo; no se publica latencia en milisegundos ni resultados de throughput para CPU.
-- Ejecución con contexto: el ejemplo del autor usa `-c 16384`; no se documenta la longitud máxima de contexto soportada.
+
+- Inferencia con el archivo Q3_K_XL de 1,205 GB: cabe integramente en memoria RAM o VRAM de un dispositivo modesto; con cuantizacion Q3 se puede ejecutar con aproximadamente 1,5-2 GB de memoria total considerando el contexto.
+- GPU: no se especifican recomendaciones concretas en la informacion disponible. El modelo es compatible con inferencia en CPU mediante llama.cpp; con la ventana de 16384 tokens del ejemplo, la auto-atencion requerira varios GB adicionales de KV cache que conviene dimensionar segun la GPU disponible.
+- Cabe en GPU de consumo: si, la baja huella del archivo Q3 permite ejecutarlo en GPUs de gama media y en sistemas con poca VRAM; el autor no publica curvas de latencia ni recomendaciones de modelos concretos.
+- Opciones de despliegue: llama.cpp estandar (llama-server, llama-cli), con endpoints compatibles con OpenAI segun los tags del repositorio. No se mencionan soporte de vLLM, Ollama ni TGI en la model card; llama.cpp es la unica ruta documentada y comprobada, en versiones b9180 (16 de mayo de 2026) y 1.1.0.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Archivo | Tamaño | Bits por peso en capas | Licencia | Fidelidad (KL relativa frente al propio archivo) | Disponibilidad |
-|---|---|---|---|---|---|
-| sliedes Qwen3.5-2B-D-Q3_K_XL | 1,205 GB | 4,72 | Apache 2.0 | referencia | Hugging Face |
-| llama.cpp `--target-size` mismo tamaño | 1,205 GB | 4,72 | No disponible en la ficha | 0,63 en texto web y 0,54-0,62 en respuestas del modelo | Generado por herramienta |
-| Unsloth UD-Q3_K_XL, mayo 2026 (con MTP) | 1,205 GB | 4,33 | No indicada en la información disponible | 0,237 en texto web; 0,175-0,215 en respuestas del modelo | Hugging Face (`unsloth/Qwen3.5-2B-MTP-GGUF`, revisión `e05864f8`) |
-| Unsloth UD-Q3_K_XL, marzo 2026 | 1,159 GB | 4,26 | No indicada en la información disponible | 0,244 en texto web; 0,198-0,224 en respuestas del modelo | Hugging Face (`unsloth/Qwen3.5-2B-GGUF`, revisión `f6d5376b`) |
+| Modelo | Parametros | Tamano en disco | Tool calling (BFCL) | MMLU-Pro | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| sliedes/Qwen3.5-2B-GGUF (este archivo) | 1,94B | 1,205 GB | 72,5 | 32,3 | apache-2.0 | Hugging Face |
+| llama.cpp --target-size (mismo modelo base) | 1,94B | 1,205 GB | 70,6 (mezcla) / 74,8 (web/codigo) | 32,4 | apache-2.0 | Generable con llama.cpp |
+| unsloth/Qwen3.5-2B-GGUF Q3 (mayo 2026) | 1,94B | 1,205 GB | 51,9 | no disponible | apache-2.0 | Hugging Face |
+| unsloth/Qwen3.5-2B-GGUF Q8_0 | 1,94B | 2,012 GB | 74,4 | 33,1 | apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-2B (BF16 original) | 1,94B | 3,897 GB | 74,2 | 33,0 | apache-2.0 | Hugging Face |
 
-No se dispone de comparativa frente a cuantizaciones de otros modelos de tamaño similar ni de puntuaciones de tareas en la información proporcionada.
+Nota: el autor indica tambien que si se dispone de 2,5 GB, su cuantizacion Q3 de Qwen3.5-4B obtiene entre 13 y 21 puntos mas en las cuatro tareas evaluadas, por lo que la comparativa entre modelos de distinto tamano puede resultar relevante en funcion de las restricciones de hardware.
 
 ## Limitaciones y advertencias
-- No se han ejecutado benchmarks de tareas ni tareas reales de agentes para este archivo; las métricas miden únicamente la proximidad al modelo original.
-- Es una cuantización Q3: si hay memoria suficiente para un archivo mayor del mismo modelo, este debería estar más cerca del original.
-- Los prompts de chat del conjunto de prueba proceden del mismo fondo que los de calibración (aunque no son los mismos), por lo que la mejora puede ser menor en otras conversaciones, como ocurrió con el Qwen3.8-27B Q4 del mismo autor.
-- El comportamiento de agente se evaluó únicamente en ingeniería de software.
-- Sesgos conocidos: no disponible; la ficha no documenta sesgos del modelo base.
-- Riesgo de alucinación: no disponible como evaluación específica; al tratarse de una cuantización Q3, el autor advierte de que la fidelidad al original se reduce respecto a archivos mayores.
-- El modo de pensamiento está activado por defecto en llama-server, aunque la plantilla original del modelo lo deja desactivado; hay que configurarlo explícitamente si no se desea.
-- La plantilla de chat original rechaza un segundo mensaje de sistema; si el cliente envía uno, hay que pasar otra plantilla con `--chat-template-file`.
-- La capa MTP está incluida, pero la escritura con `--spec-type draft-mtp` no ha sido probada.
-- Compatibilidad verificada solo en llama.cpp b9180 y 1.1.0; versiones anteriores de llama.cpp no se han probado.
-- No hay soporte de visión ni archivo mmproj; las imágenes no se han probado.
-- La licencia del modelo base y del archivo es Apache 2.0, que permite uso comercial; no se detallan restricciones adicionales en la ficha.
-- No se listan los idiomas soportados ni las limitaciones de contexto por idioma.
+
+- El proceso de cuantizacion a 3 bits introduce una divergencia medible: 0,015 nats por token en texto web y una perdida de 0,6 puntos en MMLU-Pro y 1,7 puntos en tool calls respecto al original.
+- En tool calling, el archivo obtiene 72,5 frente a 74,8 del archivo generado por llama.cpp calibrado con texto web, codigo y matematicas, con un intervalo de confianza que indica una diferencia significativa (-4,2 a -0,6).
+- La mayor fidelidad medida en KL no se traduce siempre en mejores puntuaciones de tareas; el propio autor lo senala y recomienda no asumir superioridad universal del archivo.
+- En pruebas de sesiones de agente, el archivo trunca 4 turnos de 480 frente a 2 del original; la diferencia esta dentro del ruido pero indica un posible modo de fallo en el que el modelo describe el siguiente paso sin emitir el comando.
+- Los archivos comparados de Unsloth corresponden a versiones anteriores de su metodo Dynamic (2.0), por lo que parte de la ventaja reportada se debe a la antiguedad del metodo comparado y no a una diferencia tecnica intrinseca del archivo.
+- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma especificas del modelo base; estos datos no estan disponibles en la informacion proporcionada.
+- La licencia apache-2.0 permite uso comercial sin restricciones adicionales conocidas, pero no se ha verificado en la informacion disponible la compatibilidad de la cuantizacion con las condiciones del modelo base (la relacion base_model_relation: quantized sugiere que hereda la licencia Apache 2.0).
+- Solo se ha comprobado la carga y el funcionamiento en llama.cpp b9180 y 1.1.0; versiones anteriores no han sido probadas por el autor.
+- El repositorio tiene solo 111 descargas y 0 likes; no existe una comunidad amplia que haya validado el archivo en produccion.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/sliedes/Qwen3.5-2B-GGUF
-- Modelo base: Qwen/Qwen3.5-2B (referenciado en metadatos; no se proporciona URL)
-- Archivo de Unsloth con MTP, mayo 2026: https://huggingface.co/unsloth/Qwen3.5-2B-MTP-GGUF (revisión `e05864f8`)
-- Archivo de Unsloth, marzo 2026: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF (revisión `f6d5376b`)
-- `METHOD.md`: referenciado en la model card (no se proporciona URL directa)
-- `calibration-manifest.json`: referenciado en la model card (no se proporciona URL directa)
+
+- Repositorio Hugging Face: https://huggingface.co/sliedes/Qwen3.5-2B-GGUF
+- Modelo base: Qwen/Qwen3.5-2B (referenciado en el repositorio)
+- Archivo comparado Unsloth mayo: https://huggingface.co/unsloth/Qwen3.5-2B-MTP-GGUF
+- Archivo comparado Unsloth marzo: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- Cuantizacion Q3 de Qwen3.5-4B del mismo autor: https://huggingface.co/sliedes/Qwen3.5-4B-GGUF
+- Documento de metodo referenciado: METHOD.md dentro del repositorio
+- Informe tecnico y implementacion limpia: anunciados como en preparacion, sin enlace disponible

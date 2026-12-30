@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "ciruai/M5-Ultra-512-CVQ-Ling-3.3-Flash",
+  "slug": "ciruai-m5-ultra-512-cvq-ling-3-3-flash",
+  "author": "ciruai",
+  "url": "https://huggingface.co/ciruai/M5-Ultra-512-CVQ-Ling-3.3-Flash",
+  "created_at": "2026-12-30T06:25:00.000Z",
+  "updated_at": "2026-12-30T07:46:41.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "bailing_moe_v3_vl",
+    "apple-silicon",
+    "ciru-rcs",
+    "ling",
+    "cvq",
+    "image-text-to-text",
+    "conversational",
+    "custom_code",
+    "en",
+    "zh",
+    "base_model:inclusionAI/Ling-3.3-flash",
+    "base_model:quantized:inclusionAI/Ling-3.3-flash",
+    "license:mit",
+    "8-bit",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 290559609144,
+  "parameters_human": "290.56B",
+  "storage_bytes": 292252045312,
+  "storage_human": "292.3 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ling-3.3-flash",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Solana (SOL) Ecosystem Update: Jupiter (JUP) Halts DAO …",
+      "url": "https://blockchain.news/flashnews/solana-sol-ecosystem-update-jupiter-jup-halts-dao-governance-while-kraken-lists-tokenized-dfdv-stock",
+      "snippet": "Jul 7, 2025 · Solana-based DEX Jupiter has paused all DAO votes until the end of 2025, with executive Kash Dhanda citing a …"
+    }
+  ]
+}

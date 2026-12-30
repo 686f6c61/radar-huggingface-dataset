@@ -2,84 +2,83 @@
 
 ## Resumen
 
-MIST-TTS-1.1 es un modelo de síntesis de voz (text-to-speech) publicado por el usuario olaverse en Hugging Face, distribuido con licencia Apache 2.0. Su rasgo más distintivo es la cobertura lingüística: la model card lista 29 códigos de idioma, con un peso notable en lenguas africanas (yoruba, hausa, igbo, suajili, piamnés, akan, bambara, luo, ewé, fula, kinyarwanda, lingala, luganda, nuer, oromo, shona, wolof, nyankole o bamileke), junto a otros idiomas europeos como español, francés, alemán, italiano, neerlandés, polaco y portugués. El modelo también declara capacidades de clonación de voz.
+MIST-TTS-1.1 es un modelo de síntesis de voz (text-to-speech) desarrollado por olaverse, publicado en Hugging Face bajo el identificador `olaverse/MIST-TTS-1.1`. Su principal rasgo diferencial es la cobertura de 27 idiomas, con un peso destacado en lenguas africanas (yoruba, hausa, igbo, suajili, piamés nigeriano, akan, bambara, bamileke, luo, ewé, fula, kikuyu, ruandés, lingala, luganda, ndebele, oromo, nyankole, shona, wolof) junto con idiomas europeos como inglés, francés, español, neerlandés, alemán, italiano y polaco.
 
-El repositorio tiene un tamaño aproximado de 4,1 GB y los metadatos del Hub indican 336.068.290 parámetros de pesos totales, un orden de magnitud propio de un modelo TTS de tamaño medio (comparable a un codificador acústico más un decodificador neuronal). La librería asociada es `pocket-tts`, un runtime de inferencia ligero orientado a este tipo de modelos.
+El modelo se distribuye en formato safetensors, con 336.068.290 parámetros de pesos según los metadatos del Hub y un tamaño de repositorio de 4,1 GB. La librería asociada es `pocket-tts` y el pipeline declarado es `text-to-speech`. La licencia es Apache 2.0, aunque el acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-Ahora mismo es relevante porque cubre una laguna habitual en voz sintetizada: la baja cobertura de idiomas africanos en los modelos TTS comerciales y open source. Con licencia Apache 2.0 y acceso mediante gate (aceptación de condiciones), es un candidato a evaluar para aplicaciones multilingües de voz. No obstante, la ausencia de documentaciónpublicada en la información disponible limita mucho la validación técnica.
+Su relevancia actual radica en la escasez de sistemas TTS de calidad para lenguas africanas de bajos recursos, un nicho tradicionalmente desatendido por los grandes modelos comerciales. La inclusión de capacidades de clonación de voz (voice cloning) y el soporte multilingüe amplio lo convierten en una opción interesante para proyectos de accesibilidad, localización y preservación lingüística.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el tag indican `pocket-tts` como runtime; no se describe la arquitectura interna) |
-| Parametros totales | 336.068.290 (según metadatos del Hub) |
-| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se especifican niveles) |
-| Idiomas soportados | 29: yo, ha, ig, pcm, sw, en, ach, ak, bm, bci, ny, luo, nl, ee, fr, ff, de, it, ki, rw, ln, lg, nd, om, pl, pt, nyn, sn, es, wo |
-| Licencia | Apache 2.0 |
+| Arquitectura | no disponible (modelo TTS; pesos en safetensors) |
+| Parametros totales | 336.068.290 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
+| Idiomas soportados | 27: yo, ha, ig, pcm, sw, en, ach, ak, bm, bci, ny, luo, nl, ee, fr, ff, de, it, ki, rw, ln, lg, nd, om, pl, pt, nyn, sn, es, wo |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La información proporcionada no incluye descripción de la arquitectura (tipo de codificador, decodificador, uso de diffusion, GAN o autoregresivo), ni datos de entrenamiento (número de tokens de audio, horas de grabación, composición del dataset, uso de RLHF o DPO). Los únicos indicios son los tags: `pocket-tts`, `text-to-speech`, `speech-synthesis`, `voice-cloning` y `multilingual`, además de la librería `pocket-tts` y `safetensors` como formato de pesos.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la información proporcionada. Los metadatos indican que se trata de un modelo de síntesis de voz (`text-to-speech`) con 336 millones de parámetros, empaquetado en safetensors y compatible con la librería `pocket-tts`. No se especifica si emplea un backbone de tipo transformer, un modelo acústico basado en difusión, un vocoder neuronal o una combinación de ellos.
 
-Tampoco se detalla cómo se implementa la clonación de voz (zero-shot, speaker embedding, voice prompt), ni si los datos para lenguas africanas provienen de corpus públicos, grabaciones propias o audio sintético. Cualquier afirmación sobre innovaciones técnicas sería especulativa por lo que, a día de hoy, no hay información fiable.
+Tampoco se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de técnicas de alineamiento (RLHF/DPO) ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. La única señal relevante sobre el entrenamiento es la amplia cobertura lingüística declarada en los tags, con especial énfasis en lenguas africanas, lo que sugiere un corpus multilingüe orientado a idiomas de bajos recursos. Cualquier detalle adicional debe considerarse no disponible.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe: 29 códigos de idioma listados, con especial presencia de lenguas africanas.
-- Clonación de voz: el tag `voice-cloning` indica soporte, aunque no se detallan las modalidades ni la longitud del audio de referencia.
-- Síntesis de texto a audio: pipeline `text-to-speech` en Hugging Face.
-- Salida de audio mediante el runtime `pocket-tts`.
-- No consta soporte de tool calling, agentes, razonamiento multietapa, visión, ni capacidades multimodales más allá del texto-a-voz.
-- No se describe control de prosodia, emoción, velocidad o SSML.
+- Síntesis de voz multilingüe en 27 idiomas, con especial cobertura de lenguas africanas (yoruba, hausa, igbo, suajili, piamés nigeriano, akan, bambara, bamileke, luo, ewé, fula, kikuyu, ruandés, lingala, luganda, ndebele, oromo, nyankole, shona, wolof).
+- Clonación de voz (voice cloning) según los tags del repositorio.
+- Soporte de idiomas europeos: inglés, francés, español, neerlandés, alemán, italiano y polaco.
+- Integración con la librería `pocket-tts` para inferencia TTS.
+- No se declara soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje generativo general).
+- No se declara soporte de visión, audio de entrada ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Atención al cliente multilingüe en regiones africanas: MIST-TTS-1.1 permite responder en yoruba, hausa, igbo, suajili o piamnés con voces propias, algo que los modelos TTS comerciales rara vez cubren. Se integraría como motor de voz en un IVR o en un bot conversacional.
-- Lectura de contenidos en lenguas locales: plataformas educativas o de noticias que necesitan locuciones en idiomas como luo, akan, bambara o wolof pueden generar audio bajo demanda sin depender de grabaciones humanas.
-- Accesibilidad y lectura de textos en español, francés, portugués o italiano: para interfaces de voz en aplicaciones europeas con un único modelo.
-- Pruebas de evaluación de TTS africano: investigador o laboratorio que necesite una línea base open source Apache 2.0 para comparar calidad en lenguas de bajos recursos.
-- Doblaje y avatares virtuales con clonación de voz: el tag `voice-cloning` habilita crear voces personalizadas para vídeos formativos o asistentes, siempre que se disponga de un consentimiento explícito.
-- Aplicaciones de voz offline o en el borde: con 336 M de parámetros y pesos en safetensors, es viable empaquetar el modelo en dispositivos con recursos limitados mediante el runtime `pocket-tts`, siempre que se compruebe el consumo real de memoria.
+- Accesibilidad para lenguas africanas: convertir texto en voz para usuarios de yoruba, hausa, igbo, suajili o wolof, colectivos para los que apenas existen sistemas TTS de calidad. El modelo cubre 27 idiomas en un único checkpoint, lo que simplifica el despliegue multi-idioma.
+- Localización de contenidos audiovisuales: doblaje y locución sintética de materiales educativos, noticias o vídeos corporativos en idiomas europeos (español, francés, alemán, italiano, polaco, neerlandés) sin necesidad de contratar voces nativas para cada mercado.
+- Preservación lingüística y documentación: generación de audiolibros y materiales de aprendizaje para lenguas con pocos recursos digitales, aprovechando la clonación de voz para reproducir acentos y variantes locales.
+- Asistentes de voz en regiones con conectividad limitada: al ser un modelo de 336 millones de parámetros, puede desplegarse en infraestructura modesta (edge o servidores pequeños) para servicios de atención telefónica o lectura de textos en lenguas locales.
+- Sistemas de lectura de pantalla para personas con discapacidad visual: integrar el modelo en lectores de pantalla que necesiten cubrir idiomas africanos poco soportados por los motores comerciales.
+- Generación de contenido para e-learning y formación: producción de narraciones sintéticas en múltiples idiomas para cursos online, con la ventaja de una licencia Apache 2.0 permisiva para uso comercial.
+- Prototipado de interfaces conversacionales: usar el modelo como componente TTS en pipelines de asistentes por voz, combinado con un LLM y un ASR, gracias a su integración con `pocket-tts`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay valores de MOS, WER de transcripción, comparación en conjuntos multimlingües ni cifras de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación. Como referencia orientativa, 336 M de parámetros en FP16 implicarían del orden de 0,7 GB solo en pesos, más memoria de activaciones y del runtime; esta cifra es una estimación genérica y no procede de la model card.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: plausible en principio por tamaño (336 M), pero no confirmada por el autor.
-- Opciones de despliegue: el tag indica `pocket-tts`, una librería específica; no consta soporte de vLLM, llama.cpp, Ollama, TGI ni de servidores TTS habituales.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 336 millones de parámetros en safetensors (precisión probablemente fp32 o fp16), la huella en memoria rondaría entre 1,3 GB (fp32) y 0,7 GB (fp16) solo para los pesos, más el overhead del vocoder y del pipeline TTS. Estas cifras son estimaciones basadas en el número de parámetros, no datos oficiales.
+- GPU recomendadas: no disponibles. Por tamaño, el modelo debería caber en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, e incluso en GPUs de gama media con 4-8 GB de VRAM.
+- Cabe en consumer GPU: previsiblemente sí, dado el tamaño de 336 M de parámetros, aunque no hay confirmación oficial.
+- Opciones de despliegue: la librería declarada es `pocket-tts`. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| MIST-TTS-1.1 | 336 M (metadatos) | No disponible | 29 | Apache 2.0 | Acceso gated en HF; foco en lenguas africanas |
-| Alternativas TTS open source | No disponible | No disponible | No disponible | No disponible | Sin datos verificables en la información proporcionada para realizar la comparación |
+No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia cualitativa, los sistemas TTS comerciales (ElevenLabs, Google Cloud TTS, Azure TTS) cubren menos lenguas africanas y tienen licencias propietarias, mientras que alternativas open source como Coqui XTTS o Bark no incluyen cobertura de lenguas africanas de bajos recursos. No obstante, no se han aportado datos de benchmarks que permitan una comparación cuantitativa rigurosa.
 
-No se dispone de información de modelos comparables en la misma categoría (TTS multilingüe con cobertura de lenguas africanas) verificable en la ficha, por lo que la comparativa queda incompleta.
+| Modelo | Parametros | Contexto | Licencia | Cobertura africana |
+|---|---|---|---|---|
+| MIST-TTS-1.1 | 336 M | no disponible | Apache 2.0 | Amplia (20+ lenguas) |
+| Alternativas open source | no disponible | no disponible | variable | limitada o nula |
+| TTS comerciales | no disponible | no disponible | propietaria | limitada |
 
 ## Limitaciones y advertencias
 
-- Documentación escasa: la información disponible no describe la arquitectura, el dataset ni la calidad real, lo que impide validar afirmaciones de la model card.
-- Riesgo de alucinación acústica y de pronunciación en lenguas de bajos recursos: plausible, aunque no hay evaluación publicada; conviene desconfiar de la fiabilidad en idiomas con menos datos como ki, nd, om, nyn o bci.
-- Licencia Apache 2.0: permite uso comercial, pero el acceso en Hugging Face está restringido (gated) y requiere aceptar condiciones adicionales; conviene leer los términos exactos del gate antes de desplegar.
-- Clonación de voz: puede implicar riesgos legales y éticos; no se detallan restricciones sobre clonación de terceros en la ficha.
-- Idiomas europeos: no consta que el modelo haya sido entrenado específicamente para español peninsular, por lo que la calidad en `es` es incierta.
-- Sin control de prosodia, velocidad ni emoción documentado; para usos productivos será necesario planificar mecanismos complementarios de normalización de texto.
-- Estado del repositorio: 0 descargas y 0 likes, última actualización 27-12-2026; es un modelo recién publicado, sin comunidad que valide su funcionamiento.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatización de pipelines.
+- Sesgos conocidos: no disponibles. Al entrenarse con corpus multilingües de lenguas de bajos recursos, es probable que la calidad varíe notablemente entre idiomas y que los acentos o variantes dialectales estén infrarrepresentados.
+- Riesgo de alucinación: en TTS, el equivalente es la generación de audio defectuoso, prosodia incorrecta o pronunciación errónea en textos fuera de dominio; no hay datos publicados sobre tasas de error.
+- Limitaciones de contexto o idioma: no se especifica la longitud máxima de texto por inferencia. La cobertura de 27 idiomas no garantiza calidad homogénea; las lenguas con menos datos (p. ej., bamileke, nyankole) podrían rendir peor.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de usar en producción.
+- Caveats para producción: no hay benchmarks públicos, ni datos de latencia, ni confirmación de soporte en frameworks de despliegue estándar (vLLM, TGI). La librería `pocket-tts` es poco conocida, lo que añade riesgo de mantenimiento. La clonación de voz plantea consideraciones éticas y legales sobre consentimiento y suplantación.
+- Fecha de creación del repositorio: 2026-12-26, lo que indica que es un modelo muy reciente con poca validación comunitaria (0 likes, 36 descargas).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/olaverse/MIST-TTS-1.1
-- Runtime asociado: no se ha encontrado enlace directo a la librería `pocket-tts` en la información disponible.
-- Paper: no disponible.
-- Blog o demo: no disponible.
-- Repositorio de código: no disponible.
+- Hugging Face: https://huggingface.co/olaverse/MIST-TTS-1.1
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

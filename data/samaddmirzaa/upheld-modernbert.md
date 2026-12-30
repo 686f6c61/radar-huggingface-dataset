@@ -2,101 +2,119 @@
 
 ## Resumen
 
-Upheld es un modelo de clasificación de texto en inglés, desarrollado por el usuario samaddmirzaa, que estima la probabilidad de que el Housing Ombudsman británico (el defensor del pueblo de la vivienda social en Reino Unido) resuelva una queja con uno de cuatro resultados: no estimada (*not upheld*), fallo de servicio (*service failure*), mala administración (*maladministration*) o mala administración grave (*severe maladministration*).
+Upheld es un modelo de clasificación de texto en inglés que estima la probabilidad de cada posible dictamen del Housing Ombudsman (Defensor del Pueblo de Vivienda del Reino Unido) en una queja contra un arrendador social: «not upheld» (no estimada), «service failure» (fallo de servicio), «maladministration» (mala administración) o «severe maladministration» (mala administración grave). Lo desarrolla samaddmirzaa y se publica en Hugging Face bajo licencia Apache 2.0 con el identificador `samaddmirzaa/upheld-modernbert`.
 
-Se trata de un ajuste fino de `answerdotai/ModernBERT-base` (149.017.348 parámetros) sobre 26.640 incidencias extraídas de decisiones publicadas por el Housing Ombudsman entre 2023 y 2025. El autor añade una capa de atención enmascarada (*masked average* sobre los tokens), dropout y una capa lineal, y lo entrenó con un bucle de PyTorch en una GPU de portátil de 8 GB.
+Técnicamente es un fine-tuning de `answerdotai/ModernBERT-base` (arquitectura transformer de codificador con RoPE y atención de longitud variable, alrededor de 149 millones de parámetros) con una capa final de agregación por media enmascarada, dropout y una proyección lineal. La entrada es un par de textos —el problema planteado («issue») y los hechos del caso («facts»)— y la salida son probabilidades sobre cuatro clases ordinales.
 
-Su relevancia radica en que es un clasificador pequeño, calibrado y desplegable en hardware asequible que supera con claridad a una línea base de TF-IDF con regresión logística y a un LLM generalista sin entrenamiento específico (Amazon Nova 2 Lite) en la misma tarea. Es una herramienta orientada a explorar y priorizar casos, no a sustituir asesoramiento legal.
+Su relevancia es doble: por un lado, ataca una tarea muy específica y poco cubierta en la literatura (predicción de resolución de disputas de vivienda pública en el Reino Unido); por otro, lo hace con un proceso de evaluación temporal riguroso (entrenamiento con casos de 2023-2025 y test con 2.590 asuntos decididos a partir de marzo de 2026), lo que permite medir generalización real y no fuga de datos. Está pensado como herramienta orientativa (priorización de casos, análisis de riesgo), nunca como asesoramiento legal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-base con atención enmascarada (masked average) sobre tokens, dropout y capa lineal |
-| Parametros totales | 149.017.348 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer tipo encoder (ModernBERT-base) con RoPE; cabeza de clasificación: media enmascarada de tokens + dropout + capa lineal |
+| Parametros totales | 149.017.348 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (ModernBERT-base tiene una ventana nativa de 8.192 tokens; el modelo card no confirma el valor usado en fine-tuning) |
+| Tipos de cuantizacion | No disponible (pesos publicados en precisión completa; no se declaran variantes cuantizadas) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Tarea (pipeline) | text-classification |
-| Etiquetas de salida | not upheld, service failure, maladministration, severe maladministration |
-| Tamaño del repositorio | 0,6 GB |
+| Pipeline | text-classification |
+| Tarea | Clasificación ordinal en 4 clases (not upheld, service failure, maladministration, severe maladministration) |
 | Modelo base | answerdotai/ModernBERT-base |
-| Región | us |
+| Tamaño del repositorio | 0,6 GB |
+| Descargas / likes en el Hub | 38 descargas, 0 likes (a fecha de la ficha) |
+| Fecha de creación / actualización | 2026-12-27 / 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un transformer encoder moderno. Sobre él, el autor aplica una agregación por promedio enmascarado de los tokens (*masked average*), añade dropout y coloca una capa lineal final que produce las cuatro distribuciones de probabilidad de resultado. No se han documentado innovaciones adicionales como decodificación especulativa o atención lineal específicas del ajuste.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder de 149 millones de parámetros de la familia ModernBERT. Sobre ese backbone, el autor añade una cabeza de clasificación muy sencilla: media enmascarada de los embeddings de los tokens (para ignorar token de padding) seguida de dropout y una única capa lineal que proyecta al número de clases. El fine-tuning se realizó con un bucle de entrenamiento en PyTorch sobre una GPU de 8 GB de un portátil, lo que da una idea del coste computacional y del margen práctico para reentrenar el modelo.
 
-El conjunto de entrenamiento consta de 26.640 incidencias provenientes de decisiones publicadas en la web del Housing Ombudsman entre 2023 y 2025. Solo se emplean el enunciado de la incidencia (*issue*) y los hechos del caso (*facts*), nunca el razonamiento del defensor. No se menciona el uso de RLHF o DPO; el ajuste se realizó con un bucle de PyTorch. El conjunto de test está formado por 2.590 incidencias decididas en marzo de 2026, todas posteriores a los datos de entrenamiento, y se evaluó una única vez tras fijar todas las decisiones de diseño.
+Los datos de entrenamiento son 26.640 «issues» extraídos de resoluciones publicadas en la web del Housing Ombudsman británico entre 2023 y 2025. Solo se usan el problema y los hechos descritos en el informe, nunca el razonamiento del Ombudsman, de modo que el modelo aprende a asociar descripción fáctica con nivel de dictamen sin acceder a la argumentación jurídica explícita. El texto íntegro de las resoluciones no se distribuye.
+
+La evaluación es temporal: el conjunto de test son 2.590 issues decididos a partir de marzo de 2026 (posteriores a todo el datos de entrenamiento) y se utilizó una sola vez, tras fijar todas las decisiones de diseño. Los intervalos de confianza al 95 % se obtienen remuestreando casos completos. No se menciona uso de RLHF, DPO ni decodificación especulativa, lo cual es coherente con un modelo de clasificación.
 
 ## Capacidades
 
-- Clasificación multietiqueta probabilística de incidencias en quejas de vivienda social en Reino Unido, con cuatro niveles de resultado.
-- Salida calibrada: las probabilidades se aproximan al resultado real (en cinco grupos iguales de test, la probabilidad media de ser estimada queda a menos de 4 puntos del resultado observado).
-- Discriminación de la categoría "estimada o no" con AUC reportado de 0,726.
-- Clasificación ordinal con QWK (quadratic weighted kappa) de 0,380 y Macro-F1 de 0,392 en test.
-- Capacidades multilingües limitadas al inglés (según los metadatos, idioma `en`).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Clasificación de texto en inglés en cuatro etiquetas ordinales de gravedad: `not upheld`, `service failure`, `maladministration`, `severe maladministration`.
+- Salida con probabilidades calibradas (en el test, la probabilidad media de «upheld» se desvía menos de 4 puntos porcentuales de lo observado en cinco grupos equiprobables).
+- Predicción de probabilidad de ser establecido o no («upheld or not») con AUC de 0,726; sirve para ordenar casos por riesgo.
+- Clasificación multi-nivel: predicción exacta del nivel en el 52 % de los casos y dentro de un nivel de error en el 84 %.
+- Tarea de par de textos: toma un «issue» (problema alegado) y unos «facts» (hechos redactados al estilo del informe del Ombudsman).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es un clasificador puro.
+- Capacidad multilingüe: solo inglés; no se declara manejo de otros idiomas.
+- Etiquetas think: no aplica; el modelo no es de razonamiento generativo y no usa etiquetas think.
 
 ## Casos de uso
 
-- Priorización de quejas en servicios de vivienda social: el modelo asigna una probabilidad a cada incidencia para ordenar por riesgo de mala administración, permitiendo a los equipos de gestión dirigir recursos a los casos con mayor probabilidad de fallo.
-- Triaje preliminar en asociaciones de inquilinos o servicios de asesoramiento comunitario: se puede clasificar el enunciado de una queja y obtener un indicador orientativo antes de decidir si conviene escalarla al Ombudsman.
-- Análisis retrospectivo de carteras de quejas: aplicar el modelo a históricos de una organización para detectar patrones en las incidencias más problemáticas (reparaciones, fugas, humedad, gestión de quejas) y priorizar auditorías internas.
-- Evaluación comparativa de líneas base: sirve como referencia cuantitativa para cualquier equipo que construya un clasificador específico en el dominio legal, dado que supera a TF-IDF con regresión logística y a un LLM generalista en la misma tarea.
-- Integración en paneles de control de cumplimiento: el modelo puede ejecutarse en lotes sobre registros de quejas para alimentar métricas de riesgo por tipo de incidencia y alertar cuando la probabilidad de mala administración supera un umbral configurable.
-- Investigación académica sobre predicción en el dominio del Ombudsman: el enfoque entrenado en texto del propio informe permite reproducir análisis sobre qué rasgos de los hechos correlacionan con cada nivel de resolución, siempre que se aplique el desplazamiento de años (`shift_years`) que el autor indica.
-- Clasificación de incidencias nuevas en pipelines de intake: para entradas que sigan el formato del informe del Ombudsman (no texto redactado por el inquilino), el modelo puede asignar categorías en un bucle de inferencia por lotes en una GPU de 8 GB.
+- **Triaje previo de reclamaciones de vivienda social**: un bufete o un servicio de asesoramiento puede pasar cada reclamación por el modelo para obtener la probabilidad de cada dictamen y priorizar por riesgo de «severe maladministration». El modelo devuelve una distribución sobre cuatro niveles, lo que permite ordenar por probabilidad de ser estimado.
+- **Análisis de carteras de reclamaciones**: para un arrendador social, procesar cientos de expedientes en lote y detectar qué tipos de caso (reparaciones, humedades, gestión de quejas) concentran mayor riesgo. La evaluación por subgrupos del modelo (AUC 0,74 en reparaciones, humedades y moho; 0,64 en gestión de quejas) ayuda a priorizar áreas.
+- **Herramienta de orientación a inquilinos**: dado un relato convertido al formato «issue» + «facts», mostrar probabilidades apiladas como indicador de fortaleza del caso. El autor advierte que es una guía, no asesoramiento legal, y recomienda el modelo hermano `upheld-story-modernbert` para texto escrito por el inquilino.
+- **Investigación sobre decisiones del Housing Ombudsman**: construir un clasificador comparable a la línea base de regresión logística con TF-IDF (QWK 0,270) y utilizarlo para estudiar sesgos o evolución de criterios por año, tipo de reclamación o arrendador.
+- **Control de calidad en law firms y legal tech**: validar revisiones humanas comparando la clasificación del modelo con la decisión del revisor; las discrepancias señalan casos que requieren revisión adicional.
+- **Integración en pipelines de análisis documental**: al ser un encoder de 149 M y 0,6 GB, se puede desplegar en infraestructura modesta junto con extracción previa de «issue» y «facts» de los informes; la inferencia por par de textos es de milisegundos en GPU consumer.
+- **Benchmark interno de LLMs en una tarea legal específica**: el propio autor compara contra Amazon Nova 2 Lite con prompting (AUC 0,550 frente a 0,720 del modelo), por lo que sirve como línea base de referencia para prompts o modelos generalistas en esta tarea.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre un conjunto de test de 2.590 incidencias decididas en marzo de 2026, con intervalos de confianza al 95 % por remuestreo de casos completos:
+Test set: 2.590 issues decididos a partir de marzo de 2026, posteriores a todos los datos de entrenamiento; usado una única vez tras congelar el diseño. Los intervalos de confianza al 95 % se calculan remuestreando casos completos.
 
-| Modelo | QWK | Macro-F1 | AUC (estimada o no) |
+| Modelo | QWK (IC 95 %) | Macro-F1 | AUC (upheld o no) |
 |---|---|---|---|
 | TF-IDF + regresión logística | 0,270 (0,232 a 0,314) | 0,326 | 0,657 |
-| Upheld (ModernBERT ajustado) | 0,380 (0,343 a 0,410) | 0,392 | 0,726 |
-| Amazon Nova 2 Lite (sin entrenamiento, 1.000 incidencias) | no disponible | no disponible | 0,550 (frente a 0,720 del modelo) |
+| **upheld-modernbert** | **0,380 (0,343 a 0,410)** | **0,392** | **0,726** |
+| Amazon Nova 2 Lite (prompt, sin entrenamiento) | No disponible | No disponible | 0,550 (sobre 1.000 issues) |
 
-El autor también informa de que el 52 % de los niveles predichos son exactamente correctos y el 84 % quedan dentro de un nivel del resultado real. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas en la información disponible.
+Métricas adicionales del modelo:
+
+- Predicción exacta del nivel de dictamen: 52 %.
+- Predicción dentro de un nivel: 84 %.
+- Calibración: en cinco grupos equiprobables del test, la probabilidad media de ser estimado difiere menos de 4 puntos porcentuales de la frecuencia observada.
+- Por tipo de caso (AUC en validación): 0,74 en reparaciones, humedades y moho; 0,64 en gestión de quejas.
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas.
 
 ## Requisitos de hardware
 
-- El modelo tiene 149 millones de parámetros y un repositorio de 0,6 GB, por lo que la inferencia cabe en GPUs de consumo.
-- El autor lo entrenó en una GPU de portátil de 8 GB, por lo que se ha validado en hardware de consumo con esa capacidad.
-- La VRAM para inferencia en fp32 rondaría los 0,6 GB de pesos más la activación y el contexto; en cuantización a fp16 o int8 se reduce sustancialmente, aunque el autor no documenta opciones de cuantización.
-- Opciones de despliegue: el código de ejemplo usa `transformers` con un cargador propio (`upheld.data.make_loader`) y un bucle por lotes (`batch_size=1`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- No se han publicado datos de latencia ni throughput para este modelo.
+- **VRAM para inferencia**: el checkpoint completo ocupa unos 0,6 GB (149 millones de parámetros en precisión completa, aproximadamente 600 MB en fp32; en fp16/bf16 rondaría 300 MB). Dado que se entrenó en una GPU de 8 GB, la inferencia y el reentrenamiento caben cómodamente en hardware consumer.
+- **GPU recomendadas**: cualquier GPU con 1 GB de VRAM o más es suficiente para inferencia; una RTX 3060, RTX 4070 o superior resulta sobrada para lotes grandes. No se requieren A100 ni H100.
+- **GPUs consumer**: cabe en todas las tarjetas gráficas actuales con al menos 1-2 GB de VRAM dedicada; también en CPU para volúmenes moderados.
+- **Opciones de despliegue**: al publicarse en safetensors y ser un `AutoModelForSequenceClassification` estándar de Hugging Face Transformers, se puede servir con PyTorch, `transformers` + `text-classification` pipeline, o compilado con TorchScript/ONNX. No se documentan configuraciones específicas para vLLM, llama.cpp, Ollama o TGI (no son el formato natural para un clasificador de este tipo). El autor publica un paquete Python `upheld` (módulos `upheld.data`, `upheld.model`) con un ejemplo de uso.
+- **Latencia y throughput estimados**: no se publican mediciones. Por tamaño (0,6 GB) y ventana no declarada, la inferencia de un par «issue» + «facts» es del orden de milisegundos por muestra en GPU consumer, pero no es un dato del autor.
+- **Restricción específica**: los años en los hechos deben desplazarse de modo que el último evento quede en 2025, como en el entrenamiento (función `shift_years` en el código del proyecto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Dominio / tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Upheld (samaddmirzaa/upheld-modernbert) | 149 M | Clasificación de incidencias del Housing Ombudsman | Apache-2.0 | Hugging Face |
-| answerdotai/ModernBERT-base | ~149 M | Encoder base para clasificación / embeddings | Apache-2.0 | Hugging Face |
-| TF-IDF + regresión logística (línea base del autor) | no aplica (modelo estadístico) | misma tarea | no disponible | proyecto del autor |
-| Amazon Nova 2 Lite (prompt sin entrenamiento) | no disponible | generalista, evaluación en la misma tarea | no disponible | servicio comercial |
+| Aspecto | upheld-modernbert | Amazon Nova 2 Lite (prompt, sin entrenamiento) | TF-IDF + regresión logística |
+|---|---|---|---|
+| Tipo | Encoder fine-tuned | LLM generalista con prompt | Línea base lineal |
+| Parámetros | 149 M | No disponible | No disponible |
+| Contexto | Ventana del backbone ModernBERT-base (no confirmada en el model card) | No disponible | N/A |
+| QWK (test) | 0,380 (0,343 a 0,410) | No disponible | 0,270 (0,232 a 0,314) |
+| Macro-F1 | 0,392 | No disponible | 0,326 |
+| AUC (upheld o no) | 0,726 | 0,550 (sobre 1.000 issues) | 0,657 |
+| Licencia | Apache-2.0 | Propietaria del proveedor | No disponible |
+| Disponibilidad | Hugging Face, safetensors | API del proveedor | Reimplementable en local |
 
-No se identifican en la información proporcionada otros modelos comparables del mismo dominio.
+No se dispone de otros modelos comparables publicados para esta tarea concreta (predicción de niveles de dictamen del Housing Ombudsman británico) en la información proporcionada. El modelo hermano `upheld-story-modernbert` cubre el caso de texto escrito por el inquilino, no el de texto en formato informe.
 
 ## Limitaciones y advertencias
 
-- No es asesoramiento legal: muchas predicciones individuales son incorrectas y debe usarse como orientación probabilística.
-- Rara vez reconoce la mala administración grave (solo 2 de 28 casos en validación); una probabilidad baja no significa que el caso no sea grave.
-- Es más débil en la gestión de quejas (AUC de validación 0,64) que en reparaciones, fugas y humedad (0,74).
-- Aprendió de casos que llegaron al Ombudsman; la mayoría de las quejas nunca lo hacen y pueden resolverse de forma distinta.
-- Está entrenado sobre los hechos tal como los describe el informe del Ombudsman; el texto redactado por inquilinos no ha sido probado.
-- Los años en los hechos deben desplazarse para que el último evento quede en 2025, según lo indica el autor (`shift_years` en el código).
-- Entrenado solo en inglés; no hay soporte ni evaluación en castellano.
-- Licencia Apache-2.0: permite uso comercial con atribución, aunque no se detallan más obligaciones en la información disponible.
-- El conjunto de datos original (texto de las decisiones) no se incluye en el repositorio.
-- Creado y actualizado el mismo día (27 de diciembre de 2026), con cero descargas y cero likes en el momento de la consulta: no hay validación comunitaria de los resultados.
+- **No es asesoramiento legal**: el propio autor lo advierte. Muchas predicciones individuales son incorrectas; las probabilidades deben usarse como guía, no como decisión.
+- **Clase severa muy poco reconocida**: solo detectó 2 de 28 casos de «severe maladministration» en validación. Una probabilidad baja de esta clase no implica que el caso no sea grave.
+- **Punto débil en gestión de quejas**: AUC en validación de 0,64 frente a 0,74 en reparaciones, humedades y moho.
+- **Datos sesgados por selección**: el modelo aprende de casos que llegaron al Ombudsman; la mayoría de reclamaciones nunca llegan, por lo que el comportamiento fuera de ese subconjunto puede diferir.
+- **Dependencia del formato de entrada**: está entrenado con hechos tal como los describe el informe del Ombudsman. Para texto redactado por el inquilino se recomienda `upheld-story-modernbert`.
+- **Requisito de preprocesado**: los años en los hechos deben desplazarse de forma que el último evento quede en 2025 (función `shift_years` del código del proyecto). Sin este ajuste, la entrada queda fuera de la distribución de entrenamiento.
+- **Idioma**: solo inglés; el dominio legal británico de vivienda social. El uso con textos en otros idiomas o con otra terminología jurídica no está validado.
+- **Licencia**: Apache-2.0, permisiva para uso comercial; el código y el modelo pueden redistribuirse con atribución. No se imponen restricciones adicionales de uso comercial documentadas.
+- **Metadatos de la ficha**: el autor etiqueta con `housing`, `legal` y `uk` pero la evaluación no cubre otras jurisdicciones ni otros tipos de disputa.
+- **Frescura de los datos**: el entrenamiento cubre resoluciones de 2023-2025; los criterios del Ombudsman pueden cambiar con el tiempo, por lo que el modelo puede degradar en distribuciones futuras. La evaluación temporal de 2026 mitiga, pero no elimina, este riesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/samaddmirzaa/upheld-modernbert
+- Modelo hermano para texto del inquilino: https://huggingface.co/samaddmirzaa/upheld-story-modernbert
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Decisiones del Housing Ombudsman (fuente de datos mencionada en la model card): https://www.housing-ombudsman.org.uk/
+- Housing Ombudsman (fuente de los datos de entrenamiento): no se incluye URL en la información proporcionada; búsqueda web recomendada por el nombre del organismo

@@ -1,59 +1,54 @@
 # wzy2786/Qwen4-35B-A3B-General-10in1-NVFP4
 
 ## Resumen
+Qwen4-35B-A3B-General-10in1-NVFP4 es una cuantizacion calibrada con NVIDIA ModelOpt en formato NVFP4 del modelo fusionado inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1, publicado por el usuario wzy2786. El modelo base combina diez especialistas de codigo abierto (tres modelos completos en BF16 y siete adaptadores PEFT) sobre la arquitectura Qwen/Qwen4-35B-A3B mediante el metodo sin entrenamiento CalibFlow.
 
-Qwen4-35B-A3B-General-10in1-NVFP4 es una cuantización calibrada con NVIDIA ModelOpt en formato NVFP4 del modelo fusionado inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1, publicado por el usuario wzy2786. El modelo base es Qwen/Qwen4-35B-A3B, un transformer MoE con 35.000 millones de parámetros totales y 3.000 millones activos (de ahí el sufijo A3B), sobre el que se han fusionado diez especialistas Apache 2.0 (tres modelos completos en BF16 y siete adaptadores PEFT) mediante la técnica sin entrenamiento CalibFlow.
+El checkpoint resultante comprime los 113,65 GB del modelo original en BF16 hasta 46,88 GB, manteniendo en BF16 los pesos sensibles (atencion GDN + QSA, expertos compartidos, routers, hyper-connections, vision, MTP, embeddings y lm_head) y cuantizando solo los expertos MoE enrutados a NVFP4 y la tabla PLE N-gram a FP8. La receta replica 1:1 la de nvidia/Qwen4-35B-A3B-NVFP4.
 
-La relevancia de esta versión radica en la compresión: el checkpoint pasa de 113,65 GB en BF16 a 46,88 GB en NVFP4, manteniendo en BF16 íntegro todo lo sensible (atención GDN y QSA, expertos compartidos, routers, hyper-connections, visión, MTP, embeddings y lm_head). La receta reproduce 1:1 la empleada por nvidia/Qwen4-35B-A3B-NVFP4.
-
-El modelo está orientado a despliegue local y en servidor sobre GPU Blackwell (RTX 5090, B200) con vLLM o SGLang, y hereda las mejoras del upstream en razonamiento, código, matemáticas y uso de herramientas frente al Qwen4-35B-A3B original.
+Es relevante porque permite ejecutar un modelo MoE de 35B parametros (aproximadamente 3B activos) con capacidad de vision, tool calling y contexto largo de 131.072 tokens en hardware Blackwell como la RTX 5090, reduciendo los requisitos de VRAM a costa de perder precision unicamente en los expertos enrutados.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atención GDN y QSA, expertos compartidos, hyper-connections y MTP |
-| Parametros totales | 35B (aproximadamente; 35.000 millones) |
-| Parametros activos | 3B (aproximadamente; 3.000 millones) |
-| Longitud de contexto | 131.072 tokens (según el comando de lanzamiento recomendado con `--max-model-len 131072`) |
-| Tipos de cuantizacion | NVFP4 (E2M1) para expertos MoE enrutados con group_size=16 y escalas UE4M3 + FP32; FP8 (E4M3FN) para el embedding N-gram PLE; BF16 para el resto |
-| Idiomas soportados | No disponible (la calibración usó prompts multilingües EN/ZH/Code/Math/Agent, pero no se declara la lista oficial) |
+| Arquitectura | Qwen4 MoE (qwen4_moe) con atencion GDN + QSA, hyper-connections, PLE N-gram embeddings y MTP |
+| Parametros totales | 40.717.134.483 (~40,7B; el nombre comercial indica 35B) |
+| Parametros activos | ~3B (variante A3B; valor exacto no disponible) |
+| Longitud de contexto | 131.072 tokens (max-model-len usado en los ejemplos de vLLM) |
+| Tipos de cuantizacion | NVFP4 (E2M1, group_size=16, escala UE4M3 por grupo y FP32 global) en expertos MoE enrutados; FP8 E4M3FN en PLE N-gram; BF16 en el resto |
+| Idiomas soportados | No disponible (los prompts de calibracion cubren EN/ZH/Code/Math/Agent, pero no hay lista oficial de idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (7 shards, 124.140 tensores, 46,88 GB) |
+| Libreria | Model Optimizer (nvidia-modelopt 0.49.0) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer MoE disperso con atencion hibrida GDN (Gated Delta Network) y QSA, hyper-connections entre capas, expertos compartidos ademas de los enrutados y una tabla PLE N-gram de embeddings de 160M x 128. Incluye tambien cabezal MTP para decodificacion especulativa. Sobre esta base, inclusionAI aplica Uni-Merge con CalibFlow, un metodo de fusion sin entrenamiento que integra diez especialistas (tres modelos BF16 completos y siete adaptadores PEFT) en un unico checkpoint.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas de expertos enrutados (`layers.0..39.mlp.experts`), atención híbrida GDN + QSA, expertos compartidos, routers, hyper-connections y un módulo MTP (multi-token prediction). El checkpoint fusionado Uni-Merge 10in1 integra tres modelos BF16 completos y siete adaptadores PEFT mediante CalibFlow, una técnica de fusión sin entrenamiento adicional.
-
-La cuantización NVFP4 se ha calibrado con prompts multidisciplinares (inglés, chino, código, matemáticas y agentes) usando nvidia-modelopt 0.49.0 sobre dos RTX 5090. Solo se cuantifican los expertos MoE enrutados a 4 bits (E2M1) con escala por grupo de 16 elementos en UE4M3 y escala global FP32; el embedding N-gram PLE (tabla de 160M x 128) se comprime a FP8 E4M3FN con escala por tensor FP32 (de 38,15 GiB a 19,07 GiB). El resto de componentes críticos permanece en BF16. No se documenta el volumen de tokens de entrenamiento ni el proceso RLHF/DPO del modelo base en la información disponible.
+La cuantizacion de wzy2786 usa nvidia-modelopt 0.49.0 con PyTorch CUDA sobre dos RTX 5090. Solo los expertos MoE enrutados (layers.0..39.mlp.experts) se cuantizan a NVFP4 con 30.720 bloques de escala, calibrados con prompts multidominio de ingles, chino, codigo, matematicas y agentes. La tabla PLE N-gram pasa a FP8 (de 38,15 GiB a 19,07 GiB). El resto de componentes permanece en BF16 sin cuantizar.
 
 ## Capacidades
-
-- Generación de texto, razonamiento, matemáticas y código heredados por fusión de diez especialistas.
-- Capacidad multimodal imagen-texto (pipeline `image-text-to-text`).
-- Tool calling y function calling documentados mediante los benchmarks BFCL-v3 y BFCL-v3 Multi-Turn.
-- Razonamiento multi-paso y uso de agentes (upstream reporta mejoras en BFCL multi-turno).
-- Razonamiento en contextos largos (hasta 131.072 tokens en la configuración recomendada).
-- Capacidad multilingüe parcial (EN/ZH observados en calibración y benchmarks).
-- Módulo MTP (multi-token prediction) para decodificación acelerada.
-- Formato específico NVFP4 orientado a inferencia de baja precisión en GPU Blackwell.
+- Generacion de texto y razonamiento en contexto largo de hasta 131.072 tokens.
+- Generacion y analisis de codigo (pipeline image-text-to-text, benchmarks HumanEval+ y LiveCodeBench en el modelo base).
+- Matematicas: MATH-500 con 83,0 en el merge upstream.
+- Capacidades de vision al mantener la torre de vision en BF16 y pipeline image-text-to-text.
+- Tool calling y function calling: BFCL-v3 en 86,3 y multi-turno en 37,8.
+- Razonamiento multi-paso con cabezal MTP para decodificacion especulativa.
+- Capacidades multilingues EN/ZH implicitas (usadas en calibracion), sin lista oficial publicada.
+- Evaluacion orientada a seguridad y conocimiento chino (SecEval, C-Eval, CTI-MCQ).
 
 ## Casos de uso
-
-- Asistente multimodal local: el modelo procesa imágenes y texto gracias al pipeline image-text-to-text, y puede ejecutarse en dos RTX 5090 con vLLM en modo tensor-parallel-2.
-- Atención al cliente con contexto largo: los 131.072 tokens de ventana permiten mantener conversaciones multi-turno extensas con historial completo sin truncamiento.
-- Generación de código en producción: heredó mejoras de HumanEval+ (90,9) y LiveCodeBench (50,9) frente al Qwen4-35B-A3B base, y soporta tool calling para integrarse en pipelines de CI/CD.
-- Agentes autónomos con herramientas: BFCL-v3 (86,3) y multi-turno (37,8) lo hacen viable para agentes que encadenan llamadas a APIs y navegan varios pasos.
-- Resolución de problemas matemáticos y razonamiento estructurado: MATH-500 en 83,0; IFEval en 81,7 para instrucciones estrictas.
-- Evaluación en chino o contextos regulatorios chinos: mejoras de +17,4 en SecEval y +16,3 en C-Eval sobre el base.
-- Servicios RAG con documentos extensos: la ventana de 128k permite incrustar recuperaciones largas sin fragmentar en exceso.
-- Despliegue de bajo presupuesto de VRAM: la cuantización NVFP4 reduce el peso de 113,65 GB a 46,88 GB, habilitando inferencia en configuraciones que no aguantarían la versión BF16.
+- Asistente de codigo en produccion: con HumanEval+ de 90,9 y LiveCodeBench de 50,9, se puede integrar en pipelines de revision de codigo y generacion de parches con tool calling (BFCL-v3 86,3).
+- Atencion al cliente multi-turno: la ventana de 131.072 tokens permite mantener historiales largos y contexto de productos sin truncamiento.
+- Analisis de documentos con imagenes: el pipeline image-text-to-text y la torre de vision en BF16 permiten extraer informacion de capturas, formularios o graficos.
+- Agentes autonomos locales: el soporte de MTP acelera la generacion en bucle de pasos y el tool calling permite orquestar APIs y scripts.
+- Razonamiento matematico asistido: MATH-500 de 83,0 en el base lo hace util para tutoria y resolucion paso a paso en entornos sin nube.
+- Despliegue en estaciones de trabajo Blackwell: con 46,88 GB de pesos NVFP4, un par de RTX 5090 ejecuta el modelo en local con vLLM o SGLang para tareas sensibles a la privacidad.
+- Evaluacion de conocimiento en chino y seguridad: las mejoras en SecEval (+17,4) y C-Eval (+16,3) lo orientan a aplicaciones en dominio chino.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks especificos para el checkpoint NVFP4. Los datos disponibles corresponden al modelo base Uni-Merge 10-in-1 frente a Qwen4-35B-A3B en BF16:
 
-Los benchmarks disponibles corresponden al upstream Uni-Merge 10in1 comparado con el Qwen4-35B-A3B base (no específicamente al NVFP4; el autor indica que conserva el rendimiento).
-
-| Benchmark | Base Qwen4-35B-A3B | Uni-Merge 10in1 | Ganancia |
+| Benchmark | Qwen4-35B-A3B | Uni-Merge 10-in-1 | Mejora |
 |---|---:|---:|---:|
 | SecEval | 60,6 | 78,0 | +17,4 |
 | C-Eval | 59,8 | 76,1 | +16,3 |
@@ -65,42 +60,39 @@ Los benchmarks disponibles corresponden al upstream Uni-Merge 10in1 comparado co
 | BFCL-v3 Multi-Turn | 35,1 | 37,8 | +2,6 |
 | BFCL-v3 | 84,3 | 86,3 | +2,0 |
 
-No se han publicado resultados de benchmarks propios del checkpoint NVFP4 en la información disponible.
+No hay mediciones publicadas del impacto de la cuantizacion NVFP4 sobre estas cifras.
 
 ## Requisitos de hardware
-
-- VRAM estimada: pesos de 46,88 GB; con overhead de KV cache y activaciones se recomienda al menos 48-64 GB de VRAM total.
-- GPU recomendadas: dos RTX 5090 (configuración usada para cuantizar y lanzar el modelo con tensor-parallel-size 2), B200; cualquier GPU Blackwell con soporte NVFP4 (E2M1).
-- Cabe en GPU consumer: sí, con dos RTX 5090 en paralelo; una única RTX 5090 de 32 GB no es suficiente para cargar el modelo completo (46,88 GB). GPUs Ampere o Ada no soportan NVFP4 nativamente.
-- Opciones de despliegue: vLLM con `--quantization modelopt`, SGLang con `--quantization modelopt_fp4`, y los companion packs Basalt Engine y Strata Engine publicados por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 46,88 GB solo para pesos NVFP4; con overhead de KV cache y activaciones, se recomienda al menos 2x 24 GB o 1x 48 GB para contexto moderado.
+- GPU recomendadas: Blackwell (RTX 5090, B200), ya que NVFP4 requiere aceleracion FP4 nativa; los ejemplos oficiales usan tensor-parallel de 2 GPUs.
+- En GPU consumer: si cabe en dos RTX 5090; en GPUs Ampere o Ada no se ejecuta NVFP4 nativo sin degradar a emulacion.
+- Despliegue: vLLM (`--quantization modelopt --tensor-parallel-size 2 --max-model-len 131072`) y SGLang (`--quantization modelopt_fp4 --tp 2`), ambos con `--trust-remote-code`. No se indica soporte de llama.cpp, Ollama ni TGI.
+- Variantes locales: packs Basalt Engine y Strata Engine en modelo unico.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-General-10in1-NVFP4 | 35B totales / 3B activos | 131.072 | Apache 2.0 | NVFP4 (safetensors) | Hugging Face |
-| inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1 | 35B / 3B | No disponible | Apache 2.0 | BF16 (113,65 GB) | Hugging Face |
-| nvidia/Qwen4-35B-A3B-NVFP4 | 35B / 3B | No disponible | No disponible | NVFP4 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | 35B / 3B | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen4-35B-A3B-General-10in1-NVFP4 | ~40,7B totales, ~3B activos | 131.072 | NVFP4 + FP8 + BF16 | Apache 2.0 | Hugging Face (este repo) |
+| inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1 | ~40,7B totales, ~3B activos | no disponible | BF16 (113,65 GB) | Apache 2.0 | Hugging Face |
+| nvidia/Qwen4-35B-A3B-NVFP4 | ~40,7B totales, ~3B activos | no disponible | NVFP4 con receta equivalente | no disponible en esta ficha | Hugging Face |
+| Qwen/Qwen4-35B-A3B | ~40,7B totales, ~3B activos | no disponible | BF16 base | no disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Es una cuantización NVFP4: aunque el autor afirma mantener el rendimiento, las degradaciones por cuantización de 4 bits en expertos pueden aparecer en tareas de código o razonamiento de cola larga.
-- Requiere GPU Blackwell con soporte nativo NVFP4; no es ejecutable en GPU consumer anteriores ni en CPU.
-- La lista de idiomas oficial no está declarada; el multilingüismo se infiere del inglés y chino usados en calibración y benchmarks.
-- No se han publicado evaluaciones exhaustivas de sesgos en esta versión; hereda los sesgos del Qwen4-35B-A3B y de los diez especialistas fusionados.
-- Riesgo de alucinación propio de modelos MoE de 3B parámetros activos con fusión sin entrenamiento; no hay fine-tuning específico tras la fusión.
-- El repo reporta 0 descargas y 0 likes al momento de creación, lo que indica que no existe comunidad de feedback ni verificaciones independientes.
-- La ficha del modelo se actualizó dos minutos tras su creación; la madurez del artefacto es nula.
-- Aunque la licencia es Apache 2.0, los diez especialistas fusionados y el modelo base tienen sus propias licencias que conviene verificar antes de uso comercial.
+- La cuantizacion NVFP4 introduce error en los expertos enrutados; no hay evaluacion publicada del degradado de calidad frente al BF16.
+- El modelo hereda sesgos y riesgo de alucinacion del Qwen4-35B-A3B base y de la fusion de diez especialistas.
+- Requiere hardware Blackwell para aprovechar FP4 nativo; en otras GPUs el rendimiento y la precision se degradan.
+- Los datos de idiomas no estan publicados oficialmente; el soporte multilingue fuera de EN/ZH no esta verificado.
+- El modelo base es un merge sin entrenamiento adicional: puede presentar interferencias entre especialistas en dominios solapados.
+- Licencia Apache 2.0 permite uso comercial, pero debe respetarse tambien la licencia del modelo base Qwen4-35B-A3B.
+- El repositorio tiene 167 descargas y 0 likes, poca validacion comunitaria; conviene evaluar en el caso de uso concreto antes de produccion.
+- Requiere `--trust-remote-code` en vLLM y SGLang, lo que ejecuta codigo remoto no auditado.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/wzy2786/Qwen4-35B-A3B-General-10in1-NVFP4
+- Hugging Face del modelo: https://huggingface.co/wzy2786/Qwen4-35B-A3B-General-10in1-NVFP4
 - Modelo base fusionado: https://huggingface.co/inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1
 - Arquitectura base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Quantización NVIDIA de referencia: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
+- Referencia de cuantizacion NVIDIA: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
+- Pack Basalt Engine: https://huggingface.co/wzy2786/Qwen4-35B-A3B-General-10in1-NVFP4-Basalt
+- Pack Strata Engine: https://huggingface.co/wzy2786/Qwen4-35B-A3B-General-10in1-NVFP4-Strata
 - Toolkit NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- Companion pack Basalt: https://huggingface.co/wzy2786/Qwen4-35B-A3B-General-10in1-NVFP4-Basalt
-- Companion pack Strata: https://huggingface.co/wzy2786/Qwen4-35B-A3B-General-10in1-NVFP4-Strata

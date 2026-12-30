@@ -2,93 +2,96 @@
 
 ## Resumen
 
-BiRefNet (Bilateral Reference Network) es un modelo de segmentación de imágenes orientado a la extracción de máscaras de primer plano (foreground masks) para tareas de recorte, segmentación dicotómica de imágenes (DIS), detección de objetos salientes (SOD) y matting. Lo desarrollan Zheng Peng y colaboradores, y esta réplica concreta la publica el usuario `creative-graphic-design` como un paquete de conversión a `transformers` que agrupa 16 checkpoints oficiales bajo un único repositorio.
+BiRefNet (Bilateral Reference for High-Resolution Dichotomous Image Segmentation) es un modelo de segmentación de imagen que recibe una imagen RGB y predice una máscara de probabilidad de primer plano por píxel, separando el objeto principal del fondo. Lo desarrollan Zheng Peng y colaboradores (publicado en CAAI AIR 2024), y esta variante la distribuye la organización `creative-graphic-design` como réplica de pesos publicados en el Hub de Hugging Face.
 
-El modelo emplea una arquitectura de referencia bilateral que combina información de alto y bajo nivel para localizar el objeto de interés y refinar los bordes de la máscara. Los checkpoints oficiales usan backbones Swin-L o Swin-T, según la tarea y el equilibrio entre precisión y coste computacional.
+Es relevante porque unifica localización del objeto y refinamiento de bordes de alta resolución mediante referencias bilaterales entre imagen y máscara, con checkpoints que cubren desde 512×512 hasta 2048×2048 y 1440×2560 en las variantes lite-2K. La tarea concreta es *dichotomous image segmentation* (DIS), atención al recorte de producto y segmentación de objetos salientes.
 
-Es relevante porque ofrece una implementación compatible con la librería `transformers` de Hugging Face de un modelo de segmentación de alta resolución (entrada de 1024x1024), lo que facilita su integración en pipelines de diseño gráfico, eliminación de fondos y flujos de recorte automatizados sin depender de código de terceros fuera del ecosistema estándar.
+El repositorio agrupa 16 checkpoints convertidos (mayoría con backbone Swin-L y variantes lite con Swin-T), con un tamaño total de 12,0 GB en formato safetensors y carga vía `transformers`. La licencia de esta réplica aparece como `other` con la etiqueta `upstream-license-review-needed`, por lo que el uso comercial exige revisar los términos de los pesos originales y de los datasets de entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red de referencia bilateral (BiRefNet) con backbone Swin-L o Swin-T según checkpoint |
-| Parametros totales | no disponible (varía según checkpoint; el repo completo ocupa 12.0 GB con 16 checkpoints) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 1024x1024 RGB) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (tarea de visión; la model card declara `en` a nivel de metadatos) |
-| Licencia | `other` / `upstream-license-review-needed` (15 checkpoints declaran MIT; `BiRefNet-DIS5K-TR_TEs` sin licencia especificada) |
-| Formato de pesos | safetensors (compatible con `transformers`) |
+| Arquitectura | BiRefNet con backbones Swin-L (mayoría de checkpoints) y Swin-T (variantes lite); segmentación densa con módulos de referencia bilateral |
+| Parámetros totales | no disponible (16 checkpoints; no se publica el número de parámetros en la información proporcionada) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de imagen de 512×512, 1024×1024, 2048×2048 o 1440×2560 según checkpoint) |
+| Tipos de cuantización | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas en el repo) |
+| Idiomas soportados | no aplica (modelo de visión; la información declara `en` a nivel de metadatos de librería) |
+| Licencia | `other` / `upstream-license-review-needed`; según la model card, los pesos originales de los autores declaran MIT en 15 de 16 checkpoints y ninguno en `BiRefNet-DIS5K-TR_TEs` |
+| Formato de pesos | safetensors (repositorio de 12,0 GB con 16 subcarpetas en `checkpoints/<nombre>/`) |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet es una red de segmentación de imágenes que utiliza información de referencia bilateral para localizar objetos de primer plano y refinar los límites de la máscara. Los checkpoints oficiales emplean backbones Swin-L o Swin-T y se entrenaron para distintas tareas de segmentación (DIS, SOD, matting, recorte de alta resolución). La entrada de inferencia es una imagen RGB de 1024x1024 y la salida es una máscara de primer plano de la misma resolución.
+BiRefNet es un modelo de segmentación densa específico para DIS: localiza primero el objeto de primer plano y después refina el borde de la máscara consultando los detalles de la imagen de entrada. El mecanismo central son las referencias bilaterales, que propagan información en ambas direcciones entre las características de la imagen y las de la máscara. La salida es una probabilidad de primer plano por píxel que el procesador de imagen reescala al tamaño solicitado. Cada checkpoint lleva asociado su backbone (Swin-L o Swin-T) y su resolución de entrada: 512×512, 1024×1024, 2048×2048 o 1440×2560.
 
-Los detalles de entrenamiento varían por checkpoint: la model card indica que las mezclas de datos de entrenamiento difieren según la tarea y utilizan datasets publicados con términos de licencia propios. No se especifica en la información disponible el número de tokens ni si hubo etapas de RLHF o DPO (no aplica en un modelo de visión). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal, al no tratarse de un modelo de lenguaje.
+La información disponible no detalla el número de tokens, la composición exacta de los datasets ni si se emplearon etapas de RLHF o DPO (no aplicables en segmentación). Sí se indica que cada checkpoint se entrenó con una mezcla distinta de datasets, que los datos heredan sus propios términos (incluidos los de PPM-100, usado para `BiRefNet-matting`) y que esta réplica no ha revisado dichos términos. No se declara paridad verificada con el repositorio original: la model card etiqueta los resultados como `parity-not-verified`.
 
 ## Capacidades
 
-- Predicción de máscaras de primer plano (foreground masks) sobre imágenes RGB.
-- Segmentación dicotómica de imágenes (DIS) de alta resolución (1024x1024).
-- Detección de objetos salientes (SOD).
-- Matting de imágenes (checkpoint específico `BiRefNet-matting`).
-- Flujos de recorte (cutout) y eliminación de fondo.
-- Integración con `transformers` mediante `BiRefNetImageProcessor` y `BiRefNetModel`.
-- Soporte de 16 checkpoints oficiales bajo un mismo repositorio, cada uno bajo `checkpoints/<checkpoint-name>/`.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Segmentación de primer plano versus fondo en imágenes RGB, con una máscara de probabilidad por píxel.
+- Generación de máscaras utilizable como canal alfa para recortes y composición en diseño gráfico.
+- Variantes de alta resolución (`BiRefNet_HR` y `BiRefNet_HR-matting` a 2048×2048; `BiRefNet_lite-2K` a 1440×2560).
+- Variantes de matting (`BiRefNet-matting`, `BiRefNet_HR-matting`, `BiRefNet_dynamic-matting`, `BiRefNet_lite-matting`) orientadas a bordes finos.
+- Variantes especializadas por dominio: retrato (`BiRefNet-portrait`), objetos camuflados (`BiRefNet-COD`), saliencia de alta resolución (`BiRefNet-HRSOD`) y DIS5K (`BiRefNet-DIS5K`, `BiRefNet-DIS5K-TR_TEs`).
+- Salida en máscara de primer plano; no etiqueta nombres de objetos ni separa instancias individuales.
+- Sin capacidades de texto, tool calling, multimodalidad generativa ni agentes.
 
 ## Casos de uso
 
-- Eliminación de fondo en imágenes de producto: el modelo genera una máscara de primer plano a 1024x1024 que se aplica como canal alfa para recortar el producto sobre fondo transparente, adecuado para catálogos de e-commerce.
-- Automatización de recortes en diseño gráfico: integrado en un pipeline que procesa lotes de imágenes y produce PNG con transparencia, revisando manualmente los bordes finos antes de publicar.
-- Segmentación de objetos salientes en publicidad: para aislar el sujeto principal de una fotografía y recomponerlo sobre nuevos fondos o plantillas.
-- Matting de retratos y cabello: usando el checkpoint `BiRefNet-matting`, útil en flujos de composición donde los bordes finos (pelo, tejidos) requieren mayor precisión.
-- Preprocesado para modelos generativos: generar máscaras que condicionen inpainting o composición de imágenes en pipelines de diseño generativo.
-- Segmentación dicotómica en investigación de visión por computador: como baseline reproducible para comparar métodos de DIS sobre datasets estándar.
-- Extracción de siluetas para animación o vídeo: procesar fotogramas individuales para obtener máscaras consistentes antes de componer capas.
+- Recorte de producto en comercio electrónico: aplicar `BiRefNet` o `BiRefNet_HR` a fotografías de catálogo y usar la máscara como alfa para sustituir fundos; `BiRefNet_HR` ayuda cuando el producto tiene texturas finas o bordes complejos.
+- Retoque y composición fotográfica con cabello y bordes suaves: `BiRefNet-matting` o `BiRefNet_HR-matting` producen máscaras más precisas en pelo, tejidos y estructuras delicadas según la recomendación de la model card.
+- Diseño gráfico automatizado y generación de capas: integrar la máscara en pipelines de herramientas de diseño (el repositorio de referencia, `laygen`, se distribuye junto al código de inferencia) para colocar el primer plano en nuevas composiciones.
+- Procesamiento por lotes en backend creativo: `BiRefNet_lite` (Swin-T, 1024×1024) reduce el coste de cómputo para volúmenes altos donde no se requiere máxima calidad de borde.
+- Segmentación de objetos camuflados en imágenes de campo: `BiRefNet-COD` está entrenado para objetos poco contrastados con el fondo.
+- Saliencia para recortes de alta resolución en prensa y publicidad: `BiRefNet-HRSOD` o `BiRefNet_HR` a 2048×2048 para imágenes grandes que necesitan bordes limpios.
+- Retrato y fondos virtuales en aplicaciones de videollamada o edición: `BiRefNet-portrait` está especializado en figuras delante de fondos reales, útil como paso previo a reemplazo de fondo.
 
 ## Benchmarks y rendimiento
 
-Los datos declarados por el autor en el `model-index` son los siguientes:
+La model card incluye un bloque `model-index` con una entrada para BiRefNet sobre la tarea "Foreground-mask segmentation" evaluada con "Three fixed 1024x1024 RGB images" (split `parity-not-verified`) y una métrica de coincidencia con el proveedor (vendor parity) marcada como `not-verified` y `verified: false`.
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| Foreground-mask segmentation | Three fixed 1024x1024 RGB images | Vendor parity | not-verified | No |
+| Modelo | Tarea | Conjunto de evaluación | Métrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| BiRefNet | Foreground-mask segmentation | Tres imágenes RGB fijas de 1024×1024 | Vendor parity | no verificado | No |
 
-No se han publicado resultados de benchmarks cuantitativos (mIoU, F-measure, etc.) en la información disponible. El único registro del `model-index` indica que la paridad con el proveedor no está verificada.
+No se han publicado resultados numéricos de benchmarks (DIS5K, HRSOD, COD, matting, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 12.0 GB con 16 checkpoints, por lo que un checkpoint individual (Swin-T o Swin-L) es sustancialmente menor.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño de los backbones Swin, se espera que quepa en GPUs consumer de gama alta (RTX 3090/4090) y en GPUs de datacenter (A100, H100) para procesamiento por lotes.
-- Cabe en GPU consumer: previsiblemente sí para checkpoints Swin-T; no confirmado para Swin-L en la información disponible.
-- Opciones de despliegue: `transformers` (clase `BiRefNetModel` con `BiRefNetImageProcessor`), con soporte de CUDA (`model.to("cuda")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma exacta; orientativamente, los checkpoints Swin-L a 1024×1024 y especialmente a 2048×2048 (`BiRefNet_HR`, `BiRefNet_HR-matting`) requieren bastante memoria para activaciones, mientras que las variantes Swin-T (`BiRefNet_lite`, `BiRefNet_lite-2K`, `BiRefNet_lite-matting`) son sensiblemente más ligeras.
+- GPU recomendadas: `BiRefNet_HR` y `BiRefNet_HR-matting` (2048×2048) se benefician de GPUs de centro de datos como A100 o H100; los checkpoints Swin-L a 1024×1024 son manejables en GPUs de consumo de gama alta (RTX 4090). Las variantes lite con Swin-T están pensadas para GPUs más modestas.
+- En consumer GPU: las variantes lite (Swin-T, 1024×1024 y 1440×2560) son las opciones realistas; los checkpoints Swin-L a 2048×2048 exigen casi con seguridad más de 24 GB o procesamiento por parches.
+- Opciones de despliegue: al cargarse vía `transformers`, se puede integrar en servidores de inferencia estándar; el repositorio incluye un paquete `birefnet` instalable desde `creative-graphic-design/design-generators`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son servidores de LLM y no aplican a este modelo de visión).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa del mismo dominio (segmentación de primer plano y eliminación de fondo) podrían considerarse modelos como U2-Net, IS-Net o SAM, pero no se dispone de cifras comparativas verificadas en esta ficha.
+No se han proporcionado datos comparativos en la información disponible. Como referencia de categoría (segmentación de objetos salientes y matting de alta resolución), se pueden citar modelos como U2-Net, IS-Net y los propios checkpoints originales de BiRefNet en el repositorio de ZhengPeng7; sin embargo, esta ficha no incluye cifras de comparación verificables.
 
-| Modelo | Parametros | Contexto/Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BiRefNet (este repo) | no disponible | Imagen 1024x1024 | other / review-needed | Hugging Face, `transformers` |
-| Alternativas (U2-Net, IS-Net, SAM) | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tarea | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BiRefNet (esta réplica) | DIS / matting | no disponible | 512 a 2048×2048 según checkpoint | `other`, revisión pendiente | Hugging Face, `transformers` |
+| Checkpoints originales `ZhengPeng7/BiRefNet` | DIS / matting | no disponible | 1024×1024, 2048×2048, 1440×2560 | MIT en 15 de 16 (según la model card) | Hugging Face |
+| U2-Net | Saliencia / segmentación | no disponible | variable | no disponible | Repositorio académico |
+| IS-Net | DIS | no disponible | variable | no disponible | Repositorio académico |
 
 ## Limitaciones y advertencias
 
-- Las predicciones no son anotaciones ground-truth ni deben usarse para verificación de identidad, segmentación médica ni como sustituto de revisión humana de los recortes.
-- Licencia ambigua: el repositorio declara `other` / `upstream-license-review-needed`; 15 checkpoints declaran MIT pero `BiRefNet-DIS5K-TR_TEs` no especifica licencia. Los derechos de uso comercial de los datasets de entrenamiento no están establecidos de forma independiente.
-- Los términos de los datasets de entrenamiento (incluido PPM-100 para matting) pueden diferir de la licencia del checkpoint; el autor recomienda revisarlos.
-- Riesgo de bordes imprecisos en imágenes con fondos complejos o sujetos poco contrastados; se recomienda revisar las máscaras en límites finos antes de publicar.
-- Cada checkpoint está entrenado para una tarea concreta; debe evaluarse el checkpoint adecuado sobre el dominio de imagen previsto.
-- El `model-index` declara paridad con el proveedor como `not-verified`, por lo que no hay garantía de equivalencia numérica con la implementación original.
-- No es un modelo de lenguaje: no soporta texto, tool calling ni razonamiento; los metadatos de idioma (`en`) no implican capacidades lingüísticas.
+- Sesgos y errores dependientes del checkpoint: cada uno se entrenó con una mezcla distinta de datasets, por lo que el rendimiento varía según la elección.
+- Riesgo de imprecisiones en bordes: pelo, estructuras finas y bordes complejos pueden requerir revisión manual antes de publicar, según recomienda la propia model card.
+- Alcance limitado: solo separa primer plano de fondo; no nombra objetos ni distingue varios objetos entre sí.
+- Uso fuera de alcance: no está pensado para imágenes médicas ni para verificación de identidad.
+- Licencia: los términos de los pesos y de los datasets no han sido revisados por esta réplica; la licencia declarada es `other`/`upstream-license-review-needed`, y `BiRefNet-DIS5K-TR_TEs` no declara licencia en la página original. Antes de uso comercial hay que revisar los términos del repositorio original y de los datasets (incluido PPM-100 para `BiRefNet-matting`).
+- Paridad no verificada: el `model-index` marca la coincidencia con el proveedor como `not-verified` y el split como `parity-not-verified`; no hay confirmación de equivalencia numérica frente a los pesos originales.
+- Metadatos lingüísticos: la ficha declara `en` pero el modelo no procesa texto; no aplica soporte multilingüe.
+- Rendimiento no cuantificado: no se publican métricas de mIoU, F-measure ni IoU en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/creative-graphic-design/birefnet-dis
-- Repositorio upstream: https://github.com/ZhengPeng7/BiRefNet
+- Repositorio de los autores: https://github.com/ZhengPeng7/BiRefNet
 - Paper (arXiv:2401.03407): https://arxiv.org/abs/2401.03407
-- Matriz de checkpoints y reproducción: https://github.com/creative-graphic-design/design-generators/blob/main/models/birefnet/REPRODUCING.md
+- Paquete de utilidades (laygen, birefnet): https://github.com/creative-graphic-design/design-generators
 - Documentación de `transformers`: https://huggingface.co/docs/transformers/index
+- Perfil de los autores en el Hub: https://huggingface.co/ZhengPeng7

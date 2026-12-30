@@ -2,134 +2,134 @@
 
 ## Resumen
 
-Xylolabs/MiMo-V2.6-Distill-Qwen-9B-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, preparado por Xylolabs Inc. para ejecutarse sobre la NPU Mobilint ARIES (MLA100). El modelo subyacente es un modelo agéntico de 9.000 millones de parametros desarrollado por Xiaomi MiMo mediante ajuste supervisado (SFT) de Qwen3.5-9B sobre datos generados por MiMo, y cubre programacion, tareas agénticas generales, programacion visual y ciberseguridad.
+MiMo-V2.6-Distill-Qwen-9B-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, compilado por Xylolabs para ejecutarse sobre la NPU Mobilint ARIES (MLA100) mediante el runtime `mblt-open-runtime` y el driver `aries-open-driver`. No es un modelo nuevo: es una distribucion optimizada para hardware acelerador especifico del modelo de 9B parametros desarrollado por Xiaomi MiMo, obtenido por ajuste supervisado (SFT) de Qwen3.5-9B sobre datos generados por MiMo.
 
-La relevancia de este repositorio concreto reside en que traslada dicho modelo a hardware acelerador especializado (NPU) con cuantizacion W8A16, sin necesidad de GPU. El autor publica metricas de degradacion de calidad frente al checkpoint en FP32 (KL de 0,0012 en WikiText-2 y 0,0024 en chat EN+KO) y de rendimiento en vivo sobre MLA100.
+El modelo base cubre generacion de texto orientada a tareas agenticas: codigo, tareas generales de agente, codigo visual y ciberseguridad. La version de Xylolabs anade dos variantes de cuantizacion (W8A16 Global8 y W6A16 GPTQ Global8) con metricas de fidelidad KL frente a la referencia FP32 y mediciones reales de velocidad, latencia y consumo energetico sobre MLA100.
 
-La distribucion se realiza bajo licencia MIT y el repositorio ocupa 10,1 GB. Esta orientado a desarrolladores que despliegan inferencia de texto en dispositivos con NPU ARIES y a investigadores que necesitan un checkpoint agéntico de 9B ejecutable en arquitecturas no-CUDA.
+Es relevante ahora porque demuestra un flujo completo de despliegue de un modelo de 9B en una NPU dedicada con requisitos de memoria reducidos (5.60-7.43 GiB de DRAM de NPU) y eficiencia energetica medida (2.61-3.424 J/token), un patron cada vez mas habitual para inferencia en el borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-9B (tags del repo: qwen3_5, gdn) |
-| Parametros totales | 9B (segun denominacion del modelo) |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer derivado de Qwen3.5-9B (tags: mimo, qwen3_5, gdn); arquitectura exacta no disponible en detalle |
+| Parametros totales | 9B (segun nomenclatura del modelo base); recuento exacto no disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W8A16 (esquema Global8, 8 nucleos); fichero `mimo_v26_9b_w8a16o16_global8.mxqpack` |
-| Idiomas soportados | Ingles (en), chino (zh), coreano (ko), multilingue |
-| Licencia | MIT |
-| Formato de pesos | `.mxqpack` (bundle Movilint ARIES); modelo base en safetensors en Hugging Face |
-| Tamano del repositorio | 10,1 GB |
-| Tarea (pipeline) | text-generation |
-| Autores | Xiaomi MiMo (modelo base); Xylolabs Inc. (cuantizacion y empaquetado, Jiyong Youn / hletrd) |
-| Dependencias de runtime | aries-open-compiler (`ce5b43b`), aries-open-runtime (`>= 2933c50`), aries-open-driver (`13c3856`), `aries-rt` v0.2.1 o superior |
+| Tipos de cuantizacion | W8A16 (Global8) y W6A16 GPTQ (Global8), en formato `.mxqpack` |
+| Idiomas soportados | Ingles, chino, coreano, multilingue |
+| Licencia | Xylolabs Proprietary License 1.0 para los archivos compilados; modelo original MIT; base Qwen3.5-9B Apache 2.0 |
+| Formato de pesos | `.mxqpack` (bundle compilado para NPU MLA100); no safetensors ni GGUF |
+| Tamano del repo | 18.2 GB |
+| Tamano por archivo | 10.08 GB (W8A16) / 8.11 GB (W6A16 GPTQ) |
+| DRAM de NPU requerida | 7.43 GiB (W8A16) / 5.60 GiB (W6A16) |
+| Libreria / runtime | `mobilint`; `mblt-open-runtime` v0.5.0 o superior, `aries-open-driver` |
+| Hardware objetivo | NPU Mobilint ARIES (MLA100) |
+| Modelo base | XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (commit `4ebd504350`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, MiMo-V2.6-Distill-Qwen-9B, es un modelo de 9B construido mediante ajuste supervisado (SFT) de Qwen3.5-9B sobre datos generados por MiMo. La informacion disponible no detalla la arquitectura interna mas alla de su herencia de Qwen3.5; los tags del repositorio incluyen `qwen3_5` y `gdn`, pero no se proporciona descripcion tecnica de capas, atencion o innovaciones concretas. El checkpoint SFT se publica como punto de partida para investigacion abierta en aprendizaje por refuerzo para agentes.
+El modelo original es un transformer de 9B parametros derivado de Qwen3.5-9B mediante ajuste supervisado sobre datos generados por MiMo. La mezcla de datos SFT ponderada contiene 77.4B tokens totales, de los cuales 27.2B son tokens con perdida (loss-bearing). La composicion por dominio es: codigo 23.2B tokens (29.9%, 7.3B con perdida), ciberseguridad 11.0B (14.2%, 4.8B con perdida), general 22.0B (28.5%, 5.7B con perdida) y visual 21.2B (27.4%, 9.4B con perdida). No se documenta en la informacion disponible si hubo RLHF o DPO; se indica explicitamente que este checkpoint SFT se publica como punto de partida para investigacion abierta en RL agentico.
 
-La mezcla de datos de SFT abarca 77,4 B de tokens totales, de los cuales 27,2 B son tokens con perdida (loss-bearing). La composicion por dominio es: Code 23,2 B (29,9%), Cyber 11,0 B (14,2%), General 22,0 B (28,5%) y Visual 21,2 B (27,4%). La informacion disponible no menciona uso de RLHF/DPO en este checkpoint SFT. Si se describe un parser de razonamiento (`mimo`) y la opcion `enable_thinking` del chat template para activar el modo de razonamiento.
-
-La version ARIES presentada aqui no modifica la arquitectura: es una cuantizacion W8A16 compilada mediante aries-open-compiler y empaquetada para la NPU MLA100, utilizada mediante aries-rt.
+La variante de Xylolabs no modifica el entrenamiento: recompila los pesos del checkpoint base con `mblt-open-compiler` para la NPU MLA100. El esquema de cuantizacion es Global8 en ambos casos (W8A16 y W6A16 GPTQ), con activaciones y salidas en 16 bits. Se reportan metricas de fidelidad frente a la referencia FP32 de Hugging Face: en WikiText-2 (256 tokens) el archivo de 8 bits obtiene KL 0.0012 (98.05% top-1) y el de 6 bits KL 0.0075 (97.66% top-1); en chat (256 tokens) 0.0024 (96.88% top-1) y 0.0088 (96.48% top-1) respectivamente.
 
 ## Capacidades
 
-- Generacion de texto en ingles, chino, coreano y modo multilingue.
-- Razonamiento con modo de pensamiento opcional: el chat template admite `enable_thinking` y exponer `reasoning_content` (etiquetas think en la salida).
-- Programacion de software: tareas tipo SWE (repositorios, parches) y programacion visual.
-- Tareas agénticas generales: ejecucion de terminal, uso de herramientas y flujos de varios pasos (segun benchmarks AutomationBench, Terminal Bench y Toolathlon).
-- Seguridad y ciberseguridad: entrenado con un dominio especifico (Cyber) y evaluado en MiMo Cyber (mini).
-- Integracion con tool calling mediante chat template y parser de razonamiento en servidores compatibles con OpenAI (documentado con SGLang para el modelo base).
-- Modo chat nativo en el runtime ARIES (`aries-rt --chat`) y en servidores tipo OpenAI si se usa el checkpoint original.
-- No se menciona soporte de audio ni de vision en sentido estricto; el dominio "Visual" aparece en el entrenamiento del modelo base, pero la informacion disponible no describe capacidades multimodales verificadas en este bundle.
+- Generacion de texto en ingles, chino, coreano y entornos multilingues.
+- Razonamiento y tareas generales de agente: AutomationBench, Terminal Bench, Toolathlon-Verified, OfficeQA y JobBench en la evaluacion del modelo base.
+- Generacion y resolucion de codigo en repositorios: SWE Verified y SWE Pro.
+- Codigo visual (visual coding): evaluado en el conjunto interno MiMo Visual Coding.
+- Ciberseguridad: evaluado en el conjunto interno MiMo Cyber.
+- Uso de herramientas y flujos multi-paso orientados a agentes (por los benchmarks de agentic tasks reportados).
+- Modo de razonamiento con parser dedicado (`--reasoning-parser mimo`) en SGLang.
+- Plantilla de chat propia (MiMo v2.6 chat template) incluida en el checkpoint.
+- Inferencia sobre NPU MLA100 via `aries-rt`, incluyendo modo chat interactivo y generacion con limite de tokens.
+- No se documenta soporte de vision, audio ni tool calling explicito en la informacion disponible para esta version cuantizada.
 
 ## Casos de uso
 
-- Despliegue en borde con NPU ARIES (MLA100): ejecutar el modelo en servidores o dispositivos con esta NPU usando `aries-rt`, evitando GPU CUDA. El bundle W8A16 ocupa 7,43 GiB de DRAM de NPU y ofrece 7,30 tok/s con 25 W.
-- Asistentes de programacion integrados en IDE o CI/CD: el modelo base esta afinado en tareas SWE y de terminal, por lo que puede generar parches y ejecutar agentes de codigo en pipelines automatizados.
-- Automatizacion de operaciones de terminal y scripting: casos como ejecutar comandos y comprobar resultados se apoyan en resultados relativamente altos en Terminal Bench 2.1 (37,1) frente a Qwen3.5-9B (27,0).
-- Flujos agénticos con uso de herramientas (tool calling): el checkpoint base expone `enable_thinking` y parser `mimo`, y se evalua en Toolathlon-Verified (35,2), por lo que es adecuado para orquestadores que requieren llamadas estructuradas a herramientas.
-- Agentes de ciberseguridad y analisis defensivo/ofensivo controlado: entrenado con 11 B de tokens en dominio Cyber y evaluado en MiMo Cyber (mini) con 31,3 frente a 5,7 del base; util para tareas de analisis de codigo y deteccion de vulnerabilidades.
-- Automatizacion de tareas de oficina y ofimatica: resultados en OfficeQA (19,5) y JobBench (18,3) indican que puede encarar consultas y flujos de trabajo administrativos.
-- Inferencia soberana o en regiones con restricciones de hardware: al ser un bundle offline con licencia MIT, permite desplegar un modelo de 9B agéntico sin dependencia de API en la nube y con requisitos de energia bajos (25 W medidos).
+- Despliegue de un agente de codigo en el borde sobre NPU MLA100: el bundle de 8 bits ocupa 7.43 GiB de DRAM de NPU y ejecuta el chat con TTFT@12 de 441.2 ms, adecuado para asistentes de programacion locales sin GPU.
+- Automatizacion de tareas de terminal y shell: el modelo base mejora Terminal Bench 2.1 de 27.0 a 37.1 frente a Qwen3.5-9B, por lo que sirve para agentes que ejecutan comandos y resuelven tareas de sistema.
+- Resolucion de incidencias sobre repositorios (SWE): con 61.1 en SWE Verified y 44.6 en SWE Pro (avg@3), es utilisable en pipelines que reciben un issue y proponen un parche.
+- Orquestacion de herramientas en flujos de negocio: Toolathlon-Verified 35.2 y AutomationBench v1.0.6 30.3 permiten usarlo como planificador de llamadas a herramientas en procesos internos.
+- Analisis de documentos ofimaticos: OfficeQA 19.5 (avg@1) sobre Qwen3.5-9B indica capacidad para responder preguntas sobre documentos estructurados con contexto largo, aunque el limite de contexto no esta documentado.
+- Evaluacion de ciberseguridad en entornos controlados: el dominio Cyber representa el 14.2% de los tokens de entrenamiento y el benchmark interno MiMo Cyber sube de 5.7 a 31.3, util en analisis de vulnerabilidades y revision de configuraciones.
+- Comparativas de cuantizacion en investigacion: los dos bundles (W8A16 y W6A16) con KL y top-1 medidos permiten estudiar el compromiso precision-eficiencia en NPU con datos reproducibles.
+- Inferencia con restriccion energetica: 25.00 W y 3.424 J/token en el archivo de 8 bits, y 22.9 W y 2.61 J/token en el de 6 bits, encajan en dispositivos alimentados por USB4 o ranuras PCIe de bajo presupuesto termico.
 
 ## Benchmarks y rendimiento
 
-El repositorio publica metricas del bundle cuantizado frente al modelo en FP32 (evaluacion en WikiText-2 de 256 tokens y prompts de chat EN+KO) y datos de rendimiento en vivo sobre MLA100:
+Resultados del modelo base (checkpoint SFT) segun el informe tecnico MiMo-V2.6:
 
-| Metrica | Valor |
-|---|---|
-| Precision | W8A16 (Global8, 8 nucleos) |
-| Tamano del fichero | 10,08 GB |
-| DRAM de NPU | 7,43 GiB |
-| Calidad WikiText-2 | KL 0,0012 (98,05% top-1) |
-| Calidad chat EN+KO | KL 0,0024 (96,88% top-1) |
-| Throughput `tg128` | 7,30 tok/s |
-| TTFT@12 | 441,2 ms |
-| Consumo | 25,00 W |
-| Eficiencia | 3,424 J/tok |
-| Entorno de medida | MLA100 PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificacion greedy, prefill batcheado M=64 |
+| Dominio | Benchmark | Metrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
+|---|---|---:|---:|---:|
+| Codigo | SWE Verified | avg@3 | 60.0 | 61.1 |
+| Codigo | SWE Pro | avg@3 | 32.0 | 44.6 |
+| Codigo | MiMo Code (mini)† | avg@3 | 19.5 | 51.6 |
+| Ciber | MiMo Cyber (mini)† | avg@3 | 5.7 | 31.3 |
+| General | AutomationBench v1.0.6 | avg@1 | 5.0 | 30.3 |
+| General | Terminal Bench 2.1 | avg@1 | 27.0 | 37.1 |
+| General | Toolathlon-Verified | avg@1 | 25.9 | 35.2 |
+| General | OfficeQA | avg@1 | 9.0 | 19.5 |
+| General | JobBench | avg@1 | 2.6 | 18.3 |
+| General | MiMo General (mini)† | avg@1 | 28.5 | 62.2 |
+| Visual | MiMo Visual Coding (mini)† | avg@1 | 61.7 | 64.0 |
 
-Resultados del modelo base SFT publicados en el informe tecnico de MiMo-V2.6 (avg@3 o avg@1 segun el caso):
+† Conjuntos de evaluacion internos.
 
-| Dominio | Benchmark | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
-| --- | --- | ---: | ---: |
-| Code | SWE Verified (avg@3) | 60,0 | 61,1 |
-| Code | SWE Pro (avg@3) | 32,0 | 44,6 |
-| Code | MiMo Code (mini) (avg@3) | 19,5 | 51,6 |
-| Cyber | MiMo Cyber (mini) (avg@3) | 5,7 | 31,3 |
-| General | AutomationBench v1.0.6 (avg@1) | 5,0 | 30,3 |
-| General | Terminal Bench 2.1 (avg@1) | 27,0 | 37,1 |
-| General | Toolathlon-Verified (avg@1) | 25,9 | 35,2 |
-| General | OfficeQA (avg@1) | 9,0 | 19,5 |
-| General | JobBench (avg@1) | 2,6 | 18,3 |
-| General | MiMo General (mini) (avg@1) | 28,5 | 62,2 |
-| Visual | MiMo Visual Coding (mini) (avg@1) | 61,7 | 64,0 |
+Rendimiento de los bundles cuantizados en NPU MLA100:
+
+| Archivo | Precision | Tamano | DRAM NPU | Fidelidad | Rendimiento |
+|---|---|---:|---:|---|---|
+| `mimo_v26_9b_w8a16o16_global8.mxqpack` | W8A16 (Global8) | 10.08 GB | 7.43 GiB | WikiText-2: KL 0.0012 (98.05% top-1); chat: KL 0.0024 (96.88% top-1) | 7.30 tok/s (`tg128`), TTFT@12 441.2 ms, 25.00 W, 3.424 J/tok, ranura PCIe 4.0 x8 (fw 1.2.8) |
+| `mimo_v26_9b_w6a16o16_global8.mxqpack` | W6A16 GPTQ (Global8) | 8.11 GB | 5.60 GiB | WikiText-2: KL 0.0075 (97.66% top-1); chat: KL 0.0088 (96.48% top-1) | 8.78 tok/s (`tg512`), TTFT@128 1.509 ms, 22.9 W, 2.61 J/tok, dock USB4 (fw 1.2.9) |
 
 ## Requisitos de hardware
 
-- NPU objetivo: Mobilint ARIES MLA100. Consumo de DRAM de NPU medido: 7,43 GiB para el bundle W8A16 Global8.
-- No es un bundle CUDA: la ejecucion requiere `aries-open-driver`, `aries-open-runtime` (`v0.2.1` o superior) y `aries-rt` sobre `/dev/aries0`. La GPU no es un requisito para esta variante; para el modelo base en safetensors se puede usar SGLang con una GPU, aunque la informacion disponible no detalla requisitos de VRAM.
-- Consumo y eficiencia medidos en MLA100: 25 W y 3,424 J/tok; no se ha publicado un perfil de latencia para GPUs consumer.
-- Opciones de despliegue: `aries-rt` (binario de runtime) con `aries-rt pack-llm ... --chat`; para el modelo base, SGLang con soporte Qwen3.5 y parser `mimo` (`sglang serve --model-path ... --reasoning-parser mimo`).
-- Descarga: `hf download Xylolabs/MiMo-V2.6-Distill-Qwen-9B-Mobilint-ARIES --local-dir mimo-v26-9b-aries`.
-- Throughput y latencia medidos: 7,30 tok/s (`tg128`), TTFT@12 de 441,2 ms.
-- El bundle no cabe en GPUs consumer con menos de ~8 GB de memoria si se intenta portar (no se documenta portabilidad); no se dispone de estimaciones para CUDA.
+- Hardware obligatorio: NPU Mobilint ARIES (MLA100); estos archivos no estan pensados para GPU ni CPU.
+- DRAM de NPU: 7.43 GiB con el bundle W8A16 y 5.60 GiB con el W6A16 GPTQ.
+- Interfaz de host documentada: ranura PCIe 4.0 x8 (perfil W8A16, firmware 1.2.8) y dock USB4 (perfil W6A16, firmware 1.2.9).
+- Software necesario: `mblt-open-runtime` v0.5.0 o superior (`aries-rt`) y `aries-open-driver`, con el dispositivo en `/dev/aries0`.
+- Despliegue: descarga con `hf download` y ejecucion con `aries-rt pack-llm <archivo.mxqpack> --chat --prompt "..." --max-tokens 128`.
+- Throughput medido: 7.30 tok/s (`tg128`) en W8A16 y 8.78 tok/s (`tg512`) en W6A16 GPTQ.
+- Latencia al primer token: 441.2 ms con ventana de 12 tokens (W8A16) y 1.509 ms con ventana de 128 tokens (W6A16).
+- Consumo y eficiencia: 25.00 W y 3.424 J/token (W8A16); 22.9 W y 2.61 J/token (W6A16).
+- No se han publicado datos de rendimiento para vLLM, llama.cpp, Ollama ni TGI en esta version.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-Mobilint-ARIES (este bundle) | 9B | No disponible | W8A16, KL Wiki 0,0012; 7,30 tok/s en MLA100 | MIT | Hugging Face (formato `.mxqpack`) |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (base SFT) | 9B | No disponible | SWE Verified 61,1; Terminal Bench 37,1 | No detallada en la informacion disponible | Hugging Face (safetensors) |
-| Qwen3.5-9B | 9B | No disponible | SWE Verified 60,0; Terminal Bench 27,0 | No detallada en la informacion disponible | Hugging Face |
-
-No se dispone de datos para otras alternativas agénticas de 9B (formato NPU, licencia y contexto no documentados en la informacion proporcionada).
+| Modelo | Parametros | Formato | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MiMo-V2.6-Distill-Qwen-9B-Mobilint-ARIES (este) | 9B | `.mxqpack` para NPU MLA100 | No disponible | 7.30 tok/s en NPU a 25.00 W; KL 0.0012 en WikiText-2 | Xylolabs Proprietary 1.0 (compilados) | Hugging Face; 0 descargas, 0 likes en el momento de la consulta |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B | Safetensors (Hugging Face) | No disponible | SWE Verified 61.1; Terminal Bench 2.1 37.1 | MIT | Hugging Face; checkpoint SFT publico |
+| Qwen/Qwen3.5-9B | 9B | Safetensors | No disponible | SWE Verified 60.0; Terminal Bench 2.1 27.0; base del ajuste | Apache 2.0 | Hugging Face; modelo base de Qwen |
+| No disponible | - | - | - | - | - | No se dispone de informacion sobre otras cuantizaciones comparables para NPU MLA100 |
 
 ## Limitaciones y advertencias
 
-- Rendimiento en NPU limitado: 7,30 tok/s en MLA100 es siginificativamente menor que el throughput tipico de GPUs modernas; evaluar si el caso de uso exige baja latencia.
-- Requiere hardware y firmware concretos: MLA100, firmware 1.2.8, aries-rt >= 0.2.1, aries-open-driver y aries-open-runtime; las versiones antiguas de aries-rt no aplican el chat template (`--chat`) correctamente.
-- Solo se documenta el bundle W8A16 Global8; no se han publicado existencias de otras cuantizaciones (4 bits, etc.) ni metricas de portabilidad a CUDA.
-- Calidad cuantizada verificada con top-1 del 98,05% (WikiText-2) y 96,88% (chat EN+KO): puede haber degradacion acumulada en tareas agénticas largas no evaluadas en el bundle.
-- Idiomas certificados limitados a EN, ZH y KO; no se garantiza calidad en castellano, aunque el tag `multilingual` esta presente.
-- Riesgo de alucinacion propio de modelos de 9B y de tareas agénticas con uso de herramientas; conviene validar acciones antes de ejecutarlas.
-- La model card especifica varios benchmarks internos (marcados con `†`), por lo que no son comparables fuera del informe tecnico de MiMo.
-- Licencia MIT, pero el proyecto es una iniciativa comunitaria independiente no afiliada, avalada ni esponsorizada por Mobilint, Inc.; "Mobilint" y "ARIES" son marcas registradas de Mobilint, Inc. y existen obligaciones de identificacion de marca al distribuir.
-- No se dispone de informacion sobre datos de entrenamiento mas alla del desglose de tokens por dominio: no se documentan sesgos, filtros ni politicas de datos.
-- Contexto maximo no disponible: no se puede asumir una ventana concreta para produccion sin verificarla antes.
+- El bundle esta atado al hardware: requiere NPU Mobilint ARIES (MLA100), driver y runtime especificos; no se ejecutara en GPU convencional.
+- La licencia de los archivos compilados es Xylolabs Proprietary License 1.0; los derechos del modelo original son MIT y la base Qwen3.5-9B es Apache 2.0. Es necesario revisar `LICENSE`, `LICENSE-ORIGINAL`, `UPSTREAM_QWEN_LICENSE` y `NOTICE` antes de un uso comercial.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas registradas de Mobilint.
+- No se conoce la longitud de contexto soportada por el modelo ni por los bundles compilados.
+- La cuantizacion introduce degradacion medible: el bundle de 6 bits pasa de KL 0.0012 a 0.0075 en WikiText-2 y de 96.88% a 96.48% de top-1 en chat respecto al de 8 bits.
+- No hay informacion sobre sesgos del modelo ni sobre riesgo de alucinacion en esta version; dado que es un modelo SFT de 9B orientado a agentes, se recomienda validacion humana en tareas de codigo y ciberseguridad.
+- Los resultados de benchmarks proceden del modelo base sin cuantizar, salvo las metricas de fidelidad KL de los bundles; las tareas agenticas deben reevaluarse tras la cuantizacion.
+- El modelo es especialmente debil en tareas de tipo office/QA segun los valores reportados (OfficeQA 19.5, JobBench 18.3) y en ciberseguridad medida (MiMo Cyber 31.3); no es un modelo generalista de altas prestaciones absolutas.
+- La informacion sobre arquitectura interna, tamanos exactos de capas y datos de preentrenamiento del modelo base no esta disponible en la documentacion proporcionada.
+- El repositorio registra 0 descargas y 0 likes en la fecha de actualizacion, por lo que la validacion de la comunidad es minima.
 
 ## Enlaces
 
-- Repositorio Hugging Face (bundle): https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-Mobilint-ARIES
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-Mobilint-ARIES
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- aries-open-compiler: https://github.com/XylolabsInc/aries-open-compiler
-- aries-open-runtime: https://github.com/XylolabsInc/aries-open-runtime
-- aries-open-driver: https://github.com/XylolabsInc/aries-open-driver
-- npu-benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- tensix-bfp-gptq (assets del repo): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Ficheros del repositorio (BENCHMARKS.md, MANIFEST, LICENSE, NOTICE): incluidos en la raiz del repositorio de Hugging Face
-- Documentacion de SGLang para el modelo base: https://docs.sglang.io/get_started/install.html
-- Informe tecnico de MiMo-V2.6 (referenciado en la model card; enlace no disponible)
+- Revision concreta del modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B/tree/4ebd5043501b335f24e4968767f3995ab43e60a4
+- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.5-9B
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/mimo-v2.6-distill-qwen-9b-mobilint-aries/
+- Repositorio mblt-open-suite: https://github.com/XylolabsInc/mblt-open-suite
+- Compilador: https://github.com/XylolabsInc/mblt-open-compiler
+- Runtime: https://github.com/XylolabsInc/mblt-open-runtime
+- Driver: https://github.com/XylolabsInc/aries-open-driver
+- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio tensix-bfp-gptq (logotipos y assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentacion de SGLang: https://docs.sglang.io/get_started/install.html
+- Archivos auxiliares: `BENCHMARKS.md`, `accuracy-by-size.csv`, `MANIFEST`, `LICENSE`, `LICENSE-ORIGINAL`, `UPSTREAM_QWEN_LICENSE` y `NOTICE` en el repositorio de Hugging Face.

@@ -2,79 +2,82 @@
 
 ## Resumen
 
-Voltorb Flip reader es un par de redes neuronales convolucionales ligeras desarrolladas por gmjelle para alimentar un solucionador del minijuego Voltorb Flip de Pokémon. El repositorio contiene dos modelos independientes: un detector de esquinas del tablero (`voltorb-board.json`) y un lector de dígitos de las pistas (`voltorb-digits.json`), ambos con pesos cuantizados a int8 y pensados para ejecutarse íntegramente en el navegador del usuario.
+Voltorb Flip reader es un paquete de dos redes neuronales convolucionales de tamano reducido desarrolladas por gmjelle para alimentar un solucionador web del minijuego Voltorb Flip de Pokemon. El conjunto resuelve dos tareas de vision por computador en navegador: localizar las esquinas del tablero en una fotografia o captura de pantalla y reconocer los digitos de las pistas que aparecen en cada fila y columna.
 
-El modelo resuelve un problema muy acotado de visión por computador: a partir de una foto o captura de pantalla de un tablero de Voltorb Flip, localiza las cuatro esquinas del tablero y clasifica los dígitos de las pistas (0-9) que aparecen en las filas y columnas. Con aproximadamente 90.000 pesos el detector de esquinas y unos 49.000 pesos el lector de dígitos, es un ejemplo de modelo de producción extremadamente compacto, con licencia Apache 2.0 y sin dependencias de infraestructura pesada.
+La primera red, un detector de esquinas de tablero, maneja aproximadamente 61 000 pesos y recibe una imagen RGB de 128x128 con letterbox para producir cuatro mapas de calor de 32x32 mediante soft-argmax. La segunda, un lector de digitos con unos 49 000 pesos y arquitectura conv 16 a conv 32 a conv 64 a 64 a 10, clasifica ventanas de 24x20 en escala de grises entre los digitos 0 y 9. Ambos modelos se distribuyen en JSON con pesos int8 y escalas por tensor, lo que permite ejecutarlos integramente en el navegador sin servidor de inferencia.
 
-Su relevancia radica en el enfoque de despliegue: modelos de menos de 150.000 parámetros en total, cuantizados a int8 con una escala por tensor y serializados en JSON, lo que permite inferencia en cliente sin GPU ni servidor. No es un modelo de lenguaje ni un modelo fundacional, sino un pipeline de visión especializado con un ciclo de reentrenamiento continuo a partir de las subidas de usuarios.
+Su relevancia es practica y muy acotada: demuestra como un pipeline de vision de menos de 110 000 parametros en total, cuantizado a int8 y con licencia Apache 2.0, puede automatizar la lectura de un tablero de juego a partir de una simple captura. No es un modelo de proposito general ni un lector OCR: esta especializado en la interfaz concreta de Voltorb Flip.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos CNN independientes: detector de esquinas (entrada 128×128 RGB, salida cuatro mapas de calor 32×32 con soft-argmax) y lector de dígitos (conv 16 → conv 32 → conv 64 → 64 → 10 sobre ventana 24×20 en escala de grises) |
-| Parametros totales | ~90.000 (detector de esquinas) + ~49.000 (lector de dígitos) ≈ 139.000 en total |
+| Arquitectura | Dos CNN pequenas (detector de esquinas y clasificador de digitos) |
+| Parametros totales | ~110 000 (detector ~61 000; lector ~49 000) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; modelo de visión) |
-| Tipos de cuantizacion | int8 con una escala por tensor (`int8 × scale`) |
-| Idiomas soportados | no disponible (no aplica; entrada de imagen) |
+| Longitud de contexto | no aplica (modelos de vision, entrada fija 128x128 RGB y 24x20 en escala de grises) |
+| Tipos de cuantizacion | int8 con escalas por tensor y por canal |
+| Idiomas soportados | no disponible (no aplica; salida numerica 0-9) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JSON con diccionario `{name: [scale, base64 int8]}`; nombres y formas siguen los módulos de PyTorch en `corner.py` y `cnn.py` |
+| Formato de pesos | JSON con escalas y bloques int8 codificados en base64 (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El detector de esquinas (`voltorb-board.json`) recibe una imagen en color de 128×128 píxeles con letterboxing y produce cuatro mapas de calor de 32×32, uno por esquina, sobre los que aplica soft-argmax para obtener coordenadas continuas. El lector de dígitos (`voltorb-digits.json`) recibe una ventana de 24×20 píxeles en escala de grises centrada en una pista y devuelve una distribución de probabilidad sobre los dígitos 0-9 mediante una pila convolucional de 16, 32 y 64 canales seguida de una capa densa de 64 unidades y una salida de 10 clases.
+El sistema se compone de dos redes independientes seguidas en un pipeline. El detector de esquinas recibe la foto del tablero en letterbox a 128x128 RGB y, tras una segunda pasada sobre un recorte cercano a la primera prediccion, devuelve cuatro mapas de calor de 32x32 que se interpretan mediante soft-argmax para obtener las coordenadas de las esquinas. El lector de digitos procesa ventanas de 24x20 en escala de grises con una pila convolucional de 16, 32 y 64 canales seguida de una capa densa de 64 y una cabeza de 10 clases que reparte probabilidad entre los digitos 0 a 9.
 
-Ambas redes se entrenaron sobre el dataset `gmjelle/voltorb-flip`, compuesto por subidas de usuarios con las esquinas del tablero y las pistas anotadas, más fotos sintéticas generadas a partir de esas mismas subidas para aumentar la variabilidad de condiciones de captura. El autor indica que ambos modelos se reentrenan a medida que llegan nuevas subidas y que una nueva versión solo se publica si supera a la versión en producción en número de tableros etiquetados a mano leídos correctamente. No se documentan en la información disponible detalles sobre número de tokens, composición exacta del dataset, ni uso de RLHF o DPO (no aplica en un modelo de visión de esta naturaleza).
+Los pesos se almacenan como `{nombre: [escala, base64 int8]}`, donde el peso efectivo es int8 multiplicado por la escala. El lector de digitos usa una escala por tensor; el detector de esquinas usa listas de escalas, una por canal de salida. Los nombres y formas de tensor siguen los modulos PyTorch de `boardnet.py` (encargado de cargar) y `cnn.py`; el codigo de entrenamiento esta en `corner.py` y `cnn.py`.
+
+El entrenamiento utiliza el dataset `gmjelle/voltorb-flip`, con subidas de usuarios que incluyen esquinas de tablero y pistas. El detector de esquinas tambien se beneficio de una red mayor de unas 435 000 ponderaciones que no se ha publicado. Ambas redes se reentrenan a medida que llegan nuevas subidas, y solo se publica una nueva version cuando supera a la version en produccion en tableros etiquetados manualmente. No se informa del numero de tokens, del regimen de optimizacion ni de si hubo tecnicas como RLHF o DPO; por la naturaleza del problema (vision y clasificacion supervisada) no son aplicables en sentido estricto.
 
 ## Capacidades
 
-- Detección de las cuatro esquinas de un tablero de Voltorb Flip en fotos o capturas de pantalla, con salida en coordenadas continuas mediante soft-argmax.
-- Clasificación de dígitos 0-9 en ventanas de 24×20 píxeles en escala de grises correspondientes a las pistas de filas y columnas.
-- Ejecución en navegador: los pesos en JSON con int8 y escala por tensor están diseñados para inferencia en cliente sin servidor.
-- Pipeline de dos etapas: primero localización del tablero, después lectura de pistas sobre las regiones detectadas.
-- Reentrenamiento continuo a partir de subidas de usuarios con validación contra tableros etiquetados a mano.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, capacidades multilingües ni modo de razonamiento extendido.
+- Deteccion de las cuatro esquinas de un tablero de Voltorb Flip a partir de una foto o captura de pantalla.
+- Clasificacion de digitos 0 a 9 en las pistas de filas y columnas del tablero.
+- Ejecucion integra en el navegador con pesos int8, sin backend de inferencia.
+- Entrada de imagen RGB con preprocesado de letterbox a 128x128 para el detector y ventana gris 24x20 para el lector.
+- Salida de cuatro heatmaps con soft-argmax para las esquinas y distribucion de probabilidad de 10 clases para los digitos.
+- Reentrenamiento continuo y versionado condicionado a mejora frente a la version en produccion.
+- No se describe soporte de tool calling, agentes, razonamiento multietapa ni capacidades multilingues.
 
 ## Casos de uso
 
-- Solucionador de Voltorb Flip en el navegador: el par de redes alimenta la aplicación del autor (vandevliet.me/voltorb-flip-solver), donde el usuario sube una foto del tablero y obtiene las pistas leídas para calcular la jugada óptima. La inferencia en cliente evita enviar imágenes a un servidor.
-- Asistente de juego en movilidad: un jugador hace una foto de la pantalla de Nintendo DS o de un emulador y el modelo localiza el tablero y lee las pistas sin necesidad de introducirlas a mano.
-- Digitalización de tableros para análisis: investigadores o aficionados que quieran estudiar partidas de Voltorb Flip pueden extraer automáticamente el estado del tablero desde capturas para construir datasets o estadísticas.
-- Prueba de concepto de visión en el navegador: el repositorio sirve como ejemplo reproducible de cómo desplegar dos CNN de menos de 150.000 parámetros en int8 con JSON y base64, sin runtime de GPU ni servidor.
-- Base para modelos similares de lectura de tableros: la arquitectura de detector de esquinas con soft-argmax más lector de dígitos por ventana es reutilizable para otros juegos de rejilla con pistas numéricas.
-- Integración en extensiones o userscripts: al ser pesos JSON pequeños y con licencia Apache 2.0, se pueden empaquetar en una extensión de navegador que lea tableros directamente desde la página del emulador.
-- Validación de pipelines de anotación: el ciclo de reentrenamiento con subidas de usuarios y comparación contra tableros etiquetados a mano sirve como referencia para diseñar flujos de mejora continua de modelos pequeños.
+- Lectura de tableros desde movil: el usuario fotografia la pantalla del juego, la red de esquinas localiza la cuadricula y el lector extrae las pistas para alimentar el solucionador sin introducir datos a mano.
+- Capturas de emulador o navegador: el pipeline procesa directamente la captura y devuelve la matriz de pistas, integrandose en una extension o pagina web de analisis.
+- Asistente de partida en tiempo real: con latencia minima por inferencia (dos CNN de menos de 100 000 parametros), el modelo permite recalcular recomendaciones tras cada jugada.
+- Herramienta educativa de vision clasica: sirve como ejemplo compacto de deteccion de puntos clave con soft-argmax y clasificacion de digitos en un caso real.
+- Generacion de datos etiquetados: al procesar subidas de usuarios, la salida del modelo puede asistir en la etiquetacion de nuevas esquinas y digitos para futuros reentrenamientos.
+- Distribucion sin infraestructura: al ejecutarse en navegador con pesos JSON int8, no requiere servidor ni costes de API para aplicaciones de bajo trafico.
+- Analisis de rendimiento de partidas: se pueden registrar matrices de pistas a lo largo de una sesion para estudiar estrategias de resolucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que las puntuaciones por versión se publican en la sección "Model updates" del blog del autor (https://vandevliet.me/voltorb-flip-solver/), pero no se incluyen cifras concretas en la información proporcionada.
+No se han publicado resultados de benchmarks estandarizados en la informacion disponible. La model card indica unicamente que cada version se publica si lee mas tableros etiquetados manualmente de forma correcta que la version en produccion, y remite a la seccion "Model updates" del blog para el detalle por version.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para los pesos (≈139.000 parámetros en int8, más escalas), por lo que cabe en cualquier dispositivo con unos pocos megabytes de memoria disponible.
-- GPU recomendadas: no se requiere GPU; el modelo está diseñado para ejecutarse en CPU, incluido el navegador.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU (móviles, portátiles, navegador).
-- Opciones de despliegue: inferencia en navegador con los pesos JSON cargados desde el repositorio; el código de entrenamiento (`corner.py` y `cnn.py`) está en PyTorch, por lo que también se puede ejecutar en Python con PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión de este tamaño).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: inferior a 1 MB para los pesos int8 en conjunto (~110 000 parametros); la memoria dominante es la de activaciones y buffers de imagen, no los pesos.
+- GPU recomendada: no es necesaria; el modelo esta pensado para CPU y para motores de inferencia en navegador (WebAssembly, WebGPU o WebGL).
+- Cabe en cualquier GPU de consumo y tambien en moviles y navegadores de escritorio sin aceleracion dedicada.
+- Opciones de despliegue: ejecucion en navegador (el caso de uso previsto); al no usar safetensors ni GGUF, no es directamente compatible con vLLM, llama.cpp, Ollama o TGI salvo reconversion manual.
+- Latencia y throughput: no se han publicado mediciones; con este tamano de red y entradas de 128x128 y 24x20, cabe esperar inferencias del orden de milisegundos en CPU moderna, pero es una estimacion no verificada en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (detección de esquinas de tableros de juego y lectura de dígitos en ventanas pequeñas) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. No se han proporcionado modelos comparables en la informacion; el modelo esta especializado en una tarea de vision muy concreta (lectura de tableros de Voltorb Flip) y no tiene equivalentes publicados conocidos en la documentacion disponible.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo está entrenado para tableros de Voltorb Flip; no generaliza a otros juegos, tableros ni tipos de dígitos.
-- Dependencia de la calidad de la imagen: el detector de esquinas asume una foto o captura con el tablero visible y letterboxeado a 128×128; condiciones de iluminación, perspectiva o recortes severos pueden degradar la localización.
-- El lector de dígitos opera sobre ventanas de 24×20 en escala de grises, por lo que depende de que el detector de esquinas haya localizado correctamente el tablero y de que las pistas estén dentro de esas ventanas.
-- Riesgo de alucinación en clasificación: al ser un clasificador de 10 clases, siempre devuelve una probabilidad sobre 0-9 aunque la ventana no contenga un dígito; no se documenta un mecanismo de rechazo.
-- Sin datos de sesgo ni de evaluación por subgrupos: no hay información sobre sesgos conocidos ni sobre el rendimiento en distintos dispositivos o resoluciones.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero no se documentan garantías ni soporte del autor.
-- Ciclo de reentrenamiento continuo: las versiones se actualizan a medida que llegan subidas, por lo que el comportamiento puede cambiar entre versiones; conviene fijar una versión concreta en producción.
-- No es un modelo de lenguaje: no soporta texto, tool calling ni razonamiento; cualquier uso fuera de la lectura de tableros de Voltorb Flip queda fuera de su ámbito.
+- Dominio muy restringido: solo funciona con la interfaz de Voltorb Flip; cualquier otro tipo de pantalla o documento no es soportado.
+- Rendimiento dependiente de la calidad de la captura: el detector asume letterbox a 128x128 y el lector ventanas de 24x20 en escala de grises; angulos fuertes, reflejos o baja resolucion pueden degradar la precision.
+- Pesos cuantizados a int8 con escalas por tensor o por canal: introduce perdida de precision frente a pesos en coma flotante, aunque no se cuantifica el impacto.
+- Dataset de entrenamiento pequeno y alimentado por subidas de usuarios: puede presentar sesgo hacia los estilos de captura mas frecuentes en `gmjelle/voltorb-flip`.
+- Sin datos de idiomas, sesgos ni evaluacion formal de robustez publicada.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y sin restricciones de copyleft, pero el modelo se distribuye sin garantias.
+- El detector de esquinas se apoya parcialmente en una red mayor no publicada (435 000 pesos), cuyo comportamiento no puede auditarse ni reproducirse.
+- La precision de reconocimiento de digitos no viene acompanada de metricas publicadas; para uso critico convendria validar en el conjunto de capturas real del usuario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gmjelle/voltorb-flip-reader
-- Dataset de entrenamiento: https://huggingface.co/datasets/gmjelle/voltorb-flip
-- Blog del autor con el solucionador y la sección "Model updates": https://vandevliet.me/voltorb-flip-solver/
+- Hugging Face: https://huggingface.co/gmjelle/voltorb-flip-reader
+- Dataset: https://huggingface.co/datasets/gmjelle/voltorb-flip
+- Blog y solucionador (seccion "Model updates"): https://vandevliet.me/voltorb-flip-solver/

@@ -2,52 +2,48 @@
 
 ## Resumen
 
-Spiced-Musings-30B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo base Spiced-Musings-30B, publicado por el usuario mradermacher en Hugging Face. El modelo original lo desarrolla Cyclone-Labs y se distribuye como un modelo conversacional de aproximadamente 27.850 millones de parametros, lo que lo situa en la categoria de modelos densos de gran tamano (etiquetado comercialmente como "30B").
+Spiced-Musings-30B-i1-GGUF es una coleccion de cuantizaciones GGUF de tipo imatrix (i1) del modelo Cyclone-Labs/Spiced-Musings-30B, publicada por el usuario mradermacher. El modelo base es un modelo de lenguaje de aproximadamente 27,85 mil millones de parametros (etiquetado comercialmente como 30B) orientado a generacion de texto conversacional, roleplay y narrativa, con un ajuste explicitamente sin censura y con contenido para adultos (etiquetas nsfw, uncensored, not-for-all-audiences). El autor de las cuantizaciones no es el desarrollador original del modelo: su aportacion es el proceso de cuantizacion con matrices de importancia (imatrix), que reduce el peso de los pesos a formatos ejecutables en CPU y GPU de consumo.
 
-El repositorio ofrece cuantizaciones generadas con el metodo "i1" de mradermacher, basadas en calibracion con pesos ponderados e imatrix (matriz de importancia), lo que suele mejorar la fidelidad respecto a cuantizaciones GGUF genericas, especialmente en rangos de baja precision. El modelo base esta pensado para uso conversacional y, segun los metadatos, es compatible con endpoints de tipo OpenAI.
-
-Es relevante porque facilita la ejecucion local del modelo de 27,8B en hardware de consumo mediante llama.cpp y ecosistemas compatibles con GGUF, cubriendo desde cuantizaciones muy agresivas (Q2, IQ1, IQ2) hasta casi sin perdida (Q6_K), lo que permite ajustar memoria y calidad segun la VRAM disponible.
+La relevancia de esta publicacion reside en la disponibilidad de 26 variantes de cuantizacion que abarcan desde 6,6 GB (IQ1_S) hasta 23,0 GB (Q6_K), lo que permite ejecutar un modelo de casi 28B parametros en hardware muy diverso, desde equipos con 8 GB de VRAM hasta estaciones de trabajo con 24 GB o mas. El repositorio ocupa 303,4 GB y acumula 7327 descargas desde su creacion el 27 de diciembre de 2026. La model card indica que se trata de un modelo con capacidad de vision, ya que menciona que los ficheros mmproj, si existen, residen en el repositorio de cuantizaciones estaticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de Cyclone-Labs, sin detalle en la informacion proporcionada) |
-| Parametros totales | 27.854.794.240 (27,85B) |
-| Parametros activos | no disponible (no consta como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF i1: Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, small-IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1; el original es formato HF, segun convert_type: hf) |
-| Tamano del repositorio | 10,7 GB (todos los ficheros GGUF publicados) |
-| Metodo de cuantizacion | weighted/imatrix (i1) |
-| Etiquetas | gguf, endpoints_compatible, imatrix, conversational |
+| Arquitectura | No disponible (modelo base de tipo transformer, inferido por el uso de transformers y GGUF; no se detalla en la informacion) |
+| Parametros totales | 27.854.794.240 (aproximadamente 27,85B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, ademas del fichero imatrix |
+| Idiomas soportados | Ingles (segun el campo language de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base se distribuye en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura del modelo base Spiced-Musings-30B. Los metadatos confirman solo el numero de parametros de los pesos completos (27.854.794.240) y que el modelo es de naturaleza conversacional, sin indicar si emplea transformer denso, MoE u otra arquitectura, ni la longitud de contexto soportada.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que se carga mediante la libreria transformers y esta etiquetado con el tag muse_glimmer y unsloth, lo que sugiere que el ajuste se realizo con herramientas de Unsloth sobre una arquitectura de tipo muse_glimmer. No se especifican el numero de capas, la dimension del modelo, el mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni si se aplicaron RLHF, DPO u otras tecnicas de alineacion. Respecto a las cuantizaciones, estas se generaron con el metodo i1 de mradermacher, que emplea calibracion ponderada con imatrix (matriz de importancia) para reducir el error de cuantizacion en rangos bajos, junto con la opcion output_tensor_quantised.
+El aporte tecnico concreto de esta publicacion es la cuantizacion con matrices de importancia (imatrix) generada sobre el modelo Cyclone-Labs/Spiced-Musings-30B, con cuantizacion de tensores de salida activada (output_tensor_quantised: 1) y version de cuantizacion 2. El fichero imatrix.gguf (0,1 GB) permite al usuario generar sus propias cuantizaciones personalizadas. La model card remite a graficos comparativos de perplejidad de ikawrakow y a las notas de Artefact2 sobre tipos de cuantizacion de baja calidad, sin aportar metricas propias del modelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (etiqueta "conversational").
-- Compatibilidad con endpoints de tipo OpenAI (etiqueta "endpoints_compatible"). 
-- Razonamiento, codigo, matematicas, vision y otras capacidades especificas: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Capacidades especiales (modo thinking, audio, vision): no disponibles.
+- Generacion de texto en ingles, orientada a conversacion, roleplay y narrativa.
+- Ajuste sin censura (uncensored) que reduce los rechazos en tematicas sensibles, incluido contenido para adultos (nsfw, not-for-all-adversaries).
+- Capacidad de vision segun la model card, que indica que los ficheros mmproj, si existen, estan en el repositorio de cuantizaciones estaticas; no se detalla el codificador visual.
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: solo ingles documentado; el resto de idiomas no disponible.
+- Modos especiales (thinking mode, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse con llama.cpp u Ollama para mantener conversaciones multi-turno en una maquina con GPU de consumo, gracias a la variedad de cuantizaciones i1 que permiten ajustar el equilibrio memoria/calidad segun la VRAM disponible.
-- Integracion en aplicaciones con API compatible OpenAI: al estar etiquetado como endpoints_compatible, puede servir como backend local en clientes que esperan la interfaz de la API de OpenAI, sustituyendo a un servicio en la nube.
-- Prototipado de agentes conversacionales en entornos sin internet: la naturaleza GGUF y la ejecucion offline permiten probar flujos de dialogo y generacion local sin depender de APIs externas.
-- Evaluacion comparativa de cuantizaciones: el repositorio cubre desde Q2/IQ1 hasta Q6_K, lo que permite a investigadores medir el impacto de la cuantizacion imatrix i1 en la calidad de un modelo de 27,85B en distintas condiciones de hardware.
-- Despliegue en entornos con VRAM limitada: las variantes Q2_K_S, IQ2_M o IQ3_M permiten cargar un modelo de casi 28B en GPUs de gama media (por ejemplo, tarjetas de 16-24 GB) a cambio de cierta perdida de calidad.
-- Generacion de texto en servidores heterogeneos: la misma familia de cuantizaciones puede repartirse entre equipos con distinta memoria, usando Q4_K_M como opcion equilibrada y Q6_K cuando la precision sea critica.
+- Roleplay conversacional en local: el modelo esta etiquetado especificamente para roleplay y storytelling, por lo que puede usarse en frontends de chat local (por ejemplo, con llama.cpp u Ollama) para mantener personajes consistentes en conversaciones multi-turno; las cuantizaciones Q4_K_M (17,0 GB) o IQ4_XS (15,3 GB) ofrecen el mejor equilibrio tamano/calidad para este fin.
+- Generacion de narrativa y ficcion: con etiquetas de storytelling y uncensored, es adecuado para escritura creativa sin filtros editoriales, usando la variante Q5_K_M (19,9 GB) si se dispone de 24 GB de VRAM y se prioriza la calidad del texto.
+- Prototipado de asistentes conversacionales sin restricciones: para equipos que necesitan evaluar el comportamiento de un modelo sin rechazos en dominios sensibles (seguridad, salud, ficcion adulta), la variante IQ3_M (12,9 GB) permite pruebas rapidas en GPU de consumo.
+- Investigacion sobre cuantizacion y perplejidad: el fichero imatrix.gguf y las 26 variantes permiten comparar el impacto de distintos tipos de cuantizacion (IQ frente a Q_K) sobre un mismo modelo de 27,85B parametros, util para estudios de degradacion por cuantizacion.
+- Despliegue en servidores con poca memoria: las variantes IQ2_S (9,2 GB) e IQ1_M (7,2 GB) permiten ejecutar el modelo en equipos con 8-12 GB de VRAM o RAM, aunque la model card advierte de calidad baja ("for the desperate", "mostly desperate").
+- Generacion de texto por lotes en CPU: al estar en formato GGUF, puede ejecutarse con llama.cpp en servidores sin GPU usando cuantizaciones Q4_0 o Q4_K_S (16,2 GB), adecuado para tareas de generacion masiva de texto en ingles donde la latencia no es critica.
+- Evaluacion de modelos con vision: si el repositorio estatico contiene ficheros mmproj, podria emplearse para tareas de descripcion de imagenes, aunque no se documentan detalles ni calidad.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +51,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; como referencia, un modelo de 27,85B en GGUF ocupa aproximadamente 4-5 GB en IQ1/Q2, 8-10 GB en Q4 y 12-20 GB en cuantizaciones superiores, mas overhead de contexto (cifras orientativas, no confirmadas para este modelo concreto).
-- GPU recomendadas: no disponible; por tamano del modello y rango de cuantizaciones, es plausible su ejecucion en GPUs de consumo de 16-24 GB (por ejemplo, RTX 4080/4090) en cuantizaciones medias, y en GPUs profesionales (A100, H100) para las cuantizaciones mas altas y contextos largos.
-- Cabe en GPU de consumo: probablemente si, en cuantizaciones Q2-IQ4, aunque los requisitos exactos no estan publicados.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime que admita GGUF (por ejemplo, servidores con soporte de endpoints compatibles OpenAI). vLLM y TGI: no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 7,2 GB (i1-IQ1_M) y 23,0 GB (i1-Q6_K) solo para los pesos; hay que sumar el contexto KV cache, que no se puede calcular porque la longitud de contexto no esta documentada.
+- GPU recomendadas: para las cuantizaciones Q4_K_M (17,0 GB) y Q5_K_M (19,9 GB) se recomienda una RTX 4090 (24 GB) o una A6000; para Q6_K (23,0 GB) se necesita una GPU de 24 GB o superior (RTX 4090, A6000, A100, H100).
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB con IQ1_S/IQ1_M (6,6-7,2 GB), en tarjetas de 12 GB con IQ2_S/IQ2_M/IQ3_XXS (8,1-11,2 GB) y en tarjetas de 16 GB con IQ3_XS/IQ3_S/IQ3_M/IQ4_XS (12,1-15,3 GB), siempre que se reserve margen para el contexto.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, text-generation-inference (etiqueta endpoints_compatible), transformers con soporte GGUF y, para el modelo base, Unsloth/transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spiced-Musings-30B-i1-GGUF | 27,85B | no disponible | GGUF | no disponible | Hugging Face (mradermacher) |
-| Modelos GGUF de autores terceros de rango 27-32B (por ejemplo, cuantizaciones i1 de modelos base similares) | 27-32B | variable | GGUF | segun modelo base | Hugging Face |
-| Modelos originales de Cyclone-Labs en formato HF | 27,85B | no disponible | safetensors/HF | no disponible | Hugging Face |
+| Spiced-Musings-30B-i1-GGUF | 27,85B | No disponible | Sin benchmarks publicados | apache-2.0 | GGUF en HF (26 cuantizaciones) |
+| Cyclone-Labs/Spiced-Musings-30B (base) | 27,85B | No disponible | Sin benchmarks publicados | apache-2.0 | Pesos completos en HF |
+| Spiced-Musings-30B-GGUF (estatico, mradermacher) | 27,85B | No disponible | Sin benchmarks publicados | apache-2.0 | GGUF estatico en HF |
+| Otros modelos de 30B para roleplay sin censura | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparativos de rendimiento ni de especificaciones que permitan una comparativa cerrada con alternativas concretas.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible publicada en la informacion proporcionada; antes de uso comercial es necesario verificar la licencia del modelo base Spiced-Musings-30B (Cyclone-Labs) y las condiciones del repositorio de cuantizaciones.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; se recomienda evaluar en el caso de uso concreto.
-- Idiomas soportados: no disponibles; el uso en castellano no esta garantizado de forma especifica.
-- La longitud de contexto no esta publicada, lo que limita la planificacion de aplicaciones que dependan de ventanas largas.
-- Las cuantizaciones de baja precision (IQ1, IQ2, Q3) pueden degradar la calidad; se recomienda usar Q4_K_M o superiores cuando la calidad sea prioritaria.
-- El repositorio agrupa varias cuantizaciones en 10,7 GB: hay que descargar solo los ficheros de la variante deseada.
-- No hay evidencia publicada de rendimiento en benchmarks ni de soporte de tool calling o modo agente; no asumir estas capacidades sin validacion.
+- Contenido para adultos y sin censura: el modelo esta etiquetado como nsfw, uncensored y not-for-all-audiences; no es apto para productos dirigidos a publico general sin filtros adicionales.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; al ser un modelo orientado a roleplay y narrativa, es probable que priorice la coherencia creativa sobre la exactitud factual.
+- Idiomas: solo se documenta ingles; el rendimiento en castellano u otros idiomas no esta verificado.
+- Contexto: la longitud de contexto no esta disponible, lo que impide planificar despliegues con conversaciones largas o documentos extensos.
+- Licencia: apache-2.0 permite uso comercial, pero el modelo base es un ajuste de un modelo previo cuya licencia de origen (muse_glimmer) no se detalla en la informacion; conviene verificar la licencia del modelo base antes de un uso comercial.
+- Cuantizaciones extremas: la model card desaconseja explicitamente IQ1_S ("for the desperate"), IQ1_M ("mostly desperate"), Q2_K_S ("very low quality") y IQ3_XXS ("lower quality"); para produccion se recomienda Q4_K_M o superior.
+- Vision: la model card menciona que es un modelo de vision, pero no se confirma la existencia de ficheros mmproj ni se documenta su calidad; no asumir capacidad multimodal sin verificar el repositorio estatico.
+- Repositorio de 303,4 GB: el conjunto completo de cuantizaciones es muy pesado; descargar solo el fichero GGUF necesario.
+- Fecha de publicacion reciente (27 de diciembre de 2026) y 0 likes: no hay validacion comunitaria ni informes de calidad independientes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Spiced-Musings-30B-i1-GGUF
 - Modelo base: https://huggingface.co/Cyclone-Labs/Spiced-Musings-30B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Spiced-Musings-30B-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Spiced-Musings-30B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

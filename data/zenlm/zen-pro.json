@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen-pro",
   "created_at": "2026-02-27T23:31:46.000Z",
-  "updated_at": "2026-12-27T00:58:23.000Z",
+  "updated_at": "2026-12-30T14:07:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

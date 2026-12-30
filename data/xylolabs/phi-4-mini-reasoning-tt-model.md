@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo Microsoft Phi-4-mini-reasoning sobre hardware Tenstorrent Blackhole, concretamente una única chip P150. No es un modelo entrenado desde cero, sino un bundle de scripts, manifiestos y pesos cuantizados a bfp4-packed (4,69 GB) orientado a un stack específico: tensix-runner, tensix-kernels, ttnn 0.83.0 y tt-model-manager, con un servidor HTTP compatible con la API de OpenAI.
+`Xylolabs/Phi-4-mini-reasoning-tt-model` es un bundle de despliegue de `microsoft/Phi-4-mini-reasoning` (modelo de razonamiento de aproximadamente 3.800 millones de parametros) adaptado para ejecutarse sobre hardware Tenstorrent Blackhole, concretamente en una sola chip `P150`. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y combina scripts de instalacion, manifiesto, kernels y un servidor HTTP compatible con la API de OpenAI.
 
-El modelo base, Phi-4-mini-reasoning, es el pequeño de la familia Phi-4 orientado a razonamiento: un transformer denso pensado para generar cadenas de pensamiento antes de responder. La variante de Xylolabs resuelve el problema de llevar ese modelo a aceleradores de Tenstorrent con cuantización de baja precisión (bfp4), algo relevante para investigadores y desarrolladores que trabajan con ASIC/accelerators distintos de GPU NVIDIA y quieren medir latencia, throughput y consumo energético en ese ecosistema.
+El problema que resuelve es la portabilidad: permite lanzar un modelo de razonamiento en aceleradores Tensix mediante `tt-model` y los repositorios `tensix-runner` y `tensix-kernels`, con pesos precuantizados en `bfp8-packed`. Es relevante porque el ecosistema de Inferencia alternativo a GPU (NPU/AI ASIC) gana una ruta reproducible y de una sola orden (`tt-model pull` / `tt-model serve`) para un modelo abierto con licencia MIT y una ventana de contexto de 128.000 tokens en su version original.
 
-La publicación es de diciembre de 2026, con la última revisión el 27 de diciembre de 2026, y no registra descargas ni likes en Hugging Face. La licencia de los pesos es MIT (heredada del modelo base) y los scripts y manifiestos del bundle son Apache-2.0. El proyecto es independiente y no está afiliado a Tenstorrent Inc.
+No es un modelo entrenado desde cero: es un port con cuantizacion propia del modelo base de Microsoft, por lo que las capacidades, arquitectura y sesgos heredados son los de Phi-4-mini-reasoning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso del modelo base microsoft/Phi-4-mini-reasoning (no se detalla en la model card del bundle) |
-| Parametros totales | No disponible en la informacion proporcionada |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | max_model_len = 4224 en el servidor HTTP del bundle |
-| Tipos de cuantizacion | bfp4-packed (bfp4) |
+| Arquitectura | Transformer decoder-only derivada de Phi-4-mini (modelo base `microsoft/Phi-4-mini-reasoning`); detalles finos no disponibles en la ficha |
+| Parametros totales | No disponible en la informacion proporcionada (pesos bfp8-packed de 5,90 GB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens en el modelo base; en este servidor `max_model_len = 4224`, `max_num_seqs = 1` |
+| Tipos de cuantizacion | bfp8 (formato `bfp8-packed` de Tenstorrent, bloque de 8 bits de coma flotante) |
 | Idiomas soportados | No disponible |
-| Licencia | MIT para los pesos; Apache-2.0 para scripts y manifiestos del bundle |
-| Formato de pesos | Pesos bfp4-packed (carpeta bfp4-packed/, 4,69 GB); no se indica safetensors ni GGUF |
-| Modelo base | microsoft/Phi-4-mini-reasoning |
-| Runtime | ttnn 0.83.0, tensix-runner, tensix-kernels, tt-model-manager |
-| Servidor | HTTP compatible con API de OpenAI, max_num_seqs = 1 |
-| Hardware objetivo | Tenstorrent Blackhole P150 (1 chip), P300 (2 chips), P300x2 (4 chips) en QuietBox 2 |
-| Requisitos de sistema | Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 |
+| Licencia | MIT (pesos) y Apache-2.0 (scripts y manifiesto del bundle) |
+| Formato de pesos | `bfp8-packed` (5,90 GB) servido sobre `ttnn==0.83.0`; no se indica GGUF ni safetensors en esta ficha |
 
 ## Arquitectura y entrenamiento
 
-El bundle no aporta detalles de entrenamiento ni de la arquitectura interna del modelo base. Phi-4-mini-reasoning, del que hereda los pesos, es un transformer denso orientado a razonamiento de Microsoft; los datos de preentrenamiento, composición del dataset y si hubo RLHF/DPO no se especifican en la información proporcionada.
+La ficha no describe la arquitectura interna ni el proceso de entrenamiento, porque este repositorio es un artefacto de despliegue, no un modelo nuevo. Se rige por el modelo base `microsoft/Phi-4-mini-reasoning`: un transformer decoder-only de la familia Phi-4-mini, orientado a razonamiento con cadenas de pensamiento. La innovacion aportada por Xylolabs se situa en la capa de ejecucion: cuantizacion `bfp8-packed` para Tensix, kernels compilados con `tensix-kernels` sobre `ttnn==0.83.0`, y un runner (`tensix-runner`) que expone una API compatible con OpenAI. La compilacion de kernels TT-NN es por longitud de prompt y se cachea en `.tt-cache`, lo que implica coste de arranque en el primer lanzamiento.
 
-La innovación técnica del paquete está en el lado del despliegue: cuantización bfp4-packed compatible con los motores Tensix de Tenstorrent, kernels compilados por longitud de prompt en `.tt-cache`, y ejecución con un servidor HTTP compatible con OpenAI que expone el modelo a clientes habituales. Los pesos se cargan desde el repositorio Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix (commit 98416ae14b50, carpeta `bfp4-packed/`, 4,69 GB). El bundle compila kernels TT-NN por primera vez según la longitud del prompt, por lo que el arranque inicial implica un coste de compilación.
+En cuanto a entrenamiento, datos, tokens y fases de RLHF/DPO, no hay informacion en esta ficha; corresponde al modelo base de Microsoft, cuyos detalles no se reproducen aqui. Tambien se referencia el repositorio `XylolabsInc/tensix-bfp-gptq`, lo que sugiere una recuperacion de cuantizacion basada en GPTQ para el formato bfp8, aunque la ficha no lo detalla.
 
 ## Capacidades
 
-- Generación de texto en modo texto a texto con pipeline `text-generation`.
-- Razonamiento: el modelo base está orientado a generar cadenas de pensamiento; la model card menciona que se conservan las etiquetas de herramienta en las respuestas al tratarse de una revisión que corrige errores en peticiones inválidas.
-- Tool calling y etiquetas de herramientas: la revisión del 2026-12-27 indica que se mantienen las etiquetas de herramientas en las respuestas.
-- Integración como servidor compatible con OpenAI, lo que permite consuming desde clientes estándar.
-- Capacidades multilingües: no disponibles en la información del bundle.
-- Modo visión, audio u otras modalidades: no disponible.
-- Ejecución en un único request a la vez (`max_num_seqs = 1`).
+- Generacion de texto y razonamiento multi-paso mediante cadenas de pensamiento (herencia de Phi-4-mini-reasoning). La model card no detalla la sintaxis de etiquetas `think`, pero conviene verificar en el modelo base si el servidor las expone.
+- Soporte de *tool calling* / function calling: el changelog de 2026-12-30 menciona que las llamadas a herramientas conservan los tipos de los argumentos.
+- Soporte de *streaming*: el changelog indica que los streams conservan listas y ocultan cadenas de parada.
+- Capacidades multilingues: no disponibles (el campo de idiomas viene vacio en esta ficha).
+- Servidor HTTP compatible con OpenAI, con una sola secuencia concurrente (`max_num_seqs = 1`).
+- Gestion de errores operativa: el codigo detecta un puerto ocupado antes de cargar los pesos.
+- No se documentan capacidades de vision, audio ni *thinking mode* explicito en esta ficha.
 
 ## Casos de uso
 
-- Evaluación de razonamiento en aceleradores Tenstorrent: desplegar el modelo en una Blackhole P150 para medir throughput (117,64 tok/s generativos) y TTFT (87,1 ms) sobre ISL 512 / OSL 128 y comparar con GPU.
-- Prototipado de aplicaciones de razonamiento con presupuesto energético ajustado: con 77,2 W y 0,653 J/tok en la P150, el paquete sirve para escenarios donde el consumo por token es un criterio de diseño.
-- Servidor local de un solo usuario para asistentes técnicas: al limitarse a `max_num_seqs = 1`, es adecuado para uso interactivo personal o demostraciones, no para tráfico concurrente.
-- Integración con agentes de código: el quickstart incluye un prompt para que un agente de programación instale y ejecute el modelo mediante tt-model; útil como componente de prueba en pipelines de agentes que necesitan un endpoint OpenAI.
-- Investigación sobre cuantización bfp4 en modelos de razonamiento: al estar basado en Phi-4-mini-reasoning con pesos bfp4-packed, permite estudiar la degradación de calidad (divergencia KL y precisión de comprobación de respuestas se remiten al repo hermano Tenstorrent-Tensix).
-- Demostraciones de portabilidad de modelos: el bundle expone cómo se empaqueta un modelo Phi-4 para el stack Tenstorrent, reproducible mediante tt-model pull/serve en Linux x86_64 con TT-KMD >= 2.11.
+- **Servicio de inferencia en hardware Tenstorrent**: desplegar Phi-4-mini-reasoning sobre una Blackhole `P150` con `tt-model serve` y consumirlo desde un cliente OpenAI. Encaja en entornos que quieren evitar dependencia de GPU NVIDIA.
+- **POC de razonamiento local con cadenas de pensamiento**: evaluar el modelo en tareas de matematicas, logica o problemas multi-paso con ventana reducida (hasta 4.224 tokens en este servidor) para validar la calidad del modelo antes de pasar a un despliegue mayor.
+- **Proxy interno de API compatible con OpenAI**: sustituir un endpoint de OpenAI por un servidor local con `max_num_seqs = 1` para cargas de baja concurrencia, pruebas de regresion o entornos aislados.
+- **Automocion de herramientas sencilla**: con *tool calling* y tipos preservados en los argumentos, se puede integrar en scripts de agentes que invocan funciones locales en un escenario de una sola peticion a la vez.
+- **Evaluacion de cuantizacion bfp8**: comparar respuestas del bundle con el modelo original para medir degradacion de calidad; la ficha del repo de pesos (`Tenstorrent-Tensix`) publica KL divergence y accuracy de respuesta.
+- **Integracion en pipelines CI deterministas**: la cache de kernels por longitud de prompt (`.tt-cache`) permite repetir ejecuciones con la misma forma de prompt sin recompilar, util para tests de humo automatizados.
+- **Docencia e investigacion sobre IA open source en aceleradores no-GPU**: uso de un pipeline completo `tt-model pull` / `serve` / `check` / `stop` como ejemplo reproducible de despliegue en ASICs Tensix.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible corresponden a inferencia en QuietBox 2 (4 x Blackhole p300c, 180 W TDP, ttnn 0.83.0), con ISL 512, OSL 128 y 1 usuario:
+Los unicos datos publicados en la ficha son de rendimiento de esta implementacion, medidos en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`):
 
 | Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 87,1 | 5.876,4 | 117,64 | 77,2 | 0,653 | 1 chip bfp4-packed (sostenido: 118,11) |
-| p300 | 512 | 128 | 1 | 187,4 | 2.732,2 | 123,62 | 130,7 | 0,736 | 2 chips bfp4-packed (sostenido: 177,48) |
-| p300x2 | 512 | 128 | 1 | 99,4 | 5.148,9 | 135,20 | 209,9 | 1,242 | 4 chips bfp4-packed (sostenido: 169,07) |
+| p150 | 512 | 128 | 1 | 96,0 | 5.331,5 | 92,55 | 70,4 | 0,719 | 1-chip bfp8-packed; 97,94 tok/s sobre 512 tokens nuevos |
 
-Los valores de divergencia KL y precisión de comprobación de respuestas no se incluyen en esta ficha; la model card remite al repositorio Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, GSM8K, HumanEval) en la informacion disponible. Para KL divergence y accuracy de respuesta se remite al repo de pesos `Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix`, no incluido en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible (el modelo no se ejecuta en GPU); pesos en formato bfp4-packed con un tamaño de 4,69 GB.
-- Hardware objetivo: Tenstorrent Blackhole P150 (1 chip), P300 (2 chips) y P300x2 / QuietBox 2 con 4 x p300c y 180 W TDP.
-- Sistema operativo y kernel: Linux x86_64, TT-KMD >= 2.11; SFPI 7.96.0 provisionado por `install.sh` en el venv del bundle.
-- GPU consumer: no aplica al bundle; el modelo base Phi-4-mini-reasoning podría ejecutarse en GPU con otros formatos, pero la información disponible no lo especifica.
-- Despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`, `tt-model check`, `tt-model stop`) con servidor HTTP compatible con OpenAI en el puerto indicado (ejemplo: 20000); stack ttnn 0.83.0.
-- Latencia y throughput estimados: según tabla superior; TTFT 87,1 ms y 117,64 tok/s en P150; 135,20 tok/s en p300x2; 0,653 J/tok en P150.
-- Arranque: la primera ejecución compila kernels TT-NN por longitud de prompt en `.tt-cache`.
-- Concurrencia: servidor de una sola petición (`max_num_seqs = 1`, `max_model_len = 4224`).
+- **Hardware objetivo**: 1 chip Tenstorrent Blackhole `P150`, Linux x86_64, driver TT-KMD >= 2.11.
+- **VRAM/DRAM**: no se especifica en la ficha; los pesos bfp8-packed ocupan 5,90 GB y viven en la memoria del chip, no en VRAM de GPU.
+- **GPU**: no aplica; no puede ejecutarse en A100, H100 ni RTX 4090 a traves de este bundle (corresponde al modelo base con otros motores).
+- **Despliegue**: `tt-model` (`tt-model-manager`) con `tt-model pull --with-weights` y `tt-model serve --port 20000`. `install.sh` provisiona SFPI `7.96.0` en el venv del bundle si falta. Tambien se menciona el entorno `vllm` en las etiquetas, pero no se detalla su uso.
+- **Latencia y throughput**: TTFT 96,0 ms, 92,55 tok/s de generacion y 0,719 J/tok en el perfil documentado. El primer arranque compila kernels TT-NN por longitud de prompt y los guarda en `.tt-cache`.
+- **Concurrencia**: limitada a una secuencia (`max_num_seqs = 1`), por lo que el motor no esta pensado para alto trafico paralelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad en Blackhole P150 |
 |---|---|---|---|---|---|
-| Xylolabs/Phi-4-mini-reasoning-tt-model | No disponible (hereda Phi-4-mini-reasoning) | 4224 en servidor del bundle | 117,64 tok/s tg en P150; tabla arriba | MIT (pesos), Apache-2.0 (scripts) | Hugging Face, 0 descargas |
-| microsoft/Phi-4-mini-reasoning | No indicado en esta ficha | No indicado en esta ficha | No disponible | MIT | Hugging Face (modelo base) |
-| Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix | No disponible | No disponible | Pesos bfp4-packed (4,69 GB); KL y answer-check referidos aquí | No indicado | Hugging Face (repo hermano) |
-| Alternativas en GPU (p. ej. variantes de Phi-4 en formato GGUF) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `Xylolabs/Phi-4-mini-reasoning-tt-model` | No disponible (pesos 5,90 GB bfp8) | 128.000 en base; 4.224 en este servidor | TTFT 96,0 ms, 92,55 tok/s, 0,719 J/tok (1 usuario) | MIT (pesos), Apache-2.0 (scripts) | Si, nativo |
+| `microsoft/Phi-4-mini-reasoning` | No disponible en esta ficha | 128.000 | No disponible en esta ficha | MIT | No documentado |
+| `Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix` (pesos) | No disponible (5,90 GB bfp8-packed) | No disponible | No disponible en esta ficha | MIT | Si (proporciona pesos) |
+| Otros MoE de razonamiento (p. ej. familia Qwen) | No disponible | No disponible | No disponible | No disponible | No disponible en esta ficha |
+
+La informacion disponible no permite comparar numeros de calidad con alternativas; solo se pueden contrastar parametros de despliegue.
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola petición: `max_num_seqs = 1` impide atender tráfico concurrente; apto para uso personal o demostración, no para producción multi-usuario.
-- Contexto efectivo limitado a `max_model_len = 4224` en este servidor, muy por debajo de ventanas de 32k o más en modelos comparables.
-- Primera ejecución costosa: compilación de kernels TT-NN por longitud de prompt en `.tt-cache`; la latencia inicial no es la de régimen estable.
-- Dependencia fuerte de versiones: TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0 y commits fijados de tensix-runner y tensix-kernels; no es un paquete portable fuera del ecosistema Tenstorrent.
-- Licencia MIT en pesos y Apache-2.0 en scripts; revisar LICENSE-MODEL y NOTICE del bundle antes de uso comercial.
-- Sin datos de idiomas soportados ni de sesgos o alucinación en la model card; el riesgo de alucinación del modelo base no está cuantificado aquí.
-- El proyecto es comunitario e independiente, no afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Repositorio recién creado (20 de diciembre de 2026) y sin uso registrado (0 descargas, 0 likes): madurez y soporte no verificados.
+- **Sesgos**: no documentados aqui; son los heredados del modelo base `microsoft/Phi-4-mini-reasoning` y dependen de su dataset de entrenamiento.
+- **Alucinacion**: no se aportan tasas; como modelo de razonamiento pequeno, la verificacion externa de hechos sigue siendo necesaria.
+- **Ventana de contexto reducida en este servidor**: aunque el modelo base soporta 128.000 tokens, aqui `max_model_len = 4224`, lo que recorta drasticamente el contexto util.
+- **Concurrencia limitada**: `max_num_seqs = 1`; no apto para cargas con multiples usuarios simultaneos.
+- **Dependencia de compilacion en primer arranque**: los kernels TT-NN se compilan por longitud de prompt y se cachean en `.tt-cache`; cambios de forma provocan recompilacion.
+- **Restricciones de hardware**: obligatorio Linux x86_64 y Blackhole `P150`; no funciona en GPU ni en otras arquitecturas sin reescritura del stack.
+- **Licencia**: pesos MIT y scripts Apache-2.0; se debe conservar `LICENSE` y `NOTICE`.
+- **Trademarks**: proyecto comunitario independiente, no afiliado a Tenstorrent Inc.; los nombres y marcas pertenecen a sus titulares.
+- **Versionado movil**: el README apunta a commits fijados de `tensix-runner` y `tensix-kernels` via `install.sh`, y el changelog de 2026-12-30 recomienda volver a descargar el bundle para aplicar mejoras de tool calling y streaming.
+- **Idiomas**: no se especifica la cobertura multilingue en esta ficha; no asumir calidad fuera del ingles sin pruebas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-tt-model
+- Pesos cuantizados: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning
-- Repositorio de pesos: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/phi-4-mini-reasoning-tt-model/
+- `tt-model-manager` (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
+- `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- `tensix-bfp-gptq` (referenciado en assets): https://github.com/XylolabsInc/tensix-bfp-gptq

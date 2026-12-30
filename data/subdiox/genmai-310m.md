@@ -1,95 +1,98 @@
 # subdiox/genmai-310M
 
 ## Resumen
-genmai-310M es un modelo de conversión kana-kanji (entrada de lectura en katakana a texto japonés) desarrollado por subdiox y publicado en Hugging Face. Está afinado a partir de Miwa-Keita/zenz-v2.5-medium y forma parte del método de entrada (IME) genmai para macOS, donde se ejecuta en local mediante Core ML sobre el Neural Engine de Apple. Su función concreta es transformar una lectura en katakana en la frase japonesa correcta, opcionalmente condicionada por el texto anterior al cursor.
 
-El modelo emplea una arquitectura GPT-2 a nivel de carácter con 24 capas, dimensión oculta de 1024 y 309,5 millones de parámetros. No es un modelo de propósito general: está especializado en una tarea acotada del procesamiento del japonés, con un formato de prompt propio (`zenzlc`) que incluye contexto izquierdo (hasta 500 caracteres), lectura en katakana y salida. Su relevancia radica en que ofrece conversión kana-kanji de calidad en dispositivo, con latencias de decenas de milisegundos y un consumo de memoria de 80–140 MB en un M4 Pro.
+genmai-310M es un modelo de conversión kana-kanji (IME) en japonés desarrollado por subdiox, pensado para funcionar íntegramente en local dentro del método de entrada genmai para macOS. Recibe una lectura en katakana y genera el texto japonés correspondiente, opcionalmente condicionado por hasta 500 caracteres de contexto izquierdo, que es exactamente el problema que resuelve un convertidor de IME: desambiguar homófonos y segmentar correctamente la entrada.
 
-La licencia CC BY-SA 4.0 permite uso comercial con atribución y compartir-alike, lo que lo hace utilizable en productos derivados siempre que se respeten esas condiciones. Existe además una variante destilada de 90M (subdiox/genmai-90M) aproximadamente el doble más rápida.
+Se trata de un fine-tuning de Miwa-Keita/zenz-v2.5-medium con arquitectura GPT-2 a nivel de carácter, 24 capas, dimensión oculta de 1024 y 309.504.000 parámetros. Su relevancia radica en que alcanza resultados superiores a Zenzai (zenz-v3.2-small con ajustes de azooKey) en AJIMEE-Bench (95,0 % frente a 85,5 %) y ofrece pesos cuantizados a 8 bits de 0,34 GB que permiten inferencia en dispositivo con MLX.
+
+El repositorio incluye pesos fp32 para transformers, pesos bf16 en el formato del IME y una versión cuantizada a 8 bits que es la opción por defecto de la aplicación. La licencia es CC BY-SA 4.0 y el modelo se distribuye mediante etiquetas de versión (v0.1.0, v0.1.1).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only), vocabulario a nivel de carácter |
-| Parametros totales | 309.504.000 (309,5M) |
+| Arquitectura | GPT-2 (transformer decoder-only) con vocabulario a nivel de carácter, 24 capas, 1024 de dimensión oculta |
+| Parametros totales | 309.504.000 (310M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como cifra de ventana; el prompt usa contexto izquierdo de hasta 500 caracteres y `prompt_slots` de 256 en Core ML |
-| Tipos de cuantizacion | fp32 (safetensors para transformers); int8 simétrico por canal para pesos lineales y fp16 para el resto en Core ML |
-| Idiomas soportados | japonés (ja) |
+| Longitud de contexto | Contexto izquierdo de hasta 500 caracteres; las lecturas largas se trocean en bloques de 40 caracteres en 、。 |
+| Tipos de cuantizacion | fp32, bf16 y cuantizacion afín MLX a 8 bits (grupos de 64) |
+| Idiomas soportados | Japonés (ja) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (fp32, layout GPT-2 de Hugging Face); Core ML (`model-coreml.zip`, paquetes stateful) |
-| Capas | 24 |
-| Dimensión oculta | 1024 |
-| Modelo base | Miwa-Keita/zenz-v2.5-medium |
-| Tamaño del repo | 1,8 GB |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (model.safetensors fp32, model-8bit.safetensors, model-bf16.safetensors) |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer decoder-only de tipo GPT-2 con vocabulario a nivel de carácter, 24 capas y dimensión oculta de 1024. Se inicializa desde zenz-v2.5-medium y se afina en varias etapas sobre pares (lectura, texto). La primera etapa usa aproximadamente 6 millones de frases leídas automáticamente procedentes de Wikipedia en japonés, FineWeb-2 (japonés), Aozora Bunko y actas parlamentarias (Diet minutes); la información proporcionada se interrumpe en ese punto, por lo que no se detallan las etapas posteriores ni el volumen total de tokens.
 
-El prompt sigue el formato `zenzlc`: `<s>[U+EE02]{contexto izquierdo}[U+EE00]{lectura en katakana}[U+EE01]{salida}</s>`, con caracteres de uso privado U+EE00–U+EE02 como marcadores. Los espacios se codifican como U+3000 y los saltos de línea se eliminan. La decodificación recomendada es búsqueda por haces (5 haces en genmai) con `length_penalty=0.0`, ordenando por suma directa de log-probabilidades, porque la normalización por longitud por defecto de transformers puede favorecer salidas degeneradas largas. Las lecturas largas se dividen en 、。 en fragmentos de como máximo 40 caracteres, decodificando cada uno tras la salida anterior.
+Arquitectura GPT-2 de 24 capas y 1024 dimensiones ocultas con tokenizador a nivel de carácter y prompt de formato propietario "zenzlc": los marcadores de uso privado U+EE02 (contexto), U+EE00 (entrada) y U+EE01 (salida) delimitan un contexto izquierdo de hasta 500 caracteres seguido de la lectura en katakana. El decode se hace con beam search (la aplicación usa 5 haces) y conviene sumar log-probabilidades sin normalización de longitud (`length_penalty=0.0`), porque la normalización por defecto de transformers favorece salidas degeneradas y largas.
 
-La conversión a Core ML (coremltools 9, macOS 15 / iOS 18 o posterior) divide el modelo en dos paquetes (`genmai_0` con capas 0–11 y `genmai_1` con capas 12–23 y la cabeza), porque un paquete con las 24 capas no carga en el Neural Engine. Cada paquete expone funciones `prefill` y `decode` que comparten estados por capa (claves y valores en fp16). Para mantenerse dentro del rango fp16 del Neural Engine (máximo 65504), los pesos se reparametrizan: el flujo residual se escala por 0,25 (embeddings y proyecciones de salida de atención/MLP × 0,25, épsilon de layer norm × 1/16, cabeza con embeddings sin escalar) y los logits de atención se calculan divididos por 256, con resta del máximo de fila y multiplicación por 256 antes del softmax. Las layer norms dividen su entrada por su magnitud máxima antes de calcular la varianza (épsilon dividido por su cuadrado), lo que corrige el desbordamiento fp16 del primer token (valor residual de unos 20k escalado) y el fallo detectado en macOS 26 (v1.0.0 producía basura; corregido en v1.0.1).
+El entrenamiento parte de Miwa-Keita/zenz-v2.5-medium y se organiza en cinco fases sobre pares (lectura, texto): unas 6M de frases leídas automáticamente de Wikipedia japonesa, FineWeb-2 en japonés, Aozora Bunko y actas de la Dieta (lecturas de UniDic con correcciones aprendidas); ampliación del contexto izquierdo hasta 500 caracteres; pares lectura/superficie del diccionario Mozc (dictionary_oss) y frases con palabras raras; datos curados con verificación manual, frases sintéticas y conjuntos de homófonos generados con Claude, más correcciones juzgadas por LLM con replays de datos anteriores; y una fase final con una pérdida auxiliar de modelo de lenguaje a siguiente carácter sobre el texto real previo al cursor. La versión 0.1.0 es la media uniforme de tres modelos así entrenados; la 0.1.1 es un único modelo tras una ronda adicional de la fase 5 con aproximadamente 1M de pares extra, sin promediado.
 
 ## Capacidades
-- Conversión kana-kanji: transforma una lectura en katakana en texto japonés, con ejemplos como ハハハハガイタイラシイ → 母は歯が痛いらしい.
-- Conversión condicionada por contexto: acepta hasta 500 caracteres de texto anterior al cursor para desambiguar la salida.
-- Generación con búsqueda por haces: soporta `num_beams` y `num_return_sequences` para obtener y ordenar varias hipóteses.
-- Segmentación de lecturas largas: divide entradas largas en 、。 en fragmentos de hasta 40 caracteres y decodifica encadenadamente.
-- Ejecución en dispositivo: paquetes Core ML stateful para el Neural Engine, con prefill de 32 tokens y decodificación de un token por haz y paso.
-- No dispone de tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es un modelo especializado de una única tarea.
+
+- Conversión kana-kanji: traduce una lectura en katakana a texto japonés, con desambiguación de homófonos y segmentación de la lectura.
+- Condicionamiento por contexto: usa hasta 500 caracteres del texto anterior al cursor para resolver la conversión.
+- Razonamiento sobre contexto lingüístico: la pérdida auxiliar incorporada hace que el modelo utilice el contexto de forma coherente con el texto en curso.
+- Generación de texto en japonés a nivel de carácter mediante decodificación autoregresiva con beam search.
+- Ejecución en dispositivo con MLX en macOS, con pesos cuantizados a 8 bits optimizados para el método de entrada genmai.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (solo japonés).
+- Capacidades de visión, audio o modo de pensamiento: no disponibles.
 
 ## Casos de uso
-- Método de entrada japonés en macOS: es el conversor del IME genmai, que lo ejecuta en local con Core ML; la tecla de conversión responde en una mediana de 30 ms (frases cotidianas) y 39 ms (AJIMEE) en un M4 Pro.
-- Conversión de lecturas en aplicaciones de escritura: integración en editores o procesadores de texto que reciben la lectura en katakana y necesitan producir la frase japonesa, usando el contexto izquierdo para desambiguar.
-- Herramientas de accesibilidad para entrada por teclado kana: permite escribir en japonés con lecturas en katakana y obtener kanji correctos en dispositivo, sin enviar texto a servidores.
-- Procesamiento por lotes de corpus con lecturas: conversión de pares (lectura, texto) en pipelines de transformers con fp32 y búsqueda por haces para tareas de normalización o generación de datos.
-- Aplicaciones móveis y de escritorio con requisitos de privacidad: al ejecutarse en el Neural Engine con un footprint de 80–140 MB, encaja en apps que no pueden depender de la nube.
-- Investigación en conversión kana-kanji: punto de partida o baseline especializado para experimentos de IME y evaluación con AJIMEE y frases difíciles.
-- Variante ligera para dispositivos con menos recursos: la destilación de 90M (subdiox/genmai-90M), aproximadamente el doble más rápida, sirve para escenarios donde la latencia es crítica.
+
+- Método de entrada en macOS: es el convertidor de la aplicación genmai-ime, que ejecuta los pesos cuantizados a 8 bits con MLX en local; el modelo genera los candidatos primarios del IME a partir de la lectura y el contexto escrito.
+- Autocompletado inteligente de frases: al pasar contexto de hasta 500 caracteres, el modelo puede ofrecer conversiones coherentes con lo que el usuario lleva escrito, útil en editores de texto o cuadernos con soporte de IME personalizado.
+- Desambiguación de homófonos en entrada técnica: con contextos específicos (documentación y artículos), el modelo separa parejas como 特徴/特長 o 追及/追求; conviene usarlo en implementaciones propias que filtren candidatos por lectura.
+- Pruebas de evaluación de motores de IME: el modelo sirve como referencia para comparar un sistema de conversión propio frente a Zenzai en el conjunto AJIMEE-Bench, con la métrica y el configurado `length_penalty=0.0`.
+- Aplicaciones asistentes de escritura en japonés: puede integrarse en extensiones de navegador o herramientas que generen frases a partir de lecturas katakana, siempre que la licencia CC BY-SA sea compatible.
+- Enseñanza de japonés: dado que la salida se corresponde con la lectura de entrada, el modelo resulta adecuado para generar transcripciones y ejercicios de lectura correctamente segmentados en frases.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor en un M4 Pro con 5 haces (precisión top-1 exacta):
 
-| Conjunto | Core ML (Neural Engine) | Pesos int8 en GPU |
-|---|---|---|
-| Frases cotidianas | 94,1 % | 93,1 % |
-| AJIMEE | 93,0 % | 92,5 % |
-| Frases difíciles | 78,6 % | 78,6 % |
+| Conjunto | genmai 0.1.1 (bf16) | genmai 0.1.1 (8-bit) | genmai 0.1.0 (bf16) | Zenzai (zenz-v3.2-small, azooKey) |
+|---|---|---|---|---|
+| AJIMEE-Bench (200) | 95,0 % | 94,5 % | 95,5 % | 85,5 % |
+| everyday sentences (101) | 98,0 % | 98,0 % | 98,0 % | 97,0 % |
+| ime_v1 dev (544) | 93,6 % | 93,4 % | 93,6 % | – |
+| homophone sentences (1.607) | 93,1 % | 93,2 % | 92,2 % | – |
+| media de los cuatro | 94,9 % | 94,8 % | 94,8 % | – |
+| hard IME sentences (28) | 22 / 28 | 21 / 28 | 21 / 28 | – |
 
-El top-1 coincide en el 96–98,5 % de los elementos entre ambas configuraciones. Latencia: una frase cotidiana completa se convierte en una mediana de 113 ms; la tecla de conversión del IME responde en una mediana de 30 ms (frases cotidianas) y 39 ms (AJIMEE). La primera carga compila el modelo para el Neural Engine (unos 20 s; macOS cachea el resultado). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Métricas: exactitud top-1 con beam size 5 en bf16, descartando candidatos cuya lectura no coincide con la entrada; AJIMEE, everyday e ime_v1 dev se juzgan de forma flexible (se aceptan variantes ortográficas), homophones es exactitud a nivel de palabra y hard son 28 frases diseñadas para exigir al IME (coincidencia exacta salvo ortografía). A través del método de entrada (capa de sesión, coincidencia exacta estricta, escritura a 120 ms por kana), los números son de 0.1.0: AJIMEE-Bench 94,0 % y everyday sentences 92,1 %. Los pesos de 8 bits dan los mismos resultados dentro de un ítem con aproximadamente la mitad de memoria (336 frente a 619 MB).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible como cifra; el repo pesa 1,8 GB y los pesos fp32 ocupan 1,2 GB, por lo que en GPU la inferencia fp32 requiere aproximadamente 1,2–2 GB según overhead.
-- GPU recomendadas: no se especifican modelos concretos; el autor reporta ejecución con pesos int8 en GPU en un Apple M4 Pro.
-- Consumer GPU: el tamaño de 310M permite ejecución en GPUs de consumo, pero no se proporcionan cifras de VRAM ni modelos validados.
-- Despliegue: transformers (safetensors fp32, layout GPT-2); Core ML con `model-coreml.zip` para el Neural Engine (macOS 15 / iOS 18 o posterior); el script de conversión es `Tools/coreml/genmai_coreml.py` de genmai-ime (`--chunks 2 --residual-scale 0.25 --score-scale 256`).
-- Latencia y throughput: mediana de 113 ms por frase cotidiana completa y 30/39 ms en la tecla de conversión del IME (M4 Pro, 5 haces); footprint de proceso de 80–140 MB.
+
+- VRAM/memoria para inferencia: los pesos fp32 ocupan aproximadamente 1,2 GB; los bf16, 0,6 GB; la versión cuantizada a 8 bits, 0,34 GB. En la aplicación, la versión de 8 bits consume 336 MB frente a 619 MB en bf16.
+- GPU recomendadas: cualquier GPU moderna con soporte para bf16, como RTX 4090, A100 o H100, para ejecución con transformers o MLX. Para GPU de consumo: cabe holgadamente en RTX 3060 o superiores, y también en GPU integradas con MLX en Apple Silicon.
+- Cabe en GPU de consumo: sí, en todas las GPU con al menos 2 GB de VRAM en bf16 y en Apple Silicon mediante MLX.
+- Opciones de despliegue: transformers con AutoModelForCausalLM y safetensors; MLX para el formato bf16 y 8 bits del runtime; vLLM, llama.cpp, Ollama y TGI no figuran como soportados en la información disponible.
+- Latencia y rendimiento: no disponible (la variante distilled genmai-90M declara ser aproximadamente el doble de rápida, sin cifras absolutas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | AJIMEE-Bench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| subdiox/genmai-310M | 309,5M | contexto izquierdo de hasta 500 caracteres; `prompt_slots` 256 en Core ML | Conversión kana-kanji | CC BY-SA 4.0 | Hugging Face; Core ML |
-| subdiox/genmai-90M | 90M (destilado de este) | no disponible | Conversión kana-kanji | no disponible | Hugging Face; aproximadamente el doble más rápido |
-| Miwa-Keita/zenz-v2.5-medium | no disponible | no disponible | Modelo base de conversión japonesa | CC BY-SA 4.0 | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con otros conversores kana-kanji en la información proporcionada.
+| genmai-310M | 310M | 500 caracteres de contexto izquierdo | 95,0 % (0.1.1, bf16) | CC BY-SA 4.0 | Hugging Face, pesos fp32/bf16/8-bit |
+| subdiox/genmai-90M | ~90M | no disponible | no disponible | no disponible | Hugging Face (destilado de este modelo) |
+| Zenzai (zenz-v3.2-small, azooKey) | no disponible | no disponible | 85,5 % | no disponible | no disponible |
+| Miwa-Keita/zenz-v2.5-medium (modelo base) | no disponible | no disponible | no disponible | CC BY-SA 4.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-- Especialización estrecha: solo realiza conversión kana-kanji en japonés; no es un modelo de propósito general ni soporta otras tareas.
-- Riesgo de salidas degeneradas: con la normalización por longitud por defecto de transformers, salidas largas como ハハハハガイタイらしい pueden ganar; debe usarse `length_penalty=0.0` y ordenar por suma de log-probabilidades.
-- Precisión limitada en frases difíciles: 78,6 % top-1 en frases difíciles frente a 93–94 % en frases cotidianas y AJIMEE.
-- Restricciones de licencia: CC BY-SA 4.0 exige atribución y compartir-alike; el uso comercial está permitido bajo esas condiciones, pero los derivados deben distribuirse con la misma licencia.
-- Caveat de producción en Core ML: el modelo supera el rango fp16 del Neural Engine y depende de reparametrizaciones exactas; la versión v1.0.0 producía basura en macOS 26 por el cálculo de la varianza de layer norm en fp16, corregido en v1.0.1. Debe fijarse una revisión (por ejemplo `v1.0.1`) para evitar regresiones.
-- Idiomas: solo japonés; no hay soporte multilingüe.
-- Sesgos: no se documentan sesgos conocidos en la información disponible; el entrenamiento con Wikipedia, FineWeb-2, Aozora Bunko y actas parlamentarias puede reflejar sesgos de esas fuentes.
+
+- Lecturas con un sonido repetido (por ejemplo きしゃのきしゃがきしゃできしゃした) tienden a mapear todas las apariciones a la misma palabra o a perder parte de la lectura.
+- Los nombres propios raros y las distinciones finas de homófonos (特徴/特長, 追及/追求) siguen siendo propensos a error.
+- El modelo copia fuertemente el contexto izquierdo: una conversión errónea previa puede repetirse.
+- Licencia CC BY-SA 4.0: el uso comercial exige cumplir con la atribución y la cláusula share-alike de los derivados.
+- Solo soporta japonés; no está pensado para generación general de texto ni para tareas multilingües.
+- Es un modelo de 310M entrenado para una tarea estrecha de conversión; fuera del formato de prompt "zenzlc" la calidad puede degradarse y no debe esperarse razonamiento general ni algebraico.
+- La decodificación requiere beam search con suma de log-probabilidades sin normalización de longitud; el valor por defecto de transformers puede producir salidas degeneradas.
+- La versión 0.1.0 es un promedio uniforme de tres modelos y la 0.1.1 un único modelo tras una ronda extra de entrenamiento, por lo que conviene fijar la revisión (etiqueta de git) en producción.
+- El repositorio restaura los pesos originales con un historial de git nuevo; las versiones se identifican mediante etiquetas v0.1.0 y v0.1.1.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/subdiox/genmai-310M
 - Variante destilada: https://huggingface.co/subdiox/genmai-90M
 - Modelo base: https://huggingface.co/Miwa-Keita/zenz-v2.5-medium
-- Repositorio del IME genmai: https://github.com/subdiox/genmai-ime
-- Script de conversión Core ML: `Tools/coreml/genmai_coreml.py` en https://github.com/subdiox/genmai-ime
-- Papers, blogs y demos adicionales: no disponible en la información proporcionada.
+- Repositorio del método de entrada genmai: https://github.com/subdiox/genmai-ime

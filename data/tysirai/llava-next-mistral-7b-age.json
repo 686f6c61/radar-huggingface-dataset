@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1220,
+  "downloads_30d": 1328,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -157,5 +157,11 @@
       "value": 4.39
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to Get Verified on Twitter (X) in 2026 - Simplified",
+      "url": "https://simplified.com/blog/social-media/how-to-get-verified-on-twitter",
+      "snippet": "Mar 27, 2022 · All of us have dreamed of having the blue tick next to our names! So learn how to get verified on Twitter with this …"
+    }
+  ]
 }

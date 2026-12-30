@@ -1,109 +1,95 @@
 # silly-kicks/xcross-attempt-v1
 
 ## Resumen
+xCrossAttempt v1 (`sc_extended`) es un clasificador tabular XGBoost determinista desarrollado por silly-kicks dentro de su librería de analítica deportiva homónima. Estima la probabilidad de que el equipo en posesión intente un centro en aproximadamente un segundo alrededor de un fotograma de tracking, un planteamiento anclado al estado y reformulado respecto al tratamiento a nivel de emisor de Cao et al. (arXiv:2505.11841).
 
-xCrossAttempt v1 (`sc_extended`) es un clasificador tabular de gradiente boosting (XGBoost en modo determinista) que estima la probabilidad de que el equipo en posesión intente un centro en aproximadamente un segundo alrededor de un frame de tracking. Lo desarrolla el proyecto silly-kicks como pieza de una línea de investigación sobre análisis causal de fútbol (GKDV, de TF-17 a TF-19) y se distribuye como pesos entrenados, no como datos de partido.
+El modelo incluye 7 de los 8 factores de confusión del artículo (se omite la posición del centrador, sin proxy fiable solo con tracking) y añade un bloque aislable de posición del portero, que era el hueco principal del trabajo original. Se entrenó con 16 características con velocidad sobre coordenadas relativas a portería, con 115 partidos (7 IDSSE y 108 SkillCorner), de los cuales 98 no son redistribuibles: solo se publican los parámetros aprendidos.
 
-El modelo se apoya en 16 variables derivadas de datos de tracking (coordenadas relativas a portería, velocidades y posición de los jugadores), con un filtro de dominio de balón vivo y área amplia. Se entrenó con 115 partidos (7 de IDSSE y 108 de SkillCorner), de los que 98 no son redistribuibles, y presenta una tasa base del 4,4 % de positivos.
-
-Su interés radica en que incorpora 7 de los 8 factores de confusión identificados en Cao et al. (arXiv:2505.11841) y añade un bloque específico de posición del portero, que en ese trabajo era la laguna principal. Es relevante ahora para quien necesite estimar propensión de centros desde tracking con un modelo ligero, reproducible en carga y con controles de integridad, aunque con la advertencia explícita de que la validación de sustitución del portero (TF-19) falla.
+Su relevancia es metodológica y de reproducibilidad: demuestra un flujo de publicación de pesos que no filtra datos de proveedor y aplica controles de integridad en carga (SHA256 y huella de quiralidad). No obstante, la sonda GK de TF-19 no supera su puerta de validación (`tf19_ready: false`), por lo que el componente de portero no debe usarse como base de consumidores aguas abajo.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XGBoost determinista (árboles de decisión con boosting de gradiente), clasificación tabular |
-| Parametros totales | no disponible (modelo de árboles; solo se publican umbrales de split, índices de features y valores de hoja) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de 16 features por frame; no es un modelo de secuencia) |
-| Tipos de cuantizacion | no disponible (no aplica; los pesos son árboles, no tensores) |
-| Idiomas soportados | en |
+| Arquitectura | XGBoost determinista (clasificador de árboles reforzados) sobre características tabulares |
+| Parametros totales | No disponible en número de parámetros; solo se publican umbrales de partición, índices de características y valores de hoja |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; el modelo opera sobre fotogramas de tracking individuales (contexto temporal de ~1 s alrededor del fotograma) |
+| Tipos de cuantizacion | No aplica (modelo de árboles; no hay cuantización de pesos) |
+| Idiomas soportados | Inglés (etiqueta `language: en`); el modelo no procesa texto libre |
 | Licencia | MIT |
-| Formato de pesos | no disponible (serialización de XGBoost dentro del repositorio, con SHA256SUMS y huella de quiralidad) |
+| Formato de pesos | `model.json` (serialización XGBoost) y `metrics.json`; no hay safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+`XCrossAttemptModel` es un clasificador tabular XGBoost con decisión determinista. Trabaja con 16 características (variante `faithful`, con velocidad) en coordenadas relativas a portería obtenidas mediante el ayudante `_geometry`, y aplica un filtro de dominio de balón vivo y área amplia. La variante `position_only` del repositorio hermano elimina las características de velocidad y queda en 15 características, pensada para fotogramas sin velocidad (por ejemplo, freeze frames de StatsBomb-360); la librería la selecciona automáticamente.
 
-El modelo es un clasificador XGBoost determinista, con framing anclado en el estado (STATE-anchored), que reformula el tratamiento a nivel de evento del emisor de Cao et al. (arXiv:2505.11841). Usa 16 features con velocidades (`faithful`), coordenadas relativas a portería calculadas mediante el helper compartido `_geometry`, y un filtro de dominio sobre balón vivo en área amplia. La tarea concreta es estimar P(centro del equipo en posesión en ~1 s) sobre frames de tracking.
-
-El entrenamiento se realizó sobre 115 partidos (7 de IDSSE y 108 de SkillCorner), con una tasa base de positivos del 4,4 %. Solo se publican los parámetros aprendidos: no hay datos crudos de proveedor, ni datos por muestra, y `metrics.json` registra el sha256 de la lista de partidos marcando `reproducibilidad` como `restricted`. El modelo aprende la puntuación por periodo (ADR-138). Incluye 7 de los 8 confounders del paper (omite crosser-position, el número 7, por no existir un proxy fiel solo con tracking) y un bloque de posición de portero específicamente aislable, que no supera la puerta de validación.
-
-El repositorio incluye controles de integridad en la carga: verificación de SHA256SUMS antes de parsear, huella de quiralidad sobre un frame de sonda asimétrico en y que falla tanto en discrepancia como en ausencia, y una guarda de `base_score` para la serialización con corchetes de xgboost 3.x que 2.x deja en 0,5.
+El entrenamiento cubre 115 partidos (7 IDSSE y 108 SkillCorner), con 407.058 filas y 17.918 positivos (tasa base del 4,4 %). No se redistribuye ningún dato crudo de proveedor: solo parámetros aprendidos, de modo que no es posible reajustar el modelo únicamente con datos públicos. La carga es fail-closed con dos comprobaciones independientes: verificación SHA256 antes de parsear y huella de quiralidad sobre un fotograma sonda asimétrico en el eje y, que lanza error tanto en caso de discrepancia como de ausencia. Un guard de `base_score` corrige la serialización con cadenas entre corchetes de xgboost 3.x que 2.x descarta silenciosamente a 0,5. Los pesos aprenden la puntuación por periodo (ADR-138).
 
 ## Capacidades
-
-- Estimación de propensión de centro (P del intento de centro) por frame de tracking, con salida probabilística calibrada (Brier en CV de 0,0401 frente a 0,0421 de línea base).
-- Clasificación tabular sobre features geométricas derivadas del tracking (16 features, con velocidades).
-- Tratamiento explícito de confunders de posición del portero y del defensor más cercano.
-- Variante `position_only` de 15 features para frames sin velocidad (por ejemplo, freeze frames de StatsBomb-360), seleccionada automáticamente por la librería (ADR-067).
-- Ejecución con selección de variante desde el paquete `silly-kicks` (`from_variant("default")` o `from_variant("sc_extended")`) y descarga opcional desde el Hub.
-- Sin capacidades de generación de texto, razonamiento lingüístico, código, visión ni tool calling: es un clasificador tabular puro.
+- Clasificación binaria tabular: estima P(el equipo en posesión intenta un centro en ~1 s alrededor del fotograma de tracking).
+- Puntuación por periodo adaptada a los pesos publicados (ADR-138).
+- Selección automática de variante con y sin velocidad (`default`/`sc_extended` frente a `position_only`).
+- Verificación de integridad en carga mediante SHA256 y huella de quiralidad.
+- No dispone de generación de texto, razonamiento en lenguaje natural, código, matemáticas, visión, audio, tool calling ni capacidades de agente.
+- No es multilingüe: el único idioma declarado es inglés y no hay procesamiento lingüístico.
 
 ## Casos de uso
-
-- Detección de oportunidades de centro en vídeo de partido: sobre secuencias de tracking, el modelo puntúa cada frame y permite localizar ventanas con alta probabilidad de centro para recortar clips o priorizar revisiones de analistas.
-- Análisis táctico de intención de juego: al ser un modelo STATE-anchored, permite estimar intención antes de que el evento ocurra en el registro de eventos, útil para estudiar decisiones de atacantes y extremos.
-- Investigación causal sobre la influencia de la posición del portero: el bloque GK se puede sustituir en sonda para cuantificar si el factor de confusión afecta al centro, aunque debe evitarse construirse un consumidor TF-19 sobre esta versión por no superar la puerta.
-- Evaluación defensiva comparativa: aplicando el mismo modelo a frames de distintos equipos, se puede comparar la propensión a permiso de centros por situación y compararla con métricas defensivas tradicionales.
-- Selección y monitoreo de jugadores/porteros: usar la puntuación media como proxy de situación expuesta a centros en ventanas de tracking, con cautela por la baja tasa base.
-- Prototipos de analítica de producto: dado que el modelo está incluido en el wheel y funciona offline, es adecuado para pruebas rápidas de librería (`pip install silly-kicks[xcross]`) antes de invertir en datos propietarios.
-- Integración en pipelines de análisis: la librería permite cargar la variante offline, aplicar filtros de dominio y guardar las probabilidades por frame para dashboards.
+- Investigación causal sobre centros en fútbol: usar la puntuación como control de confusión en estudios que intenten aislar el efecto de la posición del portero, siempre que se acepte que la puerta TF-19 aún no se supera.
+- Análisis táctico de posesión amplia: alimentar pipelines de videoanálisis con fotogramas de tracking con velocidad para identificar ventanas de ~1 s con mayor propensión a centros.
+- Monitorización de proveedores de tracking: comparar las salidas del modelo entre lotes de datos (IDSSE frente a SkillCorner) para detectar deriva en la estimación de velocidades del balón, como el incidente de las 2.672 filas con dígitos distintos.
+- Evaluación de calidad de datos sin velocidad: emplear la variante `position_only` sobre freeze frames de StatsBomb-360 cuando no se dispone de velocidad y se necesita una señal tabular consistente.
+- Banco de pruebas de reproducibilidad: servir como ejemplo de publicación de modelos entrenados con datos restringidos, verificando en carga el hash de pesos y la huella de quiralidad en entornos de CI.
+- Docencia y auditoría metodológica: ilustrar el diseño de bloques de confusión aislables y su validación con pruebas de sustitución de portero frente a un control de defensa más cercano.
 
 ## Benchmarks y rendimiento
+Validación cruzada de 5 pliegues fuera de pliegue (out-of-fold):
 
-Se han publicado resultados de validación cruzada de 5 folds (out-of-fold):
-
-| Metric | Value | Baseline |
+| Metrica | Valor | Referencia |
 |---|---|---|
-| PR-AUC | 0.1328 (± 0.0163) | base rate 0.0440 |
-| Brier | 0.0401 | base-rate Brier 0.0421 |
-| Log loss | 0.1593 | 0.1805 |
+| PR-AUC | 0,1319 (± 0,0157) | tasa base 0,0440 |
+| Brier | 0,0401 | Brier de tasa base 0,0421 |
+| Log loss | 0,1594 | 0,1805 (tasa de los pliegues de entrenamiento) |
 
-Además, la validación de sustitución de portero (TF-19), 200 frames:
+Habilidad de Brier: +0,046 en SkillCorner y +0,050 en IDSSE (7 partidos). Son estimaciones de validación cruzada, no del ajuste publicado. El ajuste de la versión 4.160.0 obtuvo PR-AUC de 0,1328 (± 0,0163) y habilidad de Brier de +0,048; este obtiene +0,047. Ambos se entrenaron con las mismas 407.058 filas y los mismos 17.918 positivos; 1.825 filas cambian de puntuación porque la puntuación DFL incluye los 3 goles de penalti desde 4.164.0 (ADR-137). No debe compararse con el 0,125 de 4.159.0, ya que las etiquetas de los 7 partidos de la DFL cambiaron en 4.160.0 (ADR-147).
 
-| Metric | Value |
-|---|---|
-| `gk_median_abs_delta` | 0.00253 |
-| `nearest_def_median_abs_delta` | 0.00213 |
-| Ratio (gk / control) | 1.19× (necesita ≥ 2.0, falla) |
-| Suelo absoluto | 0.00253 < 0.01 (falla) |
-| `tf19_ready` | false |
+Sonda de sustitución de portero TF-19 (200 fotogramas):
 
-Otros datos publicados: el skill de Brier es +0,047 en SkillCorner y +0,051 en IDSSE (7 partidos). No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K.
+| Metrica | Valor | Resultado |
+|---|---|---|
+| `gk_median_abs_delta` | 0,00229 | — |
+| `nearest_def_median_abs_delta` | 0,00227 | — |
+| Ratio GK / control | 1,01× | No cumple (requiere ≥ 2,0) |
+| Suelo absoluto | 0,00229 | No cumple (requiere ≥ 0,01) |
+| `tf19_ready` | false | — |
+
+Sin el bloque de portero, el PR-AUC fuera de pliegue es 0,0011 más alto, por lo que el bloque no ayuda a esta puntuación.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; es un modelo de árboles XGBoost con 16 features, por lo que la inferencia es posible en CPU sin GPU.
-- GPU recomendadas: no aplica de forma estricta; en caso de usarse GPU, cualquier GPU de gama amplia (RTX 3060 o superior, A100/H100 en servidores) sirve para acelerar la inferencia.
-- Cabida en GPU de consumo: sí, aunque la inferencia habitual se ejecuta en CPU.
-- Opciones de despliegue: librería `silly-kicks[xcross]` (>= 4.160.0), con carga offline (`from_variant("default")`) o desde el Hub (`from_variant("sc_extended")`). No hay despliegues publicados para vLLM, llama.cpp, Ollama o TGI por su naturaleza tabular.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no aplica GPU; el modelo es un XGBoost tabular de tamaño reducido en `model.json` (no se indica el tamaño exacto del archivo).
+- GPU recomendadas: ninguna en particular; la inferencia es viable en CPU.
+- ¿Cabe en GPU de consumo? No es un criterio relevante: se ejecuta en CPU en portátiles y servidores modestos.
+- Opciones de despliegue: librería `silly-kicks` con extra `xcross` (`pip install silly-kicks[xcross]`, versión >= 4.165.0). No hay soporte de vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma explícita; el coste es el de una inferencia XGBoost sobre 16 características por fotograma, despreciable frente al acceso a disco o red.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Features / corpus | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| xCrossAttempt v1 (`sc_extended`) | XGBoost tabular | 16 features, 115 partidos (7 IDSSE + 108 SkillCorner) | no aplica | MIT | Repo Hugging Face y wheel silly-kicks |
-| xCrossAttempt `position_only` | XGBoost tabular | 15 features sin velocidad, mismos 115 partidos | no aplica | MIT (repositorio `silly-kicks/xcross-attempt-position-only-v1`) | Repo Hugging Face y wheel |
-| Modelo de Cao et al. (2025, arXiv:2505.11841) | tratamiento de evento a nivel de emisor | 8 confounders, sin bloque GK aislado | no aplica | no disponible | paper, no distribuido como modelo |
-
-No se han identificado otros modelos comparables publicados en la información disponible.
+| Modelo | Tipo | Características / variante | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| xCrossAttempt v1 `sc_extended` (este) | XGBoost tabular | 16 características con velocidad; 115 partidos | MIT | Hub y paquete `silly-kicks` |
+| xCrossAttempt `position_only` | XGBoost tabular | 15 características sin velocidad | MIT | Hub (`silly-kicks/xcross-attempt-position-only-v1`) y paquete |
+| Cao et al. (arXiv:2505.11841) | Enfoque a nivel de emisor | 8 factores de confusión | No disponible | Artículo; código no disponible en la información aportada |
+| Variante `public` (17 partidos) | XGBoost tabular | Con velocidad, solo datos públicos | MIT | No publicada: no superó su puerta de aceptación |
 
 ## Limitaciones y advertencias
-
-- No se puede reajustar el modelo a partir de partidos públicos únicamente: 98 de los 108 partidos de SkillCorner no son redistribuibles.
-- La prueba de que un modelo mayor debe superar antes de sustituir al público no se ejecutó (ADR-038, ADR-132). En los 17 partidos públicos, el Brier medio es 0,0387 y el modelo pequeño positions-only 0,0389.
-- El bloque de portero no mejora el PR-AUC out-of-fold (−0,0021 al eliminarlo) y no supera la puerta TF-19 (ratio 1,19× frente a 2,0×, delta absoluto 0,00253 < 0,01). No construir consumidores TF-19 sobre esta superficie.
-- Tasa base baja (4,4 % de positivos): las probabilidades deben interpretarse con cautela; el PR-AUC de 0,1328 es modesto en términos absolutos.
-- Las métricas publicadas son de validación cruzada, no del fit enviado.
-- No comparar el PR-AUC con el 0,125 del último fit (4.159.0) porque cambiaron las etiquetas DFL: desde 4.160.0 el tiempo de la acción DFL viene del tracking y no del reloj de eventos.
-- Dependencia de versión: requiere silly-kicks >= 4.160.0; versiones anteriores cargan los pesos con advertencia y dan otra puntuación.
-- Modelo tabular: no es multilingüe, no genera texto ni código, no soporta tool calling ni agentes.
-- Riesgo de alucinación: no aplica en el sentido clásico, pero la salida probabilística puede ser confundida con una estimación de certeza; no es un detector causal validado.
-- Licencia MIT en el repositorio, pero los datos subyacentes no se publican, lo que limita auditorías de sesgo sobre la composición del corpus.
+- El bloque de posición del portero no supera la puerta TF-19 (`tf19_ready: false`); no debe construirse ningún consumidor TF-19 sobre esta superficie. La variante `position_only` tampoco la supera.
+- Posiciones estimadas por el proveedor: portero, jugadores de campo y balón se leen tal cual los entrega el proveedor, estén estimados o no.
+- Reproducibilidad restringida: no es posible reajustar el modelo con partidos públicos, porque 98 de los 115 partidos pertenecen a SkillCorner y no son redistribuibles. `metrics.json` marca `restricted`.
+- Dependencia estricta de la versión: requiere `silly-kicks >= 4.165.0`. Versiones anteriores a 4.159.0 cargan los pesos con aviso y aplican otra puntuación; `from_variant("public")` lanza `FileNotFoundError`.
+- Deriva entre versiones: 1.825 filas cambian de puntuación por el tratamiento de penaltis en la DFL (ADR-137) y las etiquetas de los 7 partidos DFL cambiaron en 4.160.0 (ADR-147); no compare PR-AUC entre versiones.
+- Alcance estrecho: no cubre generación de texto, visión, audio, tool calling ni agentes; solo puntuación tabular sobre fotogramas de tracking con filtro de balón vivo y área amplia.
+- Licencia MIT: permite uso comercial, pero la restricción de redistribución afecta a los datos de origen, no a los pesos publicados.
+- Riesgo de alucinación: no aplica en el sentido habitual de un modelo de lenguaje, pero sí existe riesgo de extrapolación fuera de la distribución de 115 partidos (ligas y competiciones no representadas).
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/silly-kicks/xcross-attempt-v1
-- Repositorio de la variante position-only: https://huggingface.co/silly-kicks/xcross-attempt-position-only-v1
-- Paper de referencia: https://arxiv.org/abs/2505.11841
-- Documentación de la librería y releases: no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/silly-kicks/xcross-attempt-v1
+- Variante sin velocidad: https://huggingface.co/silly-kicks/xcross-attempt-position-only-v1
+- Artículo de referencia: https://arxiv.org/abs/2505.11841
+- Repositorio y librería: `pip install silly-kicks[xcross]` (no se proporciona URL del repositorio en la información disponible)

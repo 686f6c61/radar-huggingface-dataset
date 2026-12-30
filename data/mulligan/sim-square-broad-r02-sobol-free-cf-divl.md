@@ -2,108 +2,105 @@
 
 ## Resumen
 
-`sim-square-broad-r02-sobol-free-cf-divl` es un agente de control para robótica basado en estado (state-based), publicado por el autor `mulligan` dentro del proyecto Mulligan, una plataforma de entrenamiento y evaluación de políticas de control. No es un modelo de lenguaje: es un checkpoint de política (actor congelado más crítico) entrenado para resolver la tarea de manipulación simulada `sim-square-broad`. El repositorio contiene cinco carpetas (`seed-1` a `seed-5`), una por semilla de entrenamiento, con los ficheros `policy.pt` y `stats.json`.
+`mulligan/sim-square-broad-r02-sobol-free-cf-divl` es un agente basado en estado para la tarea de robotica simulada `sim-square-broad`, publicado por el proyecto Mulligan (arXiv:2610.05882) y alojado en la organizacion `mulligan` de Hugging Face. No es un modelo de lenguaje: es un checkpoint de politica (actor difusor congelado procedente de `sim-square-broad-r02-sobol-with-cf-idql`) mas un critico distribucional DIVL, empaquetado en `policy.pt` y `stats.json`.
 
-La arquitectura combina un actor de difusión congelado, heredado del checkpoint `sim-square-broad-r02-sobol-with-cf-idql`, con un crítico DIVL (Distributional Implicit Value Learning) entrenado en esta ronda. El entrenamiento se realizó hasta el paso 250001 y se apoya en un pipeline de datos que incluye teleoperación, DAgger con correcciones humanas y rollouts de políticas previas. El tamaño total del repositorio es de 1,4 GB.
+El repositorio contiene cinco semillas (`seed-1` a `seed-5`) entrenadas hasta el paso 250001 dentro de la celda de campana `square_broad_r2_sobol_with_cf_human_only`, con configuraciones de ejecucion versionadas en el repositorio de codigo de Mulligan. Su relevancia es metodologica: forma parte de una evaluacion sistematica de variantes de aprendizaje por refuerzo offline/imitation (Sobol, DAgger, IDQL, DIVL) sobre una rejilla de estados iniciales reservada, con resultados por rollout publicados en un dataset de evaluacion.
 
-Su relevancia es acotada pero clara: sirve como referencia reproducible para evaluar si un crítico distributional mejora la selección de acciones sobre un actor de difusión fijo en una tarea de manipulación concreta, con cinco semillas independientes y un conjunto de evaluación held-out de 32 estados iniciales por semilla.
+El tamano del repositorio es de 1.4 GB y los pesos se distribuyen como pickles de PyTorch, por lo que requieren cargarse en un entorno de confianza. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Actor de difusión congelado + crítico DIVL (distributional) |
+| Arquitectura | Actor difusor congelado (heredado de `sim-square-broad-r02-sobol-with-cf-idql`) mas critico distribucional DIVL; agente basado en estado |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (agente state-based, sin ventana de texto) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch `.pt`) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (agente basado en estado, no en texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch pickle (`.pt`), más `stats.json` y `release.json` |
-| Tarea | `sim-square-broad` (manipulación simulada) |
-| Ronda del modelo | R2 |
-| Brazo experimental | `sobol-with-cf` |
-| Celda de campaña | `square_broad_r2_sobol_with_cf_human_only` |
-| Semillas | 1, 2, 3, 4, 5 |
-| Paso de entrenamiento | 250001 |
-| Tamaño del repositorio | 1,4 GB |
+| Formato de pesos | PyTorch pickle (`policy.pt`, `stats.json`), un directorio por semilla |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un agente de control con dos componentes: un actor de difusión congelado, tomado del checkpoint `sim-square-broad-r02-sobol-with-cf-idql`, y un crítico DIVL entrenado en esta ronda. El actor genera acciones mediante un proceso de difusión; el crítico distributional estima la distribución de retornos y se usa para seleccionar o puntuar acciones. El hecho de que el actor esté congelado aísla el efecto del crítico: cualquier diferencia de rendimiento respecto al modelo padre es atribuible al nuevo crítico y a la receta de entrenamiento.
+El agente combina un actor de difusion congelado con un critico DIVL de tipo distribucional. El actor se toma prestado del checkpoint `sim-square-broad-r02-sobol-with-cf-idql` y no se actualiza durante este entrenamiento; el critico DIVL se entrena sobre el mismo conjunto de datos. La tarea es `sim-square-broad` y el brazo experimental es `sobol-with-cf`, con la celda de campana `square_broad_r2_sobol_with_cf_human_only`.
 
-Los datos de entrenamiento provienen de cinco datasets: teleoperación con muestreo Sobol (`c00-teleop-sobol`), DAgger con correcciones humanas en dos rondas (`c01-dagger-sobol-with-cf` y `c02-dagger-sobol-with-cf`) y rollouts de políticas en dos rondas (`c01-sobol-policy-rollouts` y `c02-mulligan-policy-rollouts`). La composición exacta en número de transiciones no está disponible en la información proporcionada. El entrenamiento se ejecutó hasta el paso 250001 en cada una de las cinco semillas, con configuraciones de ejecución referenciadas en el repositorio de código de Mulligan (`release/run-configs/...`), que permiten reproducir cada checkpoint.
+El entrenamiento se realizo hasta el paso 250001 en cinco semillas independientes (1 a 5), cada una en su propia carpeta con su configuracion JSON de ejecucion. Los datos proceden de cinco datasets del proyecto: `sim-square-broad-c00-teleop-sobol`, `sim-square-broad-c01-dagger-sobol-with-cf`, `sim-square-broad-c01-sobol-policy-rollouts`, `sim-square-broad-c02-dagger-sobol-with-cf` y `sim-square-broad-c02-mulligan-policy-rollouts`. La model card no indica el numero total de transiciones, la composicion exacta del dataset ni si se emplearon tecnicas adicionales como RLHF o DPO.
 
 ## Capacidades
 
-- Control de un robot simulado en la tarea `sim-square-broad`, con observaciones de estado y acciones continuas.
-- Selección de acciones guiada por un crítico distributional, que modela la incertidumbre del retorno en lugar de un valor escalar.
-- Reproducibilidad por semilla: cinco checkpoints independientes con la misma receta.
-- Evaluación estandarizada sobre una rejilla de estados iniciales held-out.
-- No soporta tool calling, function calling, agentes multi-paso, generación de texto, visión, audio ni capacidades multilingües.
-- No dispone de modo de razonamiento explícito ni etiquetas think.
+- Control de robotica simulado en la tarea `sim-square-broad` a partir de observaciones de estado.
+- Generacion de acciones mediante un actor de difusion congelado.
+- Estimacion de valor/retorno mediante un critico distribucional DIVL.
+- Evaluacion reproducible por semilla: cinco checkpoints independientes con configuraciones de ejecucion trazables.
+- Registro de procedencia: SHA-256 de cada fichero en `release.json` y origen de los datos documentado.
+- No soporta generacion de texto, razonamiento linguistico, codigo, matematicas, vision ni tool calling.
+- No dispone de modo de pensamiento ni capacidades multilingues.
+- No dispone de soporte de agentes conversacionales ni de multi-step reasoning textual.
 
 ## Casos de uso
 
-- Evaluación comparativa de críticos: usar los cinco checkpoints como línea base DIVL frente a variantes IDQL u otros críticos sobre el mismo actor congelado, midiendo la tasa de éxito en la rejilla held-out.
-- Reproducción de experimentos: las configuraciones de ejecución referenciadas permiten reentrenar cada semilla y verificar la variabilidad entre semillas en la tarea `sim-square-broad`.
-- Estudio de estabilidad entre semillas: con cinco semillas y 30000 rollouts de evaluación por semilla, es posible analizar la dispersión del rendimiento y detectar si el crítico introduce varianza excesiva.
-- Investigación en aprendizaje por imitación con DAgger: los datasets de correcciones humanas permiten analizar cómo la incorporación de correcciones en dos rondas afecta a la política final.
-- Punto de partida para fine-tuning del crítico: al mantener el actor congelado, se puede sustituir o reentrenar únicamente el crítico con nuevos datos sin tocar el generador de acciones.
-- Integración en pipelines de simulación: el formato `.pt` permite cargar la política en entornos PyTorch para despliegue en simuladores o en bancos de pruebas de robótica antes de transferir a hardware.
+- Reproduccion de resultados de investigacion: cargar cada semilla junto con su configuracion de ejecucion y el dataset `sim-square-broad-r00-r03-eval` para replicar las tasas de exito publicadas en la rejilla de estados iniciales reservada.
+- Comparativa de algoritmos de REF offline: usar este checkpoint como brazo DIVL frente al brazo IDQL del actor congelado (`sim-square-broad-r02-sobol-with-cf-idql`) en la misma celda de campana para aislar el efecto del critico.
+- Estudio de varianza entre semillas: las cinco semillas (1 a 5) permiten medir dispersion de exito, que en la evaluacion publicada va de 22979/30000 a 24382/30000.
+- Validacion de recetas de entrenamiento: el repositorio de codigo de Mulligan incluye recetas que reentrenan cada checkpoint, utiles para auditar hiperparametros y pasos de entrenamiento.
+- Integracion en el benchmark Policy Arena: el modelo puede someterse a las evaluaciones publicas del proyecto para comparar politicas bajo el mismo protocolo.
+- Analisis de datos de DAgger y rollouts de politica: el checkpoint sirve para inspeccionar como influyen los conjuntos `dagger-sobol-with-cf` y `policy-rollouts` en el rendimiento final.
 
 ## Benchmarks y rendimiento
 
-La model card reporta evaluaciones sobre una rejilla de estados iniciales held-out, con 32 estados por semilla y 30000 rollouts de evaluación por semilla.
+Evaluacion en la rejilla de estados iniciales reservada, dataset `sim-square-broad-r00-r03-eval` (N = 32 por semilla):
 
-| Semilla | Estados iniciales (N) | Éxitos / rollouts | Tasa de éxito |
+| Semilla | N | Exitos | Tasa de exito |
 |---|---|---|---|
-| seed-1 | 32 | 23130 / 30000 | 77,10 % |
-| seed-2 | 32 | 24382 / 30000 | 81,27 % |
-| seed-3 | 32 | 23530 / 30000 | 78,43 % |
-| seed-4 | 32 | 23249 / 30000 | 77,50 % |
-| seed-5 | 32 | 22979 / 30000 | 76,60 % |
+| `seed-1` | 32 | 23130/30000 | 77.10 % |
+| `seed-2` | 32 | 24382/30000 | 81.27 % |
+| `seed-3` | 32 | 23530/30000 | 78.43 % |
+| `seed-4` | 32 | 23249/30000 | 77.50 % |
+| `seed-5` | 32 | 22979/30000 | 76.60 % |
 
-La media de las cinco semillas es del 78,18 % y el rango va del 76,60 % al 81,27 %. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es lingüístico.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; no aplican a un agente de robotica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 1,4 GB para cinco semillas, lo que sugiere un checkpoint individual del orden de cientos de MB, pero no se especifica el número de parámetros.
-- GPU recomendadas: no disponible. Al ser una política de control con actor de difusión, se espera que quepa en GPUs de consumo, pero no hay datos confirmados.
-- ¿Cabe en GPU de consumo? Probablemente sí por tamaño de fichero, pero no está confirmado en la información disponible.
-- Opciones de despliegue: carga directa en PyTorch (`.pt`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible en la model card; el repositorio completo ocupa 1.4 GB para cinco semillas, por lo que cada checkpoint individual es sustancialmente menor.
+- GPU recomendadas: no disponibles; no se especifica hardware de entrenamiento ni de inferencia.
+- Compatibilidad con GPU de consumo: no disponible; por el tamano del repositorio es plausible que quepa en GPU de consumo, pero no hay dato confirmado.
+- Opciones de despliegue: carga directa de `policy.pt` con PyTorch en un entorno de confianza; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un checkpoint de politica).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Actor | Crítico | Semillas | Licencia | Tasa de éxito reportada |
-|---|---|---|---|---|---|---|
-| `sim-square-broad-r02-sobol-free-cf-divl` (este) | sim-square-broad | Difusión congelado | DIVL | 5 | MIT | 76,60–81,27 % |
-| `sim-square-broad-r02-sobol-with-cf-idql` | sim-square-broad | Difusión | IDQL | no disponible | MIT | no disponible |
-| Otros checkpoints de la campaña Mulligan | sim-square-broad | no disponible | no disponible | no disponible | MIT | no disponible |
-
-La comparación directa más relevante es con el modelo padre `sim-square-broad-r02-sobol-with-cf-idql`, del que procede el actor congelado; la model card no incluye sus métricas de evaluación en la información proporcionada.
+| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `mulligan/sim-square-broad-r02-sobol-free-cf-divl` (este) | `sim-square-broad` | no disponible | no disponible | MIT | Hugging Face |
+| `mulligan/sim-square-broad-r02-sobol-with-cf-idql` | `sim-square-broad` | no disponible | no disponible | MIT | Hugging Face (actor congelado padre) |
+| Otros brazos de la campana Mulligan R2 | `sim-square-broad` | no disponible | no disponible | MIT | Organizacion `mulligan` en Hugging Face |
+| Modelos comparables externos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Específico de una única tarea (`sim-square-broad`) y de un entorno simulado; no hay evidencia de transferencia a otros dominios o a hardware real.
-- El actor está congelado: el modelo no puede mejorar la política generadora de acciones, solo la selección mediante el crítico.
-- Los `.pt` son pickles de PyTorch; deben cargarse únicamente en entornos de confianza por riesgo de ejecución de código arbitrario.
-- La varianza entre semillas es apreciable (76,60 % a 81,27 %), por lo que conviene evaluar con varias semillas antes de extraer conclusiones.
-- No hay información sobre sesgos, alucinación o limitaciones de idioma porque no es un modelo generativo de texto.
-- La licencia MIT permite uso comercial, pero no se especifican patentes ni restricciones adicionales sobre los datasets de origen.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en producción.
+- Es un agente de robotica simulado, no un modelo de lenguaje: no debe usarse para tareas de texto, codigo o vision.
+- Los ficheros `.pt` son pickles de PyTorch; cargarlos solo en entornos de confianza por riesgo de ejecucion de codigo arbitrario.
+- La evaluacion se limita a la rejilla de estados iniciales del dataset `sim-square-broad-r00-r03-eval`; no hay evidencia de transferencia a robot real ni a otras tareas.
+- El actor esta congelado y proviene de otro checkpoint, por lo que el rendimiento depende del padre `sim-square-broad-r02-sobol-with-cf-idql`.
+- La varianza entre semillas es apreciable (76.60 % a 81.27 % de exito), lo que desaconseja reportar una unica semilla como resultado representativo.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no aplican a este tipo de modelo.
+- La licencia MIT permite uso comercial, pero no se especifican condiciones adicionales sobre los datasets de entrenamiento.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mulligan/sim-square-broad-r02-sobol-free-cf-divl
-- Modelo padre (actor congelado): https://huggingface.co/mulligan/sim-square-broad-r02-sobol-with-cf-idql
-- Proyecto Mulligan: https://mulligan.page
-- Policy Arena (evaluaciones): https://arena.mulligan.page
-- Organización en Hugging Face: https://huggingface.co/mulligan
-- Dataset de evaluación: https://huggingface.co/datasets/mulligan/sim-square-broad-r00-r03-eval
-- Dataset de teleoperación: https://huggingface.co/datasets/mulligan/sim-square-broad-c00-teleop-sobol
-- Dataset DAgger ronda 1: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-dagger-sobol-with-cf
-- Dataset de rollouts ronda 1: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-sobol-policy-rollouts
-- Dataset DAgger ronda 2: https://huggingface.co/datasets/mulligan/sim-square-broad-c02-dagger-sobol-with-cf
-- Dataset de rollouts ronda 2: https://huggingface.co/datasets/mulligan/sim-square-broad-c02-mulligan-policy-rollouts
+- Hugging Face: https://huggingface.co/mulligan/sim-square-broad-r02-sobol-free-cf-divl
+- Paper: https://arxiv.org/abs/2610.05882
+- Codigo: https://github.com/ankile/mulligan
+- Sitio del proyecto: https://mulligan.page
+- Evaluaciones: https://arena.mulligan.page
+- Organizacion de datasets: https://huggingface.co/mulligan
+- Actor padre: https://huggingface.co/mulligan/sim-square-broad-r02-sobol-with-cf-idql
+- Dataset de evaluacion: https://huggingface.co/datasets/mulligan/sim-square-broad-r00-r03-eval
+- Dataset c00 teleop: https://huggingface.co/datasets/mulligan/sim-square-broad-c00-teleop-sobol
+- Dataset c01 dagger: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-dagger-sobol-with-cf
+- Dataset c01 rollouts: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-sobol-policy-rollouts
+- Dataset c02 dagger: https://huggingface.co/datasets/mulligan/sim-square-broad-c02-dagger-sobol-with-cf
+- Dataset c02 rollouts: https://huggingface.co/datasets/mulligan/sim-square-broad-c02-mulligan-policy-rollouts

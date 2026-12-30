@@ -1,82 +1,72 @@
 # kapsikkum/conrod-roundel
 
 ## Resumen
+Conrod Roundel es un paquete de modelos ONNX publicado por el usuario kapsikkum para el proyecto Conrod, una herramienta de lectura de numeros de carrera en vehicles. No es un modelo de lenguaje generativo, sino un pipeline de vision por computador compuesto por un detector YOLO11n y un lector PARSeq-tiny, mas un selector ligero de 20 caracteristicas que decide si se acepta un numero leido o se abstiene.
 
-Conrod Roundel es un conjunto de dos modelos ONNX que implementan la etapa de lectura de dorsales de carrera dentro de Conrod 2.0, la herramienta de comunicación de 24th Frame Media para eventos deportivos. El objetivo es localizar números de carrera en vehículos y transcribirlos, con la posibilidad de abstenerse cuando la confianza es insuficiente para no emitir falsos positivos.
+El detector localiza el numero de carrera en la imagen con una entrada de `[1,3,960,960]` y una salida de `[1,5,18900]`. El lector decodifica el recorte a `[1,3,32,128]` y produce una secuencia de `[1,26,95]`. Conrod 2.0 usa el modo "ours", que no requiere candidatos de PP-OCR para numeros de carrera; los umbrales por defecto son 0,68 y 0,84 para la ruta rapida de lista de inscripcion.
 
-El pipeline combina un detector YOLO11n de vista aérea o general, que devuelve cajas de candidatos, con un lector PARSeq-tiny que reconoce la cadena de caracteres. La selección final entre varios candidatos, o la abstención, la resuelve un selector logístico de 20 características entrenado específicamente para el modo "ours" de Conrod. El umbral por defecto es 0,68 y 0,84 para la ruta rápida de listas de inscripción.
-
-El registro tiene 0 descargas y 0 "likes" en el momento de la consulta, sin fecha de publicación visible más allá de su creación el 27 de diciembre de 2026. Es un recurso muy especializado, útil solo dentro de Conrod o de pipelines OCR equivalentes, y no un modelo de propósito general.
+Su relevancia es acotada: es una release muy reciente (27-28 de diciembre de 2026), con 32 descargas y 0 likes, orientada exclusivamente a la integracion dentro de Conrod. No contiene fotos, datos de entrenamiento ni fixtures de paridad en el repositorio.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos redes separadas: detector YOLO11n y lector PARSeq-tiny; selector logístico de 20 características |
-| Parametros totales | No disponible en la model card; tamaño de los pesos ONNX: 10,87 MB (detector) y 24,21 MB (lector) |
+| Arquitectura | Pipeline de vision: detector YOLO11n + lector PARSeq-tiny + selector de 20 caracteristicas |
+| Parametros totales | No disponible; el detector pesa 10.873.323 bytes y el lector 24.213.392 bytes en ONNX |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada de imagen: detector 960x960 px, lector 32x128 px) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en ONNX sin cuantización declarada |
-| Idiomas soportados | No disponible (la tarea es reconocimiento de cadenas de dígitos/letras en dorsales) |
-| Licencia | AGPL-3.0 para el detector; Apache-2.0 para el lector; el resto de archivos son trabajo de Conrod |
-| Formato de pesos | ONNX (`number_det_v5.onnx`, `number_rec_v5.onnx`) y JSON para selector y configuración |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Detector AGPL-3.0; lector Apache-2.0; selector, config e integracion bajo proyecto Conrod |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
+El pipeline combina dos redes. El detector `number_det_v5.onnx` es un YOLO11n ajustado y exportado a ONNX con entrada `[1,3,960,960]` y salida `[1,5,18900]`, separando localizacion y clase para 18.900 anclajes en una rejilla de alta resolucion. El lector `number_rec_v5.onnx` es un PARSeq-tiny (base `baudm/parseq`) que recibe `[1,3,32,128]` y emite `[1,26,95]`, es decir, hasta 26 posiciones de secuencia sobre un vocabulario de 95 clases.
 
-El detector `number_det_v5.onnx` es un Ultralytics YOLO11-nano con entrada de 960x960 px en tres canales y salida `[1, 5, 18900]`: cinco valores por candidato y 18.900 cajas, correspondientes a una sola clase (dorsal). El lector `number_rec_v5.onnx` es un PARSeq-tiny con entrada 32x128 px y salida `[1, 26, 95]`; la secuencia de 26 posiciones codifica el reconocimiento a tres tramos horizontales y el vocabulario de 95 símbolos cubre dígitos, letras y tokens de relleno.
-
-No hay información sobre el número de tokens, la composición del dataset ni si hubo RLHF, DPO o ajuste fino por refuerzo. La model card indica que el repositorio excluye las fotos de entrenamiento y las de paridad, por lo que no se pueden reproducir los datos utilizados. El selector es un clasificador entrenado aparte: `selector_v5_ours.json` contiene 20 características para el modo "ours" sin candidatos PP-OCR, y `selector_v5.json` está preparado para un modo "union" futuro que sí incluirá candidatos PP-OCR. Los umbrales se guardan en `config.json`: 0,68 por defecto y 0,84 en la ruta rápida de listas de inscripción.
+La seleccion final no la hace la red: `selector_v5_ours.json` (modo ours, 20 caracteristicas) y `selector_v5.json` (futura union con PP-OCR) son clasificadores ligeros que deciden si aceptar un numero o abstenerse. Los umbrales por defecto son 0,68 y 0,84 para la ruta rapida de lista de inscripcion. No se han publicado detalles de tokens, composicion del dataset, RLHF/DPO ni datos de entrenamiento; el README indica expresamente que no hay fotos ni datos de entrenamiento en el repositorio.
 
 ## Capacidades
-
-- Detección de dorsales en imágenes de vehículos con una única clase de salida.
-- Reconocimiento de cadenas alfanuméricas de dorsal con tres cortes horizontales para cubrir distintos formatos de matrícula de carrera.
-- Abstención explícita: el selector puede rechazar un candidato cuando la confianza no alcanza el umbral.
-- Selección entre varios candidatos en una misma imagen según probabilidad y reglas de la lista de inscripción.
-- Integración con Conrod 2.0: los dos ONNX se colocan juntos en su carpeta de modelos y los selectores y umbrales se cargan desde JSON.
-- Verificación de integridad mediante `SHA256SUMS`.
-- Sin soporte de tool calling, agentes, multilingüismo declarado ni capacidad de visión general; la funcionalidad está acotada a la lectura de dorsales.
+- Deteccion de numeros de carrera sobre vehiculos en imagenes de alta resolucion (960x960).
+- Lectura de numeros en tres tramos horizontales mediante el recodificador PARSeq-tiny.
+- Abstencion controlada: el selector decide entre aceptar una lectura o rechazarla segun umbral.
+- Modo "ours" de Conrod 2.0, sin necesidad de candidatos PP-OCR para numeros de carrera.
+- Ruta rapida de entrada por lista de inscripcion con umbral mas estricto (0,84).
+- Funcionamiento offline en inferencia ONNX, sin dependencia de APIs externas.
+- No es un modelo de lenguaje: no genera texto, no hace razonamiento, codigo, matematicas ni tool calling.
 
 ## Casos de uso
-
-- **Control de paso en carreras en ruta**: se pasa cada fotograma de la cámara de vehículos por `number_det_v5.onnx` y, sobre cada caja detectada, por `number_rec_v5.onnx`; el selector a 0,68 decide si se registra el dorsal o se descarta.
-- **Verificación rápida contra la lista de inscripción**: con el umbral estricto de 0,84 en la ruta rápida, solo se aceptan lecturas muy seguras, lo que reduce falsos positivos en eventos con miles de participantes.
-- **Trazabilidad de resultados en directo**: la detección y el reconocimiento se ejecutan por ONNX Runtime en un equipo con GPU o CPU y generan eventos de paso con marca temporal para incorporarlos a la clasificación.
-- **Revisión de cámaras de archivo**: al procesar videos ya grabados se puede combinar el selector "ours" con el modo "union" con candidatos PP-OCR cuando esté disponible, para recuperar dorsales difíciles.
-- **Sistemas de menores recursos**: el tamaño combinado de 35 MB de pesos ONNX permite desplegar en equipos de borde o mini-PC sin GPU dedicada.
-- **Integración como librería de terceros**: al publicar los archivos con `INTEGRATION.md`, un tercero puede replicar exactamente el preprocesado, el scoring y las reglas de lista sin cargar Conrod completo.
-- **Auditoría de calidad de lectura**: los recuentos de candidatos, la puntuación del selector y la decisión de abstención permiten medir la tasa de acierto y comparar configuraciones de umbral.
+- Identificacion de participantes en carreras de bicicletas o vehiculos: el detector localiza el dorsal y el lector extrae el numero para asociarlo a un tiempo o llegada.
+- Cronometraje y control de paso en eventos deportivos: integrado en Conrod, permite verificar los numeros leidos contra la lista de inscripcion con umbrales 0,68/0,84.
+- Contabilidad de vehiculos en pistas o circuitos: lectura automatica de dorsales a partir de fotos de camara fija o movil.
+- Verificacion rapida con lista de inscripcion: la ruta de umbral 0,84 prioriza precision y solo acepta lecturas cuando la coincidencia es alta.
+- Procesado por lotes de archivos fotograficos: los tres componentes ONNX + selector se ejecutan localmente sobre carpetas enteras sin servicios externos.
+- Auditoria y control de calidad: el selector de 20 caracteristicas permite registrar cuando el modelo se abstiene, aislando los casos dudosos para revision humana.
+- Integracion en pipelines propios: `INTEGRATION.md` documenta preprocesado exacto, puntuacion y reglas de lista de inscripcion para reimplementar el flujo en otro sistema.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, recall, F1 ni tasas de acierto del detector, del lector o del selector; tampoco hay datos de latencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM: no disponible de forma explícita. Con 10,87 MB y 24,21 MB de pesos ONNX, la inferencia cabría con holgura en cualquier GPU de consumo y probablemente en una CPU moderna.
-- GPU recomendadas: no disponibles en la información publicada; no se especifica modelo mínimo ni tensor cores necesarios.
-- Concordancia con GPU de consumo: los tamaños permiten anticipar ejecución en GPU de gama media o baja, pero al no haber datos de latencia no se puede confirmar.
-- Despliegue: ONNX Runtime es la vía natural; no se mencionan vLLM, llama.cpp u Ollama, que además no son aplicables a este tipo de modelos. Conrod actúa como orquestador y el selector se embebe en la aplicación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma publicada; por tamano de los ONNX (10,9 MB y 24,2 MB), cabe holgadamente en GPUs consumer.
+- GPU recomendadas: no especificadas por el autor. Cualquier GPU con soporte ONNX Runtime deberia poder ejecutar el pipeline; una GPU consumer como RTX 3060/4060 es suficiente por tamano.
+- Cabe en GPU consumer: si, dado el tamano reducido de ambos modelos.
+- Opciones de despliegue: ONNX Runtime, integracion directa en Conrod, y en general cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. La model card no menciona modelos comparables de lectura de dorsales y no se han aportado resultados frente a alternativas como PP-OCR, LPRNet o wieder. Los únicos puntos de referencia internos son el modo "ours" frente al modo "union" con PP-OCR, no comparados en la información disponible.
+No disponible. No se han aportado modelos comparables en la informacion y se trata de un pipeline especifico del proyecto Conrod, no de un modelo de proposito general.
 
 ## Limitaciones y advertencias
-
-- La licencia efectiva es mixta: el detector se distribuye bajo AGPL-3.0, lo que impone obligaciones de publicación de modificaciones en servicios en red; el lector es Apache-2.0, pero el selector y los archivos de Conrod son trabajo propio del proyecto.
-- El repositorio no contiene fotos de entrenamiento, datos ni fixtures de paridad; no se puede reproducir el entrenamiento ni verificar la calidad de forma directa.
-- Sin datos publicados de precisión, recall o tasas de error, ni por tramo de lectura ni por tipo de vehículo; el umbral de 0,68 y el de 0,84 no están justificados con métricas en la documentación.
-- La lista de inscripción se usa como filtro en la ruta rápida: si un dorsal no aparece en la lista, una lectura correcta puede rechazarse; existe riesgo de falsas abstenciones.
-- La salida `[1, 26, 95]` y el uso de tres cortes horizontales implican una dependencia fuerte del formato de dorsal; dorsales inclinados, parcialmente tapados o con colores atípicos pueden no leerse.
-- No hay información sobre sesgos de dominio: el modelo está ajustado a un tipo de vehículo y de dorsal; generalizar a motos, coches con tarjetas en cristal o placas de cabeza no está documentado.
-- Ocupa 0 GB en el repo declarado en los metadatos de Hugging Face, que no coincide con el tamaño total de los archivos publicados en la model card (unos 35 MB de ONNX y 25 KB de JSON y documentación).
-- No hay contribuciones de la comunidad, descargas ni "likes" en el momento del análisis, lo que impide estimar el grado de validación externa.
+- Licencia del detector AGPL-3.0: restringe el uso comercial y obliga a compartir modificaciones del codigo que lo incorpora; el lector es Apache-2.0.
+- El selector, `config.json` e `INTEGRATION.md` se declaran trabajo del proyecto Conrod sin licencia explicita indicada; conviene revisar con el autor antes de redistribuir.
+- No es un modelo de lenguaje: no sirve para chat, generacion de texto, codigo, razonamiento ni tareas multilingues.
+- No se publican datos de entrenamiento, sesgos, evaluacion ni metricas; el rendimiento real es desconocido fuera de lo indicado en el README.
+- El selector esta embebido en Conrod y los dos ONNX deben colocarse juntos en la carpeta de modelos, por lo que usarlo fuera del proyecto exige adaptar `INTEGRATION.md`.
+- El modo "ours" no usa PP-OCR; el selector `selector_v5.json` solo aplica a un futuro modo union.
+- Con 32 descargas y 0 likes, el modelo carece de validacion externa significativa.
+- Riesgo de falsos positivos en dorsales parcialmente ocultos o repetidos: de ahi la abstencion por umbral y la ruta de control con lista.
+- El repositorio excluye fixtures de paridad y fotos, por lo que no se puede reproducir la validacion desde el propio repo.
 
 ## Enlaces
-
-- [Hugging Face: kapsikkum/conrod-roundel](https://huggingface.co/kapsikkum/conrod-roundel)
-- [Repositorio Conrod en GitHub](https://github.com/24th-Frame-Media/conrod)
-- [Modelo base del lector: baudm/parseq](https://huggingface.co/baudm/parseq)
-- Otros enlaces (papers, blogs, demos): no disponibles en la información proporcionada.
+- Modelo: https://huggingface.co/kapsikkum/conrod-roundel
+- Proyecto Conrod: https://github.com/24th-Frame-Media/conrod
+- Base del lector PARSeq: https://huggingface.co/baudm/parseq

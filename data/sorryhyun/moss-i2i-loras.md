@@ -2,53 +2,51 @@
 
 ## Resumen
 
-MOSS-I2I-LORAs es una coleccion de adaptadores LoRA de imagen a imagen (image-to-image) creados por el usuario sorryhyun para el modelo base OpenMOSS-Team/MOSS-Image-Base, un modelo de difusion basado en arquitectura DiT (Diffusion Transformer). El paquete incluye cuatro tareas especializadas: coloreado de manga en blanco y negro o line-art, saneado (eliminacion de texto, SFX, bocadillos y marcas de agua), reemplazo de texto (re-lettering de manga japones a ingles o coreano) y decensurado (eliminacion de censuras de barra y mosaico).
+MOSS-I2I-LORAs es una coleccion de cuatro adaptadores LoRA de imagen a imagen construidos sobre el modelo de difusion MOSS-Image-Base, desarrollado por el usuario sorryhyun. Cada carpeta del repositorio resuelve una tarea concreta sobre paginas de manga e ilustraciones: coloreado de paginas en blanco y negro (`colorize`), eliminacion de texto, onomatopeyas y marcas de agua (`sanitize`), rotulado de manga japones a ingles o coreano (`swap_text`) y retirada de censuras (`decensor`).
 
-El interes practico reside en que cada carpeta contiene un LoRA independiente con su flujo de trabajo de ComfyUI asociado, entrenado con la herramienta anima_lora del mismo autor. La entrada se inyecta en el DiT como un latente de referencia VAE limpio, lo que permite tareas de edicion controlada sobre la imagen original sin perder detalles finos como el tono de color o el lettering.
+La relevancia tecnica esta en el enfoque: la imagen de entrada entra en el DiT como un latente de referencia limpio del VAE, y los LoRA se entrenaron con el framework propio `anima_lora`. En lugar de prompt de texto libre, el modelo consume una capa de objeto JSON con cajas delimitadoras por personaje o por linea de texto, lo que permite control fino del color por personaje y del relettering.
 
-Con licencia Apache 2.0, un repositorio de 1,9 GB y 46 "likes" en el momento de la consulta, se trata de un proyecto nicho orientado a la comunidad de manga y edicion grafica que usa ComfyUI, no a un modelo generalista de proposito multiple.
+Los adaptadores suman 2,2 GB en total, funcionan bajo licencia Apache 2.0 y se despliegan en ComfyUI mediante el nodo `moss-image` del paquete ComfyUI-MOSS-Toolkit (0.15.0 o superior) junto con el Spectrum KSampler. El repositorio tiene 46 likes y ningun descarga registrada en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Diffusion Transformer (DiT) del modelo base OpenMOSS-Team/MOSS-Image-Base |
-| Parametros totales | No disponible (adaptadores LoRA; el tamano del repo es de 1,9 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; la cuantizacion dependera del modelo base) |
-| Idiomas soportados | No disponibles a nivel de modelo; el LoRA swap_text maneja texto japones, ingles y coreano |
+| Arquitectura | LoRA basados en difusion DiT (adaptadores sobre OpenMOSS-Team/MOSS-Image-Base) |
+| Parametros totales | no disponible (adaptadores LoRA; tamano del repo 2,2 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; resolucion de canvas gestionada por el nodo, por defecto 1024) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles; el prompt es JSON estructurado y el relettering cubre japones a ingles y coreano |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (LoRA) |
-| Modelo base | OpenMOSS-Team/MOSS-Image-Base |
-| Pipeline | image-to-image |
-| Tareas incluidas | colorize, sanitize, swap_text, decensor |
+| Formato de pesos | safetensors (`colorize/moss_colorize_v5.safetensors`, `sanitize/moss_i2i_sanitize_v3.safetensors`, `swap_text/moss_i2i_swap_text_v6.safetensors`, `decensor/moss_i2i_decensor_v2.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se entrenaron con anima_lora (https://github.com/sorryhyun/anima_lora) sobre el modelo base MOSS-Image-Base, que emplea una arquitectura DiT (Diffusion Transformer). En el flujo de inferencia, la imagen de entrada se introduce en el DiT como un latente de referencia VAE "limpio" (ref_isolate activado y ref_timestep 0), de modo que el modelo conserva el contenido estructural original y aplica solo la transformacion objetivo.
+Los adaptadores se entrenan con `anima_lora` y se aplican sobre el backbone de difusion DiT de MOSS-Image-Base. La innovacion clave del pipeline es que la imagen de entrada se inyecta en el DiT como latente de referencia del VAE en estado limpio, con los metadatos del LoRA activando `ref_isolate` y `ref_timestep 0` en el nodo MOSS i2i Reference. La condicion textual no es texto libre, sino el JSON que genera MOSS Caption Helper; el LoRA fue entrenado con ese formato exacto (comentarios de una linea, sin espacios, cajas en `abs_centralized` con origen en el centro del canvas y formato `yxyx`).
 
-Cada carpeta contiene un LoRA especifico con su propia captura de entrenamiento. En sanitize y decensor la captura es unica y fija ("no sfx, no dialogue, no watermark" y "no bar censor, no mosaic censor, uncensored", respectivamente), mientras que colorize y swap_text usan un JSON de layout con cajas delimitadoras (bbox) en formato yxyx con origen en el centro del lienzo (abs_centralized). El LoRA de colorize copia el lettering de la pagina y admite cajas por personaje con colores; swap_text lee coreano como un token por silaba Hangul y requiere que el Caption Helper codifique el prompt de esa forma. No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO.
+De la model card se deducen datos de entrenamiento parciales: `swap_text` v6 se entreno con paginas a 1 MP y despues a 1,44 MP, por lo que acepta `resolution` 1024 y 1200. Para `colorize` v5 el entrenamiento usa captions de solo caja (`comic`) o captions de personaje con colores y cajas; para `sanitize` y `decensor` un unico caption de entrenamiento (`no sfx, no dialogue, no watermark` y `no bar censor, no mosaic censor, uncensored`). No se reportan numero total de tokens, composicion del dataset, procesos de RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Coloreado (colorize): convierte paginas de manga en blanco y negro o ilustraciones line-art en color, manteniendo el texto original, con colores estables entre escenas y cajas de color por personaje.
-- Saneado (sanitize): elimina texto, SFX, texto de bocadillos y marcas de agua preservando el tono de color exacto de la imagen; lo que elimina varia segun la semilla.
-- Reemplazo de texto (swap_text): reescribe el lettering de una pagina de manga japonesa en ingles (dialogo y SFX naturales) o coreano (dialogo legible, SFX inestable).
-- Decensurado (decensor): elimina censuras de barra y de mosaico; no realiza inpainting libre.
-- Integracion en ComfyUI mediante los nodos moss-image, MOSS Spectrum KSampler y MOSS Caption Helper (requiere ComfyUI-MOSS-Toolkit 0.15.0 o superior y el pack ComfyUI-Spectrum-KSampler).
-- Edicion guiada por cajas delimitadoras (bbox) en las tareas colorize y swap_text.
-- No se documentan capacidades de razonamiento, codigo, tool calling, agentes ni multimodalidad de texto.
+- Coloreado de paginas de manga en blanco y negro e ilustraciones de linea con estabilidad de color entre escenas.
+- Control de color por personaje mediante cajas delimitadoras (`character` items) y conservacion del rotulado original.
+- Eliminacion de texto, onomatopeyas (SFX), texto de bocadillos y marcas de agua manteniendo el tono exacto del resto de la imagen.
+- Rotulado de manga japones a ingles (dialogo natural y SFX) o coreano (dialogo legible, SFX inestables).
+- Retirada de censuras de barra y mosaico; no realiza inpainting libre.
+- Consumo de prompts estructurados JSON con cajas absolutasnormalizadas al centro del canvas.
+- Integracion con ComfyUI a traves de workflow y nodo dedicado `moss-image`.
+- Soporte de tokenizacion especial de coreano (una silaba Hangul por token) dentro del Caption Helper; un CLIP Text Encode estandar no lo reproduce.
 
 ## Casos de uso
 
-- Digitalizacion y coloreado de manga clasico: usar colorize/ sobre paginas escaneadas en blanco y negro para producir versiones a color conservando el lettering y la composicion original.
-- Limpieza de escaneos para reedicion: aplicar sanitize/ para retirar marcas de agua, SFX y texto de bocadillos antes de re-maquetar una pagina.
-- Traduccion editorial de manga japones: emplear swap_text/ con el Caption Helper para re-letterar paginas japonesas a ingles o coreano con cajas bbox por linea.
-- Restauracion de material censurado: aplicar decensor/ para eliminar barras y mosaicos en escaneos de archivo con fines de preservacion.
-- Creacion de ilustraciones coloreadas: usar colorize/ sobre line-art con etiquetas de color y serie (por ejemplo, "purple eyes, purple hair") para pruebas conceptuales rapidas.
-- Flujos de produccion en ComfyUI: integrar los LoRA en un pipeline de ComfyUI con el nodo moss-image y MOSS Spectrum KSampler (50 pasos, CFG 3, er_sde, uncond skip en el bloque 22) para procesar lotes de paginas.
-- Prototipado de portadas o fanzines: combinar colorize/ y swap_text/ para generar variantes de portada con texto reescrito antes de la maquetacion final.
+- Traduccion de manga japones a ingles: `swap_text` recibe un JSON con una entrada `text` por linea a rotular junto a su caja `yxyx`; la imagen original permanece intacta en los bocadillos sin item.
+- Traduccion a coreano en publicacion fan: el Caption Helper codifica el coreano de forma que el LoRA lo procesa correctamente, algo que un CLIP Text Encode plano no hace.
+- Restauracion de paginas escaneadas: `sanitize` elimina SFX, dialogos rasterizados y marcas de agua sin romper tonos de piel, cabello o fondo (la model card muestra una mitada con empalme sin costura).
+- Coloreado editorial de tiras manga en blanco y negro: `colorize` conserva el texto y mantiene paletas equivalentes a lo largo de varias escenas, util para serializar episodios con coherencia cromatica.
+- Ilustracion de portada a partir de line-art: `colorize` acepta tags de color y serie (`touhou, purple eyes, purple hair, blue shirt`) y conserva solo los tags pertinentes.
+- Limpieza previa a dataset de entrenamiento: `sanitize` y `decensor` pueden aplicarse a lotes de imagenes para tener un corpus limpio de texto superpuesto y censura antes de otras etapas.
+- Preparacion de material para localizacion profesional: `swap_text` sirve de borrador automatico con cajas controladas por el rotulista para reemplazar despues la tipografia definitiva.
 
 ## Benchmarks y rendimiento
 
@@ -56,39 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base MOSS-Image-Base y de la resolucion del lienzo (por defecto, area limitada a 1024^2).
-- GPU recomendadas: no especificadas por el autor. Para modelos DiT de imagen de este tipo suele requerirse una GPU con al menos 8-16 GB de VRAM, pero no hay dato oficial.
-- Compatibilidad con GPU de consumo: no confirmada en la documentacion; debera verificarse segun el modelo base.
-- Opciones de despliegue: ComfyUI (con ComfyUI-MOSS-Toolkit >= 0.15.0, nodo moss-image, ComfyUI-Spectrum-KSampler y anime-tools para MOSS Caption Helper).
-- Latencia y throughput: no disponibles; los flujos de ejemplo usan 50 pasos de muestreo con CFG 3 y sampler er_sde.
+- Los LoRA suman 2,2 GB en el repositorio; el peso del modelo base MOSS-Image-Base no se detalla y condiciona la VRAM real de inferencia.
+- Se requiere ComfyUI con el nodo `moss-image` del paquete ComfyUI-MOSS-Toolkit 0.15.0 o superior, mas el pack ComfyUI-Spectrum-KSampler.
+- La instalacion via ComfyUI Manager o el registry incluye tambien `anime-tools`, necesario para MOSS Caption Helper.
+- Parametros de muestreo de la model card: 50 pasos, CFG 3, sampler `er_sde`, uncond skip en el bloque 22, resolucion de canvas 1024 por defecto (hasta 1200 para `swap_text` v6).
+- No se especifican GPU recomendadas, VRAM estimada ni throughput en la informacion proporcionada.
+- No se documenta compatibilidad con llama.cpp, Ollama o vLLM; el flujo esta disenado para ComfyUI con el nodo de referencia MOSS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MOSS-I2I-LORAs (este) | LoRA sobre DiT | colorize, sanitize, swap_text, decensor | Apache 2.0 | Hugging Face (0 descargas al consultar) |
-| MOSS-Image-Base | Modelo base DiT | generacion/edicion de imagen | No disponible en la informacion | Hugging Face (OpenMOSS-Team) |
-| Alternativas de LoRA de manga | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Tamano repo | Licencia | Contexto / tarea | Rendimiento publicado |
+|---|---|---|---|---|---|
+| sorryhyun/MOSS-I2I-LORAs | LoRA i2i sobre DiT | 2,2 GB | Apache 2.0 | Manga: colorize, sanitize, swap_text, decensor | no disponible |
+| OpenMOSS-Team/MOSS-Image-Base | Modelo base DiT | no disponible | no disponible en la ficha | generacion de imagen sobre la que montan los LoRA | no disponible |
+| Alternativas publicas de traduccion de manga (por ejemplo adaptadores i2i tipo Manga-Translator) | no disponible | no disponible | no disponible | relettering de manga | no disponible |
+| Modelos de inpainting genericos (p. ej. Stable Diffusion inpainting) | Difusion UNet | no disponible | varias segun version | inpainting libre | no disponible |
 
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoria.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas; la informacion proporcionada solo describe MOSS-Image-Base como modelo base de estos adaptadores.
 
 ## Limitaciones y advertencias
 
-- Las tareas son especificas: colorize no OCRiza texto (el LoRA copia el lettering); con "comic" solo, una pagina real en blanco y negro recibe poco color y requiere JSON de layout manual.
-- En sanitize, el resultado varia segun la semilla y lo que elimina no es determinista.
-- swap_text en coreano produce SFX inestables; un globo sin item en el JSON permanece en japones.
-- decensor elimina mosaicos borrosos pero no realiza inpainting libre.
-- El uso de los LoRA exige versiones concretas de herramientas (ComfyUI-MOSS-Toolkit >= 0.15.0) y el encuadre del prompt debe seguir el formato JSON en una sola linea sin espacios (abs_centralized, yxyx).
-- Riesgo de sesgos y de alucinacion visual no evaluado en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero debe respetarse tambien la licencia del modelo base OpenMOSS-Team/MOSS-Image-Base.
-- Aplicaciones de decensurado pueden tener implicaciones legales o eticas segun la jurisdiccion; el autor no documenta restricciones adicionales.
-- Con 0 descargas registradas en el momento de la consulta, el soporte de la comunidad y la validacion externa son limitados.
+- El input no es texto libre: las tareas `sanitize` y `decensor` usan un unico caption de entrenamiento y cualquier prompt propio puede degradar el resultado.
+- `colorize` con solo `comic` en una pagina en blanco y negro real produce poco color; hace falta escribir el layout JSON con items por personaje.
+- `swap_text` solo garantiza dialogo legible en coreano; la rotulacion de SFX coreana es inestable.
+- `sanitize` elimina una parte variable de la imagen en funcion de la semilla, aunque conserve el tono del resto.
+- `decensor` retira mosaicos y barras borrosas, no realiza inpainting libre.
+- No se reportan metricas de calidad ni de fidelidad; no hay datos sobre sesgos, alucinaciones sobre contenido ni comportamiento multilingue fuera de japones, ingles y coreano.
+- Los LoRA requieren ComfyUI con el stack completo (MOSS-Toolkit >= 0.15.0, Spectrum KSampler, anime-tools); el uso fuera de ComfyUI no esta documentado.
+- Licencia Apache 2.0, pero la responsabilidad por el contenido o los derechos sobre imagenes procesadas (manga con copyright, censura) es del usuario.
+- Las cajas deben respetar `abs_centralized` y `yxyx` con origen en el centro del canvas; un error de sistema de coordenadas desplaza el resultado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sorryhyun/MOSS-I2I-LORAs
+- Repositorio Hugging Face: https://huggingface.co/sorryhyun/MOSS-I2I-LORAs
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Herramienta de entrenamiento anima_lora: https://github.com/sorryhyun/anima_lora
+- Framework de entrenamiento anima_lora: https://github.com/sorryhyun/anima_lora
 - ComfyUI-MOSS-Toolkit: https://github.com/sorryhyun/ComfyUI-MOSS-Toolkit
 - ComfyUI-Spectrum-KSampler: https://github.com/sorryhyun/ComfyUI-Spectrum-KSampler
 - anime-tools: https://github.com/sorryhyun/anime_tools

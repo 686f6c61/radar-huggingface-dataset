@@ -2,112 +2,101 @@
 
 ## Resumen
 
-Qovaryx 50M scratch base es un checkpoint de investigacion publicado por Thomas D. Jarvis (JE Horizon LLC) en Hugging Face. Se trata de un modelo decoder-only de arquitectura transformer con inicializacion aleatoria de pesos: no ha sido entrenado y, por tanto, no es capaz de generar lenguaje util ni de resolver tareas de clasificacion. Su proposito es servir como sustrato de investigacion para experimentos de preentrenamiento desde cero (scratch-training), acompanado de un tokenizer y de un wrapper propio de Transformers.
+Qovaryx 50M scratch base es un punto de partida experimental de un modelo de lenguaje decoder-only de 50 millones de parametros, publicado por el usuario tjarvis91 (JE Horizon) en Hugging Face. Se trata de una arquitectura propia, `QovaryxForCausalLM`, entregada en fase de sustrato de investigacion: los pesos estan inicializados de forma aleatoria y no han sido entrenados, por lo que no es capaz de generar texto coherente ni de resolver tareas sin un proceso de entrenamiento previo.
 
-El modelo se distribuye con la clase `QovaryxForCausalLM`, una anchura de 512, 12 capas de decoder, 8 cabezas de atencion y una anchura de feed-forward de 1408. El vocabulario es de 20.242 tokens y la longitud maxima de secuencia configurada es de 1.024 tokens. El sufijo "50M" del nombre es una etiqueta de familia, no un resultado de benchmark ni una medicion de capacidad.
+El anuncio es relevante precisamente por lo que no es: representa una base reproducible para experimentos de preentrenamiento desde cero, con arquitectura, configuracion y tokenizador BPE integrados en el mismo repositorio. La configuracion publicada indica anchura de 512, 12 capas, 8 cabezas de atencion, anchura de feed-forward de 1408, vocabulario de 20.242 tokens y una longitud maxima de secuencia configurada de 1.024 tokens. No se han publicado evaluaciones de tarea (`model-index` vacio), y el autor advierte de que el tamano del nombre es una etiqueta de familia, no un resultado de benchmark.
 
-Es relevante ahora porque documenta de forma explicita el estado "no entrenado" (`n = 0` evaluaciones) y separa este artefacto del producto comercial Qovaryx 3.1.22.0, que es un rebalanceador determinista de carteras ETF sin IA. La version v2 del mismo repositorio ofrece carga con Transformers estandar y safetensors, y no es compatible a nivel de checkpoint con esta v1.
+El modelo se distribuye bajo licencia Apache-2.0, con pesos en `pytorch_model.bin` y codigo personalizado que requiere `trust_remote_code=True`. Existe una familia mas amplia (350M, 1B y 3B) y una version v2 con clases estandar de Llama y pesos en safetensors que el propio autor recomienda para nuevos entrenamientos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `QovaryxForCausalLM` (decoder-only transformer) |
-| Parametros totales | no disponible (etiqueta de familia "50M"; no se declara recuento exacto) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (maximo configurado) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en `pytorch_model.bin`) |
-| Idiomas soportados | en |
+| Arquitectura | `QovaryxForCausalLM` (decoder-only, wrapper propio de Transformers) |
+| Parametros totales | 50M (etiqueta de familia; no desglosado en la informacion disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens configurados |
+| Tipos de cuantizacion | No disponible (el repositorio solo distribuye `pytorch_model.bin`) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `pytorch_model.bin` (PyTorch); sin safetensors en esta version |
+| Formato de pesos | PyTorch (`pytorch_model.bin`) |
 
-Configuracion adicional declarada en `config.json`:
-
-| Campo | Valor |
-|---|---|
-| Anchura (hidden size) | 512 |
-| Capas de decoder | 12 |
-| Cabezas de atencion | 8 |
-| Anchura de feed-forward | 1.408 |
-| Tamano de vocabulario | 20.242 |
-| Longitud maxima de secuencia | 1.024 |
-| Tamano del repositorio | 0,1 GB |
+Configuracion publicada: anchura 512, 12 capas de decoder, 8 cabezas de atencion, anchura de feed-forward 1408, vocabulario de 20.242 tokens.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo GPT clasico, implementado mediante un wrapper propio (`_qovaryx_decoder.py`, `configuration_qovaryx.py`, `modeling_qovaryx.py`) que requiere `trust_remote_code=True` para cargarse. La configuracion publicada describe unicamente la geometria del modelo; la model card advierte que los posibles mecanismos arquitectonicos opcionales requieren codigo, configuracion y entrenamiento compatibles, y que su presencia no implica rendimiento aprendido.
+La arquitectura es un transformer decoder-only denominado `QovaryxForCausalLM`, implementado mediante un wrapper personalizado de Transformers compuesto por `_qovaryx_decoder.py`, `configuration_qovaryx.py` y `modeling_qovaryx.py`. La configuracion utiliza cabezas de atencion estandar sobre una anchura de 512, con una dimension de feed-forward de 1408 y 12 capas. El peso de la configuracion (50M) y el tamano del repositorio (0,1 GB) son coherentes con un checkpoint pequeno orientado a experimentacion en una sola GPU.
 
-No hay entrenamiento: los pesos son de inicializacion aleatoria y el autor declara explicitamente `n = 0` evaluaciones de tarea, sin intervalo de confianza aplicable. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset, ni fases de RLHF o DPO. El repositorio incluye `train_quickstart.py` como referencia de entrenamiento, pero no se certifica ningun ajuste de memoria GPU ni soporte universal en CPU. La model card subraya que los resultados de especialistas Q-* entrenados por separado no pueden atribuirse a este checkpoint sin entrenar.
+No hay entrenamiento alguno detras de este checkpoint: los pesos provienen de una inicializacion aleatoria (`n = 0` evaluaciones de tarea). El repositorio incluye un tokenizador BPE y un script `train_quickstart.py` como referencia para lanzar un preentrenamiento desde cero. La model card menciona mecanismos arquitectonicos opcionales que requieren codigo y configuracion compatibles, pero aclara explicitamente que su presencia no establece rendimiento aprendido. No se dispone de datos sobre volumen de tokens, composicion del dataset ni etapas de RLHF/DPO, porque no ha habido fase de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto: no disponible en el estado actual; los pesos aleatorios no producen lenguaje coherente.
-- Razonamiento, codigo y matematicas: no disponible sin entrenamiento previo.
-- Tool calling / function calling: no soportado de forma nativa.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingues: limitadas al idioma declarado (en); sin evidencia de rendimiento.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-- Uso previsto: sustrato para experimentos de preentrenamiento, no para inferencia directa.
+- Generacion de texto: no operativa. Con pesos aleatorios, la salida es ruido estadistico y no texto coherente.
+- Razonamiento y matematicas: no disponible sin entrenamiento.
+- Generacion de codigo: no disponible sin entrenamiento.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; el campo `language` declara solo `en`.
+- Capacidad especial: sirve como sustrato reproducible para entrenar modelos propios desde cero, con tokenizador y wrapper incluidos.
+- Interfaz de carga: `AutoConfig` y `AutoModelForCausalLM` con `trust_remote_code=True`.
 
 ## Casos de uso
 
-- Investigacion de preentrenamiento desde cero: el checkpoint y el tokenizer permiten inicializar experimentos de entrenamiento con una geometria fija y reproducible, sin partir de un modelo preentrenado de terceros.
-- Reproducibilidad de experimentos: al fijar configuracion, vocabulario y wrapper, se puede comparar el efecto de distintas recetas de entrenamiento sobre la misma arquitectura.
-- Estudio de dinamicas de inicializacion: util para analizar como evolucionan las metricas de perdida y las activaciones desde pesos aleatorios en un modelo de ~50M de parametros.
-- Docencia y formacion: sirve como ejemplo practico de como se estructura un repositorio de investigacion con codigo custom de Transformers y referencia de entrenamiento (`train_quickstart.py`).
-- Desarrollo de pipelines de entrenamiento: el `train_quickstart.py` puede adaptarse como plantilla para integrar el modelo en flujos de entrenamiento propios.
-- Base para especialistas downstream: punto de partida documentado para quien quiera entrenar clasificadores o modelos de lenguaje especializados, asumiendo que el resultado no constituye una senal de trading ni una ventaja de inversion.
+- Reproduccion de experimentos de preentrenamiento: permite lanzar entrenamientos desde cero con una arquitectura fija y comparar resultados entre ejecuciones, ya que el punto de partida esta versionado.
+- Investigacion sobre inicializacion y escalado: adecuado para estudiar el efecto de distintas inicializaciones, tasas de aprendizaje y curvas de perdida en un decoder-only de 12 capas y 1.024 tokens de contexto.
+- Desarrollo de tokenizadores BPE propios: el repositorio incluye el tokenizador y el modelo, de modo que se puede auditar el vocabulario de 20.242 tokens frente a alternativas y comparar fertibilidad.
+- Validacion de codigo personalizado de Transformers: util para comprobar la integracion de un wrapper propio (`trust_remote_code=True`) con `AutoConfig` y `AutoModelForCausalLM` en pipelines de entrenamiento propios.
+- Pruebas de infraestructura y presupuesto de entrenamiento: un checkpoint de 50M con contexto de 1.024 permite medir throughput, memoria por GPU y estabilidad del pipeline antes de escalar a 350M, 1B o 3B de la misma familia.
+- Material docente y de documentacion: sirve como ejemplo didactico de configuracion de un transformer, incluyendo la distincion explicita entre checkpoint inicializado y checkpoint entrenado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` del autor declara una lista de resultados vacia (`results: []`) y la model card indica explicitamente `n = 0` evaluaciones de tarea para estos pesos aleatorios.
+No se han publicado resultados de benchmarks en la informacion disponible. El `model-index` del autor declara una lista de resultados vacia, y la model card indica que no se reclama ningun resultado de rendimiento de tarea para estos pesos aleatorios. Cualquier medicion realizada sobre este checkpoint reflejaria unicamente el azar de la inicializacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el autor no certifica ningun ajuste de memoria GPU.
-- GPU recomendadas: no disponible; no se declara compatibilidad con A100, H100, RTX 4090 ni otras.
-- Cabe en GPU de consumo: no confirmado por el autor; el tamano del repositorio (0,1 GB) sugiere que el checkpoint es ligero, pero no se certifica el ajuste en memoria.
-- Opciones de despliegue: carga mediante `transformers` con `AutoConfig` y `AutoModelForCausalLM` y `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repo ocupa 0,1 GB y el autor declara explicitamente que no certifica un ajuste concreto de memoria en GPU ni soporte universal en CPU.
+- GPU recomendadas: no disponibles. Ningun modelo ha sido validado por el autor sobre A100, H100 ni RTX 4090.
+- Ajuste en GPU de consumo: no certificado por el autor; su tamano de 50M y el repo de 0,1 GB apuntan a que cabria en GPU de consumo y en CPU, pero esta inferencia no esta respaldada por una medicion publicada.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la unica interfaz documentada. No hay exportacion a GGUF, no hay integracion declarada con vLLM, TGI ni Ollama, y el campo `inference: false` de la model card desaconseja el uso en el widget de Hugging Face.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado | Licencia | Formato |
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qovaryx 50M scratch base (v1) | etiqueta "50M" | 1.024 | Sin entrenar (random-init) | Apache-2.0 | `pytorch_model.bin` |
-| Qovaryx 50M scratch base v2 | etiqueta "50M" | no disponible | Sin entrenar (random-init) | Apache-2.0 | safetensors |
-| Qovaryx Elastic Intelligence 1B scratch base v3 experimental | etiqueta "1B" | no disponible | Sin entrenar (random-init) | no disponible | no disponible |
+| Qovaryx 50M scratch base (v1) | 50M | 1.024 | Sin entrenar (pesos aleatorios) | Apache-2.0 | `pytorch_model.bin`, `trust_remote_code` |
+| Qovaryx 50M scratch base v2 | 50M | No disponible en la informacion disponible | Sin entrenar (pesos aleatorios) | No disponible en la informacion disponible | Safetensors, `LlamaForCausalLM` estandar; recomendado por el autor |
+| Qovaryx 350M / 1B / 3B v1 | 350M / 1B / 3B | No disponible en la informacion disponible | Sin entrenar (misma familia) | Apache-2.0 en este repo | Misma interfaz de wrapper propio |
+| Alternativas de modelos pequenos entrenados y etiquetados para uso generico | 50M-100M | No disponible | Entrenadas y con benchmarks publicados | Variable | no disponible en la informacion proporcionada |
 
-No se dispone de modelos comparables de terceros en la informacion proporcionada. La comparativa se limita a las variantes de la propia familia Qovaryx publicadas por el autor.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de otras familias en la informacion proporcionada para establecer una comparativa cuantitativa creible. La comparativa anterior se limita a la familia Qovaryx documentada en la propia model card.
 
 ## Limitaciones y advertencias
 
-- Pesos de inicializacion aleatoria: el modelo no realiza ninguna tarea util sin entrenamiento previo; cualquier uso en inferencia directa producira salidas sin sentido.
-- Sin evaluacion: no existe ningun resultado de benchmark ni intervalo de confianza aplicable a estos pesos.
-- Sesgos: no evaluados; al no haber datos de entrenamiento, no se puede caracterizar el sesgo.
-- Riesgo de alucinacion: no aplica en el estado actual, pero cualquier modelo entrenado a partir de esta base heredara los riesgos habituales de los LLM.
-- Limitacion de contexto: 1.024 tokens, adecuado solo para experimentos de investigacion, no para produccion con documentos largos.
-- Idioma: unicamente ingles declarado; sin evidencia de capacidades multilingues.
-- Licencia: Apache-2.0 permite uso comercial del codigo y los pesos, pero el autor recomienda revisar por separado el codigo suministrado y cualquier dato o dependencia de terceros usados en el entrenamiento.
-- Codigo custom: la carga requiere `trust_remote_code=True`; conviene auditar `_qovaryx_decoder.py`, `configuration_qovaryx.py` y `modeling_qovaryx.py` antes de habilitarlo.
-- Incompatibilidad de versiones: la v2 no es compatible a nivel de checkpoint con la v1.
-- Advertencia financiera: los clasificadores entrenados sobre esta arquitectura no constituyen una senal de trading ni una ventaja de inversion sin cumplir el umbral de preparacion declarado por el autor.
+- Pesos aleatorios: el modelo no produce texto coherente. Entrenar o ajustar es un requisito, no una mejora opcional.
+- Cero evaluaciones de tarea (`n = 0`): no existe ninguna medida de calidad ni intervalo de confianza aplicable.
+- Riesgo de alucinacion: no procede evaluarlo en un checkpoint sin entrenar; cualquier salida es ruido y no debe presentarse como informacion.
+- Sobreinterpretacion del nombre: el autor advierte de que "50M" es una etiqueta de familia y no un resultado de benchmark, y que no certifica ajuste de memoria ni soporte de hardware.
+- Codigo personalizado: la carga requiere `trust_remote_code=True`. Debe revisarse `_qovaryx_decoder.py`, `configuration_qovaryx.py` y `modeling_qovaryx.py` antes de ejecutarlos en un entorno de produccion.
+- Mecanismos opcionales: la arquitectura puede incluir mecanismos opcionales cuya presencia no implica rendimiento aprendido; su uso exige codigo y configuracion compatibles.
+- Licencia: Apache-2.0, pero el autor recomienda revisar por separado el codigo suministrado y cualquier dependencia o dataset de terceros.
+- Confusion de identificidad: la model card separa explicitamente este repositorio de Qovaryx 3.1.22.0 (aplicacion de Microsoft Store), y senala que los clasificadores entrenados sobre esta arquitectura no constituyen una senal de inversion sin cumplir criterios previos de validacion.
+- Versionado: el propio autor recomienda la version v2 (safetensors y clases Llama estandar) para nuevos entrenamientos, por lo que este v1 es principalmente un sustrato historico.
+- Idiomas: solo se declara ingles; no hay evidencia de soporte multilingue.
+- Contexto: 1.024 tokens, muy por debajo de los contextos de modelos contemporaneos de tamano comparable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
-- Version v2: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base-v2
-- Version v3 experimental (1B): https://huggingface.co/tjarvis91/qovaryx-elastic-intelligence-1b-scratch-base-v3-experimental
-- Revision archivada: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base/tree/ba5e223b949079dca6a30e99f19b61185c7fac23
-- Notas de version de la familia: https://jehorizon.com/research/qovaryx-scratch-bases/
-- Papers de investigacion: https://jehorizon.com/research/
+- Repositorio en Hugging Face: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
+- Version v2 recomendada: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base-v2
+- Familia Qovaryx 350M: https://huggingface.co/tjarvis91/qovaryx-350m-scratch-base
+- Familia Qovaryx 1B: https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base
+- Familia Qovaryx 3B: https://huggingface.co/tjarvis91/qovaryx-3b-scratch-base
+- Revision archivada citada por el autor: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base/tree/ba5e223b949079dca6a30e99f19b61185c7fac23
+- Publicaciones de investigacion de JE Horizon: https://jehorizon.com/research/
 - Resumenes y citas en GitHub: https://github.com/jarvist0254/research
-- Notas publicas de investigacion: https://github.com/thron-j/qovaryx-ai-research
 - Coleccion de Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
-- Registro de superficies y autoridad: https://jehorizon.com/status/
-- Producto Qovaryx (rebalanceador ETF): https://jehorizon.com/qovaryx/
-- Metodologia del producto: https://jehorizon.com/qovaryx/methodology/
-- Umbral de preparacion para trading: https://jehorizon.com/research/trading-readiness-bar/
-- Informacion de la empresa: https://jehorizon.com/llms.txt
-- Discord de la comunidad: https://discord.gg/PtuHZDv5ju
-- Soporte: support@jehorizon.com
+- Aplicacion Qovaryx 3.1.22.0 (separada de este modelo): https://jehorizon.com/qovaryx/
+- Metodologia de la aplicacion Qovaryx: https://jehorizon.com/qovaryx/methodology/
+- Criterios previos de validacion de trading: https://jehorizon.com/research/trading-readiness-bar/

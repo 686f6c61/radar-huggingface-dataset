@@ -1,90 +1,74 @@
 # ambitionmagician/drbrentallenjensen-champion8b
 
 ## Resumen
+Champion 8B es un modelo de lenguaje de proposito general publicado por Ambition Magician, cuenta de Hugging Face atribuida al investigador independiente Brent Allen Jensen (Radical Blueprinting Research). Se distribuye como modelo cuantizado en formato GGUF (Q4_K_M) con 8.190.735.360 parametros de pesos y licencia Apache 2.0, pensado para ejecucion local offline en Ollama u otras herramientas compatibles con llama.cpp.
 
-Champion 8B es un modelo de lenguaje de propósito general de 8.190.735.360 parámetros, publicado bajo el identificador `ambitionmagician/drbrentallenjensen-champion8b` y atribuido al investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se distribuye como un repositorio de archivos GGUF cuantizados en formato Q4_K_M, pensado para ejecutarse en local mediante Ollama o cualquier herramienta compatible con llama.cpp, sin necesidad de conexión a Internet.
+Su propuesta es un asistente local de uso cotidiano en ingles, con una evaluacion propia realizada por el autor mediante un examen sellado antes del entrenamiento: segun la model card, el modelo obtiene un ΔF1 de +0,34375 frente al modelo base, superando su umbral de publicacion de +0,05. Esa medicion es interna y no equivale a un benchmark publico reconocido, por lo que debe analizarse con cautela.
 
-El modelo se presenta como una opción orientada al uso cotidiano offline en equipos de consumo, con licencia Apache 2.0 y soporte declarado únicamente para inglés. El repositorio ocupa 5,0 GB, lo que concuerda con una cuantización de 4 bits sobre un modelo de aproximadamente 8.000 millones de parámetros.
-
-La información pública disponible es muy limitada: la model card consta de unas pocas líneas, el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no se documenta el modelo base, los datos de entrenamiento ni resultados de evaluación. Cualquier uso en producción debería ir precedido de una validación propia.
+El modelo tiene escaso seguimiento en el Hub en el momento de la consulta (182 descargas, 0 likes, creado a finales de diciembre de 2026). Su relevancia practica es limitada pero concreta: ofrece un asistente de 8B ejecutable en hardware de consumo y con un proceso de cuantizacion listo para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no declarada en la model card; el formato GGUF y el tamaño de 8B son compatibles con un transformer decoder-only, pero no se especifica) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | No aplica (no se declara que sea MoE) |
+| Arquitectura | No disponible (modelo de generacion de texto; familia no especificada en la informacion disponible) |
+| Parametros totales | 8.190.735.360 (8,19 B) |
+| Parametros activos | No aplica (no consta que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M incluida en el repositorio (GGUF); no se documentan otras variantes |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | GGUF Q4_K_M incluido; otros niveles de cuantizacion no disponibles |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+La informacion proporcionada no detalla la arquitectura interna (familia de transformer, atencion, capas) ni el procedimiento de entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Lo unico documentado es que existe un modelo base sobre el que se ha entrenado una variante, y que el autor midio una mejora de ΔF1 +0,34375 sobre ese base en un examen que fijo antes del entrenamiento ("sealed exam receipt").
 
-No se ha publicado información sobre la arquitectura interna más allá de los metadatos del Hub: 8.190.735.360 parámetros de pesos completos y una distribución en GGUF con cuantización Q4_K_M. La model card no indica si el modelo deriva de un base model preexistente, si fue ajustado mediante instrucciones, ni si emplea mecanismos como atención lineal, decodificación especulativa o una arquitectura híbrida.
-
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni la ventana de contexto efectiva. Cualquier afirmación sobre estos aspectos sería especulativa, por lo que se marca como no disponible.
+El artefacto publicado es unicamente la version cuantizada Q4_K_M en GGUF (repo de 5,0 GB), lo que indica que el consumo previsto es via llama.cpp u Ollama. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, según la etiqueta `conversational` del Hub.
-- Funcionamiento completamente offline mediante Ollama o herramientas compatibles con llama.cpp.
-- Ejecución en formato GGUF cuantizado Q4_K_M, lo que reduce el requisito de memoria frente a pesos en precisión completa.
-- Compatibilidad con endpoints de inferencia estándar (etiqueta `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Capacidades de agente o razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés declarado.
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponible (no documentado).
+- Generacion de texto conversacional en ingles, con etiqueta `conversational` y pipeline `text-generation`.
+- Uso como asistente generalista local, segun la propia model card ("general-purpose language model for everyday local use").
+- Ejecucion offline en Ollama u otras herramientas compatibles con llama.cpp.
+- Compatible con endpoints (`endpoints_compatible`).
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, modos de razonamiento extendido, vision, audio, agentes o capacidades multilingues.
 
 ## Casos de uso
-
-- Asistente conversacional local: el modelo puede ejecutarse en Ollama con un único comando y sin conexión a Internet, lo que lo hace adecuado para entornos con requisitos de privacidad estrictos o redes aisladas.
-- Prototipado rápido de aplicaciones de chat: al estar disponible en GGUF Q4_K_M, se integra directamente en herramientas que consumen la API compatible con llama.cpp sin pasos previos de conversión.
-- Pruebas de concepto en estaciones de trabajo sin GPU dedicada: una cuantización de 4 bits sobre 8B parámetros permite inferencia en CPU con memoria RAM razonable, útil para experimentación interna.
-- Evaluación comparativa de modelos cuantizados: sirve como candidato adicional en pruebas A/B de calidad de generación frente a otros modelos de 7-8B cuantizados en Q4_K_M.
-- Generación de texto en pipelines de documentación interna: para tareas de redacción en inglés donde no se requiera el estado del arte y se priorice el control total del despliegue.
-- Entornos educativos y de investigación: su licencia Apache 2.0 permite uso, modificación y redistribución sin restricciones, lo que facilita su inclusión en materiales didácticos y experimentos académicos.
+- Asistente personal offline en portatil: el modelo, en Q4_K_M y con 8,19 B de parametros, cabe en una GPU de consumo o puede ejecutarse en CPU, permitiendo consultas conversacionales sin conexion.
+- Borradores y reescritura de texto en ingles: para redactar correos, resumenes o notas breves en un entorno local sin enviar datos a la nube.
+- Aplicaciones de escritorio con IA integrada: el formato GGUF permite incrustar el modelo en tools basadas en llama.cpp en lugar de depender de una API externa.
+- Laboratorio de estudio de cuantizaciones: util como ejemplo de artefacto Q4_K_M para medir degradacion respecto al modelo base en tareas del dia a dia.
+- Clasificacion o etiquetado informal de texto en ingles: con prompts adecuados, se puede usar en pipelines sencillos de extraccion o categorizacion con validacion humana.
+- Entornos sin red y con requisitos de privacidad: al ejecutarse completamente en local, permite procesar memorandos o notas internas sin salida de datos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la medicion interna del autor en su examen sellado: ΔF1 +0,34375 frente al modelo base. No se identifican los modelos base ni los concursantes en dicha comparacion, por lo que no es posible contrastarla con MMLU, HumanEval, GSM8K u otros benchmarks publicos.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia: alrededor de 4,5-5,0 GB con la cuantización Q4_K_M incluida, coherente con el tamaño del repositorio (5,0 GB); la memoria adicional para la ventana de contexto no está documentada.
-- GPU recomendadas: no documentadas por el autor; por tamaño, cualquier GPU con 6 GB o más de VRAM permite cargar la cuantización Q4_K_M completa (por ejemplo, RTX 2060 6 GB, RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100).
-- Compatibilidad con GPU de consumo: sí, previsiblemente en tarjetas con 6 GB o más de VRAM con la cuantización Q4_K_M.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-champion8b`), llama.cpp y cualquier herramienta compatible con GGUF.
-- Latencia y throughput estimados: no disponibles (el autor no publica mediciones).
+- VRAM estimada: en torno a 5-6 GB para el archivo GGUF Q4_K_M de 5,0 GB, mas overhead de contexto y runtime (estimacion; no publicada por el autor). En CPU, se recomienda al menos 8 GB de RAM.
+- GPU recomendadas: cualquiera con 8 GB o mas de VRAM (RTX 3060/4060, RTX 4070, RTX 4090, A100, H100); en GPU de gama alta el cuello de botella no sera la memoria sino el rendimiento del runtime.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas, segun el contexto configurado.
+- Despliegue: Ollama (comando indicado en la model card), llama.cpp y cualquier runtime compatible con GGUF; vLLM y TGI no son compatibles de forma directa con GGUF segun la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a parámetros públicos del Hub. Como alternativas de la misma categoría (modelos de 7-8B con distribución GGUF y foco en ejecución local) pueden considerarse:
+| Modelo | Parametros | Contexto | Licencia | Formato | Datos publicos |
+|---|---|---|---|---|---|
+| Champion 8B (este modelo) | 8,19 B | No disponible | Apache 2.0 | GGUF Q4_K_M | Solo ΔF1 interno del autor |
+| Alternativa de 8B en GGUF | No disponible | No disponible | No disponible | GGUF | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Champion 8B (este) | 8,19B | No disponible | Apache 2.0 | GGUF Q4_K_M en Hugging Face |
-| Llama 3.1 8B Instruct | ~8B | 128K (según documentación oficial) | Llama 3.1 Community License | Múltiples repositorios GGUF |
-| Mistral 7B Instruct | ~7B | 32K | Apache 2.0 | Múltiples repositorios GGUF |
-| Qwen 2.5 7B Instruct | ~7B | 128K (según documentación oficial) | Apache 2.0 | Múltiples repositorios GGUF |
-
-Los datos de los tres modelos de referencia corresponden a información pública de sus respectivos proyectos; los valores de contexto deben verificarse en cada model card. La ausencia de benchmarks impide establecer una comparación de calidad.
+No se identifican en la informacion proporcionada modelos comparables con datos especificos (parametros, contexto, benchmarks). Cualquier comparacion cuantitativa seria especulativa y no se incluye.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de benchmarks, documentación de arquitectura y datos de entrenamiento: el modelo no ha sido validado públicamente, por lo que no se puede asumir un nivel de calidad comparable al de modelos establecidos.
-- Idiomas: solo inglés declarado; no se recomienda su uso en castellano u otros idiomas sin evaluación previa.
-- Ventana de contexto: no documentada, lo que impide planificar tareas de contexto largo.
-- Riesgo de alucinación: desconocido y presumiblemente relevante, dado que no se documenta alineación ni ajuste de instrucciones.
-- Sesgos conocidos: no disponibles (no publicados).
-- Trazabilidad: no se indica el modelo base ni la procedencia de los pesos, lo que dificulta auditar posibles restricciones heredadas de licencias de terceros pese a la licencia Apache 2.0 declarada.
-- Adopción: el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el mismo día; no existe comunidad ni soporte asociado.
-- Para producción: se recomienda validar el modelo con un conjunto de evaluación propio antes de integrarlo en cualquier sistema expuesto a usuarios.
+- Sesgos conocidos: no documentados. El autor indica expresamente que es un asistente general, no un especialista de materia y no sustituye asesoramiento profesional.
+- Riesgo de alucinacion: no evaluado publicamente; la model card recomienda verificar cualquier informacion importante antes de actuar sobre ella.
+- Idioma: solo ingles; no hay declaracion de soporte para castellano ni otros idiomas.
+- Contexto: no disponible; conviene probar el limite real antes de desplegarlo en produccion.
+- Licencia: Apache 2.0 permite uso comercial, pero no hay evidencia de auditoria de seguridad, filtros de contenido ni evaluaciones independientes.
+- Trazabilidad: el unico indicador de calidad es una evaluacion interna del autor en un examen no publico, no replicable con los datos disponibles; el modelo tiene 0 likes y 182 descargas en el Hub.
+- La model card incluye direcciones de criptomonedas para donaciones; no debe interpretarse como aval de la calidad del modelo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-champion8b
-- Ollama (referenciado en la model card): https://ollama.com
-- llama.cpp (referenciado en la model card como herramienta compatible): https://github.com/ggml-org/llama.cpp
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Ejecucion: `ollama run ambitionmagician/drbrentallenjensen-champion8b` (indicado en la model card)

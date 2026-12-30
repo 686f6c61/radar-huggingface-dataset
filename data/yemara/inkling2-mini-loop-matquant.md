@@ -2,83 +2,82 @@
 
 ## Resumen
 
-Inkling2-mini-loop-matquant es una cuantización publicada por el usuario yemara sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Se trata de un checkpoint derivado, no de un modelo entrenado desde cero, orientado a reducir el coste de inferencia mediante técnicas de cuantización que combinan capas en bucle y representaciones matryoshka. El repositorio ocupa 23,5 GB y está etiquetado con `sglang`, lo que indica que el formato está pensado para servirse con el motor de inferencia SGLang.
+`yemara/inkling2-mini-loop-matquant` es una cuantizacion comunitaria del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario yemara el 10 de diciembre de 2026. Se trata de un checkpoint derivado que aplica cuantizacion MatQuant (cuantizacion adaptada a arquitecturas con parametros tipo matrioshka) sobre el modelo original, que segun los tags combina un transformer con bucles de iteracion (*looped transformer*) y una capa MoE. El objetivo es reducir el coste de memoria y computo del modelo original para facilitar su despliegue en inferencia.
 
-El modelo base pertenece a la familia Inkling-2 Mini de Thinking Machines, cuyo diseño emplea una arquitectura mixta de expertos (MoE) con mecanismo de capas recurrentes o en bucle. Los metadatos de la tarjeta confirman la naturaleza MoE y el enfoque de looped-transformer, pero no detallan el número de parámetros, la ventana de contexto ni los idiomas soportados.
+La relevancia de esta ficha reside en que el modelo esta disenado para ejecutarse con el motor de inferencia SGLang (aparece en los tags) y en que el acceso al repositorio esta restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargarlo. El repo ocupa 23,5 GB, lo que sugiere pesos en precision relativamente alta o multiples variantes de cuantizacion empaquetadas.
 
-Su relevancia es acotada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, está restringido por acceso controlado (gated) y la licencia figura como `other`, sin texto disponible. Es un artefacto experimental de interés para quienes ya tengan acceso al modelo base y quieran desplegarlo con cuantización y SGLang.
+No se dispone de model card detallada, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada, por lo que gran parte de los apartados tecnicos se documentan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer con mezcla de expertos (MoE) y representaciones matryoshka; derivada de `thinkingmachines/Inkling-2-Mini` |
+| Arquitectura | Looped transformer con componente MoE (segun tags) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE confirmada por tags, sin cifra publicada) |
+| Parametros activos | no disponible (MoE confirmado, numero no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantización tipo "matquant" (matryoshka quantization), según nombre y tags del repositorio; no se detallan niveles de bits ni esquemas concretos |
+| Tipos de cuantizacion | MatQuant (cuantizacion para pesos con estructura matrioshka, segun tags) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin texto de licencia publicado en la información disponible) |
-| Formato de pesos | no disponible explícitamente; el tag `sglang` sugiere un formato compatible con SGLang (probablemente safetensors), pero no confirmado |
+| Licencia | other (acceso restringido en Hugging Face) |
+| Formato de pesos | no disponible (repo de 23,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda de Inkling-2-Mini una arquitectura de transformer con capas en bucle (looped transformer), en la que un subconjunto de bloques se ejecuta repetidamente para profundizar el cómputo sin aumentar el número de parámetros únicos. Sobre esa base se aplica una capa MoE, con enrutamiento a expertos especializados en lugar de una FFN densa. En este checkpoint, el autor aplica además cuantización matryoshka, técnica que permite almacenar representaciones anidadas de distinta dimensión o precisión y explotar solo el prefijo necesario en tiempo de inferencia.
+El modelo base, `thinkingmachines/Inkling-2-Mini`, emplea una arquitectura de transformer con bucles (*looped transformer*), en la que un bloque de capas se reutiliza iterativamente varias veces, combinada con una capa de mezcla de expertos (MoE). Esta combinacion busca aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros, y a la vez reducir los FLOPs activos por token mediante el enrutamiento MoE. El checkpoint aqui descrito aplica una cuantizacion MatQuant, disenada para pesos con estructura matrioshka (jerarquica o de subredes anidadas), lo que permite reducir la precision de los pesos manteniendo el rendimiento dentro de unos margenes aceptables.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de ajuste con RLHF o DPO. Tampoco se documentan innovaciones específicas del proceso de cuantización, como la calibración utilizada o el error de reconstrucción medido.
+No se ha publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base ha pasado por fases de RLHF o DPO. Tampoco se desglosan los detalles de la cuantizacion MatQuant (bits por grupo, esquema de escalado, calibracion), mas alla de su nombre y proposito.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con soporte inferior MoE y capas recurrentes.
-- Ejecución con decodificación reducida por cuantización matryoshka: se puede operar con una dimensión menor de las proyecciones, ajustando calidad frente a velocidad.
-- Compatibilidad declarada con SGLang como motor de servicio (tag `sglang`), lo que habilita batching continuo y caché de prefijos.
-- Capacidades exactas de razonamiento, código, matemáticas o tool calling: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento en el modelo base (sin cuantificar); las capacidades especificas del checkpoint cuantizado no se detallan.
+- Soporte de *tool calling* y *function calling*: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Idiomas: no disponibles.
+- Capacidades multilingues: no disponible (idiomas no listados).
+- Modo *thinking* o etiquetas think: no disponible.
+- Capacidades de vision, audio o multimodalidad: no disponible.
+- Compatibilidad de despliegue con SGLang: confirmada por el tag `sglang`.
 
 ## Casos de uso
 
-- Servicio de generación de texto en producción con SGLang: el repo está etiquetado con `sglang`, de modo que puede cargarse como backend de inferencia con batching continuo para cargas de tráfico concurrente.
-- Evaluación de cuantización matryoshka: permite medir empíricamente cuánto degrade de calidad introduce operar con dimensiones reducidas frente al modelo base sin cuantizar.
-- Investigación sobre transformers en bucle: serve como checkpoint de referencia para experimentar con número de iteraciones de la capa recurrente y su efecto en coste y calidad.
-- Prototipado de despliegues MoE en hardware modesto: la cuantización reduce el footprint respecto a los pesos en precisión completa, facilitando pruebas en un único nodo.
-- Benchmarking de kernels SGLang para capas recurrentes y MoE cuantizados: el repositorio es útil para validar optimizaciones de runtime sobre arquitecturas no estándar.
-- Reproducción y auditoría interna: dado el acceso restringido, puede servir en entornos corporativos que ya dispongan de acceso al modelo base y necesiten una variante ligera para pruebas de regresión.
+- **Inferencia de bajo coste en infraestructura propia**: gracias a la cuantizacion MatQuant, el checkpoint puede desplegarse en servidores con GPUs de menor VRAM que las necesarias para el modelo base en precision completa, manteniendo el motor SGLang como runtime.
+- **Experimentacion con arquitecturas looped transformer**: el checkpoint sirve como caso de estudio para investigadores que quieran medir el impacto de la cuantizacion en modelos con bucles y MoE frente a la version original.
+- **Pipelines de evaluacion de cuantizacion**: al existir el modelo base publico, este checkpoint permite comparar metricas de calidad del modelo original frente al cuantizado en tareas de generacion y razonamiento.
+- **Prototipos de asistente conversacional**: el modelo base es un LLM, de modo que puede integrarse en servicios de chat si las condiciones de licencia del repo base lo permiten.
+- **Despliegue con SGLang en entornos con multiples GPUs**: el tag `sglang` sugiere que el checkpoint esta preparado para ese motor, que ofrece batching continuo y gestion optimizada de memoria para modelos MoE.
+- **Investigacion interna sobre cuantizacion matrioshka**: este repo es una referencia practica para equipos que trabajen con pesos anidados o modelos que distribuyan capacidades de forma jerarquica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 23,5 GB en disco. Esa cifra incluye todos los ficheros de pesos cuantizados; la VRAM necesaria en inferencia será igual o ligeramente inferior, dependiendo de si se carga un único nivel de cuantización.
-- Número de parámetros desconocido, por lo que no se puede estimar con precisión la VRAM mínima ni el número de GPUs requerido.
-- Una GPU con 24 GB (por ejemplo RTX 4090) podría resultar insuficiente si el checkpoint completo debe residir en VRAM; una GPU de 40-80 GB (A100, H100) es la opción conservadora para carga completa, aunque no hay confirmación experimental en la información disponible.
-- Opciones de despliegue: SGLang es el objetivo declarado por el tag del repositorio. Otros motores (vLLM, llama.cpp, Ollama, TGI) no están confirmados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con exactitud; el repo de 23,5 GB indica que los pesos ocupan ese espacio en disco, por lo que el despliegue en FP16 o BF16 requeriria al menos esa cantidad de VRAM mas margen para KV cache. Segun la cuantizacion efectiva del checkpoint (no detallada), la carga real podria ser menor.
+- GPUs recomendadas: no disponible; el modelo base no especifica hardware objetivo.
+- Compatibilidad con GPU de consumo: no disponible; con 23,5 GB de repo, un despliegue completo probablemente exceda una RTX 4090 de 24 GB en precision nativa, salvo que la cuantizacion reduzca el tamano cargado.
+- Opciones de despliegue: SGLang (confirmado por tag); vLLM, llama.cpp o TGI no han sido verificados en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling2-mini-loop-matquant | no disponible (MoE) | no disponible | no disponible | other | Gated, 0 descargas |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | Referenciado como base del checkpoint |
-| Alternativas comparables de misma familia MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No hay datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
+| yemara/inkling2-mini-loop-matquant | no disponible | no disponible | no disponible | other (restringida) | Gated en Hugging Face |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | Modelo base de referencia |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia `other` sin texto publicado: no está claro el uso comercial permitido; debe consultarse la licencia del modelo base antes de cualquier despliegue productivo.
-- Cuantización: al ser una variante cuantizada, es esperable cierta pérdida de calidad frente al modelo sin cuantizar, aunque no hay mediciones publicadas.
-- Información muy escasa: sin datos de contexto, idiomas, parámetros ni benchmarks, no es recomendable como elección principal en producción sin evaluar primero con datos propios.
-- Riesgo de alucinación inherente a modelos generativos; no se documentan mitigaciones.
-- Sesgos conocidos: no disponibles.
-- Repositorio sin tracción (0 descargas, 0 likes) y creado en diciembre de 2026, lo que reduce la evidencia de su uso en entornos reales.
-- No se especifica el pipeline y el formato exacto de los pesos; la integración en herramientas estándar puede requerir trabajo adicional.
+- **Acceso restringido**: el repo esta gated; es necesario aceptar condiciones en Hugging Face y no se garantiza disponibilidad publica inmediata.
+- **Licencia**: marcada como `other`, lo que implica revisar los terminos del modelo base y del repositorio antes de cualquier uso comercial.
+- **Cuantizacion**: la cuantizacion MatQuant puede degradar la precision numerica y el rendimiento en tareas complejas; no hay evaluacion publicada que cuantifique esta perdida.
+- **Informacion incompleta**: faltan parametros, contexto, idiomas y benchmarks, lo que impide una caracterizacion cuantitativa rigurosa.
+- **Riesgo de alucinacion**: no documentado para el modelo base ni para el checkpoint; como LLM de proposito general se debe asumir un riesgo tipico.
+- **Sesgos conocidos**: no disponible.
+- **Novedad del checkpoint**: publicado en diciembre de 2026, sin descargas ni likes, por lo que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yemara/inkling2-mini-loop-matquant
-- Modelo base referenciado: thinkingmachines/Inkling-2-Mini (sin URL completa en la información disponible)
+- Hugging Face: https://huggingface.co/yemara/inkling2-mini-loop-matquant
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Paper, blogs, repositorios y demos adicionales: no disponibles en la informacion proporcionada.

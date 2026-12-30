@@ -2,111 +2,100 @@
 
 ## Resumen
 
-OMRI (Open LLM MRI) v1.3.0 es una herramienta de software para interpretabilidad mecanica de modelos de lenguaje, no un modelo de pesos. La desarrolla el autor a-rk-on y se distribuye como paquete de Python (PyPI) y de Rust (crates.io), con licencia Apache-2.0. Su funcion es analizar modelos externos (por ejemplo, Qwen2.5-3B-Instruct) mediante sondas de cache KV, politicas de expulsion (eviction), atencion GQA y tecnicas de PyramidKV y AdaKV, produciendo informes y un atlas HTML5 de comportamiento interno.
+`a-rk-on/omri` no es un modelo de lenguaje generativo, sino un artefacto de repositorio en Hugging Face (0,1 GB) asociado a **OMRI (Open LLM MRI) v1.3.2**, un conjunto de herramientas de interpretabilidad mecanística de LLM distribuidas como paquetes de Python (62 módulos) y Rust, con 29 módulos de instrumentación y 28 puertas de CI binarias. El autor es la cuenta `a-rk-on`, sin organización editorial detrás ni información de pipeline disponible.
 
-La version 1.3.0 integra 60 modulos Python, de los cuales 27 son modulos de instrumentacion, y 26 gates binarios de CI. La novedad principal es el modulo PackedRaggedKVCache con un kernel Triton ragged GQA de decodificacion, orientado a compactar caches KV de forma contigua y auditar metadatos de offsets; se documenta como seguro en arquitecturas Turing sm_75 y probado sobre 22 modelos en GPU Tesla T4.
+La propuesta de OMRI es auditar el comportamiento interno de modelos abiertos de terceros (por ejemplo, `Qwen/Qwen2.5-3B-Instruct` en float16) midiendo políticas de caché KV (PyramidKV, AdaKV, expulsión por head y span), decodificación especulativa con split-K, consenso de salidas, forense de pesos, auto-slimming, trasplante, atlas HTML5 y generación de informes SARIF para gates de CI, además de una suite MCP con 7 herramientas.
 
-Es relevante para desarrolladores e investigadores que quieran inspeccionar el comportamiento interno de LLM abiertos con un flujo reproducible: informe JSON, atlas HTML, puertas CI con salida SARIF y servidor MCP con 7 herramientas. El repositorio de Hugging Face asociado tiene 0 descargas, 0 likes y un tamano de 0.0 GB, por lo que no contiene pesos del modelo.
+Su relevancia actual es acotada: el proyecto publica 26 preprints auto-depositados en Zenodo con DOI versionados, pero el propio autor declara que no han pasado revisión por pares de revista ni conferencia. No hay pesos del modelo en el repo, ni tarjeta de modelo con parámetros, contexto o benchmarks, lo que impide usarlo como modelo base; su interés es como software de análisis y como objeto de escrutinio metodológico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (herramienta de interpretabilidad, no un modelo de pesos) |
+| Arquitectura | No es un modelo de lenguaje: es un conjunto de herramientas de interpretabilidad y auditoría (preprint #26: split-K de contexto largo/PyramidKV, 29 módulos de instrumentación) que se ejecuta sobre modelos ajenos |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | analisis de cache KV en FP16 e int4 (preprints #16 KVCACHE-PACKED-INT4 y #9 QUANT v2) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (paquete Python `omri==1.3.0`, crate Rust `omri==1.3.0`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el instrumento `longctx_splitk_mri` barre K ∈ {512, 1024, 2048, 4096} sobre los modelos analizados) |
+| Tipos de cuantizacion | no disponible (el paquete incluye módulos `OMRI-QUANT` v1.1.1 y `OMRI-QUANT v2` v1.1.4 para análisis de cuantización, no para cuantizar un modelo propio) |
+| Idiomas soportados | no disponible (la ficha de HF no declara idiomas; existe un preprint `OMRI-MULTILINGUAL` v1.2.4/v2 sobre el instrumento) |
+| Licencia | Apache-2.0 (software); preprints y datasets bajo CC-BY-4.0 según la model card |
+| Formato de pesos | no disponible (repo de 0,1 GB con código y artefactos; no hay safetensors ni GGUF publicados) |
 
 ## Arquitectura y entrenamiento
 
-No es un modelo entrenado, sino una suite de herramientas de analisis. La documentacion describe 27 modulos de instrumentacion que cubren distintos fenomenos: cache KV, atencion GQA, politicas de expulsion tipo SnapKV, PyramidKV, AdaKV, consenso entre cabezas, sincronizacion de cabezas, cuantizacion de cache (int4), comportamiento multilingue, multiturno, cadenas de razonamiento (CoT) y agentes. El modulo principal de la version 1.3.0, `omri.instruments.packed_ragged_pyrrev_mri`, implementa una cache KV ragged contigua con un kernel `@triton.jit` de decodificacion GQA con `L=1`, y una diseccion causal de PyramidKV en cuatro variantes que conserva la suma exacta (`sum_l K_l == 502 * L`).
+OMRI no entrena un modelo: instrumenta modelos existentes. El paquete `omri` (v1.3.2, instalable con `pip install "omri[scan]==1.3.2"` y `cargo install omri --version "=1.3.2"`) expone 62 módulos Python, de los cuales 29 son módulos de instrumentación, con CLI (`omri --model ... --dtype float16 --longctx-splitk-mri --out mri.json --out-html atlas.html`).
 
-La metodologia declarada incluye auditorias SHA-256 de bancos de prompts, pruebas estadisticas Holm(3) con 22 modelos en Tesla T4 sin offload, perfilado con `torch.profiler` en sitio y una bateria de 26 gates binarios de CI. Los resultados se exportan a un atlas HTML5 y a un formato diff v2 con deteccion de deriva (`PACKED_RAGGED_PYRREV_DRIFT`). No se describen datos de entrenamiento ni pesos, ya que la herramienta se aplica sobre modelos de terceros.
+El instrumento central de la versión actual es `OMRI-LONGCTX-SPLITK-LAM75-CROSSOVER`: un barrido 2D de split-K en contexto largo (K ∈ {512, 1024, 2048, 4096} × S ∈ {1, 2, 4, 8, 16}), endurecimiento `den_safe` para splits vacíos (K=500, S=16), semillas de permutación independientes por modelo, intervalos de confianza bootstrap 95 % por bloques emparejados, perfilado con `torch.profiler` y kernels Triton propios, enlace de decodificación E2E K=502 frente a K=1024, rollout profesor-forzado de 32 pasos con `KL_roll32` y supervivencia Kaplan-Meier censurada a derecha (τ/32), auditoría de shingles 13-gram por palabra y token, y estrato de sensibilidad con colapso del banco de tokenizadores (G=14).
+
+Los experimentos reportados se ejecutan sobre 22 modelos en Colab con una única Tesla T4 (sm_75) sin offload, con un `pip_freeze_sha256` compartido y 22/22 perfilados in situ, además de una preinscripción externa registrada en Zenodo antes de cualquier pase forward en GPU (`prereg_timestamp_violations = 0`). No se documenta ningún conjunto de entrenamiento ni ajuste por RLHF/DPO, ya que no hay modelo entrenado.
 
 ## Capacidades
 
-- Analisis de cache KV: compactacion ragged, medicion de bytes de payload FP16, auditoria de slack de append y metadatos de offsets int32.
-- Diseccion de politicas de atencion y expulsion: PyramidKV, AdaKV, SnapKV y variantes proporcionales y fijas.
-- Deteccion de consenso entre cabezas y sincronizacion de cabezas en modelos con GQA.
-- Analisis de cuantizacion de cache KV en int4 y de retencion de informacion en ventanas de contexto.
-- Estudios de comportamiento multilingue, multiturno, CoT, agentes y abstencion.
-- Generacion de informes JSON, atlas HTML5 y diffs con deteccion de deriva entre versiones.
-- Integracion en CI mediante 26 gates binarios con salida SARIF.
-- Servidor MCP con 7 herramientas que exponen los 27 instrumentos.
-- Interfaz de linea de comandos `omri` con flags como `--packed-ragged-pyrrev-mri`, `--packed-ragged-pyrrev-jsonl`, `--out` y `--out-html`.
+- Extracción e informe de métricas de interpretabilidad mecanística sobre LLM abiertos de terceros, con salida JSON y atlas HTML5.
+- Auditoría de políticas de caché KV: PyramidKV, AdaKV, sincronización por cabezas, expulsión por head y span, registro de retención y fractura de la caché.
+- Análisis de decodificación split-K y comparación de kernels Triton frente a rutas de referencia, con E2E de decodificación y perfilado independiente.
+- Rollouts profesor-forzados con divergencia KL y análisis de supervivencia Kaplan-Meier para medir degradación a lo largo del contexto.
+- Generación de informes SARIF y gates binarios de CI (28 en v1.3.2) para bloquear integrantes que superen umbrales de deriva (`LONGCTX_SPLITK_DRIFT`, `max_longctx_roll32_cons075_vs_adakv_dkl_nats`).
+- Servidor MCP con 7 herramientas y acceso a 29 instrumentos, para integrar el análisis en agentes o entornos de desarrollo.
+- Módulos de abstention, multiturn, agente, CoT y forense/auto-slim/trasplante documentados en preprints previos (#1–#25).
+- No hay capacidades de generación, visión, audio ni tool calling propio del artefacto: esas etiquetas no aparecen en la información disponible.
 
 ## Casos de uso
 
-- Auditoria de regresiones en modelos: ejecutar `omri` sobre una version nueva de un LLM y comparar el informe con el anterior mediante Diff v2 para detectar deriva en el comportamiento de la cache KV.
-- Integracion en pipelines de CI: los 26 gates binarios y la salida SARIF permiten bloquear merges cuando un cambio en el modelo o en el codigo de inferencia altera metricas de cache o de atencion.
-- Investigacion de compresion de cache KV: comparar PyramidKV, AdaKV y politicas de expulsion sobre un modelo concreto para decidir que politica reduce memoria sin degradar la calidad medida.
-- Optimizacion de despliegue en GPU consumer: el modulo de cache ragged esta disenado para arquitecturas Turing sm_75 como la Tesla T4, lo que permite medir el impacto de la compactacion en hardware de gama media.
-- Analisis de cuantizacion: evaluar el efecto de la cache KV en int4 frente a FP16 en retencion de informacion y calidad de respuesta.
-- Agentes de analisis automatizado: exponer los instrumentos a traves del servidor MCP para que un asistente ejecute sondas de interpretabilidad bajo demanda.
-- Evaluacion multilingue y multiturno: reproducir experimentos de comportamiento en conversaciones largas y en varios idiomas sobre modelos abiertos.
+- Auditoría de políticas de caché KV en producción: ejecutar `omri` sobre el modelo que ya se sirve (por ejemplo, Qwen2.5-3B-Instruct) para comparar PyramidKV y AdaKV en K ∈ {512, 1024, 2048, 4096} y decidir qué política expulsión configura antes de desplegar.
+- Gate de integración continua para cambios de kernel o de atención: emitir informes SARIF y usar las 28 puertas binarias para bloquear fusiones cuando la deriva de split-K supere los umbrales configurados.
+- Validación de cuantización antes de publicar un checkpoint: medir el impacto en la caché KV y en la decodificación entre variantes cuantizadas mediante los instrumentos `OMRI-QUANT`, con salida JSON comparable entre builds.
+- Estudio académico reproducido y preinscrito: seguir el protocolo de preinscripción en Zenodo y el pipeline de 22 modelos en T4 para obtener resultados auditables con bootstrap y Kaplan-Meier.
+- Integración en agentes de desarrollo vía MCP: exponer las 7 herramientas MCP para que un asistente lance análisis de interpretabilidad y devuelva resultados resumidos sin salir del editor.
+- Detección de deriva de contexto largo en escenarios de chat multiturno: el enlace E2E K=502 frente a K=1024 y el rollout de 32 pasos permiten cuantificar cuándo la calidad cae al crecer el histórico.
+- Análisis forense y auto-slimming de checkpoints de terceros: los módulos de forense, trasplante y atlas HTML5 sirven para inspeccionar cabezas y componentes antes de recortar o redistribuir capas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna tabla comparativa de rendimiento; el contenido técnico se limita a métricas del propio instrumento (por ejemplo, `KL_roll32`, supervivencia Kaplan-Meier τ/32 y recuento de puertas de CI), no a evaluaciones de capacidades del modelo.
 
 ## Requisitos de hardware
 
-- No aplica VRAM de inferencia propia: la herramienta se ejecuta sobre modelos externos, cuyo consumo depende del modelo analizado.
-- Los experimentos citados en la model card se realizaron sobre 22 modelos en GPU Tesla T4 (sm_75) sin offload, incluido perfilado con `torch.profiler`.
-- El kernel Triton de decode ragged GQA esta marcado como seguro para sm_75, lo que apunta a GPUs Turing o superiores.
-- Instalacion mediante `pip install "omri[scan]==1.3.0"` o `cargo install omri --version "=1.3.0"`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible para un "modelo" propio (no hay pesos). El coste depende del modelo auditado; los experimentos reportados se ejecutan con `--dtype float16` sobre modelos de hasta 7B en una única Tesla T4 (sm_75, 16 GB) sin offload y con `pip_freeze_sha256` compartido.
+- GPU recomendadas: Tesla T4 (entorno documentado); no se especifican A100, H100 ni RTX 4090 en la información disponible. Los kernels Triton del módulo split-K requieren SM compatible con Triton y PyTorch.
+- GPU de consumo: sí, T4 es una GPU de consumo/datacenter de gama de entrada; no se documenta compatibilidad con GPUs de consumo de escritorio concretas.
+- Despliegue: no es un servidor de inferencia; se invoca por CLI (`omri`), como librería Python (`omri[scan]`), binario Rust (`cargo install omri`) y servidor MCP (7 herramientas). No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Solo consta que 22 modelos fueron perfilados in situ en una T4 y que el muestreo de longitudes incluye K ∈ {512, 1024, 2048, 4096} y S ∈ {1, 2, 4, 8, 16}, sin cifras de tiempo por paso.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Enfoque | Licencia | Disponibilidad |
+No hay modelos comparables en el sentido habitual, porque OMRI es software de interpretabilidad, no un modelo con parámetros. Comparativa con alternativas del mismo tipo de herramienta (auditoría de caché KV e interpretabilidad):
+
+| Herramienta | Tipo | Qué analiza | Licencia | Mantenimiento |
 |---|---|---|---|---|
-| OMRI v1.3.0 | Suite de interpretabilidad y analisis de cache KV | 27 instrumentos, gates CI, atlas HTML, MCP | Apache-2.0 | PyPI y crates.io |
-| no disponible | no disponible | no disponible | no disponible | no disponible |
+| OMRI v1.3.2 (`a-rk-on/omri`) | Suite CLI/Python/Rust + MCP, 29 instrumentos, 28 gates CI | Caché KV (PyramidKV, AdaKV), split-K, rollouts KL, forense, atlas, SARIF | Apache-2.0 (software), CC-BY-4.0 (preprints) | Repo de 0,1 GB, 0 descargas y 0 likes en HF; actualizado el 2026-12-30, sin revisión por pares |
+| Instrumentación de vLLM / FlashAttention | Biblioteca de kernel | Atención y split-K a nivel de kernel | Apache-2.0 / BSD | Mantenida por proyectos amplios |
+| `transformer_lens` / `nnsight` | Biblioteca de interpretabilidad | Circuitos y activaciones por capa | MIT / Apache-2.0 | Comunidad amplia |
+
+Los datos de rendimiento frente a estas alternativas no están disponibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni dispone de pesos, por lo que no puede usarse en tareas de inferencia generativa.
-- Los 24 preprints asociados son autodepositados en Zenodo y no han pasado revision por pares de revista o conferencia, segun declara el propio autor.
-- El repositorio de Hugging Face tiene 0 descargas, 0 likes y 0.0 GB de tamano; no hay evidencia de adopcion externa.
-- Los resultados de los experimentos estan ligados a los modelos, prompts y hardware concretos (Tesla T4, sm_75) descritos en la model card; extrapolar a otros modelos requiere reejecutar las sondas.
-- La licencia Apache-2.0 permite uso comercial de la herramienta, pero los modelos analizados pueden tener licencias propias que deben revisarse por separado.
-- El uso de kernels Triton implica dependencia de la version de Triton y del soporte de la GPU; no se documentan garantias para arquitecturas anteriores a sm_75.
-- Riesgo de alucinacion: no aplica a la herramienta, pero los informes son mediciones y no deben interpretarse como garantia de calidad del modelo analizado.
+- No es un modelo utilizable: no hay pesos, ni tokenizador, ni pipeline declarado; no puede usarse para generar texto, código o responder preguntas.
+- Los 26 preprints son auto-depositados en Zenodo y, según el propio autor, no han pasado revisión externa de revista ni conferencia; las afirmaciones metodológicas deben tratarse como no refutadas, no como validadas.
+- Evidencia experimental limitada a una T4 (sm_75) en Colab y a 22 modelos; el hardware no refleja H100/A100 ni contextos extremos, de modo que los resultados de split-K podrían no generalizar.
+- El repo de Hugging Face tiene 0 descargas y 0 likes, sin ID de pipeline, sin idiomas declarados y sin README de modelo con especificaciones: la reproducibilidad de terceros no está constatada.
+- La model card mezcla introducción de instalación, tablas de DOI y afirmaciones de "28 gates binarios" sin un benchmark de calidad externo; no se aportan números de rendimiento de los modelos auditados.
+- La larga serie de preprints (#1–#26) con múltiples revisiones de versión (v1.1.1 a v1.3.2) indica un ritmo de cambios elevado; las interfaces CLI y las métricas pueden cambiar entre versiones, por lo que conviene fijar la versión exacta (`=1.3.2`).
+- Licencia Apache-2.0 para el software es permisiva para uso comercial, pero los preprints y datasets se publican como CC-BY-4.0, con obligación de atribución si se reutilizan.
+- La auditoría de sesgos, alucinación y capacidad multilingüe del propio paquete no está documentada; las menciones a `OMRI-MULTILINGUAL` son un preprint del instrumento, no una evaluación del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/a-rk-on/omri
-- Sitio web: https://a-rk-on.github.io/#section-omri
-- Repositorio GitHub: https://github.com/a-rk-on/omri
-- Workflow CI: https://github.com/a-rk-on/omri/actions/workflows/ci.yml
-- PyPI: https://pypi.org/project/omri/1.3.0/
+- Repo de Hugging Face: https://huggingface.co/a-rk-on/omri
+- Sitio del proyecto: https://a-rk-on.github.io/#section-omri
+- Repositorio de código y CI: https://github.com/a-rk-on/omri (badge de GitHub Actions)
+- PyPI: https://pypi.org/project/omri/1.3.2/
 - crates.io: https://crates.io/crates/omri
-- DOI concepto: https://doi.org/10.5281/zenodo.25320884
-- DOI version v1.3.0: https://doi.org/10.5281/zenodo.25665785
-- Preprint #24: https://doi.org/10.5281/zenodo.25665814
-- Preprint #23: https://doi.org/10.5281/zenodo.25657351
-- Preprint #22: https://doi.org/10.5281/zenodo.25650166
-- Preprint #21: https://doi.org/10.5281/zenodo.25635691
-- Preprint #20: https://doi.org/10.5281/zenodo.25626007
-- Preprint #19: https://doi.org/10.5281/zenodo.25618457
-- Preprint #18: https://doi.org/10.5281/zenodo.25613791
-- Preprint #17: https://doi.org/10.5281/zenodo.25584636
-- Preprint #16: https://doi.org/10.5281/zenodo.25575563
-- Preprint #15: https://doi.org/10.5281/zenodo.25577490
-- Preprint #14: https://doi.org/10.5281/zenodo.25577345
-- Preprint #13: https://doi.org/10.5281/zenodo.25577109
-- Preprint #12: https://doi.org/10.5281/zenodo.25576978
-- Preprint #11: https://doi.org/10.5281/zenodo.25576755
-- Preprint #10: https://doi.org/10.5281/zenodo.25576734
-- Preprint #9: https://doi.org/10.5281/zenodo.25576668
-- Preprint #8: https://doi.org/10.5281/zenodo.25576484
-- Preprint #7: https://doi.org/10.5281/zenodo.25576418
-- Preprint #6: https://doi.org/10.5281/zenodo.25576324
-- Preprint #5: https://doi.org/10.5281/zenodo.25576230
-- Preprint #4: https://doi.org/10.5281/zenodo.25576121
-- Preprint #3: https://doi.org/10.5281/zenodo.25575934
+- DOI de concepto (última versión): https://doi.org/10.5281/zenodo.25320884
+- DOI fijado v1.3.2: https://doi.org/10.5281/zenodo.25680366
+- Preinscripción externa del preprint #26: https://doi.org/10.5281/zenodo.25675222
+- Preprint #26: https://doi.org/10.5281/zenodo.25680401 (concepto: https://doi.org/10.5281/zenodo.25680400)
+- Preprints #25 a #17: https://doi.org/10.5281/zenodo.25673298, https://doi.org/10.5281/zenodo.25665814, https://doi.org/10.5281/zenodo.25657351, https://doi.org/10.5281/zenodo.25650166, https://doi.org/10.5281/zenodo.25635691, https://doi.org/10.5281/zenodo.25626007, https://doi.org/10.5281/zenodo.25618457, https://doi.org/10.5281/zenodo.25613791, https://doi.org/10.5281/zenodo.25584636
+- Preprints #16 a #7: https://doi.org/10.5281/zenodo.25575563, https://doi.org/10.5281/zenodo.25577490, https://doi.org/10.5281/zenodo.25577345, https://doi.org/10.5281/zenodo.25577109, https://doi.org/10.5281/zenodo.25576978, https://doi.org/10.5281/zenodo.25576755, https://doi.org/10.5281/zenodo.25576734, https://doi.org/10.5281/zenodo.25576668, https://doi.org/10.5281/zenodo.25576484, https://doi.org/10.5281/zenodo.25576418
+- Nota: el preprint #6 aparece en la model card con un DOI truncado en la información proporcionada; no se dispone del identificador completo.

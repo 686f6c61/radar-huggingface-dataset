@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "deetersa1234/vx1230-rich",
+  "slug": "deetersa1234-vx1230-rich",
+  "author": "deetersa1234",
+  "url": "https://huggingface.co/deetersa1234/vx1230-rich",
+  "created_at": "2026-12-30T15:28:50.000Z",
+  "updated_at": "2026-12-30T15:28:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "llama",
+    "text-generation",
+    "conversational",
+    "vx1230",
+    "en",
+    "dataset:deetersa1234/vx1230-3d",
+    "license:mit",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4,
+  "parameters_human": "4",
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "vx",
+      "metric": null,
+      "value": 0.5
+    }
+  ],
+  "sources": []
+}

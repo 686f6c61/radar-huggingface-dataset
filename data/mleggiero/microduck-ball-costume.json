@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "MLeggiero/microduck-ball-costume",
+  "slug": "mleggiero-microduck-ball-costume",
+  "author": "MLeggiero",
+  "url": "https://huggingface.co/MLeggiero/microduck-ball-costume",
+  "created_at": "2026-12-30T14:16:43.000Z",
+  "updated_at": "2026-12-30T14:36:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "microduck",
+    "onnx",
+    "robotics",
+    "reinforcement-learning",
+    "3d-printing",
+    "costume",
+    "simulation-only",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 23039362,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Is Your Cat's Fur Everywhere? How to Manage Cat Hair, Brushes, …",
+      "url": "https://www.aumuca.com/en-th/blogs/all/is-your-cats-fur-everywhere-how-to-manage-cat-hair-brushes-and-shedding",
+      "snippet": "Do you find yourself constantly battling cat hair in your home? Are hairballs a common occurrence? Managing your cat’s fur requires …"
+    }
+  ]
+}

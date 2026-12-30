@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "gusean/scam-shield-kcelectra",
+  "slug": "gusean-scam-shield-kcelectra",
+  "author": "gusean",
+  "url": "https://huggingface.co/gusean/scam-shield-kcelectra",
+  "created_at": "2026-12-30T17:52:09.000Z",
+  "updated_at": "2026-12-30T17:53:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "onnx",
+    "scam-detection",
+    "phishing",
+    "smishing",
+    "text-classification",
+    "ko",
+    "base_model:beomi/KcELECTRA-base",
+    "base_model:quantized:beomi/KcELECTRA-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 110256206,
+  "storage_human": "110 MB",
+  "context_length": null,
+  "base_model": "beomi/KcELECTRA-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

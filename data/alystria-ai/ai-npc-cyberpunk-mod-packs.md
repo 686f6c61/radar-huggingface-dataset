@@ -1,85 +1,89 @@
 # alystria-ai/ai-npc-cyberpunk-mod-packs
 
 ## Resumen
+El repositorio `alystria-ai/ai-npc-cyberpunk-mod-packs` no contiene un modelo entrenado por sus mantenedores, sino los artefactos de despliegue del mod AI NPC Cyberpunk Mod para Cyberpunk 2077: servidores empaquetados para ejecutar la parte de generacion de texto y de voz en un segundo PC de la red local, y clips de voz complementarios que el propio mod descarga bajo demanda. Lo publica el usuario alystria-ai y su relevancia practica esta en la distribucion: permite descargar el complemento de inferencia sin depender de los ficheros de Nexus Mods, que es donde reside el mod principal (version 0.96, para el juego 2.5).
 
-AI NPC Cyberpunk Mod Packs es un repositorio de artefactos asociado al mod homonimo para Cyberpunk 2077, desarrollado por alystria-ai. No se trata de un modelo de lenguaje al uso, sino de un paquete de distribucion que contiene dos cosas: el servidor OmniVoice (un servidor de sintesis de voz remoto) y los clips de voz que el mod descarga bajo demanda. El objetivo del mod es permitir conversaciones por voz o texto con los personajes del juego, con sincronizacion labial, emociones y gestos, ademas de companeros controlados por IA que acompanan al jugador.
+La arquitectura efectiva es la de los modelos que envuelven los servidores: Bonsai 2 4B en el pack Local AI, Gemma 4 E4B en Local AI Ultra y Mature Ultra, y Qwen3.5 4B en Mature, con OmniVoice como sintetizador de voz. No se documenta en la model card ni la arquitectura interna de esos modelos, ni站 su longitud de contexto, ni los idiomas soportados. El repositorio ocupa 160,8 GB, cifra que corresponde sobre todo a los clips de voz y a los binarios empaquetados, no a los pesos en un unico formato abierto.
 
-El componente tecnico relevante es OmniVoice, un sistema de texto a voz de k2-fsa que combina un tokenizador de audio y un modelo de lenguaje de audio. El repositorio incluye ese modelo con los pesos redondeados de float32 a float16, la precision con la que el motor de voz lo carga. El pipeline declarado en Hugging Face es text-to-speech, y el tamano total del repositorio es de 122,1 GB, aunque la mayor parte corresponde a clips de voz del juego.
-
-Es relevante ahora porque ejemplifica el patron de distribucion de mods con IA generativa en videojuegos comerciales: separacion entre el mod (alojado en Nexus Mods) y los artefactos pesados (alojados en Hugging Face), con licencias mixtas y restricciones claras de uso no comercial para los pesos del modelo de voz.
+El interes para desarrolladores e investigadores es limitado pero concreto: ilustra un patron de despliegue "offload" de inferencia LLM y TTS a un segundo equipo para no penalizar los FPS del juego, con servidores autoarrancables, requisitos de memoria grafica explicitados por pack y compatibilidad declarada con GPU NVIDIA, AMD e Intel Arc en los servidores de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OmniVoice (tokenizador de audio mas modelo de lenguaje de audio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16 (pesos redondeados desde float32); no se documentan otras |
-| Idiomas soportados | no disponible (el mod distribuye paquetes de voz en ingles, lenguas europeas y lenguas asiaticas) |
-| Licencia | mixta: codigo Apache-2.0, pesos CC-BY-NC, tokenizador Boson Higgs Audio 2 Community License, adaptador AGPL-3.0-only, codigo del mod propietario |
-| Formato de pesos | no disponible (empaquetado en `OmniVoice-Server.zip`, 5,1 GB) |
+| Arquitectura | No disponible (modelos envueltos: Bonsai 2 4B, Gemma 4 E4B y Qwen3.5 4B para texto; OmniVoice para voz) |
+| Parametros totales | No disponible. Los packs referencian modelos de 4B (Bonsai 2 4B, Qwen3.5 4B) y Gemma 4 E4B |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los packs distribuidos tienen tamanos de 1,6 GB a 6,0 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | "other / mixed" (etiquetas de licencia: other; fichero LICENSE en el repositorio) |
+| Formato de pesos | No disponible. El repo distribuye zips ejecutables en `server/` y clips de audio en `voice-clips/`; el tamano total del repositorio es de 160,8 GB |
 
 ## Arquitectura y entrenamiento
+No hay informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO en la informacion disponible. La model card describe unicamente el producto empaquetado: cuatro servidores de texto y uno de voz, cada uno con su modelo asociado en el interior.
 
-El repositorio no documenta el entrenamiento de OmniVoice. Lo que si se describe es la composicion del artefacto: el servidor OmniVoice contiene el tokenizador de audio sin modificar y un modelo de lenguaje de OmniVoice cuyos pesos se han redondeado de float32 a float16. El aviso del servidor indica este cambio y los dos hashes correspondientes. El servidor esta pensado para ejecutarse en un segundo PC o en una segunda GPU (Windows con tarjeta NVIDIA, sin necesidad de tener el juego instalado), de modo que el PC del juego no cargue OmniVoice.
-
-El mod en si construye los clips de voz de los personajes en el PC del jugador a partir de los archivos del propio juego. Solo cuando el juego no dispone de archivos de voz en ingles, o le falta una linea concreta, el mod descarga el clip del personaje desde la carpeta `voice-clips/`, de uno en uno. El adaptador VoiceStudio (debpalash/VoiceStudio) figura entre los componentes de terceros. No se detallan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF o DPO.
+La unica innovacion tecnica documentada es de despliegue, no de modelado: el offload completo del calculo a un segundo PC Windows en la misma red domestica, sin instalar el juego ni el mod en ese equipo, mediante un servidor que arranca con doble clic y publica una direccion que se pega en el juego (F4, "Second PC"). La card detalla consumo de memoria grafica por combinacion de servidores y da la compatibilidad por fabricante: texto sobre NVIDIA, AMD e Intel Arc; OmniVoice requiere NVIDIA.
 
 ## Capacidades
-
-- Sintesis de voz (text-to-speech) para personajes del juego, con voces propias de cada personaje.
-- Conversacion por voz o por texto con NPC de Cyberpunk 2077.
-- Sincronizacion labial, emociones y gestos asociados a la respuesta generada.
-- Compañeros controlados por IA que caminan, se sientan, viajan y combaten junto al jugador.
-- Paquetes de voz en ingles, lenguas europeas y lenguas asiaticas (segun los packs listados en Nexus Mods).
-- Ejecucion local en el PC del juego o remota mediante el servidor OmniVoice en otro equipo o GPU.
-- Descarga bajo demanda de clips de voz cuando faltan en los archivos locales del juego.
+- Generacion de texto conversacional para NPC con respuesta en voz o por escrito.
+- Sintesis de voz (TTS) con OmniVoice; las respuestas se pronuncian con la voz del personaje.
+- Lip sync, emociones y gestos del personaje en el juego.
+- Companeros controlables por voz (acompanan, se sientan, viajan y combaten con el jugador).
+- Transcripcion de voz a texto mediante los packs Speech to Text, con variantes para ingles, lenguas europeas y lenguas asiaticas.
+- Uso en modo "Mature", con packs dedicados (Mature-Server y Mature-Ultra-Server).
+- Despliegue remoto: el servidor se ejecuta en un segundo PC y atiende al cliente del mod en la red local.
 
 ## Casos de uso
-
-- Modding conversacional de Cyberpunk 2077: el jugador habla o escribe a un NPC y recibe respuesta en la voz del personaje con lip sync, usando los pesos de OmniVoice incluidos en el servidor.
-- Despliegue en segundo PC o segunda GPU: el servidor OmniVoice se ejecuta en una maquina Windows con NVIDIA distinta del PC del juego, de forma que el equipo principal no cargue el modelo de voz. Es el escenario para el que existe `server/OmniVoice-Server.zip`.
-- Localizacion de voces: con el servidor 0.5.1 o superior, el juego envia al servidor los clips de voz doblados automaticamente, lo que permite usar OmniVoice en otro idioma sin generar los clips en el equipo del jugador.
-- Complemento de lineas faltantes: cuando el juego no tiene archivos de voz en ingles o le falta una linea, el mod descarga el clip correspondiente desde `voice-clips/` y mantiene la conversacion sin interrupciones.
-- Investigacion sobre TTS en videojuegos: el repositorio sirve como referencia de integracion de un modelo de voz open source (OmniVoice) en un mod comercial, con separacion de artefactos y licencias.
-- Pruebas de rendimiento de TTS en hardware de consumo: al estar los pesos en float16 y empaquetados en un zip de 5,1 GB, permite medir latencia y calidad de OmniVoice en GPUs NVIDIA domesticas.
+- **Mod de Cyberpunk 2077 con IA generativa**: es el uso principal. El pack Local AI (1,6 GB, 2,3 GB de memoria de tarjeta; 5,3 GB si se suma OmniVoice) sirve para equipos modestos y prioriza velocidad de respuesta sobre calidad.
+- **Mejor calidad conversacional en un segundo PC**: Local AI Ultra ejecuta Gemma 4 E4B (5,8 GB, 5,3 GB de tarjeta; 8,2 GB con OmniVoice) en una maquina secundaria de la red local, de modo que el PC de juego no pierde FPS.
+- **Contenido Mature**: Mature-Server (Qwen3.5 4B, 3,5 GB, 4,1 GB de tarjeta; 7,0 GB con OmniVoice) y Mature-Ultra-Server (Gemma 4 E4B, 6,0 GB, 5,4 GB de tarjeta; 8,4 GB con OmniVoice) cubren la variante ampliada del mod.
+- **Solo voz en un segundo equipo**: OmniVoice-Server.zip (5,0 GB, 2,9 GB de tarjeta, arranque independiente con doble clic) permite servir sintesis de voz sin desplegar un servidor de texto.
+- **Clips de voz como respaldo**: el mod construye los clips desde los ficheros del propio juego y solo descarga de `voice-clips/` la linea concreta cuando no existe fichero de voz en ingles o falta una frase.
+- **Estudio de patrones de despliegue**: el repositorio sirve como ejemplo reproducible de arquitectura cliente-servidor con descubrimiento manual de endpoint y requisitos de memoria documentados por componente, util para disenar integraciones similares.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-## Requisitos de hardware
+Los unicos datos cuantitativos son de huella de recursos y no de calidad: memoria de tarjeta de 2,3 GB a 5,4 GB por servidor de texto y de 2,9 GB para OmniVoice, con combinaciones de hasta 8,4 GB en Mature-Ultra junto al sintetizador. No se indican latencia ni throughput.
 
-- VRAM estimada para inferencia: no disponible. Los pesos estan en float16 y el paquete del servidor ocupa 5,1 GB, lo que da una referencia del orden de magnitud, pero no se documenta el consumo real.
-- GPU recomendadas: NVIDIA en Windows para el servidor OmniVoice (requisito explicito de la model card). No se especifican modelos concretos.
-- Cabe en GPU de consumo: no disponible. El unico requisito declarado es una tarjeta NVIDIA en Windows.
-- Opciones de despliegue: servidor OmniVoice propio incluido en `server/OmniVoice-Server.zip`; el mod se instala desde Nexus Mods (archivo principal para el juego 2.5 o archivo opcional para el juego 2.31). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+## Requisitos de hardware
+- Local AI (Bonsai 2 4B): 2,3 GB de memoria de tarjeta; 5,3 GB junto con OmniVoice.
+- Local AI Ultra (Gemma 4 E4B): 5,3 GB; 8,2 GB junto con OmniVoice.
+- Mature (Qwen3.5 4B): 4,1 GB; 7,0 GB junto con OmniVoice.
+- Mature Ultra (Gemma 4 E4B): 5,4 GB; 8,4 GB junto con OmniVoice.
+- OmniVoice (voz): 2,9 GB de memoria de tarjeta y GPU NVIDIA obligatoria.
+- Servidores de texto: compatibles con NVIDIA, AMD e Intel Arc.
+- Cabe en GPU de consumo en los packs de 2,3 a 5,4 GB de tarjeta (por ejemplo, gamas con 8 GB o mas), sin que la documentacion nombre modelos concretos de GPU.
+- Despliegue: zips autoarrancables con doble clic, apertura en el cortafuegos del segundo PC, direccion expuesta en una ventana con estado READY y configuracion en el juego. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No disponible. La informacion proporcionada no describe alternativas equivalentes ni datos que permitan comparar calidad, contexto o rendimiento con otros modelos.
 
-No disponible. La informacion proporcionada no incluye modelos comparables de TTS ni datos de rendimiento que permitan una comparacion rigurosa.
+| Aspecto | Este repositorio | Alternativas |
+|---|---|---|
+| Categoria | Packs de servidores y clips para un mod de juego | No disponible |
+| Parametros | Modelos envueltos de ~4B (Bonsai 2 4B, Qwen3.5 4B, Gemma 4 E4B) | No disponible |
+| Contexto | No disponible | No disponible |
+| Licencia | other / mixed (fichero LICENSE) | No disponible |
+| Distribucion | Hugging Face para servidores y clips; mod principal en Nexus Mods | No disponible |
 
 ## Limitaciones y advertencias
-
-- Licencia de los pesos de OmniVoice: CC-BY-NC, es decir, uso no comercial. Cualquier uso comercial de los pesos requiere una licencia aparte.
-- El tokenizador de audio esta bajo la Boson Higgs Audio 2 Community License, con sus propias condiciones.
-- El adaptador VoiceStudio es AGPL-3.0-only, lo que impone obligaciones de copyleft sobre ese componente.
-- El codigo propio del mod esta bajo la AI NPC Cyberpunk Mod License 2.0, todos los derechos reservados, con copia o reutilizacion solo mediante permiso escrito.
-- Los clips de voz generados a partir de los archivos del juego pertenecen a CD PROJEKT RED.
-- El mod no esta hecho ni afiliado a CD Projekt Red; Cyberpunk 2077 es una marca de CD Projekt S.A.
-- El texto de las conversaciones y las voces son generados por modelos de IA, con el riesgo de alucinacion y de respuestas incoherentes con el contexto del juego que ello implica.
-- No se documentan sesgos conocidos, limitaciones de contexto ni idiomas soportados por el modelo de voz.
-- El repositorio no es un modelo para descargar y usar de forma generica: su proposito es servir de soporte al mod, y la mayor parte del contenido son clips de voz gestionados automaticamente por el mod.
+- La model card advierte de que el texto de las conversaciones y las voces son generados por modelos de IA; en un juego con audio original puede notarse la diferencia y es posible contenido inesperado.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion documentado por el autor.
+- La licencia se declara como "other" con nombre "mixed" y apunta a un fichero LICENSE; no se recogen de forma legible los terminos, por lo que el uso comercial exige revisar ese fichero y, probablemente, las licencias de los modelos de terceros subyacentes (Bonsai 2, Gemma 4, Qwen3.5 y OmniVoice).
+- OmniVoice solo funciona en GPU NVIDIA, pese a que los servidores de texto admiten AMD e Intel Arc.
+- El despliegue exige abrir el servidor en el cortafuegos del segundo PC y usar direcciones de la red local; no se documenta autenticacion ni cifrado.
+- El repositorio no incluye el mod principal, que solo se distribuye en Nexus Mods, y la seccion `voice-clips/` no esta pensada para descarga manual.
+- El tamano del repositorio (160,8 GB) hace inviable clonarlo completa si solo se necesita un pack: deben descargarse los zips concretos de `server/`.
+- La version del mod mencionada es la 0.96 y la del juego base la 2.5; cambios posteriores de cualquiera de los dos pueden romper la compatibilidad.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/alystria-ai/ai-npc-cyberpunk-mod-packs
-- Pagina del mod en Nexus Mods: https://www.nexusmods.com/cyberpunk2077/mods/35436
-- Archivos del mod en Nexus Mods: https://www.nexusmods.com/cyberpunk2077/mods/35436?tab=files
-- Carpeta del servidor OmniVoice: https://huggingface.co/alystria-ai/ai-npc-cyberpunk-mod-packs/tree/main/server
+- Carpeta de servidores: https://huggingface.co/alystria-ai/ai-npc-cyberpunk-mod-packs/tree/main/server
 - Carpeta de clips de voz: https://huggingface.co/alystria-ai/ai-npc-cyberpunk-mod-packs/tree/main/voice-clips
-- Modelo OmniVoice de origen: https://huggingface.co/k2-fsa/OmniVoice
-- Adaptador VoiceStudio: https://huggingface.co/debpalash/VoiceStudio
+- Mod en Nexus Mods (fichero principal y packs): https://www.nexusmods.com/cyberpunk2077/mods/35436
+- Pestana de archivos en Nexus Mods: https://www.nexusmods.com/cyberpunk2077/mods/35436?tab=files
+- Documentacion del mod (IA y voz en otro PC): https://ai-companions-cyberpunk-docs.pages.dev/setups/other-pc/
+- Fichero de licencia: https://huggingface.co/alystria-ai/ai-npc-cyberpunk-mod-packs/blob/main/LICENSE

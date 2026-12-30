@@ -1,95 +1,104 @@
 # wmoto-ai/glassvoice-japanese
 
 ## Resumen
-Glassvoice Japanese v14 es una extensión no oficial en japonés del sintetizador biomecánico de tracto vocal 3D Glassvoice, desarrollada por wmoto-ai. No se trata de un modelo TTS neuronal convencional: un controlador motor de 3,22 millones de parámetros predice controles musculares laríngeos y articulatorios a 100 Hz, y el audio se genera mediante la simulación física de un tracto vocal a 48 kHz implementada en WebAssembly (`live-sim.wasm`), sin vocoder neuronal.
 
-El paquete incluye además un modelo auxiliar de duración de fonemas (273.921 parámetros) y variantes cuantizadas en int8 para su carga en el runtime WASM upstream (`chimera-nn.wasm`). Está entrenado con 4,52 horas de Mozilla Common Voice 22.0 en japonés, usando una inventario de 44 fonemas de OpenJTalk y alineamiento forzado con MMS_FA.
+Glassvoice Japanese v14 es un modelo de sintesis de voz en japones que controla un sintetizador biomecanico 3D del tracto vocal llamado Glassvoice, inspirado a su vez en Chimera. A diferencia de un TTS convencional, no incluye vocoder neuronal: una red motora de 3,22 millones de parametros genera a 100 Hz las senales de control de los musculos laringeos y articulatorios, y el audio se produce mediante una simulacion fisica del tracto vocal a 48 kHz ejecutada en WebAssembly (`live-sim.wasm`).
 
-Su relevancia es experimental: demuestra que se puede hacer síntesis de voz articulatoria completamente ejecutable en navegador con pesos de pocos megabytes. Las métricas de inteligibilidad son bajas (STOI 0,573, eSTOI 0,377 en 24 enunciados), por lo que el autor lo posiciona explícitamente como demo de investigación y no como TTS de producción.
+Lo desarrolla el usuario `wmoto-ai` como una extension no oficial para el japones, sin vinculacion con los autores originales. Se compone de dos redes: un controlador motor (172 -> 256 -> 66 a 100 Hz) y un modelo de duracion de fonemas (72 -> 128 -> 1), ambos entrenados con Mozilla Common Voice 22.0 en japones (4,52 h, 5.081 enunciados).
+
+Es relevante porque demuestra una via alternativa a los TTS neuronales para despliegue en navegador o entornos con recursos muy limitados, con pesos en FP32 e int8 compatible con el runtime WASM upstream. No obstante, el propio autor lo describe como una demo de investigacion y no como un TTS de produccion, ya que la inteligibilidad medida es baja (STOI 0,573, eSTOI 0,377).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Controlador motor MLP (172 → 256 → 66 a 100 Hz) + modelo de duración MLP (72 → 128 → 1) sobre simulador físico de tracto vocal 3D a 48 kHz |
-| Parametros totales | 3.222.082 (motor) + 273.921 (duración) = 3.496.003 |
+| Arquitectura | Red de control motor (MLP 172 -> 256 -> 66 a 100 Hz) + red de duracion de fonemas (MLP 72 -> 128 -> 1), con sintetizador fisico del tracto vocal Glassvoice a 48 kHz |
+| Parametros totales | 3.222.082 (motor) + 273.921 (duracion) = 3.496.003 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; modelo por enunciado) |
-| Tipos de cuantizacion | FP32 (PyTorch `state_dict`) e int8 (formato CHNN, kind=1 y kind=2) |
-| Idiomas soportados | Japonés (`ja`) con rasgos de acento tonal de Tokio |
-| Licencia | MIT (incluye avisos de copyright upstream de Chimera y Glassvoice) |
-| Formato de pesos | PyTorch `state_dict` (.pt), CHNN int8 (.bin), JSON de métricas |
+| Longitud de contexto | no aplica (modelo de sintesis por fonemas; sin ventana de contexto) |
+| Tipos de cuantizacion | FP32 (PyTorch `state_dict`) e int8 (formato CHNN, cargado por `chimera-nn.wasm`) |
+| Idiomas soportados | japones (`ja`) |
+| Licencia | MIT, con avisos de copyright de Chimera y Glassvoice |
+| Formato de pesos | PyTorch `state_dict` (`.pt`, FP32) y binario int8 CHNN (`.bin`) |
 
 ## Arquitectura y entrenamiento
-El modelo no sintetiza audio directamente. Un motor de red neuronal tipo MLP de tres capas (172 entradas, 256 ocultas, 66 salidas) predice a 100 Hz los controles musculares de laringe y tracto articulatorio que alimentan el simulador biomecánico 3D de Glassvoice. Un segundo MLP (72 → 128 → 1) predice la duración de cada fonema. Los objetivos motores provienen del FastInverseConformer de Glassvoice (MIT), según la model card.
 
-El entrenamiento usa Mozilla Common Voice 22.0 en japonés (CC0-1.0): 5.081 enunciados (2.067 femeninos, 3.014 masculinos), 4,52 horas, divididos en 5.017 de entrenamiento y 64 de desarrollo reservado. El frontend emplea un inventario de 44 fonemas de OpenJTalk (`pyopenjtalk`, BSD-3-Clause) con características de acento tonal de Tokio, y el alineamiento se hizo con `torchaudio` MMS_FA. Los presets de hablante (`sakura`, `haruka`, `kenji`, `takumi`) corresponden a medianas de tamaños de pliegue vocal y tracto por sexo, no a hablantes individuales. No se menciona RLHF ni DPO, algo esperable al no ser un modelo de lenguaje.
+El modelo es una pareja de redes densas ligeras que actuan como controladores discretos, no como un transformer autoregresivo. La red motora recibe 172 entradas y produce 66 salidas a 100 Hz, correspondientes a los controles de los musculos de la laringe y del tracto articulatorio que alimentan al simulador fisico Glassvoice. La red de duracion recibe 72 entradas y predice una unica salida (la duracion de cada fonema). El audio final no proviene de ningun vocoder neuronal: el simulador del tracto vocal, codificado en WebAssembly (`live-sim.wasm`), renderiza la senada a 48 kHz.
+
+El entrenamiento emplea Mozilla Common Voice 22.0 en japones (CC0-1.0): 5.081 enunciados (2.067 voces femeninas y 3.014 masculinas), 4,52 h en total, con particion de 5.017 muestras de entrenamiento y 64 de desarrollo reservadas. El frontend usa el inventario de 44 fonemas de OpenJTalk (via `pyopenjtalk`, BSD-3-Clause) con caracteristicas de acento tonal de Tokio (13 dimensiones), y los objetivos de alineamiento se obtuvieron con `torchaudio` MMS_FA. Las etiquetas motoras provienen del FastInverseConformer de Glassvoice (MIT). No se menciona el uso de RLHF ni DPO. Los presets de voz (`sakura`, `haruka`, `kenji`, `takumi`) corresponden a medianas morfologicas de los grupos femenino y masculino, no a hablantes individuales.
 
 ## Capacidades
-- Síntesis de voz en japonés mediante control muscular articulatorio, no mediante vocoder neuronal.
-- Generación de audio a 48 kHz a partir de la simulación física del tracto vocal.
-- Control de duración de fonemas mediante modelo dedicado.
-- Predicción de parámetros articulatorios (mandíbula, apertura labial, soporte, F0, posición lingual) a 100 Hz.
-- Inferencia en WebAssembly, ejecutable en navegador.
-- Cuantización int8 con paridad casi exacta frente a FP32 (r = 0,999995).
-- No soporta tool calling, function calling, agentes ni generación de texto.
-- No dispone de capacidades multimodales más allá de la salida de audio.
+
+- Sintesis de voz en japones a partir de texto con conversion grafema-fonema (G2P) propia, con inventario de 44 fonemas y rasgos de acento tonal de Tokio.
+- Prediccion de duracion de fonemas y generacion de controles articulatorios y laringeos a 100 Hz.
+- Renderizado de audio a 48 kHz mediante simulacion fisica 3D del tracto vocal (Glassvoice, WebAssembly).
+- Ejecucion de pesos int8 en el runtime `chimera-nn.wasm`, con paridad casi exacta respecto a FP32 (r = 0,999995).
+- Modelado de cuatro presets de voz (dos femeninos, dos masculinos) basados en medianas de medidas del tracto y las cuerdas vocales.
+- No incluye tool calling, function calling, razonamiento multi-paso, vision ni audio de entrada.
 
 ## Casos de uso
-- Demo interactiva en navegador: el modelo y el simulador WASM permiten ejecutar síntesis de voz japonesa en cliente sin servidor ni GPU, como en la demo pública.
-- Investigación en síntesis articulatoria: útil para estudiar el mapeo entre fonemas y controles musculares en un entorno físico interpretable.
-- Educación en fisiología vocal: los parámetros motores a 100 Hz permiten visualizar movimientos articulatorios (mandíbula, labios, lengua) junto con el audio.
-- Prototipado de interfaces avanzadas de bajo peso: su tamaño (menos de 4 millones de parámetros totales) habilita integraciones embebidas donde no cabe un TTS neuronal.
-- Experimentos de personalización vocal: los presets medianos por sexo sirven como punto de partida para explorar variaciones de tracto y pliegue vocal.
-- Validación de cuantización int8 en WASM: sirve como referencia para evaluar la pérdida de fidelidad al paso a CHNN int8.
+
+- Demo interactiva en navegador: al ejecutarse el runtime en WebAssembly, permite integrar la sintesis en una pagina web sin servidor, cargando los binarios int8 y `live-sim.wasm`.
+- Pruebas de investigacion en sintesis articulatoria: sirve para experimentar con modelos biomecanicos del tracto vocal usados como banco de pruebas de control motor, comparando correlaciones por articulador.
+- Generacion de audio en dispositivos muy limitados: con ~3,5 M de parametros totales y pesos int8, el coste de memoria y computo es minimo en entornos embebidos o clientes ligeros.
+- Language learning e investigacion de prosodia japonesa: exponer el acento tonal de Tokio y la duracion de fonemas predicha permite analizar rasgos prosodicos de forma controlada.
+- Prototipado rapido de frontends G2P japoneses: el modulo `japanese_g2p.py` sirve para validar tokenizacion de texto a fonemas antes de integrarla en otros pipelines.
+- Evaluacion de modelos fisicos del tracto como sustituto de vocoders: util para estudios que comparan un sintetizador fisico frente a TTS neuronales en condiciones controladas.
+- Base para extensiones de investigacion (otras lenguas o presets) reutilizando el formato CHNN int8 y el pipeline de entrenamiento descrito.
 
 ## Benchmarks y rendimiento
-Evaluación sobre 64 enunciados de desarrollo no vistos:
 
-| Metrica | Resultado |
+Evaluacion sobre 64 enunciados de desarrollo no vistos:
+
+| Metrica | Valor |
 |---|---|
-| Paridad int8 WASM vs FP32 | r = 0,999995 |
-| Correlación motor (mandíbula) | 0,81 |
-| Correlación motor (LipGap) | 0,76 |
-| Correlación motor (Support) | 0,71 |
-| Correlación motor (CT / F0) | 0,70 |
-| Correlación motor (TongueY) | 0,68 |
-| MAE de duración | 19,48 ms (r = 0,51) |
-| STOI (24 enunciados) | 0,573 |
-| eSTOI (24 enunciados) | 0,377 |
+| Paridad int8 WASM frente a FP32 | r = 0,999995 |
+| Correlacion motora - Jaw | 0,81 |
+| Correlacion motora - LipGap | 0,76 |
+| Correlacion motora - Support | 0,71 |
+| Correlacion motora - CT (F0) | 0,70 |
+| Correlacion motora - TongueY | 0,68 |
+| Perdida absoluta media de duracion (MAE) | 19,48 ms (r = 0,51) |
+| Inteligibilidad STOI (24 enunciados) | 0,573 |
+| Inteligibilidad eSTOI (24 enunciados) | 0,377 |
 
-No hay resultados de benchmarks como MMLU, HumanEval o GSM8K porque no aplican a esta categoría. La métrica de inteligibilidad es baja según el propio autor.
+No se han publicado comparaciones con modelos TTS neuronales en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/hardware: los pesos FP32 ocupan del orden de 14 MB (3,5 M parámetros × 4 bytes); la versión int8 ronda los 3,5 MB. No requiere GPU dedicada.
-- Ejecución en CPU: viable en cualquier CPU moderna e incluso en navegador vía WASM.
-- GPU: no se han documentado requisitos de GPU específicos ni pruebas en A100, H100 o RTX 4090; no son necesarias.
-- Despliegue: runtime WASM upstream (`chimera-nn.wasm` + `live-sim.wasm`); los checkpoints PyTorch se cargan con `torch.load(..., weights_only=True)` para uso en scripts.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Cabe en hardware de consumo y dispositivos móviles con soporte WebAssembly, así como en edge computing de recursos mínimos.
+
+- Memoria para pesos: minimos, dado el tamano (~3,5 M de parametros en total). En FP32 ocupa del orden de 14 MB; en int8, del orden de 3,5 MB, aunque el repositorio aparece con tamano 0,0 GB (posible truncado en la metadata).
+- GPU: no se requiere GPU; la inferencia cabe en CPU y la ejecucion en navegador via WASM es compatible con un portatil modesto.
+- Despliegue: runtime upstream `chimera-nn.wasm` para los binarios int8 y `live-sim.wasm` (Glassvoice) para el renderizado de audio a 48 kHz; en Python, PyTorch + NumPy + `pyopenjtalk` (o `pyopenjtalk-plus`) para G2P.
+- Latencia y throughput: no disponibles.
+- Compatible con `llama.cpp`, vLLM, Ollama o TGI: no aplica, no es un modelo de lenguaje.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Glassvoice Japanese v14 | ~3,5 M | no aplica | STOI 0,573 / eSTOI 0,377 | MIT | Hugging Face, WASM en navegador |
-| Glassvoice upstream (Chimera) | no disponible | no aplica | no disponible | MIT | GitHub |
-| TTS neuronales japoneses (p. ej. VITS) | no disponible en la información | no aplica | no disponible | variable | ecosistema TTS |
+Los TTS japoneses de codigo abierto habituales (por ejemplo, modelos neuronales con vocoder) no son funcionalmente equivalentes a este enfoque fisico y no hay datos comparativos en la informacion disponible.
 
-No se dispone de datos comparables de modelos de la misma categoría en la información proporcionada; la única referencia directa es el proyecto Glassvoice y su inspiración Chimera, que comparten la misma arquitectura biomecánica.
+| Modelo | Enfoque | Parametros | Contexto | Inteligibilidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Glassvoice Japanese v14 | Control motor + simulacion fisica del tracto | ~3,5 M | no aplica | STOI 0,573 / eSTOI 0,377 | MIT | Pesos FP32 e int8 en HF |
+| TTS neuronales japoneses genericos | Red neuronal + vocoder | no disponible | no aplica | no disponible | variable | no disponible |
+| Chimera (upstream) | Simulacion biomecanica del tracto (inspiracion) | no disponible | no aplica | no disponible | MIT | Repositorio GitHub |
+| Glassvoice (upstream) | Simulacion fisica 3D del tracto | no disponible | no aplica | no disponible | MIT | Repositorio GitHub y `live-sim.wasm` |
 
 ## Limitaciones y advertencias
-- Inteligibilidad limitada: STOI 0,573 y eSTOI 0,377 en evaluación, lo que el autor reconoce explícitamente; no debe usarse en producción como TTS.
-- Es un proyecto no oficial, sin afiliación con los autores upstream de Glassvoice o Chimera.
-- Dataset pequeño (4,52 horas) y solo japonés; no hay soporte para otros idiomas.
-- Los presets de hablante son medianas por sexo, no voces individuales; podría haber sesgos de representación.
-- No hay información sobre RLHF, filtrado de datos o evaluación de sesgos.
-- Riesgo de artefactos y errores en fonemas concretos; el MAE de duración (19,48 ms) indica imprecisión temporal.
-- El tamaño del repositorio es 0,0 GB y la publicación es muy reciente (27-12-2026) con 0 descargas y 0 likes, por lo que no ha sido validada por la comunidad.
-- Licencia MIT; no se identifican restricciones comerciales explícitas, pero conviene revisar los avisos de copyright upstream incluidos en `LICENSE`.
+
+- El autor indica explicitamente que la inteligibilidad es limitada y que el modelo debe tratarse como una demo de investigacion, no como un TTS de produccion.
+- La correlacion de duracion es moderada (r = 0,51; MAE 19,48 ms), lo que puede provocar ritmos poco naturales.
+- Solo soporta japones; no se documentan otros idiomas.
+- Es una extension no oficial y no esta vinculada a los autores originales de Glassvoice ni de Chimera.
+- Los presets de voz son medianas morfologicas de grupos femenino y masculino, no hablantes reales; pueden no representar variabilidad individual.
+- El conjunto de entrenamiento es pequeno (4,52 h) y procede de Common Voice, con posibles sesgos de dominios de grabacion y de distribucion de hablantes.
+- El audio requiere el binario upstream `live-sim.wasm`; sin el no hay renderizado de audio.
+- Licencia MIT: permite uso comercial siempre que se conserven los avisos de copyright de Chimera y Glassvoice.
+- Numero de descargas y likes a 0 en el momento de la consulta; el modelo es muy reciente (creado el 2026-12-27) y no hay validacion externa.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/wmoto-ai/glassvoice-japanese
-- Repositorio upstream Glassvoice: https://github.com/nicholaslocascio/glassvoice
-- Proyecto inspirador Chimera: https://github.com/jamesondh/chimera-vocal-synth
-- Demo pública: https://glassvoice-ja.namabeer.workers.dev
+- Demo: https://glassvoice-ja.namabeer.workers.dev
+- Repositorio Glassvoice: https://github.com/nicholaslocascio/glassvoice
+- Repositorio Chimera: https://github.com/jamesondh/chimera-vocal-synth
+- Dataset: https://huggingface.co/datasets/fsicoli/common_voice_22_0

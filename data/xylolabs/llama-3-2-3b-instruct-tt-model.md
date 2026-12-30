@@ -2,52 +2,60 @@
 
 ## Resumen
 
-Llama-3.2-3B-Instruct-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo meta-llama/Llama-3.2-3B-Instruct sobre hardware Tenstorrent Blackhole, concretamente en una tarjeta P150 (un solo chip) o en configuraciones p300/p300x2. No se trata de un modelo entrenado desde cero, sino de una integración de inferencia que combina pesos cuantizados en BFP8 con el stack tensix-runner y tensix-kernels sobre ttnn 0.83.0, exponiendo un servidor HTTP compatible con la API de OpenAI.
+Llama-3.2-3B-Instruct-tt-model es un paquete de despliegue ("tt-model") publicado por Xylolabs que empaqueta los pesos de `meta-llama/Llama-3.2-3B-Instruct` en formato bfp8-packed para ejecutarse sobre aceleradores Tenstorrent Blackhole (chip `P150`) mediante la pila `ttnn` (version 0.83.0), `tensix-runner` y `tensix-kernels`. No es un modelo nuevo ni un fine-tuning independiente: es una distribucion empaquetada del modelo base de Meta con cuantizacion de 8 bits en bloque (bfp8) y un servidor HTTP compatible con la API de OpenAI.
 
-El problema que resuelve es la puesta en marcha reproducible de un LLM instruct de 3.000 millones de parámetros en aceleradores Tenstorrent: el repositorio incluye scripts de instalación, gestión de caché de modelos mediante tt-model y comprobaciones de herramientas (tool calling) con comandos concretos. Los pesos se cargan desde el repositorio hermano Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix en formato bfp8-packed (3,79 GB).
+El modelo subyacente es un transformer decoder-only de 3.000 millones de parametros con una ventana de contexto declarada de 4.224 tokens en el servidor (`max_model_len = 4224`). La relevancia de este paquete es que permite servir el modelo sobre hardware no NVIDIA (Tenstorrent Blackhole), gestionado con `tt-model-manager`: un solo comando descarga pesos y artefactos, compila kernels TT-NN y levanta un endpoint compatible con OpenAI.
 
-Su relevancia actual es limitada pero específica: usuarios con QuietBox 2 o tarjetas Blackhole p300c que quieran servir un modelo instruct pequeño con decodificación en hardware no NVIDIA y compatibilidad directa con clientes OpenAI. La documentación publica métricas de TTFT, throughput y consumo energético por token, lo que facilita evaluar el coste real de despliegue.
+El proyecto se declara como iniciativa comunitaria independiente, no afiliada ni respaldada por Tenstorrent Inc. La licencia de los pesos es Llama 3.2 Community License, mientras que los scripts del bundle y el servidor son Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2, modelo base meta-llama/Llama-3.2-3B-Instruct) |
-| Parametros totales | 3B (3.000 millones, segun el modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.224 tokens en el servidor incluido (max_model_len = 4224) |
-| Tipos de cuantizacion | BFP8 con empaquetado (bfp8-packed); pesos de 3,79 GB |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | Llama 3.2 Community License (pesos y uso sujetos a Acceptable Use Policy); scripts y servidor bajo Apache-2.0 |
-| Formato de pesos | bfp8-packed (cargados desde Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix, commit fc5bb6f1af86) |
+| Arquitectura | Transformer decoder-only (Llama 3.2), empaquetado para TT-NN sobre Blackhole |
+| Parametros totales | 3B (modelo base `meta-llama/Llama-3.2-3B-Instruct`) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4.224 tokens en el servidor (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp8-packed (8 bits en bloque); el modelo base soporta las cuantizaciones estandar de Llama 3.2 (no detalladas en la informacion disponible) |
+| Idiomas soportados | No disponible |
+| Licencia | Llama 3.2 Community License (pesos); Apache-2.0 (scripts y servidor del bundle) |
+| Formato de pesos | bfp8-packed (`bfp8-packed/`, 3,79 GB); safetensors en el modelo base, no en el paquete TT |
+| Tamano de pesos | 3,79 GB en `bfp8-packed/` |
+| Hardware objetivo | Blackhole `P150` (1 chip) y `p300` / `p300x2` |
+| Pila de ejecucion | `ttnn==0.83.0`, `tensix-runner`, `tensix-kernels`, `tt-model-manager` |
+| Servidor | HTTP compatible con OpenAI, `max_num_seqs = 1` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama-3.2-3B-Instruct, un transformer decoder-only de la familia Llama 3.2 de Meta, afinado para instrucciones. Este repositorio no entrena ni modifica el modelo en sí: empaqueta pesos ya cuantizados en BFP8 con empaquetado (bfp8-packed) para su ejecución sobre Tenstorrent Blackhole mediante tensix-runner y tensix-kernels, con ttnn 0.83.0 como capa de bajo nivel y un servidor HTTP compatible con OpenAI.
+Arquitectura: transformer decoder-only de la familia Llama 3.2, con 3B parametros densos, capas de atencion con RoPE y GQA (grouped-query attention), y tokenizador de Llama 3. El paquete TT no reentrena ni modifica la arquitectura: convierte los pesos del modelo base a `bfp8-packed` (formato de bloque de punto flotante de 8 bits de Tenstorrent) y genera kernels compilados que se ejecutan sobre la matriz Tensix del chip Blackhole.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, fases de RLHF o DPO) no están disponibles en la información proporcionada y dependen del modelo base de Meta, no de este repositorio. Como innovación técnica destacable, el paquete automatiza la provisión de SFPI 7.96.0 en un entorno virtual, gestiona caché de modelos con tt-model-manager y precompila los kernels TT-NN en el primer arranque; un segundo arranque tardó 42 segundos en 4 núcleos de un Ryzen 9 9950X.
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de RLHF/DPO; esos datos corresponden al modelo base de Meta y no se reproducen en esta distribution. La innovacion tecnica relevante del paquete es la cadena de compilacion (`tensix-runner` + `tensix-kernels` + `ttnn`) que traduce el grafo del modelo a kernels de Tenstorrent, con cache de artefactos (`tt-model-cache`) y un servidor OpenAI-compatible de una sola peticion concurrente (`max_num_seqs = 1`). En el changelog del 2026-12-30 se menciona que las llamadas a herramientas ahora preservan los tipos de los argumentos y que el flujo en streaming mantiene listas y oculta las cadenas de parada.
 
 ## Capacidades
 
-- Generación de texto en modo instruct (pipeline text-generation).
-- Soporte de tool calling: el repositorio incorpora una comprobación específica (`tt-model check --tools`) y la actualización del 27 de diciembre de 2026 añade resultados de herramientas en el formato propio del modelo, errores claros para peticiones inválidas y conservación de etiquetas de herramienta en las respuestas.
-- Compatibilidad con la API de OpenAI mediante el servidor HTTP incluido, con una sola petición concurrente (max_num_seqs = 1).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- En el contexto de Llama 3.2, el modelo base incorpora la etiqueta think (etiquetas think) para modos de razonamiento adicionales según la documentación de Meta; la model card de este paquete no lo detalla.
-- No se documentan capacidades de visión ni de audio en este repositorio.
+- Generacion de texto en modo instruct (`text-generation`, con plantilla de chat instruct de Llama 3.2).
+- Razonamiento conversacional y tareas de seguimiento de instrucciones.
+- Soporte de tool calling / function calling: el paquete incluye un modo de verificacion (`tt-model check --tools`) y el changelog del 2026-12-30 indica que se preservan los tipos de argumentos en las llamadas.
+- Streaming de respuestas compatible con la API de OpenAI.
+- Multilenguaje: no disponible (no se detalla la lista de idiomas en la informacion proporcionada).
+- Capacidades de vision o audio: no disponibles en este paquete (es un modelo solo de texto).
+- Modo de razonamiento extendido ("thinking"): no disponible.
 
 ## Casos de uso
 
-- Servicio local de completado de texto en entornos Tenstorrent: desplegar el modelo con `tt-model serve` en una P150 o p300 y consumirlo desde clientes compatibles con la API de OpenAI sin infraestructura NVIDIA.
-- Asistentes con tool calling en flujos de desarrollo: usar `tt-model check --tools` para validar el formato de invocación de funciones antes de integrar el modelo en agentes de código.
-- Evaluación de eficiencia energética por token: el repositorio ofrece cifras medidas de Julios por token (0,665 J/tok en P150 con 1 usuario), lo que permite comparar el coste de inferencia en Blackhole frente a GPU convencionales.
-- Prototipado en QuietBox 2: aprovechar las cuatro tarjetas Blackhole p300c (180 W TDP) para experimentar con perfiles de 1, 2 y 4 chips y observar el escalado de TTFT, throughput y potencia.
-- Automatización de pipelines internos de generación de texto de baja concurrencia: con ISL 512 y OSL 128 el perfil P150 alcanza 103,03 tokens/s y 87,6 ms de TTFT, suficiente para tareas por lotes secuenciales.
-- Integración en entornos de CI para validación de respuestas: el comando `tt-model check "Say hello in one sentence."` sirve como prueba de humo reproducible tras cada compilación de kernels.
+- **Prototipado sobre hardware Tenstorrent**: equipos que dispongan de Blackhole `P150` o `p300` pueden levantar el modelo con `tt-model pull` + `tt-model serve` y obtener un endpoint compatible con OpenAI en el puerto 20000, sin pasar por CUDA/VLLM.
+- **Evaluacion de viabilidad de silicio Tenstorrent**: el paquete ofrece metricas medidas de TTFT, throughput y consumo de vatios (ver benchmarks) para valorar la eficiencia energetica frente a GPU en un caso de 3B.
+- **Generacion de codigo asistida en herramientas ligeras**: Llama 3.2 3B Instruct se usa habitualmente como asistente de codigo en autocompletado y revision en tiempo real; al ser un modelo de 3B, cabe en un solo chip Blackhole con `max_num_seqs = 1`.
+- **Agentes sencillos con function calling**: el paquete soporta tool calling conservando tipos de argumentos, lo que permite integrar un agente simple con un servidor MCP o un backend OpenAI-compatible en flujos de un solo cliente.
+- **Asistente conversacional de baja concurrencia**: para aplicaciones con un usuario activo (demo, bot interno, asistencia personal), el servidor de una sola peticion simultanea es suficiente y ofrece un TTFT de ~87,6 ms en `P150`.
+- **Investigacion en cuantizacion bfp8**: el paquete permite estudiar el impacto de la cuantizacion bfp8-packed sobre calidad (KL divergence y accuracy reportados en el repo de pesos) sin cargar un framework GPU.
+- **Despliegue en entornos con restriccion energetica**: con 76,2 W en `P150` y 0,665 J/token, resulta adecuado para laboratorios con presupuestos termicos limitados frente a GPU de ~300 W.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí publica métricas de rendimiento de inferencia medidas en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Si se reporta la siguiente tabla de rendimiento medida en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`), con ISL 512, OSL 128 y 1 usuario:
 
 | Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -55,44 +63,52 @@ No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K,
 | p300 | 512 | 128 | 1 | 61,0 | 8.398,7 | 159,79 | 135,0 | 0,797 | 2 chips bfp8-packed (d4096: 136,20) |
 | p300x2 | 512 | 128 | 1 | 50,4 | 10.168,0 | 165,14 | 221,5 | 1,232 | 4 chips bfp8-packed (d4096: 142,95) |
 
-Para divergencia KL y precisión en comprobaciones de respuesta se remite a Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix.
+No se proporcionan datos de calidad (MMLU, HumanEval, GSM8K, perplexity o evaluacion de la cuantizacion) en esta model card; se remite al repositorio `Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix` para KL divergence y accuracy de respuesta.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: tarjeta Tenstorrent Blackhole P150 (1 chip), p300 (2 chips) o p300x2 (4 chips); software Linux x86_64, TT-KMD >= 2.11 y tt-model-manager.
-- Memoria de pesos: 3,79 GB en bfp8-packed (sin cargar el modelo en VRAM convencional).
-- No es compatible con GPU consumer NVIDIA ni con ejecución en CPU documentada en este repositorio.
-- Despliegue: `tt-model pull ... --with-weights` y `tt-model serve ... --port 20000`; el servidor es compatible con OpenAI y limita a max_num_seqs = 1 y max_model_len = 4224.
-- Latencia y throughput: TTFT de 87,6 ms (P150) a 50,4 ms (p300x2); generación de 103,03 a 165,14 tokens/s; consumo de 0,665 a 1,232 J/tok.
-- Primer arranque: compila kernels TT-NN; arranques posteriores ~42 s en 4 núcleos de Ryzen 9 9950X.
+- **Hardware obligatorio**: chip Tenstorrent Blackhole `P150` (1 chip), `p300` (2 chips) o `p300x2` (4 chips). No hay soporte declarado para GPU NVIDIA/AMD en este paquete (los tags incluyen `vllm`, pero la ejecucion descrita es sobre `ttnn`).
+- **Requisitos de sistema**: Linux x86_64, TT-KMD >= 2.11, `tt-model-manager`, y SFPI 7.96.0 (lo instala `install.sh` en el venv del bundle si es necesario).
+- **Almacenamiento**: los pesos `bfp8-packed` ocupan 3,79 GB; los artefactos compilados de kernels TT-NN se cachean en `tt-model-cache` y su tamano no esta especificado.
+- **VRAM equivalente**: no aplica (no es CUDA); el modelo cabe integramente en 1 chip `P150`. No se indica si cabe en otros aceleradores de Tenstorrent ni en GPU de consumo.
+- **Opciones de despliegue**: `tt-model-manager` (`tt-model pull/serve/check/stop`) que expone un servidor HTTP compatible con OpenAI en el puerto indicado (ejemplo: 20000). No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- **Latencia y throughput**: TTFT 87,6 ms y 103,03 tok/s de generacion en `P150`; 61,0 ms y 159,79 tok/s en `p300`; 50,4 ms y 165,14 tok/s en `p300x2` (ISL 512, OSL 128, 1 usuario).
+- **Concurrencia**: servidor de peticion unica (`max_num_seqs = 1`), con `max_model_len = 4224`. No apto para alta concurrencia sin modificar la pila.
+- **Arranque**: la primera ejecucion compila los kernels TT-NN; el autor reporta 42 segundos en el siguiente arranque con 4 nucleos de un Ryzen 9 9950X.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Llama-3.2-3B-Instruct-tt-model | 3B (BFP8) | 4.224 tokens en servidor | 103-165 tok/s single request (Blackhole) | Llama 3.2 Community + Apache-2.0 (scripts) | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-3B-Instruct | 3B | 128K tokens (modelo base) | no disponible en esta informacion | Llama 3.2 Community License | Hugging Face (oficial) |
-| Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix | 3B (BFP8) | no disponible | metricas KL y answer-check | Llama 3.2 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Hardware objetivo |
+|---|---:|---:|---|---|---|
+| Llama-3.2-3B-Instruct-tt-model (este) | 3B | 4.224 (servidor) | bfp8-packed | Llama 3.2 Community / Apache-2.0 (scripts) | Tenstorrent Blackhole P150/p300 |
+| `meta-llama/Llama-3.2-3B-Instruct` | 3B | 128K (modelo base) | FP16/BF16, safetensors | Llama 3.2 Community | GPU NVIDIA/AMD, CPU |
+| `Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix` | 3B | no disponible en esta ficha | bfp8-packed | Llama 3.2 Community | Tenstorrent Blackhole |
+| Llama 3.2 1B Instruct | 1B | 128K | FP16/BF16 | Llama 3.2 Community | GPU, CPU, movil |
+| Qwen2.5-3B-Instruct | 3B | 32K | FP16/BF16, GGUF | Apache-2.0 | GPU, CPU |
 
-La diferencia principal frente al modelo base de Meta es el límite de contexto efectivo (4.224 tokens frente a 128K) y el hardware objetivo (Blackhole frente a GPU). Las métricas de calidad comparativas no están disponibles.
+Nota: la comparativa se limita a lo verificable en la informacion disponible; no hay resultados de benchmarks del modelo empaquetado para comparar calidad con alternativas.
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola petición concurrente (max_num_seqs = 1): no apto para producción con carga paralela alta.
-- Contexto recortado a 4.224 tokens en el servidor incluido, muy inferior al del modelo base.
-- Sin datos publicados de idiomas soportados ni de benchmarks de calidad; el rendimiento en tareas específicas no está validado en la model card.
-- Riesgo de alucinación inherente al modelo base de 3B; no hay estudios de calibración publicados en este repositorio.
-- La licencia Llama 3.2 Community impone restricciones y obligaciones (política de uso aceptable, atribución); verificar antes de uso comercial.
-- Proyecto de comunidad independiente, no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Depende de versiones concretas de ttnn (0.83.0), TT-KMD (>= 2.11) y SFPI (7.96.0); actualizaciones del stack pueden romper la compatibilidad.
-- Solo Linux x86_64; no hay soporte documentado para Windows, macOS o ARM.
+- **Concurrencia limitada**: `max_num_seqs = 1` implica que el servidor procesa una peticion cada vez; no es adecuado para produccion con varios usuarios simultaneos.
+- **Ventana de contexto reducida en el servidor**: `max_model_len = 4224`, muy inferior a los 128K del modelo base Llama 3.2. Si se necesita contexto largo, este paquete no lo ofrece tal cual.
+- **Dependencia de hardware concreto**: requiere Blackhole `P150` (o `p300`/`p300x2`) y TT-KMD >= 2.11; no es portable a GPU sin otro pipeline.
+- **Calidad tras cuantizacion bfp8**: la model card no publica MMLU, HumanEval ni GSM8K del paquete; el impacto de bfp8-packed sobre la calidad solo se remite a KL divergence y accuracy de respuesta en el repo de pesos.
+- **Riesgo de alucinacion**: al ser un modelo de 3B, la tasa de alucinacion en tareas abiertas y de razonamiento largo es mayor que en modelos de mayor tamano; conviene validacion en produccion.
+- **Restricciones de licencia**: pesos bajo Llama 3.2 Community License y Acceptable Use Policy; el uso comercial esta permitido con condiciones (incluida la atribucion "Built with Llama" y restricciones de la AUP). Los scripts del bundle son Apache-2.0.
+- **Primer arranque costoso**: la compilacion inicial de kernels TT-NN anade latencia; los 42 s reportados son solo del segundo arranque en un Ryzen 9 9950X.
+- **Idiomas**: no se lista el conjunto de idiomas soportados en la informacion disponible; la model card base de Llama 3.2 cubre 8 idiomas oficiales, pero no se confirma aqui.
+- **Proyecto comunitario**: iniciativa independiente, no afiliada ni respaldada por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-tt-model
+- Hugging Face (paquete TT): https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-tt-model
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
 - Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Herramienta de cuantizacion BFP/GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/llama-3.2-3b-instruct-tt-model/
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Licencia Llama 3.2 (referenciada como `LLAMA_LICENSE.txt` en el repo del paquete)
+- Acceptable Use Policy (referenciada como `USE_POLICY.md` en el repo del paquete)

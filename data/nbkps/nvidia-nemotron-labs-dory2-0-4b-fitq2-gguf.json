@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "nbKPS/NVIDIA-Nemotron-Labs-Dory2.0-4B-FITQ2-GGUF",
+  "slug": "nbkps-nvidia-nemotron-labs-dory2-0-4b-fitq2-gguf",
+  "author": "nbKPS",
+  "url": "https://huggingface.co/nbKPS/NVIDIA-Nemotron-Labs-Dory2.0-4B-FITQ2-GGUF",
+  "created_at": "2026-12-30T17:01:43.000Z",
+  "updated_at": "2026-12-30T20:03:17.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "dory2",
+    "quantized",
+    "fitq2",
+    "annul",
+    "nemotron-labs",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3195449952,
+  "parameters_human": "3.20B",
+  "storage_bytes": 11104569036,
+  "storage_human": "11.1 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

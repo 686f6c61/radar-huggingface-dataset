@@ -2,86 +2,95 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Spellbreak-MXFP4-Basalt es un empaquetado en formato `.basalt` del modelo NemoChonk-Nano-95B-A7B-Preview-uncensored de Spellbreak, generado por el usuario vwdubb mediante el conversor oficial `jesdga95/basalt` (motor v0.10.0, arquitectura `mistral5`). Se trata de un modelo MoE multimodal de 95.000 millones de parámetros totales con 7.000 millones activos (A7B), cuantizado en MXFP4 para los expertos enrutados y MXFP8/BF16/F32 para los tensores densos, con un tamaño de repositorio de 59,2 GB.
+NemoChonk-Nano-95B-A7B-Preview-Spellbreak-MXFP4-Basalt es un empaquetado en formato `.basalt` del modelo `spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored`, un fine-tune de tipo attention-only sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El autor del paquete es el usuario de Hugging Face `vwdubb`, que ha utilizado el conversor oficial de Basalt (engine v0.10.0) para generar un archivo único de 59,2 GB con los pesos cuantizados en MXFP4 y las tensiones densas en MXFP8/BF16/F32, verificado byte a byte contra el checkpoint original.
 
-El modelo deriva de `mistralai/NemoChonk-Nano-95B-A7B-Preview` y sobre él Spellbreak aplicó un ajuste fino únicamente en las 160 proyecciones de atención de texto (`wq`, `wk`, `wv`, `wo` en 40 capas de atención), manteniendo el resto de los 60.701 tensores —los 512 expertos MXFP4 enrutados por capa MoE, expertos compartidos, routers, el codificador de visión Pixtral, los borradores MTP, embeddings y normas— bit a bit idénticos al modelo original.
+Se trata de un modelo de arquitectura MoE (mixture of experts) con 95.000 millones de parámetros totales y 7.000 millones activos, heredado de la arquitectura `mistral5` de Mistral AI. Incluye un codificador de visión Pixtral, borradores MTP (multi-token prediction) para decodificación especulativa y soporte de contexto extenso. El fine-tune de Spellbreak actualiza únicamente 160 proyecciones de atención en 40 capas, dejando intactos los 60.701 tensores restantes (expertos MXFP4, expertos compartidos, routers, encoder de visión, embeddings y normas).
 
-Su relevancia radica en que ofrece una ventana de contexto de hasta 1.048.576 tokens, capacidades multimodales (visión mediante Pixtral), decodificación especulativa integrada mediante MTP drafters y niveles de esfuerzo de razonamiento configurables (`low`/`high`/`max`), todo empaquetado en un único archivo `.basalt` de 59,2 GB con verificación SHA-256 de todas las secciones. La variante "uncensored" de Spellbreak elimina las restricciones de contenido del modelo base.
+El modelo resulta relevante para desarrolladores que necesitan un MoE grande con parámetros activos reducidos (7B), capacidades multimodales (visión) y un contexto declarado de hasta 1.048.576 tokens, empaquetado en un formato unificado (`.basalt`) que simplifica el despliegue con el motor Basalt. Su etiqueta "uncensored" indica que el fine-tune ha relajado las restricciones de rechazo típicas del modelo base, orientándose a usos de investigación y generación sin filtros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (`mistral5`), con codificador de vision Pixtral y MTP drafters |
-| Parametros totales | 95B (aproximado, segun el nombre del modelo) |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | Hasta 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados, 46,2 GiB) y MXFP8/BF16/F32 (tensores densos, 8,9 GiB); cache KV en fp8 (nativo) o int8 |
+| Arquitectura | Mistral 5 (transformer MoE con atención únicamente; encoder de visión Pixtral; borradores MTP) |
+| Parametros totales | 95.000 millones (95B) |
+| Parametros activos | 7.000 millones (A7B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (según model card) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8/BF16/F32 (tensores densos); caché KV en FP8 nativo o INT8 |
 | Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (`other`) |
-| Formato de pesos | `.basalt` (pack unico de 59.214.119.854 bytes; 8 secciones: `experts`, `experts.layout`, `gguf`, tokenizer, meta) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (heredada del modelo base) |
+| Formato de pesos | `.basalt` (formato propietario del motor Basalt, engine ≥ 0.10.0) |
+| Tamaño del archivo | 59.214.119.854 bytes (59,2 GB) |
+| SHA-256 | `9001913c41514ccbe030245560745762d7d21fdbef4e028475b6b59acc85f631` |
+| Modelo base | `spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored` (fine-tune sobre `mistralai/NemoChonk-Nano-95B-A7B-Preview`) |
+| Librería | basalt |
+| Descargas | 12.086 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE (Mixture of Experts) con 95B parámetros totales y 7B activos, arquitectura identificada como `mistral5`. Cada capa MoE contiene 512 expertos enrutados en formato MXFP4, además de expertos compartidos y routers. El modelo incorpora un codificador de visión Pixtral para entrada de imágenes y MTP drafters (Multi-Token Prediction) integrados en el propio release, lo que habilita decodificación especulativa sin necesidad de un drafter separado (`--drafter`).
+La arquitectura subyacente es `mistral5`, un transformer MoE con 40 capas de atención, 512 expertos enrutados por capa MoE, expertos compartidos y routers. El modelo incluye un encoder de visión Pixtral que permite entrada multimodal (imágenes) y borradores MTP integrados en la propia release para decodificación especulativa sin necesidad de drafter externo.
 
-El linaje de entrenamiento parte de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Sobre esa base, Spellbreak produjo una variante "uncensored" mediante un ajuste fino que solo modificó las 160 proyecciones de atención de texto en 40 capas; el resto de los 60.701 tensores permanecen idénticos bit a bit al modelo original. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La cuantización a MXFP4/Basalt la realiza vwdubb con el conversor oficial, verificado con `convert.py --verify` (todas las secciones SHA-256 correctas; 1.048 tensores gguf comparados byte a byte).
+El fine-tune de Spellbreak es de tipo attention-only: solo se actualizaron las 160 proyecciones de atención (`wq`, `wk`, `wv`, `wo` en 40 capas). El resto de los 60.701 tensores son idénticos bit a bit al modelo upstream. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. El paquete Basalt se generó con `convert.py` (engine v0.10.0) y se verificó con `--verify`: todas las secciones SHA-256 coinciden, 1.048 tensores gguf comparados byte a byte y 49.627.004.928 bytes de expertos replicados del release original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`).
-- Capacidades multimodales: entrada de imágenes mediante el codificador de visión Pixtral (`--vision dynamic`).
-- Decodificación especulativa nativa mediante MTP drafters integrados en el release.
-- Ventana de contexto de hasta 1.048.576 tokens, apta para documentos y conversaciones muy largos.
-- Variante "uncensored": sin las restricciones de contenido del modelo base.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada (solo se documentan los niveles de esfuerzo).
+- Generación de texto en modo conversacional con contexto declarado de hasta 1.048.576 tokens.
+- Razonamiento configurable mediante esfuerzos `low`, `high` y `max` (etiquetas think gestionadas por el motor).
+- Entrada multimodal de imágenes mediante el encoder de visión Pixtral (`--vision dynamic`).
+- Decodificación especulativa con borradores MTP integrados en el propio paquete.
+- Modo "uncensored": fine-tune que relaja los rechazos del modelo base (orientado a investigación y generación sin filtros).
+- Parámetros de muestreo recomendados: temperatura 1,0, top_p 1,0, min_p 0,005.
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con hasta 1.048.576 tokens de contexto, el modelo puede procesar libros completos, expedientes legales o bases de código enteras en una sola pasada sin fragmentación.
-- Procesamiento de documentos con imágenes: el codificador Pixtral permite extraer información de capturas, escaneos y diagramas combinados con texto largo en el mismo prompt.
-- Generación de código en pipelines: la combinación de MoE con 7B activos y decodificación especulativa MTP reduce la latencia por token, adecuada para asistencia de código interactiva.
-- Investigación sobre modelos sin censura: la variante uncensored de Spellbreak permite estudiar el comportamiento del modelo sin las restricciones de contenido del base, útil en evaluación de alineamiento y seguridad.
-- Despliegue en una sola GPU de gama alta: el pack de 59,2 GB en MXFP4 cabe en una tarjeta con 80 GB de VRAM (A100/H100), simplificando la infraestructura frente a modelos de 95B en BF16.
-- Razonamiento de alto esfuerzo en tareas complejas: los niveles `low`/`high`/`max` permiten ajustar el coste computacional según la dificultad de la tarea, desde consultas rápidas hasta problemas de razonamiento profundo.
-- Servicio con caché KV en fp8/int8: la caché KV cuantizada permite mantener contextos muy largos con menor huella de memoria, útil en atención al cliente multi-turno con historial extenso.
+- Investigación sobre modelos "uncensored": el modelo permite estudiar el comportamiento de un MoE de 95B con restricciones de rechazo relajadas sin partir del modelo base completo, útil para análisis de alineación y evaluación de sesgos.
+- Análisis de documentos extensos: el contexto declarado de hasta 1.048.576 tokens permite procesar libros, contratos o bases de código completas en una sola pasada, con cuantización MXFP4 que reduce la huella de memoria de los expertos.
+- Procesamiento multimodal de capturas y diagramas: el encoder Pixtral integrado permite pasar imágenes junto a texto para descripción, extracción de información o preguntas sobre documentos visuales.
+- Despliegue experimental con Basalt: el formato `.basalt` unifica pesos, tokenizer, layout de expertos y metadatos en un solo archivo, simplificando el arranque con `basalt serve --model` en una GPU o en modo `--gpu-mode split`.
+- Generación de texto con decodificación especulativa: los borradores MTP incluidos en el paquete permiten reducir la latencia en generación autoregresiva sin configurar un drafter separado.
+- Evaluación comparativa de cuantizaciones: al mantener los expertos MXFP4 bit a bit frente al release, sirve como referencia para medir el impacto de cuantizar las tensiones densas en MXFP8/BF16/F32.
+- Prototipado de asistentes conversacionales de contexto largo: los modos de esfuerzo de razonamiento (`low`/`high`/`max`) permiten ajustar el coste computacional según la tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pack ocupa 59,2 GB en disco (46,2 GiB de expertos MXFP4 + 8,9 GiB de tensores densos), por lo que se necesita aproximadamente 60 GB de VRAM para cargar los pesos, más la caché KV (en fp8 o int8, según configuración) y los buffers de activación.
-- GPU recomendadas: A100 80 GB o H100 80 GB para carga en una sola tarjeta; el motor admite `--gpu-mode split` para repartir entre varias GPU (no hay modo peer).
-- GPU de consumo: no cabe en tarjetas consumer de 24 GB (RTX 4090) ni de 48 GB en configuración estándar, dado el tamaño de 59,2 GB del pack.
-- Opciones de despliegue: `basalt serve --model <archivo>.basalt` con motor Basalt ≥ 0.10.0 (`mistral5`). Para visión, `--vision dynamic`. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. La decodificación especulativa con MTP drafters integrados y los 7B parámetros activos reducen el coste por token frente a un modelo denso de 95B, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: el archivo pesa 59,2 GB (46,2 GiB de expertos MXFP4 + 8,9 GiB de tensores densos gguf); se requiere una GPU con al menos ~60 GB de VRAM para cargar el modelo completo en una sola tarjeta, más memoria para la caché KV (FP8 nativo o INT8).
+- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para carga en una sola tarjeta; GPUs de 40-48 GB podrían funcionar con `--gpu-mode split` repartiendo capas entre varias tarjetas (no se especifica el mínimo exacto).
+- Cabe en GPU consumer: no de forma completa; el tamaño del archivo (59,2 GB) supera la VRAM de RTX 4090 (24 GB) y RTX 3090 (24 GB). No se indica soporte para descarga parcial a CPU.
+- Opciones de despliegue: motor Basalt ≥ 0.10.0 (`basalt serve --model ...`, con opciones `--gpu-mode split`, `--vision dynamic` y `--kv-cache fp8|int8`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Spellbreak-MXFP4-Basalt | 95B totales / 7B activos (MoE) | 1.048.576 | Si (Pixtral) | Mistral 5 Ecosystem Open-Weight | `.basalt` (MXFP4 + MXFP8/BF16/F32) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos (MoE) | No disponible | Si (Pixtral) | Mistral 5 Ecosystem Open-Weight | Checkpoint Mistral consolidado |
-| spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored | 95B totales / 7B activos (MoE) | No disponible | Si (Pixtral) | No disponible | Checkpoint Mistral consolidado |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-Spellbreak-MXFP4-Basalt | 95B | 7B | 1.048.576 | Mistral 5 Ecosystem Open-Weight | `.basalt` (MXFP4 + MXFP8/BF16/F32) | Hugging Face, 12.086 descargas |
+| spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored | 95B | 7B | No disponible | Mistral 5 Ecosystem Open-Weight (heredada) | Checkpoint nativo Mistral | Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B | 7B | No disponible | Mistral 5 Ecosystem Open-Weight | Checkpoint nativo Mistral | Hugging Face |
 
-La diferencia principal entre las tres variantes es el empaquetado y el ajuste: el modelo de vwdubb es una cuantización MXFP4 en formato `.basalt` del fine-tune uncensored de Spellbreak, mientras que el base de Mistral y el uncensored de Spellbreak se distribuyen como checkpoints consolidados. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ellas.
+No se dispone de datos de rendimiento (benchmarks) para comparar el comportamiento empírico entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser una variante uncensored, es previsible que el modelo no aplique filtros de contenido, lo que aumenta el riesgo de generar material inapropiado o dañino.
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente en contextos muy largos.
-- Limitaciones de contexto o idioma: la ventana de contexto es de hasta 1.048.576 tokens, pero no se documenta el rendimiento efectivo en contextos extremos ni los idiomas soportados.
-- Restricciones de licencia: Mistral 5 Ecosystem Open-Weight License, heredada del modelo base; debe revisarse el `LICENSE.md` incluido antes de cualquier uso comercial. El autor declara no estar afiliado a Spellbreak ni a Mistral AI.
-- Caveats para producción: el modelo requiere el motor Basalt ≥ 0.10.0 y no se menciona compatibilidad con otros runtimes (vLLM, llama.cpp, Ollama, TGI); el despliegue en una sola GPU exige al menos 60 GB de VRAM; la variante uncensored no es adecuada para aplicaciones con requisitos de moderación de contenido; el modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del empaquetado.
+- Licencia "Mistral 5 Ecosystem Open-Weight License": restringe usos comerciales según los términos del archivo `LICENSE.md` incluido; es necesario revisar las condiciones antes de producción.
+- El fine-tune "uncensored" relaja los filtros de rechazo del modelo base; puede generar contenido sensible, ofensivo o inapropiado y no es apto para aplicaciones orientadas al público sin salvaguardas adicionales.
+- Riesgo de alucinación inherente a modelos de lenguaje de este tamaño y a la cuantización MXFP4 de los expertos; no se han publicado evaluaciones de fidelidad.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe más allá de lo que herede el modelo base.
+- Contexto de 1.048.576 tokens declarado, pero no se han publicado mediciones de degradación de calidad en contextos largos.
+- Formato `.basalt` propietario: requiere el motor Basalt ≥ 0.10.0 y no es directamente compatible con herramientas estándar (vLLM, llama.cpp, Ollama, TGI).
+- No afiliado a Spellbreak ni a Mistral AI.
+- El paquete solo actualiza 160 proyecciones de atención respecto al base de Spellbreak; las mejoras del fine-tune pueden ser limitadas fuera de tareas de atención/conversación.
+- Verificación de integridad disponible (SHA-256 del archivo y verificación byte a byte de secciones), pero no se han publicado pruebas de calidad de salida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vwdubb/NemoChonk-Nano-95B-A7B-Preview-Spellbreak-MXFP4-Basalt
-- Modelo base (Mistral): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo fuente (Spellbreak uncensored): https://huggingface.co/spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored
-- Conversor Basalt: https://github.com/jesdga95/basalt
+- Modelo base (Spellbreak): https://huggingface.co/spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored
+- Modelo upstream (Mistral AI): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
+- Licencia: LICENSE.md incluido en el repositorio de Hugging Face

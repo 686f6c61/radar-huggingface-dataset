@@ -2,83 +2,108 @@
 
 ## Resumen
 
-Pluto 2.0 es un modelo de lenguaje causal de aproximadamente 303 millones de parámetros desarrollado por Opellect (Noah De Angelis). Se presenta como la primera gran iteración de la serie Pluto y está diseñado específicamente para inferencia en el borde (edge inference), es decir, su despliegue en equipos de escritorio, portátiles y dispositivos con recursos computacionales limitados. Frente a Pluto 1, esta versión incorpora capacidades de seguimiento de instrucciones y conversación.
+Pluto 2.0 es un modelo de lenguaje causal compacto de aproximadamente 303 millones de parametros, desarrollado por Opellect (Noah De Angelis). Esta disenado principalmente para inferencia en el borde (edge inference): ordenadores de sobremesa, portatiles y dispositivos con recursos limitados, cubriendo asistencia general en ingles, generacion de codigo Python y tareas matematicas basicas.
 
-El modelo se entrenó desde cero sobre unos 12.000 millones de tokens con una mezcla orientada a texto educativo en inglés, código Python y matemáticas. Su ventana de contexto es de 2.048 tokens, lo que lo sitúa en la gama baja de longitud de contexto y lo hace adecuado para interacciones breves más que para sesiones extensas de programación o conversaciones de contexto largo.
+Se trata de la primera iteracion "mayor" de la serie Pluto y, a diferencia de Pluto 1, incorpora capacidades conversacionales e instrucciones, lo que le permite mantener turnos de conversacion, explicar conceptos y responder preguntas en lenguaje natural. El modelo se entreno desde cero sobre aproximadamente 12.000 millones de tokens combinando FineWeb-Edu, StarCoder Python y FineMath 4+, seguido de un ajuste supervisado (SFT) para habilitar el dialogo.
 
-La ficha corresponde a la variante cuantizada en formato GGUF publicada en el Hub bajo licencia Apache 2.0, lo que facilita su integración en entornos locales y su uso comercial sin restricciones adicionales.
+El repositorio publicado en Hugging Face es la variante cuantizada en formato GGUF denominada Pluto-2-Chat-0.3B-GGUF, con un tamano de repositorio de 0,6 GB y licencia Apache 2.0, lo que facilita su despliegue local sin dependencias de GPU dedicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (no se detalla configuración interna) |
+| Arquitectura | Transformer causal (causal language model), detalles internos no disponibles |
 | Parametros totales | 303.350.784 (aproximadamente 0,3B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | GGUF (niveles de cuantización específicos no disponibles) |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (también disponible en transformers según metadatos) |
+| Formato de pesos | GGUF; repositorio asociado a transformers |
 
 ## Arquitectura y entrenamiento
 
-Pluto 2.0 es un modelo de lenguaje causal basado en arquitectura transformer, entrenado desde cero (pretraining) sobre aproximadamente 12.000 millones de tokens. La composición del corpus de entrenamiento se distribuye de la siguiente forma: FineWeb-Edu con 9.000 millones de tokens (75 %), StarCoder Python con 2.400 millones de tokens (20 %) y FineMath 4+ con 600 millones de tokens (5 %). Esta mezcla explica su orientación hacia texto educativo en inglés, generación de código Python y tareas matemáticas.
+Pluto 2.0 es un modelo de lenguaje causal de arquitectura transformer (no se detallan numero de capas, dimensiones ocultas ni mecanismo de atencion en la informacion disponible). Se entreno desde cero sobre aproximadamente 12.000 millones de tokens con la siguiente composicion: FineWeb-Edu (9B, 75%), StarCoder Python (2,4B, 20%) y FineMath 4+ (600M, 5%). Tras el preentrenamiento, recibio un ajuste supervisado (SFT) para desarrollar capacidades conversacionales y de seguimiento de instrucciones.
 
-Tras el pretraining, el modelo recibió un ajuste supervisado (supervised fine tuning, SFT) para desarrollar capacidades conversacionales y de seguimiento de instrucciones. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación posteriores, ni innovaciones técnicas como decodificación especulativa o atención lineal.
+No se documentan en la informacion disponible tecnicas especificas como RLHF, DPO, decodificacion especulativa o attention lineal. La evaluacion oficial se realizo con EleutherAI LM Evaluation Harness usando prompts simples (plain prompts).
 
 ## Capacidades
 
-- Generación de texto en inglés con estilo conversacional tras el ajuste supervisado.
-- Seguimiento de instrucciones y mantenimiento de conversaciones multi-turno (limitado por la ventana de 2.048 tokens).
-- Generación de código Python, favorecida por el 20 % de tokens de StarCoder Python en el entrenamiento.
-- Resolución de tareas matemáticas básicas, apoyada por el corpus FineMath 4+.
-- Explicación de conceptos y respuesta a preguntas en lenguaje natural.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso explícito, visión, audio ni modo de razonamiento (thinking mode).
+- Generacion de texto en ingles y comprension de lenguaje natural.
+- Generacion de codigo, con enfasis en Python (los datos de entrenamiento incluyen 2,4B tokens de StarCoder Python).
+- Tareas matematicas basicas (FineMath 4+ como fuente de entrenamiento).
+- Seguimiento de instrucciones y modo conversacional multi-turno (introducido en Pluto 2.0 respecto a Pluto 1).
+- Respuesta a preguntas en lenguaje natural y explicacion de conceptos.
+- No se documenta soporte de tool calling / function calling.
+- No se documenta soporte de agentes, vision, audio ni modos de razonamiento extendido (etiquetas think).
+- Capacidades multilingues limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Asistente local en equipos de sobremesa: el modelo cabe en memoria de forma holgada gracias a sus 303 millones de parámetros en GGUF, por lo que puede ejecutarse como asistente conversacional en un portátil sin GPU dedicada.
-- Generación y autocompletado de fragmentos de código Python: su entrenamiento con 2.400 millones de tokens de StarCoder Python lo hace útil para sugerencias cortas de código en editores o scripts, siempre que la tarea no requiera contexto extenso.
-- Tutor de matemáticas básicas: puede explicar conceptos y resolver problemas sencillos en inglés, aprovechando el corpus FineMath 4+, en aplicaciones educativas con interacciones breves.
-- Chatbot de soporte para consultas cortas: con 2.048 tokens de contexto puede gestionar intercambios de pocos turnos en inglés, adecuado para FAQs o atención básica en dispositivos con recursos limitados.
-- Prototipado rápido de pipelines de generación de texto: al estar en formato GGUF y ser compatible con transformers, sirve para validar flujos de inferencia local antes de escalar a modelos mayores.
-- Aplicaciones embebidas o de borde con presupuesto de memoria reducido: su tamaño permite integrarlo en dispositivos con poca RAM o en entornos sin acelerador gráfico, donde modelos de 7B o superiores no caben.
-- Filtrado o resumen de textos educativos en inglés: puede resumir o reformular pasajes cortos, aunque la ventana de 2.048 tokens limita la longitud de entrada.
+- Asistencia conversacional local en escritorio o portatil: el modelo puede mantener conversaciones de varios turnos dentro de su ventana de 2.048 tokens, siendo adecuado para asistentes personales ligeros donde prima la privacidad y el coste energetico sobre la calidad maxima.
+- Generacion y completado de fragmentos de codigo Python en editores integrados: sus 2,4B tokens de StarCoder Python le permiten sugerir lineas o funciones simples, util como autocompletado de baja latencia en entornos sin GPU dedicada.
+- Explicacion de conceptos para aprendizaje: al estar entrenado sobre FineWeb-Edu y tener capacidades SFT, es util para resumir o explicar definiciones breves en aplicaciones educativas de bajo coste.
+- Prototipado rapido de chatbots: su tamano de 0,6 GB en GGUF permite levantar demos en CPU en cualquier maquina, ideal para validar pipelines antes de escalar a modelos mayores.
+- Filtrado o etiquetado ligero de texto en pipelines de datos: su bajo coste por token permite clasificar, resumir o reescribir pequenos lotes en entornos de investigacion.
+- Evaluacion comparativa de tecnicas de cuantizacion y despliegue: por su tamano reducido, sirve como banco de pruebas para medir latencias y throughput en conjuntos de cuantizacion GGUF y motores como llama.cpp o Ollama.
+- Tareas basicas de aritmetica o resolucion de problemas sencillos en aplicaciones locales, aunque con fiabilidad limitada (ver benchmarks y limitaciones).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion publicada por el autor con EleutherAI LM Evaluation Harness (plain prompts):
+
+| Benchmark | Shots | Metrica | Resultado |
+|---|---:|---|---:|
+| ARC-Challenge | 0 | Accuracy | 26,88% ± 1,30% |
+| ARC-Challenge | 0 | Accuracy (norm) | 29,18% ± 1,33% |
+| ARC-Easy | 0 | Accuracy | 52,27% ± 1,02% |
+| ARC-Easy | 0 | Accuracy (norm) | 49,54% ± 1,03% |
+| BoolQ | 0 | Accuracy | 52,57% ± 0,87% |
+| GSM8K | 5 | Exact match (flexible) | 2,96% ± 0,47% |
+| GSM8K | 5 | Exact match (strict) | 1,74% ± 0,36% |
+| HellaSwag | 0 | Accuracy | 32,16% ± 0,47% |
+| HellaSwag | 0 | Accuracy (norm) | 37,11% ± 0,48% |
+| PIQA | 0 | Accuracy | 61,92% ± 1,13% |
+| PIQA | 0 | Accuracy (norm) | 61,64% ± 1,13% |
+| WinoGrande | 0 | Accuracy | 51,54% ± 1,40% |
+| HumanEval | 0 | Pass@1 | 2,44% ± 1,21% |
+| MBPP | 3 | Pass@1 | 1,20% ± 0,49% |
+
+Los resultados son coherentes con un modelo de 0,3B entrenado sobre 12B de tokens: rendimiento cercano a azar en tareas de razonamiento (ARC-Challenge, GSM8K, HumanEval) y valores moderados en BoolQ y PIQA. La incertidumbre indicada son errores estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 0,3B en GGUF, la huella en memoria es muy reducida; con cuantizaciones de 4 bits se sitúa en torno a unos cientos de megabytes, aunque no se especifican tamaños exactos por archivo en la información disponible.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. En caso de usar GPU, cualquier tarjeta consumer moderna (por ejemplo, RTX 3060 o superior) es más que suficiente, aunque no hay recomendaciones oficiales publicadas.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en CPU.
-- Opciones de despliegue: formato GGUF compatible con llama.cpp y derivados (Ollama, entre otros); también se indica compatibilidad con la librería transformers y con endpoints compatibles según los metadatos del Hub.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el tamano del repositorio en GGUF es de 0,6 GB; con pesos en precision completa de 303M parametros serian aproximadamente 1,2 GB en FP16 o alrededor de 0,3-0,6 GB segun cuantizacion (Q4, Q8). Cabe en memoria de cualquier equipo moderno.
+- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU con llama.cpp o Ollama. En GPU, cualquier tarjeta consumer con 2-4 GB de VRAM (por ejemplo, GTX 1650, RTX 3060) es mas que suficiente; modelos como A100 o H100 no aportan valor practico.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual y tambien en CPU.
+- Opciones de despliegue: llama.cpp, Ollama y motores compatibles con GGUF; tambien transformers con pipeline de text-generation. vLLM o TGI son tecnicamente posibles pero desproporcionados para este tamano.
+- Latencia y throughput estimados: no disponibles. El autor indica que esta disenado para generacion rapida en el borde, pero no publica cifras medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Pluto 2.0 Chat 0.3B GGUF | 303M | 2.048 tokens | Apache 2.0 | Enfoque en inglés, Python y matemáticas; edge inference |
-| Qwen2.5-0.5B | 0,5B | 32.768 tokens | Apache 2.0 | Mayor contexto y multilingüe; referencia habitual en la gama sub-1B |
-| SmolLM2-360M | 360M | 8.192 tokens | Apache 2.0 | Modelo compacto de Hugging Face con contexto superior |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 tokens | Apache 2.0 | Más parámetros, contexto equivalente |
+| Pluto 2.0 Chat 0.3B | 0,3B | 2.048 | Apache 2.0 | Enfocado en edge, ingles, Python y mates; resultados de benchmark muy bajos |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 | Apache 2.0 | Mayor tamano y contexto; en la practica rinde muy por encima de un 0,3B |
+| SmolLM2-360M-Instruct | 0,36B | 8.192 | Apache 2.0 | Alternativa directa de la misma clase, con mas contexto y entrenamiento amplio |
+| TinyLlama-1.1B-Chat | 1,1B | 2.048 | Apache 2.0 | Mas grande, pero con contexto identico; mejor calidad general |
 
-Los datos de los modelos comparables provienen de conocimiento general y no de la información proporcionada; se incluyen como referencia orientativa de la categoría.
+Nota: los datos de comparativa provienen de conocimiento general de modelos similares; no se dispone de cifras de benchmark propias de Pluto 2.0 frente a estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse principalmente con FineWeb-Edu en inglés hereda los sesgos típicos de ese corpus.
-- Riesgo de alucinación: elevado en un modelo de 0,3B entrenado con 12.000 millones de tokens; no debe usarse en tareas que exijan precisión factual sin verificación.
-- Limitaciones de contexto: la ventana de 2.048 tokens restringe sesiones de programación extensas y conversaciones largas, tal como advierte la propia model card.
-- Limitaciones de idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, siempre que se respeten las condiciones de atribución de la licencia.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica que no ha sido validado por la comunidad; conviene evaluarlo internamente antes de desplegarlo. No se documentan técnicas de alineación más allá del SFT, por lo que el control de respuestas dañinas es limitado.
+- Riesgo de alucinacion alto: un modelo de 303M con 12B tokens de entrenamiento tiene conocimiento limitado y genera contenido incorrecto con facilidad, especialmente en hechos, matematicas y codigo.
+- Benchmarks muy bajos: HumanEval Pass@1 de 2,44%, MBPP 1,20% y GSM8K 1,74-2,96% indican que no es fiable para generacion de codigo funcional ni resolucion de problemas matematicos.
+- Contexto reducido: 2.048 tokens limitan conversaciones largas, tareas de codigo extensas y resumen de documentos.
+- Solo ingles: los metadatos y la model card declaran unicamente el idioma ingles; el uso en castellano no esta soportado.
+- Licencia Apache 2.0: permite uso comercial, pero el rendimiento podria no justificar produccion sin validacion adicional.
+- Sin documentacion de tool calling, agentes ni modo de razonamiento: cualquier pipeline que dependa de esas funcionalidades debe descartar este modelo.
+- El repositorio publicado es cuantizado (GGUF); las variantes concretas de cuantizacion no estan listadas en la model card, conviene revisar los archivos del repo antes de desplegar.
+- Sesgos no documentados: no hay informacion sobre evaluacion de sesgos, toxicidad ni alineacion mas alla del SFT.
+- Uso recomendado por el autor: asistencia general, generacion de codigo Python y tareas matematicas basicas en entornos de recursos limitados; no se recomienda para tareas criticas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/noahdeangelis/Pluto-2-Chat-0.3B-GGUF
-- Página del proyecto en Opellect: https://opellect.com/ai/pluto
+- Opellect (pagina de IA de Pluto): https://opellect.com/ai/pluto
+- EleutherAI LM Evaluation Harness (herramienta de evaluacion citada): https://github.com/EleutherAI/lm-evaluation-harness

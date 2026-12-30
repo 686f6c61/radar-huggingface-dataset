@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "dougalldeepmind/2026-12-30-qwen3-0-da-tools-15-a",
+  "slug": "dougalldeepmind-2026-12-30-qwen3-0-da-tools-15-a",
+  "author": "dougalldeepmind",
+  "url": "https://huggingface.co/dougalldeepmind/2026-12-30-qwen3-0-da-tools-15-a",
+  "created_at": "2026-12-30T14:38:27.000Z",
+  "updated_at": "2026-12-30T14:38:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2159034323,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Guide to Transferring Money Between Banks - Lantern by SoFi",
+      "url": "https://lanterncredit.com/banking/transferring-money-bank-to-bank",
+      "snippet": "Apr 8, 2026 · There are several ways to transfer money from one bank to another, including wire transfers and third-party apps. …"
+    },
+    {
+      "title": "How to Transfer Money Between Banks in the U.S.: 2026 Guide",
+      "url": "https://www.comun.app/en/blog/how-to-transfer-money-between-banks",
+      "snippet": "How to transfer money between banks To transfer money between banks in the United States, you can use an ACH transfer, wire …"
+    }
+  ]
+}

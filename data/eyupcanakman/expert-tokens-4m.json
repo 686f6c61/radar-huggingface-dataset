@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MetaMask Launches Bridge Aggregator, Enabling to Move Tokens …",
-      "url": "https://blockchain.news/news/metamask-launches-bridge-aggregatorenabling-to-move-tokens-across-blockchains",
-      "snippet": "Nov 10, 2022 · Popular self-custodial wallet MetaMask has now launched a bridge aggregator allowing users to bridge across …Read more"
-    },
-    {
-      "title": "9 Best Crypto Bridges for Cross-Chain in 2026 | CoinCodex",
-      "url": "https://coincodex.com/article/33034/best-crypto-bridges/",
-      "snippet": "Jan 16, 2026 · The best crypto bridges: Examining top choices for transferring tokens between blockchains 1. Portal Token Bridge – …Read more"
-    }
-  ]
+  "sources": []
 }

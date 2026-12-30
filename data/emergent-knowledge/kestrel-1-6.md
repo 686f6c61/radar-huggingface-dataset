@@ -2,119 +2,112 @@
 
 ## Resumen
 
-Kestrel 1.6 es un modelo de lenguaje base en ingles de 98.099.890 parametros desarrollado por Emergent Knowledge, disenado como un small language model con arquitectura hibrida de atencion y recurrencia. El modelo profundiza el computo efectivo hasta 36 capas ejecutadas manteniendo el recuento total de parametros por debajo de los 100 millones, lo que permite ejecutarlo en CPU, CUDA o Apple Silicon con pesos FP32 de aproximadamente 393 MB.
+Kestrel 1.6 es un modelo de lenguaje base en inglés de 98.099.890 parámetros desarrollado por Emergent Knowledge. Emplea una arquitectura híbrida de atención y recurrencia con bucles internos (looped recurrent-attention): 24 capas físicas de las que las capas 6 a 17 se ejecutan dos veces, alcanzando 36 capas efectivas de cómputo sin aumentar el número de parámetros. Cada grupo de tres capas físicas combina dos capas recurrentes KDA+ con una capa de atención con consultas agrupadas (GQA).
 
-La propuesta tecnica combina capas recurrentes KDA+ (Kernelized Delta Attention) con capas de atencion agrupada por consultas y residuales de atencion por bloques, una variante de la familia de modelos recurrentes-atencion hibridos. En la suite publica del Open SLM Leaderboard obtiene 31,67 en el indice agregado de tres benchmarks y 62,70% en ArithMark-3, mejorando 1,21 puntos respecto a Kestrel 1.5 y 3,22 puntos respecto a Kestrel 1.1.
+El modelo está pensado para completado de texto e investigación, no como modelo de chat con ajuste por instrucciones. Su relevancia radica en el rendimiento conseguido con un presupuesto de parámetros inferior a 100 millones: obtiene 30,80 en el Open SLM Intelligence Index oficial (primero entre modelos de menos de 100M a 28 de diciembre de 2026) y 62,70% en ArithMark-3. La longitud de contexto es de 4.096 tokens y la licencia es Apache 2.0.
 
-Es relevante porque demuestra que un modelo de menos de 100 millones de parametros puede ganar capacidad efectiva mediante reutilizacion de capas (looping) en lugar de escalar parametros, y porque se distribuye con licencia Apache 2.0 y pesos safetensors compatibles con la libreria transformers, lo que facilita su uso en investigacion y en entornos con recursos muy limitados.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido recurrente-atencion (looped recurrent-attention), 24 capas fisicas con 12 capas repetidas una vez (36 capas efectivas) |
-| Parametros totales | 98.099.890 (embeddings atados) |
-| Parametros activos | No disponible (no es un modelo MoE) |
+| Arquitectura | Híbrida recurrente-atención con bucles (24 capas físicas, 36 ejecutadas); KDA+ y GQA; capas SwiGLU |
+| Parámetros totales | 98.099.890 (embeddings atados; el metadato del Hub indica 98.214.578) |
+| Parámetros activos | No disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (evaluado en FP32) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | No disponible (el autor reporta evaluación en FP32; no se documentan formatos cuantizados) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, con custom_code) |
+| Formato de pesos | safetensors (con código personalizado; requiere `trust_remote_code`) |
 
-Detalles adicionales de arquitectura facilitados por el autor:
+Otras especificaciones de arquitectura recogidas en la model card:
 
-| Componente | Especificacion |
+| Componente | Especificación |
 |---|---|
-| Ancho oculto | 512 |
-| Capas fisicas / efectivas | 24 fisicas, 36 ejecutadas (capas 6 a 17 repetidas una vez) |
-| Capas recurrentes | 16 fisicas (24 ejecutadas), KDA+ con 4 cabezas de ancho 128 |
-| Capas de atencion | 8 fisicas (12 ejecutadas), 8 cabezas de consulta y 2 de clave/valor de ancho 64 |
-| Capas feed-forward | SwiGLU con ancho intermedio de 1.536 |
-| Residuales | Block Attention Residuals en grupos de 3 capas |
-| Memoria | Tablas exactas de bigramas (98.304) y trigramas (16.384) de ancho 32 con fallback composicional en fallo de coincidencia |
+| Anchura oculta | 512 |
+| Capas recurrentes | 16 físicas (24 ejecutadas), KDA+ con 4 cabezas de anchura 128 |
+| Capas de atención | 8 físicas (12 ejecutadas), 8 cabezas de consulta y 2 de clave/valor de anchura 64 |
+| Capas feed-forward | SwiGLU con anchura intermedia de 1.536 |
+| Residuales | Attention Residuals en bloques (Block Attention Residuals) por grupos de 3 capas |
+| Memoria explícita | Tablas exactas de bigramas (98.304) y trigramas (16.384) de anchura 32, con fallback composicional en caso de fallo |
 | Tokenizador | ByteLevel BPE de 8.192 tokens |
 
 ## Arquitectura y entrenamiento
 
-Kestrel 1.6 es un hibrido recurrente-atencion de 24 capas fisicas cuyo bloque central (capas 6 a 17) se ejecuta dos veces, alcanzando 36 capas efectivas. En la segunda pasada utiliza normas de revisita dedicadas y consultas de enrutamiento por profundidad. Cada grupo de tres capas fisicas combina dos capas recurrentes KDA+ con una capa de atencion agrupada por consultas. Los embeddings de entrada y salida estan atados. Ademas incorpora tablas exactas de bigramas y trigramas de ancho 32 con un mecanismo de fallback composicional cuando no hay coincidencia, lo que anade memoria n-grama a la arquitectura neuronal.
+El núcleo del modelo es una pila recurrente-atención de 24 capas físicas. Las capas 6 a 17 se ejecutan dos veces, lo que eleva la profundidad efectiva a 36 capas manteniendo constante el recuento de parámetros; la segunda pasada incorpora normas específicas de revisión (revisit norms) y consultas de enrutamiento de profundidad (depth-routing queries). Cada grupo de tres capas físicas alterna dos capas KDA+ (una variante recurrente basada en Gated DeltaNet-2) con una capa de atención GQA, de modo que la proporción física es de 16 capas recurrentes frente a 8 de atención. Los embeddings de entrada y de salida están atados.
 
-El modelo se apoya en investigacion abierta previa: Gated DeltaNet-2 (arXiv:2605.22791) y Attention Residuals (arXiv:2603.15031), segun los agradecimientos de la model card. Los residuales de bloque se aplican en grupos de tres capas. No se ha publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO; el autor lo describe como un modelo base y no como un modelo de chat alineado para instrucciones. Tampoco se detalla si hubo etapas de pretraining, midtraining o continual pretraining diferenciadas, ni el uso de decodificacion especulativa.
+Además de la pila neuronal, el modelo incorpora mecanismos de memoria explícitos: tablas de bigramas y trigramas de anchura 32 con un fallback composicional cuando se produce un fallo de coincidencia. Los residuales emplean la técnica de Attention Residuals aplicada en grupos de tres capas. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El desarrollo se apoyó en una concesión de cómputo de Lium sobre instancias 8x RTX 5090.
 
 ## Capacidades
 
-- Generacion de texto y completion autoregresivo en ingles; el autor lo presenta como modelo base para completion y research.
-- Razonamiento basico y respuesta a preguntas de conocimiento comun, medido con ARC-Easy, ARC-Challenge, HellaSwag y PIQA.
-- Aritmetica y operaciones numericas de baja complejidad, evaluadas con ArithMark-3 (62,70%).
-- Contexto de 4.096 tokens, suficiente para prompts y documentos cortos.
-- Ejecucion en PyTorch estandar en CPU, CUDA o Apple Silicon sin extensiones nativas, segun la model card.
-- Soporte de custom_code con trust_remote_code; el autor recomienda revisar el codigo del modelo antes de habilitarlo.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
-- No es un modelo de chat ni de seguimiento de instrucciones; no se documenta soporte multilingue distinto del ingles.
+- Generación de texto en inglés mediante completado (modelo base, sin ajuste por instrucciones).
+- Razonamiento básico y sentido común, evaluado en ARC-Easy (63,05%), ARC-Challenge (34,04%), HellaSwag (44,88%) y PIQA (68,55%).
+- Aritmética y cálculo, con 62,70% en ArithMark-3.
+- Memoria explícita de secuencias a corto alcance mediante tablas de bigramas y trigramas.
+- No soporta tool calling ni function calling de forma nativa (modelo base).
+- No se documentan capacidades de visión, audio, modos de razonamiento ni agentes multi-paso.
 
 ## Casos de uso
 
-- Experimentacion academica con arquitecturas recurrentes-atencion: su tamano de 98,1 millones de parametros y su codigo en PyTorch permiten entrenar, ablacionar e inspeccionar variantes del esquema de looping de capas en una sola GPU de gama media.
-- Completion de texto en entornos con hardware limitado: con 393 MB de pesos FP32 cabe en CPU domestica o en Apple Silicon, lo que lo hace util para prototipos de autocompletado local sin dependencia de nube.
-- Investigacion sobre memoria n-grama en modelos neuronales: las tablas exactas de bigramas y trigramas integradas permiten estudiar como la memoria discreta interactua con el modelo neuronal en tareas de continuacion.
-- Evaluacion comparativa de small language models: sirve como punto de referencia en suites del estilo Open SLM Leaderboard para medir el efecto del profundizacion efectiva frente al escalado de parametros.
-- Generacion de datos sinteticos de bajo coste en ingles: puede producir continuaciones de texto de dominio general para tareas de destilacion o aumento de datos, con revision humana posterior por su tasa de error factual.
-- Demostraciones educativas de inferencia con transformers: su carga en FP32 sin extensiones y su tokenizador BPE de 8.192 tokens lo hacen adecuado para talleres sobre ejecucion de modelos de lenguaje.
-- Base para fine-tuning ligero: al ser un modelo base con licencia Apache 2.0 y pesos safetensors, puede adaptarse con LoRA o ajuste completo a dominios especificos con presupuestos de computo reducidos.
+- Investigación sobre arquitecturas híbridas: el modelo sirve como referencia reproducible para estudiar el efecto de la ejecución en bucle de capas intermedias sobre la calidad de predicción sin incrementar parámetros.
+- Experimentación en hardware doméstico: con ~393 MB de pesos en FP32 y soporte de Metal/MLX en Apple Silicon (197 tok/s reportados), es viable para laboratorios con recursos limitados.
+- Completado de texto en aplicaciones de bajo presupuesto: generación de continuaciones de frases, plantillas o código corto con un contexto limitado de 4.096 tokens.
+- Base para ajuste fino (fine-tuning) sobre tareas específicas en inglés, dado que su licencia Apache 2.0 es permisiva para uso comercial e intramuros.
+- Evaluación de kernels y alternativas de despliegue: el repositorio de kernels emergent-knowledge/kestrel-kernels permite medir sobre CUDA/Triton (18x–33x en prefill) y SM120 Blackwell.
+- Benchmarking comparativo de modelos pequeños: útil como línea base en experimentos que comparen modelos sub-100M bajo el Open SLM Intelligence Index.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, evaluados zero-shot en FP32 en la suite del Open SLM Leaderboard con las mismas particiones y reglas de puntuacion que las versiones anteriores de Kestrel. ARC-Easy, ARC-Challenge, HellaSwag y PIQA se puntuan por verosimilitud de continuacion normalizada por longitud de caracteres; ArithMark-3 con prompts oficiales normalizados por numero de tokens de continuacion.
+Resultados reportados zero-shot en la suite Open SLM Leaderboard, en FP32:
 
-| Benchmark | Kestrel | Kestrel 1.1 | Kestrel 1.5 | Kestrel 1.6 |
+| Benchmark | Kestrel (1.0) | Kestrel 1.1 | Kestrel 1.5 | Kestrel 1.6 |
 |---|---:|---:|---:|---:|
 | ARC-Easy | 56,86% | 57,79% | 61,91% | 63,05% |
 | ARC-Challenge | 28,67% | 28,75% | 32,25% | 34,04% |
 | HellaSwag | 41,93% | 43,40% | 44,35% | 44,88% |
 | PIQA | 66,54% | 68,23% | 68,06% | 68,55% |
 | ArithMark-3 | 42,00% | 45,30% | 62,50% | 62,70% |
-| Intelligence Index (3-bench) | 26,45 | 28,45 | 30,46 | 31,67 |
+| Intelligence Index (3 benchmarks) | 26,45 | 28,45 | 30,46 | 31,67 |
 
-El indice promedia tres puntuaciones ajustadas por azar de HellaSwag, PIQA y ARC, combinando ARC-Easy y ARC-Challenge con igual peso; ArithMark-3 se reporta por separado. El equipo del leaderboard reserva ArithMark-4, por lo que una puntuacion oficial que la incluya puede diferir de la reportada aqui.
+El Intelligence Index oficial de la lista completa es de 30,80 (primero en la categoría sub-100M a 28 de diciembre de 2026). El índice de tres benchmarks promedia las puntuaciones ajustadas por azar de HellaSwag, PIQA y ARC (ARC-Easy y ARC-Challenge con igual peso); ArithMark-3 se reporta por separado. La lista mantiene reservado ArithMark-4, por lo que una puntuación oficial que lo incluya puede diferir.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP32, aproximadamente 393 MB de pesos (0,8 GB de repositorio); en BF16 o FP16, la mitad del peso de los parametros, alrededor de 196 MB; una cuantizacion de 8 bits o 4 bits reduciria aun mas el footprint, aunque el autor no publica cifras concretas de cuantizacion.
-- GPU recomendadas: por su tamano, cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente. Se ha evaluado en FP32, por lo que A100, H100, RTX 4090 o RTX 3090 ofrecen margen de sobra; tambien es viable en GPU integradas y Apple Silicon.
-- Cabe en GPU de consumo sin restricciones practicas: RTX 3060, RTX 4060, GTX 1650 y similares; en CPU, la carga FP32 de 393 MB es asumible en equipos de escritorio y portatiles actuales.
-- Opciones de despliegue: transformers con AutoModelForCausalLM y AutoTokenizer, ambos con trust_remote_code=True. La informacion proporcionada no menciona soporte de vLLM, llama.cpp, Ollama ni TGI; el autor indica que el modelo corre en PyTorch estandar sin extensiones.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El contexto de 4.096 tokens y el esquema de capas repetidas implican un coste de computo superior al de un modelo convencional de 24 capas, pero no se publican mediciones.
+- VRAM estimada: aproximadamente 393 MB para pesos en FP32; no se documentan formatos de cuantización ni sus requisitos.
+- GPU recomendadas: el autor evaluó sobre 8x RTX 5090; el despliegue en PyTorch funciona en CPU, CUDA y Apple Silicon sin extensiones personalizadas.
+- Cabe en cualquier GPU de consumo actual: 393 MB de pesos FP32 dejan margen amplio también para atención de 4.096 tokens.
+- Opciones de despliegue: PyTorch (transformers con `trust_remote_code`), kernels CUDA/Triton propios (18x–33x en prefill, decodificación cacheada O(1)) y Metal/MLX en Apple Silicon (197 tok/s). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 197 tok/s en Apple Silicon/Metal; el resto de cifras no está disponible.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye comparaciones con modelos de terceros; solo con versiones anteriores de la misma familia. Se presenta esa comparativa interna:
+No se dispone en la información proporcionada de benchmarks de modelos competidores de la misma categoría. A modo de referencia estructural interna:
 
-| Modelo | Parametros | Contexto | Intelligence Index (3-bench) | ArithMark-3 | Licencia |
-|---|---|---:|---:|---:|---|
-| Kestrel | 98.099.890 | 4.096 | 26,45 | 42,00% | Apache 2.0 |
-| Kestrel 1.1 | No disponible | No disponible | 28,45 | 45,30% | Apache 2.0 |
-| Kestrel 1.5 | No disponible | No disponible | 30,46 | 62,50% | Apache 2.0 |
-| Kestrel 1.6 | 98.099.890 | 4.096 | 31,67 | 62,70% | Apache 2.0 |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kestrel 1.6 | 98,1M | 4.096 | Apache 2.0 | Hugging Face |
+| Kestrel 1.5 | No disponible (serie Kestrel) | No disponible | Apache 2.0 | Hugging Face |
+| Kestrel 1.1 | No disponible (serie Kestrel) | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de otros autores en la informacion proporcionada.
+No hay datos de modelos de terceros comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no un modelo de chat: no sigue instrucciones de forma fiable y no debe desplegarse directamente como asistente conversacional sin fine-tuning.
-- Riesgo de alucinacion elevado: el autor advierte explicitamente de que el texto generado puede contener errores factuales.
-- Solo ingles: el campo language esta limitado a en, por lo que su rendimiento en castellano no esta soportado ni evaluado.
-- Contexto corto de 4.096 tokens: no apto para tareas de documentos largos, recuperacion extensa ni agentes con historial amplio sin estrategias de troceado.
-- Rendimiento absoluto bajo en tareas de razonamiento: 34,04% en ARC-Challenge y 44,88% en HellaSwag son cifras propias de un modelo de menos de 100 millones de parametros, lejos de modelos de varios miles de millones.
-- Requiere trust_remote_code=True: implica ejecutar codigo del autor en el entorno local; la model card recomienda revisar el codigo antes de habilitarlo.
-- Disponibilidad limitada como referencia: 6 descargas y 2 likes en el momento de la ficha, pocos datos independientes de validacion fuera del autor.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero no incluye garantias ni clausulas de seguridad sobre sesgos, que no se documentan en la informacion proporcionada.
-- Posible discrepancia en las puntuaciones por la retencion de ArithMark-4 por parte del equipo del leaderboard.
+- Modelo base, no ajustado por instrucciones: no es apto como asistente conversacional y puede producir texto factualmente incorrecto.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Ventana de contexto corta (4.096 tokens), insuficiente para tareas de documentos extensos.
+- No se documentan fases de RLHF/DPO ni datos de entrenamiento, por lo que los sesgos y la calidad del dataset no son auditables con la información disponible.
+- Rendimiento bajo en tareas de conocimiento: ARC-Challenge 34,04% y HellaSwag 44,88%, muy por debajo de modelos de mayor escala.
+- Requiere `trust_remote_code`: la model card recomienda revisar el código antes de habilitarlo.
+- Licencia Apache 2.0: permisiva para uso comercial, pero la ausencia de datos de entrenamiento limita la evaluación de riesgos para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Emergent-Knowledge/kestrel-1.6
-- Kestrel 1.5: https://huggingface.co/Emergent-Knowledge/kestrel-1.5
-- Kestrel 1.1: https://huggingface.co/Emergent-Knowledge/kestrel-1.1
-- Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
+- Kernels: https://huggingface.co/Emergent-Knowledge/kestrel-kernels
+- Modelo anterior: https://huggingface.co/Emergent-Knowledge/kestrel-1.5
+- Modelo anterior: https://huggingface.co/Emergent-Knowledge/kestrel-1.1
+- Lista de líderes: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
 - Paper Gated DeltaNet-2: https://arxiv.org/abs/2605.22791
 - Paper Attention Residuals: https://arxiv.org/abs/2603.15031
+- Proveedor de cómputo: https://lium.io
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

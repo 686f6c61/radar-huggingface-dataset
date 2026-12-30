@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 577,
+  "downloads_30d": 582,
   "trending_score": 0,
   "parameters": 456798720,
   "parameters_human": "456.8M",
@@ -50,6 +50,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag (0-shot, k=3)",
+      "metric": "acc_norm",
+      "value": 46.63
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (0-shot, k=3)",
+      "metric": "acc_norm",
+      "value": 69.21
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy (0-shot, k=3)",
+      "metric": "acc",
+      "value": 61.95
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (0-shot, k=2)",
+      "metric": "acc_norm",
+      "value": 32.76
+    },
+    {
+      "task": null,
+      "dataset": "WinoGrande (0-shot, k=2)",
+      "metric": "acc",
+      "value": 60.14
+    }
+  ],
   "sources": []
 }

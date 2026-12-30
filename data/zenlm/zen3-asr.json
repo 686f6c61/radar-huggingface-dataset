@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen3-asr",
   "created_at": "2026-05-30T02:25:57.000Z",
-  "updated_at": "2026-12-27T00:06:55.000Z",
+  "updated_at": "2026-12-30T14:06:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

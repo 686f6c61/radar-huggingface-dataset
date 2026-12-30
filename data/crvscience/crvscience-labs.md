@@ -2,100 +2,112 @@
 
 ## Resumen
 
-`crvscience/crvscience-labs` es un repositorio de Hugging Face asociado al proyecto CRV Science Labs, no un modelo de lenguaje en el sentido convencional. El contenido alojado corresponde a `bio-suite`, una colección de herramientas de línea de comandos escritas en Rust (edición 2021, GPL-3.0) orientadas a genómica comparativa, sistemática molecular, biofísica estructural de ácidos nucleicos y proteínas, grafos de variación de pangenoma, minería de resistencia antimicrobiana (AMR) y clusters de genes biosintéticos (BGC), genética estadística y síntesis de pipelines bayesianos. El autor del repositorio es el usuario `crvscience`.
+`crvscience/crvscience-labs` no es un modelo de lenguaje en el sentido habitual, sino un repositorio de Hugging Face que aloja la documentación y el ecosistema de software de CRV Science Labs. Su pieza central es `bio-suite`, un conjunto de herramientas de línea de comandos escrito en Rust (edición 2021) para bioinformática comparativa: genómica comparada, sistemática molecular, biofísica estructural de ácidos nucleicos y proteínas en 1D/2D/3D, grafos de variación de pangenomas, minería de resistencia antimicrobiana (AMR) y de clústeres biosintéticos (BGC), y genética estadística (`coloc.abf`, `MR-Egger`).
 
-El componente más relevante desde el punto de vista de inferencia es `RuNIE` (Rust Native Inference Engine), descrito en la model card como un sintetizador de pipelines bayesianos que combina `candle-core` con `rayon` para ejecutar un MCMC con templado paralelo (Parallel-Tempering GA-MCMC) de 4 cadenas sobre un DAG de etapas de análisis. La versión referenciada en el texto es v2.0.12 (con menciones a v2.0.26 en los badges), e incluye una etapa `ModelTest` con criterios BIC, AICc y RCFV ≤ 0.050 como puerta de validación.
+Junto a `bio-suite` se distribuye `RuNIE` (Rust Native Inference Engine), un sintetizador bayesiano de pipelines multi-etapa construido sobre `candle-core` y `rayon`. Según la model card, `RuNIE` implementa un sintetizador de DAG mediante MCMC con templado paralelo y algoritmos genéticos (GA-MCMC) de 4 cadenas, con una etapa 4 de `ModelTest` basada en puertas BIC/AICc/RCFV, y ofrece ejecución en tres modos: nativa, externa e híbrida.
 
-El repositorio no declara pipeline, licencia en el campo estructurado de Hugging Face, idiomas ni parámetros de modelo. La información disponible lo sitúa como un proyecto de software científico y de infraestructura de inferencia bayesiana, no como un modelo generativo con pesos publicados. Por ello, varias de las filas de especificaciones técnicas no pueden completarse con datos verificables y se indican como "no disponible".
+La relevancia del repositorio es de tipo metodológico: declara 38 herramientas nativas calibradas frente a referencia (MAFFT, IQ-TREE 2, PAML, BEAST, HMMER3, ViennaRNA, AMRFinderPlus, entre otras), una aceleración agregada de 23,19 veces, 44 preprints y 84 conjuntos de validación. No obstante, la información disponible no permite verificar ninguno de estos números de forma independiente, y el repositorio no declara pesos de modelo, arquitectura de red neuronal ni datos de entrenamiento en términos de LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal con arquitectura de transformer; `RuNIE` es un motor de inferencia bayesiana (Parallel-Tempering GA-MCMC de 4 cadenas sobre DAG) implementado en Rust con `candle-core` y `rayon` |
+| Arquitectura | No es un modelo neuronal con arquitectura de red declarada; el componente de inferencia es `RuNIE` (Rust Native Inference Engine) sobre `candle-core` + `rayon`, con policy de Markov tensorial y GA-MCMC con templado paralelo de 4 cadenas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | GPL-3.0 (indicada en la model card mediante badge; el campo estructurado de Hugging Face figura como no disponible) |
-| Formato de pesos | no disponible (el repositorio contiene código Rust y documentación, no pesos de modelo) |
+| Idiomas soportados | no disponible (la model card está en inglés; el repositorio no declara cobertura lingüística) |
+| Licencia | GNU GPL-3.0 (según la insignia de la model card; el campo de licencia del repositorio figura como no disponible) |
+| Formato de pesos | no aplica / no disponible: el repositorio contiene código fuente y documentación, no pesos en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio describe `bio-suite` como un conjunto de 38 herramientas nativas en Rust con una aceleración reportada de 23,19× frente a herramientas de referencia, calibradas cara a cara contra `MAFFT`, `jModelTest`, `IQ-TREE 2`, `ASTRAL`, `PAML`, `BEAST`, `DIAMOND`, `Minimap2`, `Prodigal`, `HMMER3`, `ViennaRNA`, `US-align`, `fpocket`, `AutoDock Vina`, `minigraph`, `AMRFinderPlus`, `GECCO`, `MACSE`, `Biopython` y `SciPy`. Cada módulo se ejecuta en Rust multihilo nativo e incluye arneses de calibración (`*-compare`) contra la herramienta pública correspondiente.
+`bio-suite` es un conjunto de 38 módulos ejecutables en Rust nativo y multihilo, sin dependencias externas declaradas, con arneses de comparación (`*-compare`) frente a herramientas públicas de referencia como MAFFT, jModelTest, IQ-TREE 2, ASTRAL, PAML, BEAST, DIAMOND, Minimap2, Prodigal, HMMER3, ViennaRNA, US-align, fpocket, AutoDock Vina, minigraph, AMRFinderPlus, GECCO, MACSE, Biopython y SciPy.
 
-`RuNIE` se presenta como un sintetizador de pipelines bayesianos con cuatro cadenas de templado paralelo, una política de Markov tensorial sobre `candle-core`, una etapa `ModelTest` (etapa 4) que aplica BIC, AICc y RCFV ≤ 0.050 como filtro, y modos de ejecución nativo, externo e híbrido. El texto menciona un bucle de investigación por generaciones (4-Generation Step-Up Investigation Loop) y comparaciones de log-verosimilitud de pipelines representativos (Best, Nearest-Best, Medium, Rejected). No se especifican datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO, porque el artefacto no es un modelo entrenado con esos procedimientos.
+`RuNIE` se describe como un sintetizador de pipelines bayesiano organizado en cuatro etapas, con MCMC de templado paralelo combinado con algoritmos genéticos sobre un DAG, y una etapa final de `ModelTest` con criterios BIC, AICc y RCFV (umbral declarado de 0,050). No se aportan datos de entrenamiento en el sentido de modelos fundacionales: no hay número de tokens, composición de dataset, ni fases de RLHF o DPO, porque el sistema no se presenta como un modelo entrenado con esos procedimientos.
 
 ## Capacidades
 
-- Ejecución de pipelines de genómica comparativa y sistemática molecular en Rust nativo multihilo.
-- Biofísica estructural 1D/2D/3D de ácidos nucleicos y proteínas.
-- Construcción y análisis de grafos de variación de pangenoma.
-- Minería de resistencia antimicrobiana (AMR) y de clusters de genes biosintéticos (BGC).
-- Genética estadística: `coloc.abf` y `MR-Egger`.
-- Síntesis de pipelines bayesianos multi-etapa mediante `RuNIE` con templado paralelo y puerta `ModelTest`.
-- Orquestación autónoma de estudios mediante `bio-suite-supervisor` y bucle de auto-reparación `Super-BLAST`.
-- Interfaz gráfica de escritorio nativa Win32 de 5 pestañas (`bio-suite-supervisor gui` y `runie-align-view`).
-- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling, agentes conversacionales ni multilingüismo.
+- Orquestación y síntesis automática de pipelines bioinformáticos multi-etapa mediante `bio-suite runie`, con selección de modelo evolutivo y puerta de validación estadística.
+- Alineamiento y filogenia molecular: comparación calibrada con MAFFT, ASTRAL e IQ-TREE 2.
+- Genómica comparada y grafos de variación de pangenomas (comparación con minigraph).
+- Anotación y minería genómica: predicción de CDS, búsqueda por perfil HMM, detección de genes de resistencia antimicrobiana (AMR) y de clústeres biosintéticos (BGC).
+- Biofísica estructural: plegamiento y comparación estructural (US-align), predicción de bolsillos (fpocket), acoplamiento molecular (AutoDock Vina) y estructura de ARN (ViennaRNA).
+- Genética estadística: colocación bayesiana (`coloc.abf`) y aleatorización mendeliana con `MR-Egger`.
+- Orquestación autónoma de estudios mediante `bio-suite-supervisor`, con bucle de auto-corrección denominado `Super-BLAST`.
+- Interfaz gráfica nativa Win32 con 5 pestañas (`bio-suite-supervisor gui` y `runie-align-view`).
+- No se declara soporte de tool calling, agentes conversacionales, razonamiento multi-paso en lenguaje natural, visión, audio ni modo de pensamiento con etiquetas think.
 
 ## Casos de uso
 
-- Alineamiento múltiple de secuencias a gran escala: sustituir `MAFFT` por el módulo nativo de `bio-suite` en pipelines de genómica comparativa, aprovechando la aceleración reportada y los arneses `*-compare` para validar la equivalencia de resultados.
-- Selección de modelo evolutivo: usar la etapa `ModelTest` de `RuNIE` con BIC/AICc/RCFV ≤ 0.050 para elegir el modelo de sustitución antes de un análisis filogenético con `IQ-TREE 2` o `PAML`.
-- Inferencia filogenética bayesiana: emplear el MCMC con templado paralelo de 4 cadenas para explorar el espacio de pipelines y comparar log-verosimilitudes entre configuraciones (Best, Nearest-Best, Medium, Rejected).
-- Vigilancia de resistencia antimicrobiana: ejecutar el módulo AMR calibrado contra `AMRFinderPlus` sobre genomas bacterianos para detectar genes de resistencia en estudios de salud pública.
-- Descubrimiento de clusters biosintéticos: aplicar el módulo BGC calibrado contra `GECCO` para identificar rutas secundarias en genomas microbianos.
-- Genética estadística tras GWAS: ejecutar `coloc.abf` y `MR-Egger` en Rust para análisis de colocalización y aleatorización mendeliana con menor dependencia de SciPy o Biopython.
-- Acoplamiento molecular y farmacóforos: usar los módulos calibrados contra `AutoDock Vina`, `fpocket` y `US-align` en cribados virtuales y comparación estructural.
-- Orquestación reproducible de estudios: lanzar `bio-suite-supervisor` para ejecutar estudios multi-etapa con validación ciega SHA-256 de doble pasada y controles negativos registrados.
+- Calibración de herramientas bioinformáticas propias: el arnés `*-compare` permite ejecutar la misma tarea con `bio-suite` y con la herramienta de referencia para medir tiempo de ejecución, precisión y estabilidad de los resultados antes de adoptar el pipeline nativo.
+- Selección de modelo evolutivo en filogenia: la etapa 4 de `RuNIE` aplica criterios BIC/AICc y un umbral RCFV para descartar modelos de sustitución mal especificados, lo que resulta útil en estudios filogenéticos con matrices de alineamiento heterogéneas.
+- Minería de genes de resistencia antimicrobiana en cepas bacterianas: los módulos de anotación y comparación con AMRFinderPlus permiten cribar genomas ensamblados en busca de determinantes de resistencia en un flujo reproducible desde línea de comandos.
+- Análisis de pangenomas bacterianos: los grafos de variación construidos con el módulo equivalente a minigraph permiten representar variación estructural entre cepas, algo que un alineamiento de referencia lineal no captura.
+- Acoplamiento molecular y cribado de bolsillos: la combinación de fpocket y un motor compatible con AutoDock Vina permite priorizar candidatos en un cribado virtual sin salir del ecosistema Rust.
+- Estudios de asociación y colocación bayesiana: `coloc.abf` y `MR-Egger` cubren análisis de aleatorización mendeliana y colocación de señales GWAS en un flujo estadístico reproducible.
+- Automatización de estudios con `bio-suite-supervisor`: el orquestador ejecuta experimentos en bucle, detecta fallos y reintenta con variantes del pipeline, lo que reduce la intervención manual en campañas de validación largas.
+- Reproducibilidad de resultados: los conjuntos de validación VAL-SET y la validación con doble pasada ciega y SHA-256 apuntan a flujos auditables, útiles en entornos donde se exige trazabilidad de la evidencia computacional.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una aceleración agregada de 23,19× frente a herramientas de referencia y una matriz de calibración de 38 herramientas, pero no incluye en el texto proporcionado una tabla con resultados numéricos por herramienta (tiempos, precisión, sensibilidad). Los datos completos se remiten a `docs/tool_benchmark_matrix.md`, no incluido en la información disponible.
+La model card declara una aceleración agregada de 23,19 veces para el conjunto de 38 herramientas nativas frente a las herramientas de referencia, y una matriz de benchmark completo en `docs/TOOL_BENCHMARK_MATRIX.md`. No se proporcionan, en la información disponible, cifras desglosadas por herramienta ni resultados de benchmarks estándar de modelos de lenguaje (MMLU, HumanEval, GSM8K u otros), que además no aplicarían a este tipo de software.
 
-No se han publicado resultados de benchmarks de modelos de lenguaje en la información disponible.
+| Metrica declarada | Valor | Fuente |
+|---|---|---|
+| Herramientas nativas validadas | 38 | Model card (tabla AUTO-FRONTPAGE-STATUS) |
+| Aceleracion agregada declarada | 23,19x | Model card |
+| Preprints verificados | 44 | Model card |
+| Conjuntos de validacion | 84 (VAL-SET-001 a VAL-SET-084) | Model card |
+| Controles negativos registrados | 55 | Model card |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el artefacto es software de CPU (Rust nativo multihilo), no un modelo con pesos en GPU.
-- GPU recomendadas: no disponibles; `candle-core` puede ejecutarse en CPU y, según configuración, en aceleradores, pero la model card no detalla requisitos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: binarios Rust de `bio-suite`, `bio-suite-supervisor` y `runie-align-view`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se indica la cifra agregada de 23,19× de aceleración; no se aportan medidas por herramienta.
+- VRAM estimada para inferencia: no aplica ni está disponible; no se declara ejecución en GPU ni pesos de modelo neuronal.
+- GPU recomendadas: no disponible. El proyecto se presenta como Rust nativo multihilo sobre CPU (`rayon`).
+- Ejecución en GPU de consumo: no corresponde a este artefacto; no hay inferencia de red neuronal declarada.
+- Opciones de despliegue: binarios nativos de línea de comandos (`bio-suite`, `bio-suite-supervisor`, `runie`, `runie-align-view`), con modo de ejecución nativo, externo o híbrido frente a herramientas de terceros.
+- Latencia y throughput: no disponible de forma desglosada; solo la cifra agregada de 23,19 veces de aceleración declarada por el autor.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|
-| `crvscience/crvscience-labs` (`bio-suite` + `RuNIE`) | Toolkit bioinformático en Rust + motor bayesiano | GPL-3.0 | 38 herramientas nativas y síntesis de pipelines | Hugging Face, Zenodo, Figshare, portal propio |
-| `MAFFT` | Alineador de secuencias | BSD (según distribución) | Alineamiento múltiple | Ampliamente distribuido |
-| `IQ-TREE 2` | Filogenética de máxima verosimilitud | GPL-2.0 | Inferencia filogenética | Distribución estándar |
-| `AMRFinderPlus` | Detección de AMR | Dominio público (NCBI) | Anotación de resistencia | Distribución NCBI |
+No aplica en sentido estricto, porque el artefacto no es un modelo de lenguaje sino una suite bioinformática. Se compara con los equivalentes funcionales que el propio proyecto usa como referencia:
 
-La comparación se limita a las herramientas de referencia citadas en la model card; no se dispone de datos de rendimiento comparativo numérico en la información proporcionada.
+| Herramienta | Tipo | Lenguaje / ecosistema | Licencia | Estado en la informacion disponible |
+|---|---|---|---|---|
+| `bio-suite` (este repositorio) | Suite bioinformatica CLI | Rust 2021 nativo | GNU GPL-3.0 | Declarada, no verificada |
+| MAFFT | Alineamiento multiple | C / Perl | GPL / BSD (no confirmado aqui) | Referencia de comparacion |
+| IQ-TREE 2 | Filogenia y seleccion de modelo | C++ | GPL-2.0 | Referencia de comparacion |
+| HMMER3 | Busqueda por perfiles HMM | C | BSD-3 (no confirmado aqui) | Referencia de comparacion |
+| ViennaRNA | Estructura de ARN | C | Licencia propia de la suite | Referencia de comparacion |
+| AMRFinderPlus | Deteccion de AMR | Perl / C++ | Dominio publico NCBI | Referencia de comparacion |
+
+No se dispone de datos comparativos de rendimiento desglosados por herramienta ni de terceros independientes que permitan contrastar las cifras declaradas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de lenguaje con pesos; no debe evaluarse como tal ni usarse para generación de texto.
-- El campo de licencia estructurado de Hugging Face figura como no disponible; la GPL-3.0 solo aparece en la model card y debe verificarse antes de uso comercial.
-- No se declaran idiomas soportados ni pipeline en los metadatos de Hugging Face.
-- Las cifras de aceleración (23,19×) y el número de herramientas (38) provienen de la propia model card y no se han verificado de forma independiente en la información disponible.
-- El proyecto referencia 36 preprints y 74–75 conjuntos de validación, pero no se aportan enlaces directos a los artefactos en el texto proporcionado.
-- Riesgo de dependencia de un único autor y de un ecosistema propio (`RuNIE`, `bio-suite-supervisor`), con posible menor soporte comunitario que herramientas consolidadas como `MAFFT` o `IQ-TREE 2`.
-- No se documentan sesgos, alucinaciones ni limitaciones de contexto por no tratarse de un modelo generativo.
-- Para producción, conviene auditar la reproducibilidad de los pipelines y la validez de los controles negativos antes de sustituir herramientas de referencia.
+- El repositorio registra 0 descargas y 0 likes, creado el 20 de noviembre de 2026 y actualizado el 26 de diciembre de 2026: no hay evidencia pública de uso o revisión por terceros.
+- No existe revisión por pares verificable en la información disponible; los 44 preprints se describen como «empíricamente verificados» por el propio autor, no por una entidad independiente.
+- La licencia aparece como GNU GPL-3.0 en la model card pero como «no disponible» en el campo de licencia del repositorio; la condición copyleft de GPL-3.0 es restrictiva para su incorporación en productos propietarios.
+- La documentación está exhaustivamente auto-promocionada (DOI de Zenodo y Figshare, portal propio), con cifras agregadas sin desglose público en la información disponible.
+- No se declaran sesgos, límites de contexto ni cobertura lingüística porque el artefacto no es un modelo de lenguaje generativo.
+- Riesgo de alucinación no aplica en el sentido convencional, pero sí existe riesgo de confiar sin réplica independiente en las métricas declaradas.
+- La etiqueta del repositorio es únicamente `region:us`; no hay pipeline, idiomas ni metadatos de tarea asignados, lo que sugiere un repositorio de código/documentación más que un modelo alojado.
+- Para producción, conviene tratar el repositorio como software científico en fase temprana de adopción y ejecutar sus propios arneses de calibración antes de depender de él en flujos clínicos, regulatorios o de publicación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/crvscience/crvscience-labs
-- Portal CRV Science Labs: https://crvscience.com/labs
+- Repositorio en Hugging Face: https://huggingface.co/crvscience/crvscience-labs
+- Portal del proyecto: https://crvscience.com/labs
 - DOI Zenodo: https://doi.org/10.5281/zenodo.23969275
 - DOI Figshare: https://doi.org/10.6084/m9.figshare.34919469
-- Documentación de arquitectura RuNIE: `docs/RUNIE_ARCHITECTURE_AND_STUDIES.md`
-- Proceso de validación y calibración: `docs/validation_and_calibration_process.md`
-- Matriz de benchmarks de herramientas: `docs/tool_benchmark_matrix.md`
-- Índice de descubrimientos y preprints: `docs/DISCOVERIES_AND_CRITICAL_REPORTS.md`
-- Guía de supervisor y GUI: `docs/SUPERVISOR_AND_GUI_GUIDE.md`
-- Changelog de RuNIE: `RUNIE_CHANGELOG.md`
 - Licencia GPL-3.0: https://www.gnu.org/licenses/gpl-3.0
+- Documentación de arquitectura de RuNIE (referenciada en la model card): `docs/RUNIE_ARCHITECTURE_AND_STUDIES.md`
+- Proceso de validación y calibración: `docs/VALIDATION_AND_CALIBRATION_PROCESS.md`
+- Matriz de benchmarks de herramientas: `docs/TOOL_BENCHMARK_MATRIX.md`
+- Descubrimientos e informes críticos: `docs/DISCOVERIES_AND_CRITICAL_REPORTS.md`
+- Guía del supervisor y de la interfaz gráfica: `docs/SUPERVISOR_AND_GUI_GUIDE.md`
+- Registro de cambios de RuNIE: `RUNIE_CHANGELOG.md`

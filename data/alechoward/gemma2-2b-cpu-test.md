@@ -2,84 +2,87 @@
 
 ## Resumen
 
-`alechoward/gemma2-2b-cpu-test` es un repositorio alojado en Hugging Face que se declara explicitamente como un *fixture* sintetico y ficticio. Segun su propia model card, no se ha entrenado ni publicado ningun modelo derivado: se trata de un plan para comparar configuraciones de inferencia de baja memoria sobre un modelo de chat compacto, sin resultados de benchmarks todavia. El unico dato tecnico real que aporta el repositorio es su modelo base declarado, `google/gemma-2-2b-it`, del que heredaria arquitectura, tamano y contexto si el artefacto existiese.
+`alechoward/gemma2-2b-cpu-test` es un repositorio de Hugging Face que se presenta explicitamente como un fixture ficticio: su model card aclara que no se ha entrenado ni publicado ningun modelo derivado y que no existe ningun resultado de benchmarks todavia. Su proposito declarado es servir de plan para comparar configuraciones de inferencia de bajo consumo de memoria sobre un modelo de chat compacto. El unico vinculo tecnico real es la declaracion de `base_model: google/gemma-2-2b-it`, es decir, el modelo instruct de Google Gemma 2 de 2.000 millones de parametros.
 
-Por tanto, esta ficha no puede describir un modelo con pesos propios: no hay artefactos publicados, no hay licencia declarada en el repositorio y no hay idiomas ni pipeline especificados. La utilidad del repositorio es documental: sirve como marcador para pruebas de despliegue en CPU con un Gemma 2 de 2B parametros en version instruct.
+Por tanto, no hay arquitectura propia, datos de entrenamiento ni pesos derivados que evaluar: todo lo relevante procede del modelo base de Google, mientras que este repositorio solo aporta metadatos de procedencia y la intencion de documentar pruebas de inferencia en CPU. Es relevante unicamente como ejemplo de repositorio mal etiquetado o de fixture de pruebas para herramientas que consumen metadatos de Hugging Face.
 
-Cualquier evaluacion real de capacidades, rendimiento o requisitos de hardware debe remitirse al modelo original de Google, `google/gemma-2-2b-it`, y a su licencia y condiciones de acceso. Esta ficha refleja esa situacion y marca como "no disponible" todo aquello que el repositorio no aporta.
+La ficha se completa con los datos disponibles en el repositorio y con las especificaciones publicas conocidas del modelo base, indicando explicitamente cuando un dato corresponde a este repositorio o al upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en el repositorio (heredada del modelo base `google/gemma-2-2b-it` si se materializase) |
-| Parametros totales | no disponible en el repositorio (el nombre sugiere ~2B, dato no confirmado por el autor) |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona comparar "low-memory inference settings", sin especificar formatos) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card remite a la licencia del modelo upstream) |
-| Formato de pesos | no disponible (no se publican artefactos; solo se enlazan los ficheros upstream) |
+| Arquitectura | No disponible en el repositorio; el modelo base google/gemma-2-2b-it usa un transformer decoder-only con atencion por ventana deslizante alternada y atencion completa |
+| Parametros totales | No disponible en el repositorio; el modelo base tiene 2,6 mil millones de parametros |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en el repositorio; el modelo base soporta 8.192 tokens |
+| Tipos de cuantizacion | No disponible en el repositorio; el modelo base admite cuantizacion GGUF (Q4, Q5, Q8, entre otras) e int8/int4 via herramientas de terceros |
+| Idiomas soportados | No disponible en el repositorio; la model card del upstream solo garantiza calidad en ingles |
+| Licencia | No disponible en el repositorio; el uso del modelo base requiere aceptar los terminos de acceso de Google Gemma |
+| Formato de pesos | No disponible en el repositorio; el downstream publicado por Google usa safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene ningun modelo entrenado. La model card lo describe como un "fictional repository fixture" y aclara que no se entreno ni publico ningun modelo derivado. No hay informacion sobre arquitectura propia, numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+No hay arquitectura ni entrenamiento propios en este repositorio. La model card indica literalmente que se trata de un "fictional repository fixture" y que "no derived model was trained or published". Los unicos metadatos tecnicos son las etiquetas `base_model:google/gemma-2-2b-it` y `base_model:finetune:google/gemma-2-2b-it`, que sugeririan un ajuste fino del modelo instruct de Google, pero esa etiqueta no se corresponde con ningun peso ni configuracion publicados en el repositorio.
 
-El unico vinculo tecnico es el campo `base_model`, que apunta a `google/gemma-2-2b-it`. Cualquier detalle de arquitectura (transformer decoder-only, atencion con ventana local/global, etc.) corresponderia al modelo de Google y no a este repositorio. La etiqueta `synthetic-fixture` confirma que el contenido es artificial y no un artefacto de produccion.
+El modelo base, `google/gemma-2-2b-it`, es un transformer decoder-only de 2,6 mil millones de parametros con alternancia de capas de atencion local (ventana deslizante de 4.096 tokens) y atencion global, y una longitud de contexto de 8.192 tokens. Fue entrenado por Google DeepMind sobre datos en ingles predominantemente, con etapas de preentrenamiento, ajuste supervisado y optimizacion por preferencias (RLHF), segun la documentacion publica del upstream. Cualquier afirmacion adicional sobre datos de entrenamiento de este repositorio seria inventada.
 
 ## Capacidades
 
-- No se declara ninguna capacidad propia en el repositorio.
-- La model card no documenta generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se documenta ningun modo especial (thinking mode, vision, audio).
-- El proposito declarado es servir de base para comparar ajustes de inferencia de baja memoria sobre un modelo de chat compacto, no ofrecer capacidades por si mismo.
+- El repositorio no publica pesos, por lo que no permite ejecutar ninguna capacidad por si mismo.
+- Las capacidades atribuibles al modelo base `google/gemma-2-2b-it` incluyen: generacion de texto conversacional, razonamiento de complejidad media, generacion de codigo en lenguajes habituales y matematicas basicas.
+- Soporte de tool calling y function calling: no disponible en el modelo base de forma nativa documentada; requiere emulacion por prompt o plantillas en el cliente.
+- Capacidades de agentes multi-paso: limitadas por el tamano del modelo y por la ausencia de entrenamiento especifico para uso agentico.
+- Capacidades multilingues: el upstream recomienda uso en ingles; el comportamiento en castellano no esta garantizado oficialmente para este tamano.
+- Capacidades especiales (thinking mode, vision, audio): no disponibles. El modelo base es exclusivamente de texto.
 
 ## Casos de uso
 
-- Evaluacion de configuraciones de inferencia en CPU: el repositorio se plantea como banco de pruebas para comparar ajustes de baja memoria sobre un modelo de chat de ~2B, util para decidir que cuantizacion o backend conviene en entornos sin GPU.
-- Pruebas de integracion de pipelines de despliegue: sirve como marcador para validar scripts que apunten al modelo base `google/gemma-2-2b-it` antes de sustituirlo por el artefacto real.
-- Documentacion de referencia interna: equipos que quieran dejar constancia de un plan de comparacion de inferencia sin publicar pesos pueden usar este tipo de fixture como plantilla.
-- Validacion de metadatos en Hugging Face: util para comprobar como se renderizan los campos `base_model`, `tags` y enlaces upstream en herramientas que consumen la API.
-- Formacion y ejemplos: sirve para ilustrar la diferencia entre un repositorio de modelo real y un fixture sintetico en talleres o tutoriales.
-- Pruebas de CI que verifiquen el manejo de repositorios sin artefactos: permite comprobar que un pipeline detecta correctamente la ausencia de pesos y de licencia antes de intentar descargar.
+- Banco de pruebas de metadatos de Hugging Face: el repositorio sirve para validar el comportamiento de scrapers, pipelines de catalogacion o herramientas de evaluacion que leen campos como `base_model`, licencia ausente o README con frontmatter incompleto.
+- Experimentos de inferencia en CPU con modelos compactos: aunque no haya pesos propios, la intencion declarada del autor es comparar configuraciones de bajo consumo de memoria sobre `google/gemma-2-2b-it`, lo que puede documentarse ejecutando el modelo base en llama.cpp u Ollama con cuantizacion Q4.
+- Evaluacion de cadenas de trazabilidad y procedencia: util para estudiar como se propaga la informacion de licencia y acceso cuando un repositorio deriva de un modelo con acceso restringido como Gemma.
+- Validacion de politicas de licencias en entornos enterprise: ejemplo de repositorio donde la licencia no esta declarada y la obligacion real recae en los terminos del modelo base de Google.
+- Docencia sobre higiene de repositorios en Hugging Face: caso practico de model card que declara ausencia de resultados y de pesos, frente a la etiqueta `finetune` que sugiere lo contrario.
+- Pruebas de fallback en clientes de inferencia: los sistemas que eligen modelo segun los metadatos pueden usar este tipo de repositorios para comprobar que detectan la ausencia de archivos de pesos y redirigen al upstream sin fallar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica "No benchmark results yet".
+No se han publicado resultados de benchmarks en la informacion disponible. La model card dice explicitamente "No benchmark results yet" y no incluye tablas de MMLU, HumanEval, GSM8K ni de latencia o throughput. Los benchmarks publicos del modelo base `google/gemma-2-2b-it` pertenecen a Google y no deben interpretarse como evidencia del rendimiento de este repositorio.
 
 ## Requisitos de hardware
 
-- No hay artefactos publicados, por lo que no se puede estimar VRAM ni RAM para este repositorio concreto.
-- Si se materializase sobre `google/gemma-2-2b-it`, un modelo de ~2B parametros cabria en GPU de consumo, pero ese dato corresponde al modelo upstream y no se confirma aqui.
-- No se indican GPU recomendadas (A100, H100, RTX 4090 u otras).
-- No se confirma que quepa en GPU de consumo para este repositorio.
-- Opciones de despliegue: no disponibles para este repositorio; la model card solo menciona comparar ajustes de inferencia de baja memoria, sin nombrar vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM o RAM para ejecutar este repositorio: no aplica directamente, porque no publica pesos derivados.
+- Para ejecutar el modelo base en el que se apoya, `google/gemma-2-2b-it`, conviene estimar en torno a 5-6 GB en FP16, 2,5-3 GB en int8 y 1,5-2 GB en cuantizacion de 4 bits (estimaciones orientativas, no publicadas por el repositorio).
+- GPU recomendadas para el modelo base: cualquier GPU con al menos 6 GB en FP16 (RTX 2060 12 GB, RTX 3060 12 GB, RTX 4060 8 GB), y GPUs de datacenter como A10G, L4, A100 o H100 solo con fines comparativos.
+- Cabe en GPU consumer mediante cuantizacion, y tambien en CPU con llama.cpp u Ollama; la intencion del repositorio es precisamente documentar configuraciones de baja memoria.
+- Opciones de despliegue no documentadas en este repositorio; para el modelo base son habituales Transformers, vLLM, llama.cpp, Ollama y servicios gestionados que ofrecen Gemma 2.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos en el repo |
 |---|---|---|---|---|
-| `alechoward/gemma2-2b-cpu-test` | no disponible (nombre sugiere ~2B) | no disponible | no disponible | fixture sintetico, sin pesos |
-| `google/gemma-2-2b-it` (modelo base declarado) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | disponible en Hugging Face, sujeto a condiciones de acceso |
-| Alternativas de ~2B instruct | no disponible | no disponible | no disponible | no disponible |
+| `alechoward/gemma2-2b-cpu-test` | no disponible (base de 2,6 B) | no disponible (base de 8.192) | no disponible | No publicados |
+| `google/gemma-2-2b-it` | 2,6 B | 8.192 | Terminos de acceso de Gemma | Si, safetensors |
+| `meta-llama/Llama-3.2-1B-Instruct` | 1,23 B | 131.072 | Licencia de comunidad Llama 3.2 | Si, safetensors |
+| `Qwen/Qwen2.5-1.5B-Instruct` | 1,54 B | 32.768 | Apache 2.0 | Si, safetensors |
+| `HuggingFaceTB/SmolLM2-1.7B-Instruct` | 1,7 B | 8.192 | Apache 2.0 | Si, safetensors |
 
-No se dispone de datos suficientes para una comparativa tecnica fiable: el repositorio no publica pesos ni metricas, y la informacion proporcionada no incluye cifras del modelo base.
+La comparacion de rendimiento no es posible con datos del repositorio, que carece de benchmarks. Frente a los alternativas listadas, este repositorio no aporta pesos propios, por lo que su unico diferencial es el metadato de procedencia y la intencion de pruebas en CPU.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un fixture sintetico y ficticio: no contiene un modelo entrenado ni pesos descargables.
-- No se declara licencia en el repositorio; cualquier uso comercial debe regirse por la licencia del modelo upstream `google/gemma-2-2b-it` y sus condiciones de acceso.
-- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no hay modelo evaluable.
-- No debe citarse como modelo funcional en produccion ni como resultado de investigacion.
-- La fecha de creacion indicada (2026-12-09) y la ausencia de descargas o likes refuerzan su caracter de artefacto de prueba.
-- Para cualquier evaluacion real, debe acudirse al repositorio oficial de Google y verificar la licencia y los terminos de uso vigentes.
+- La model card declara que es un fixture ficticio: no hay modelo entrenado ni publicado, por lo que no debe citarse como un modelo real en publicaciones, informes o evaluaciones.
+- El campo `base_model` incluye la variante `finetune`, lo que puede inducir a creer que existe un ajuste fino real; no existe.
+- No se declara licencia en el repositorio; cualquier uso debe regirse por los terminos de acceso del modelo base `google/gemma-2-2b-it` y de la licencia de Gemma.
+- No se declaran idiomas; no hay evidencia de calidad en castellano ni de ninguna otra lengua distinta del ingles para el modelo base.
+- No hay datos de sesgo, alucinacion ni seguridad especificos; para el modelo base aplican las advertencias habituales de modelos de 2 a 3 mil millones de parametros, con riesgo elevado de alucinacion en tareas factuales.
+- El repositorio indica "region:us" en las etiquetas, dato de metadatos sin implicacion tecnica.
+- Descargas y likes a cero; creado el 2026-12-09 y actualizado el 2026-12-29, sin evidencia de uso comunitario.
+- No se debe usar en produccion: no hay archivos de pesos, tokenizador ni configuracion de modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/alechoward/gemma2-2b-cpu-test
-- Modelo base declarado: https://huggingface.co/google/gemma-2-2b-it
-- Ficheros upstream: https://huggingface.co/google/gemma-2-2b-it/tree/main
+- Modelo base en Hugging Face: https://huggingface.co/google/gemma-2-2b-it
+- Archivos del modelo base: https://huggingface.co/google/gemma-2-2b-it/tree/main

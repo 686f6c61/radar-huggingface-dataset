@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "dougalldeepmind/2026-12-30-qwen3-0-plain",
+  "slug": "dougalldeepmind-2026-12-30-qwen3-0-plain",
+  "author": "dougalldeepmind",
+  "url": "https://huggingface.co/dougalldeepmind/2026-12-30-qwen3-0-plain",
+  "created_at": "2026-12-30T14:33:24.000Z",
+  "updated_at": "2026-12-30T14:33:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2159034323,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "SAVE plan for student loan borrowers is over: Federal appeals court",
+      "url": "https://www.cnbc.com/2026/03/10/save-plan-for-student-loan-borrowers-is-over-federal-appeals-court-.html?msockid=31c53067245160693aa028582583610f",
+      "snippet": "Mar 10, 2026 · A federal appeals court ordered the end to the SAVE plan, the Biden administration-era program used by millions of …"
+    },
+    {
+      "title": "AARP’s 99 Great Ways to Save Money in 2026",
+      "url": "https://www.aarp.org/money/personal-finance/99-great-ways-to-save-2026/?msockid=31c53067245160693aa028582583610f",
+      "snippet": "Jul 10, 2026 · For our 17th annual edition of “99 Great Ways to Save,” our experienced consumer reporters consulted dozens of …"
+    },
+    {
+      "title": "I’m a finance expert - seven fast ways to save money in 2026",
+      "url": "https://inews.co.uk/inews-lifestyle/fast-ways-to-save-money-2026-4068645",
+      "snippet": "Jan 5, 2026 · I’m a finance expert – seven fast ways to save money in 2026 Get cashback on your insurance, cut down on …"
+    }
+  ]
+}

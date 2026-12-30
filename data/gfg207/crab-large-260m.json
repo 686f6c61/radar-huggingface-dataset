@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Gfg207/Crab-Large-260M",
+  "slug": "gfg207-crab-large-260m",
+  "author": "Gfg207",
+  "url": "https://huggingface.co/Gfg207/Crab-Large-260M",
+  "created_at": "2026-12-30T12:01:27.000Z",
+  "updated_at": "2026-12-30T12:05:22.000Z",
+  "license": "raving-crabs-says-nope",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

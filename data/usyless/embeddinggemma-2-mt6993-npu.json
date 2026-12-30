@@ -5,7 +5,7 @@
   "author": "usyless",
   "url": "https://huggingface.co/usyless/embeddinggemma-2-mt6993-npu",
   "created_at": "2026-12-29T21:23:27.000Z",
-  "updated_at": "2026-12-29T21:42:15.000Z",
+  "updated_at": "2026-12-30T01:38:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

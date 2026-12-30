@@ -2,114 +2,110 @@
 
 ## Resumen
 
-`owntoo-k8-multi` es un modelo de traducción automática de código abierto desarrollado por owntoo, diseñado para cubrir las seis direcciones de traducción entre inglés, alemán y neerlandés (EN ↔ DE, EN ↔ NL y DE ↔ NL). Se presenta como una extensión modular de `owntoo-k8-228m` (que cubría únicamente EN ↔ DE) mediante la adición de un módulo de neerlandés, sin reentrenar los datos existentes de EN ↔ DE.
+`owntoo-k8-multi` es un modelo modular de traducción automática desarrollado por el usuario `owntoo`, que cubre las 12 direcciones de traducción entre inglés, alemán, neerlandés y francés (EN, DE, NL y FR). Se construye sobre el núcleo `owntoo-k8-228m` (EN ↔ DE) y añade módulos independientes para neerlandés y francés, cada uno de los cuales aporta 257 MiB en BF16 y unos 0,13–0,28 GiB de RAM operativa sobre el núcleo compartido.
 
-El modelo destaca por su eficiencia: con 363,3 millones de parámetros totales y 693 MiB en BF16, es capaz de ejecutarse íntegramente en CPU (2 núcleos) con un consumo de RAM de aproximadamente 1,39 GiB para las seis direcciones simultáneamente. Su expansión modular añade solo 257 MiB y 0,28 GiB de RAM operativa, manteniendo los resultados de EN ↔ DE bit a bit idénticos a los del modelo base.
+El modelo destaca por su enfoque modular: al añadir el módulo de francés, las direcciones EN ↔ DE y EN ↔ NL permanecen bit a bit idénticas sin reentrenar sobre datos existentes, lo que elimina la pérdida de calidad en idiomas ya soportados. Las direcciones no inglesas (DE ↔ NL, DE ↔ FR, NL ↔ FR) se resuelven internamente mediante un paso intermedio por inglés, sin pares de entrenamiento directos entre esos idiomas.
 
-La relevancia de esta versión radica en que consigue traducir DE ↔ NL automáticamente mediante un paso intermedio interno en inglés, sin disponer de ningún par de entrenamiento directo DE ↔ NL, y en que supera estadísticamente a modelos mucho mayores como NLLB-200-1.3B en todas las direcciones evaluadas.
+Con 498,1M de parámetros totales (228,5M activos para EN ↔ DE y 235,9M para EN ↔ NL / EN ↔ FR) y 950 MiB en BF16, está diseñado para ejecutarse íntegramente en CPU sin GPU, con un consumo de RAM operativa de ~1,52 GiB (BF16) para las 12 direcciones simultáneamente. Según los datos de la model card, supera estadísticamente a NLLB-200-1.3B en las 12 direcciones evaluadas en NTREX-128 y FLORES-200.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de traducción modular; detalles de la arquitectura no especificados) |
-| Parametros totales | 363,3M |
-| Parametros activos | 228,5M (EN ↔ DE) · 235,9M (EN ↔ NL) |
+| Arquitectura | Modular (núcleo compartido + módulos de idioma); arquitectura base no detallada |
+| Parametros totales | 498,1M |
+| Parametros activos | 228,5M (EN ↔ DE); 235,9M (EN ↔ NL / EN ↔ FR) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (693 MiB), FP32 (1,99 GiB de RAM operativa) |
-| Idiomas soportados | inglés (en), alemán (de), neerlandés (nl) |
+| Tipos de cuantizacion | BF16 y FP32 (mencionados en la model card); no se detallan otras cuantizaciones |
+| Idiomas soportados | Inglés, alemán, neerlandés, francés (12 direcciones) |
 | Licencia | no disponible |
 | Formato de pesos | no disponible (los pesos no están disponibles para descarga en este momento) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura modular en la que un módulo base (`owntoo-k8-228m`) cubre EN ↔ DE y se le añade un módulo de neerlandés de 257 MiB en BF16 para habilitar EN ↔ NL. La dirección DE ↔ NL se resuelve automáticamente en una sola llamada mediante un paso intermedio interno en inglés, sin ningún par de entrenamiento directo. No se han detallado en la información disponible los detalles internos de la arquitectura (tipo de transformer, mecanismos de atención, etc.).
+El modelo sigue un diseño modular en el que un núcleo compartido sirve a EN ↔ DE y EN ↔ NL, y cada idioma adicional se incorpora como un módulo separable de 257 MiB en BF16. Esta separación permite que las direcciones ya existentes permanezcan bit a bit idénticas al añadir nuevos idiomas, sin reentrenamiento sobre los datos previos. Las direcciones entre idiomas no ingleses (DE ↔ NL, DE ↔ FR, NL ↔ FR) se ejecutan en dos pasos a través del inglés como pivote, sin pares directos de entrenamiento entre esos idiomas.
 
-El entrenamiento utilizó aproximadamente 13,45 millones de pares EN ↔ DE y 10,57 millones de pares EN ↔ NL, con cero pares DE ↔ NL. La preparación de datos, la evaluación y la expansión de idioma se realizaron localmente en una única GPU. Según el autor, la expansión modular no provoca pérdida de calidad en los idiomas existentes: EN ↔ DE permanece bit a bit idéntico al modelo base sin reentrenar sobre datos EN ↔ DE.
+Los datos de entrenamiento comprenden aproximadamente 13,45M de pares EN ↔ DE, 10,57M de pares EN ↔ NL y 11,40M de pares EN ↔ FR, con 0 pares directos para DE ↔ NL, DE ↔ FR y NL ↔ FR. La preparación de datos, la evaluación y la expansión modular se realizaron localmente en una sola GPU. No se indica en la información disponible si hubo RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Traducción automática en seis direcciones: EN → DE, DE → EN, EN → NL, NL → EN, DE → NL y NL → DE.
-- Traducción automática DE ↔ NL sin datos de entrenamiento directos, mediante paso intermedio en inglés.
-- Ejecución íntegra en CPU sin GPU, con las seis direcciones cargadas simultáneamente en RAM.
-- Expansión modular que preserva sin cambios los resultados de los idiomas existentes.
-- Soporte multilingüe limitado a los tres idiomas indicados (EN, DE, NL).
-- Modos de velocidad y calidad (fast vs. quality mode) según la evaluación del autor.
-- No se ha documentado soporte de tool calling, agentes, visión, audio ni modo de razonamiento.
+- Traducción automática en 12 direcciones entre inglés, alemán, neerlandés y francés.
+- Traducción directa en un solo paso para EN ↔ DE, EN ↔ NL y EN ↔ FR.
+- Traducción en dos pasos (vía inglés) para DE ↔ NL, DE ↔ FR y NL ↔ FR, de forma automática en una sola llamada.
+- Ejecución íntegra en CPU sin GPU, con las 12 direcciones cargadas simultáneamente en RAM.
+- Expansión modular de idiomas sin pérdida de calidad en los idiomas existentes.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Traducción de documentación técnica EN ↔ DE ↔ NL en entornos sin GPU: el modelo puede ejecutarse en CPU con 2 núcleos y ~1,39 GiB de RAM, lo que lo hace adecuado para servidores modestos o dispositivos embebidos.
-- Localización de sitios web multilingües entre inglés, alemán y neerlandés: permite generar versiones en los tres idiomas manteniendo las seis direcciones activas en memoria con un consumo inferior a 1,5 GiB.
-- Traducción de correspondencia comercial EN ↔ DE / DE ↔ NL: la velocidad de 0,54–0,94 s por frase en BF16 sobre 2 núcleos resulta viable para volúmenes moderados de correo o documentos.
-- Atención al cliente en regiones con comunidades lingüísticas alemana y neerlandesa: el modelo puede integrarse como servicio de traducción en tiempo real para chats o tickets sin depender de infraestructura GPU.
-- Procesamiento por lotes de contenido editorial en EN, DE y NL: la disponibilidad de las seis direcciones en memoria permite clasificar y traducir lotes heterogéneos sin recargar modelos.
-- Traducción offline en entornos de privacidad estricta (sanidad, administración pública): al ser ejecutable en CPU y no depender de servicios en la nube, puede desplegarse en infraestructura aislada.
-- Evaluación y comparación de sistemas de traducción en investigación: el modelo sirve como baseline ligero para experimentos de MT en tres idiomas europeos con recursos limitados.
+- Traducción documental multilingüe en servidores sin GPU: el modelo mantiene las 12 direcciones cargadas en ~1,52 GiB de RAM en CPU, lo que permite traducir documentación técnica entre EN, DE, NL y FR en entornos sin acelerador gráfico.
+- Localización de productos para mercados europeos: cubre las combinaciones entre los cuatro idiomas europeos más habituales en comercio electrónico, con módulos independientes que permiten añadir o retirar idiomas según el mercado.
+- Atención al cliente multilingüe en tiempo real: con ~0,67–1,14 s por frase en 2 núcleos de CPU para direcciones directas, es viable traducir mensajes de soporte en un servicio de chat sin infraestructura GPU.
+- Traducción de contenido editorial EN ↔ FR: el módulo de francés obtiene 42,73 de BLEU en WMT14 EN → FR, por delante de NLLB-200-1.3B (42,24) y MADLAD-400-3B (42,54), lo que lo hace adecuado para textos de calidad media-alta.
+- Procesamiento de datos multilingües en pipelines de NLP: como traductor intermedio para normalizar corpus en DE, NL y FR hacia inglés antes de alimentar otros modelos de análisis.
+- Despliegue en dispositivos con recursos limitados: el modelo funciona con 2 núcleos de CPU y ~1,77 GiB de pico en BF16, adecuado para entornos embebidos o contenedores con poca memoria.
+- Traducción interna de comunicaciones corporativas entre oficinas europeas: cubre las combinaciones DE ↔ NL, DE ↔ FR y NL ↔ FR mediante el pivote inglés sin necesidad de modelos específicos por par.
 
 ## Benchmarks y rendimiento
 
-Resultados agregados en las seis direcciones (EN ↔ DE, EN ↔ NL, DE ↔ NL):
+Resultados globales en las 12 direcciones (EN ↔ DE, EN ↔ NL, EN ↔ FR, DE ↔ NL, DE ↔ FR, NL ↔ FR):
 
-| Benchmark | Modelo (tamaño) | < 0,50 | COMET | MetricX-24 | chrF++ | BLEU |
+| Benchmark | Modelo (tamaño) | < 0.50 (↓) | COMET (↑) | MetricX-24 (↓) | chrF++ (↑) | BLEU (↑) |
 |---|---|---:|---:|---:|---:|---:|
-| NTREX-128 (11.982 líneas) | MADLAD-400-3B (2,94B) | 20 | 0,8710 | 1,915 | 59,72 | 34,58 |
-| NTREX-128 (11.982 líneas) | owntoo-k8-multi (363M / 693 MiB) | 25 | 0,8663 | 2,072 | 59,22 | 34,02 |
-| NTREX-128 (11.982 líneas) | NLLB-200-1.3B (1,37B) | 34 | 0,8626 | 2,151 | 58,57 | 33,65 |
-| FLORES-200 devtest (6.072 líneas) | MADLAD-400-3B (2,94B) | 1 | 0,8806 | 1,404 | 59,07 | 33,16 |
-| FLORES-200 devtest (6.072 líneas) | owntoo-k8-multi (363M / 693 MiB) | 1 | 0,8750 | 1,591 | 58,24 | 32,00 |
-| FLORES-200 devtest (6.072 líneas) | NLLB-200-1.3B (1,37B) | 6 | 0,8723 | 1,798 | 56,95 | 31,12 |
+| NTREX-128 (23.964 líneas) | MADLAD-400-3B (2,94B) | 46 | 0,8599 | 2,135 | 58,14 | 33,10 |
+| NTREX-128 (23.964 líneas) | owntoo-k8-multi (498M / 950 MiB) | 74 | 0,8522 | 2,369 | 57,20 | 31,96 |
+| NTREX-128 (23.964 líneas) | NLLB-200-1.3B (1,37B) | 83 | 0,8493 | 2,419 | 56,65 | 31,61 |
+| FLORES-200 devtest (12.144 líneas) | MADLAD-400-3B (2,94B) | 3 | 0,8756 | 1,538 | 60,30 | 35,40 |
+| FLORES-200 devtest (12.144 líneas) | owntoo-k8-multi (498M / 950 MiB) | 6 | 0,8686 | 1,752 | 59,23 | 33,99 |
+| FLORES-200 devtest (12.144 líneas) | NLLB-200-1.3B (1,37B) | 12 | 0,8667 | 1,924 | 58,12 | 33,34 |
 
-Resultados EN ↔ NL (NTREX-128, 3.994 líneas / FLORES-200, 2.024 líneas):
+Resultados específicos de EN ↔ FR:
 
-| Suite | Modelo | < 0,50 | COMET avg. | EN → NL | NL → EN | MetricX-24 | chrF++ | BLEU |
+| Suite | Modelo (tamaño) | < 0.50 (↓) | COMET avg. (↑) | EN → FR | FR → EN | MetricX-24 (↓) | chrF++ (↑) | BLEU (↑) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| NTREX-128 | MADLAD-400-3B | 8 | 0,8748 | 0,8677 | 0,8819 | 2,279 | 62,59 | 38,34 |
-| NTREX-128 | owntoo-k8-multi | 8 | 0,8740 | 0,8683 | 0,8796 | 2,318 | 62,28 | 37,93 |
-| NTREX-128 | NLLB-200-1.3B | 13 | 0,8716 | 0,8634 | 0,8797 | 2,360 | 62,22 | 38,38 |
-| FLORES-200 | MADLAD-400-3B | 0 | 0,8785 | 0,8810 | 0,8760 | 1,775 | 57,62 | 30,85 |
-| FLORES-200 | owntoo-k8-multi | 0 | 0,8752 | 0,8785 | 0,8719 | 1,907 | 56,83 | 29,65 |
-| FLORES-200 | NLLB-200-1.3B | 1 | 0,8727 | 0,8731 | 0,8724 | 2,147 | 56,20 | 29,79 |
+| NTREX-128 (3.994 líneas) | MADLAD-400-3B (2,94B) | 15 | 0,8609 | 0,8486 | 0,8733 | 2,702 | 60,81 | 37,25 |
+| NTREX-128 (3.994 líneas) | owntoo-k8-multi (+257 MiB) | 12 | 0,8563 | 0,8442 | 0,8685 | 2,850 | 60,03 | 36,05 |
+| NTREX-128 (3.994 líneas) | NLLB-200-1.3B (1,37B) | 11 | 0,8557 | 0,8442 | 0,8672 | 2,854 | 60,53 | 36,88 |
+| FLORES-200 (2.024 líneas) | MADLAD-400-3B (2,94B) | 0 | 0,8894 | 0,8846 | 0,8941 | 1,818 | no disponible | no disponible |
 
-No se han publicado resultados detallados de DE ↔ NL en la información disponible (el texto de la model card se corta en esa sección).
+Datos adicionales citados en la model card: el módulo de francés obtiene 0,8867 frente a 0,8845 de NLLB-200-1.3B en FLORES-200 (z = +2,55, 0 outliers < 0,50) y 42,73 de BLEU en WMT14 EN → FR, por delante de NLLB-200-1.3B (42,24) y MADLAD-400-3B (42,54).
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; ejecutable en CPU con 2 núcleos.
-- RAM operativa (seis direcciones simultáneas): ~1,39 GiB en BF16 (~1,51 GiB pico); ~1,99 GiB en FP32 (~2,29 GiB pico).
-- Tamaño en disco de pesos: 693 MiB en BF16 (436 MiB base + 257 MiB módulo NL).
-- GPU recomendadas: no aplica; el modelo está optimizado para CPU.
-- Cabe en GPU de consumo: no aplica (diseño CPU-first).
-- Opciones de despliegue: no se especifican frameworks concretos (vLLM, llama.cpp, Ollama o TGI no aparecen en la información); el autor menciona ejecución aislada en procesos y una demo en Hugging Face Spaces.
-- Latencia y rendimiento medidos (2 núcleos físicos, AMD Ryzen 7 9800X3D, frases típicas de 15–20 palabras):
-  - Directo (EN ↔ DE, EN ↔ NL): ~0,54–0,94 s por frase en BF16 (28–48 tok/s).
-  - DE ↔ NL: ~1,06–1,93 s por frase (16–28 tok/s).
-  - Los vCPU compartidos en la nube pueden ser ligeramente más lentos según la CPU anfitriona.
+- RAM operativa para las 12 direcciones en CPU: ~1,52 GiB en BF16 (1,77 GiB de pico) y ~2,47 GiB en FP32 (2,78 GiB de pico).
+- No requiere GPU; funciona íntegramente en CPU con 2 núcleos físicos.
+- Velocidad en 2 núcleos de CPU (AMD Ryzen 7 9800X3D, frases típicas de 15–20 palabras):
+  - Direcciones directas (EN ↔ DE/NL/FR): ~0,67–1,14 s por frase (23–40 tok/s) en BF16.
+  - Direcciones en dos pasos (DE ↔ NL, DE ↔ FR, NL ↔ FR): ~1,29–2,06 s por frase (16–25 tok/s).
+- Huella de pesos: 950 MiB en BF16 (436 MiB de núcleo base + 257 MiB de NL + 257 MiB de FR).
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible en la información proporcionada. La model card menciona una demo en vivo en Hugging Face Spaces.
+- En vCPUs compartidas de nube el rendimiento puede ser ligeramente inferior según el host.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | COMET (NTREX-128) | MetricX-24 (NTREX-128) | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| owntoo-k8-multi | 363,3M (activos 228,5M / 235,9M) | EN, DE, NL | 0,8663 | 2,072 | no disponible | Demo online; pesos no descargables |
-| NLLB-200-1.3B | 1,37B | 200 idiomas | 0,8626 | 2,151 | no disponible en la información | Modelo ampliamente disponible |
-| MADLAD-400-3B | 2,94B | 400 idiomas | 0,8710 | 1,915 | no disponible | Modelo ampliamente disponible |
+| Modelo | Parámetros | Idiomas (direcciones) | COMET NTREX-128 | COMET FLORES-200 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| owntoo-k8-multi | 498,1M totales (228,5–235,9M activos) | EN, DE, NL, FR (12 direcciones) | 0,8522 | 0,8686 | no disponible | Solo demo en vivo; pesos no descargables |
+| NLLB-200-1.3B | 1,37B | Multilingüe (200 idiomas) | 0,8493 | 0,8667 | no disponible | Disponible en Hugging Face |
+| MADLAD-400-3B | 2,94B | Multilingüe (400 idiomas) | 0,8599 | 0,8756 | no disponible | Disponible en Hugging Face |
 
-`owntoo-k8-multi` supera a NLLB-200-1.3B en las seis direcciones en NTREX-128 y FLORES-200, y empata estadísticamente con MADLAD-400-3B en EN ↔ NL (NTREX-128), pese a ser hasta 8 veces más pequeño que este último.
+Según la model card, `owntoo-k8-multi` supera estadísticamente a NLLB-200-1.3B en las 12 direcciones evaluadas (+0,0029 COMET en NTREX-128, z = +8,61; +0,0019 COMET en FLORES-200, z = +4,68) y gana en las 12 direcciones a NLLB-200-1.3B en MetricX-24, pese a tener menos de la mitad de parámetros. Frente a MADLAD-400-3B, que obtiene mejores métricas globales, el modelo de owntoo requiere aproximadamente una sexta parte de parámetros y funciona en CPU.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial ni la redistribución.
-- Los pesos no están disponibles para descarga en este momento; solo existe una demo en Hugging Face Spaces.
-- Cobertura lingüística limitada a EN, DE y NL; no apto para otros idiomas.
-- La dirección DE ↔ NL emplea un paso intermedio en inglés, lo que puede introducir errores de cascada y duplica la latencia (1,06–1,93 s/frase frente a 0,54–0,94 s en direcciones directas).
-- Riesgo de alucinación en frases muy largas o dominios muy especializados no evaluados en los benchmarks.
-- Sesgos no evaluados en la información disponible.
-- Las mediciones de velocidad se realizaron en hardware concreto (Ryzen 7 9800X3D, 2 núcleos); en vCPU compartidas el rendimiento puede degradarse.
-- No se proporcionan resultados detallados de DE ↔ NL en los benchmarks publicados en la model card (el texto disponible se interrumpe).
+- Los pesos no están disponibles para descarga en este momento; la única vía de acceso indicada es la demo en vivo en Hugging Face Spaces, lo que limita su uso en producción.
+- No se especifica la licencia, por lo que no se puede confirmar si el uso comercial está permitido.
+- Las direcciones DE ↔ NL, DE ↔ FR y NL ↔ FR no tienen pares de entrenamiento directos y dependen de una traducción en dos pasos vía inglés, con el consiguiente riesgo de propagación de errores y mayor latencia (~1,29–2,06 s por frase frente a ~0,67–1,14 s en direcciones directas).
+- Solo cubre 4 idiomas (EN, DE, NL, FR); no hay soporte para otras lenguas.
+- No se documenta la longitud máxima de contexto, lo que impide conocer los límites para documentos largos.
+- Como en cualquier traductor neuronal, existe riesgo de alucinación, omisión o alteración de contenido en textos ambiguos o con terminología especializada.
+- No se proporcionan datos sobre sesgos por dominio, género o variante dialectal.
+- La evaluación se realizó en una CPU concreta (AMD Ryzen 7 9800X3D); en vCPUs de nube el rendimiento puede ser inferior.
+- La ficha del modelo está mayoritariamente en inglés y no detalla el proceso de alineación ni la composición exacta de los corpus de entrenamiento más allá del número de pares.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/owntoo/owntoo-k8-multi
-- Modelo base: https://huggingface.co/owntoo/owntoo-k8-228m
-- Demo en vivo: https://huggingface.co/spaces/devo111/owntoo-translator
+- Núcleo base `owntoo-k8-228m`: https://huggingface.co/owntoo/owntoo-k8-228m
+- Demo en vivo (Hugging Face Space): https://huggingface.co/spaces/devo111/owntoo-translator
 - README en alemán: README_DE.md (referenciado en la model card, sin URL directa disponible)

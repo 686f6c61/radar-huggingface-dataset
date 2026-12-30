@@ -2,118 +2,99 @@
 
 ## Resumen
 
-Dory 2.0 4B es un modelo de lenguaje de 4.116 millones de parámetros desarrollado por NVIDIA Labs, publicado en formato GGUF y redistribuido en cuantizaciones protegidas por el usuario Hob-forge. Se trata de un modelo híbrido con arquitectura *looped*: un bloque recurrente de 24 capas que se aplica entre 1 y 4 veces por token (`K = 1..4`) combinando Gated DeltaProduct (SSM) con atención. Su ventana de contexto nativa es de 256K tokens.
+Dory 2.0 4B es un modelo de lenguaje de 4.116.202.816 parámetros (~4B) desarrollado por NVIDIA Labs dentro de la familia Nemotron, con arquitectura híbrida de tipo looped-LLM que combina capas Gated DeltaProduct (una variante de SSM con estado recurrente) y capas de atención clásica. Su rasgo distintivo es la recurrencia latente elástica: el mismo bloque recurrente de 24 capas se aplica entre 1 y 4 veces por token (parámetro `K`), lo que permite escalar la profundidad de razonamiento en inferencia sin aumentar el número de pesos. El contexto nativo es de 256K tokens.
 
-El modelo resuelve el cuello de botella clásico de los transformers de 4B en tareas de razonamiento largo: en lugar de ampliar el número de capas, repite el mismo bloque recurrente para ganar profundidad efectiva con coste de parámetros constante. Esto se combina con *Elastic Latent Recurrence*, que permite al usuario elegir el número de bucles en tiempo de inferencia.
+Esta ficha corresponde a la variante cuantizada en GGUF publicada por el usuario Hob-forge (no es el repositorio oficial de NVIDIA, sino una cuantización derivada de `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF`). El interés técnico de esta publicación concreta está en su esquema de "precisión protegida": como la recurrencia pasa las activaciones por el mismo bloque hasta 4 veces por token, el ruido de cuantización en las proyecciones del espacio de estados (`ssm_*`) se acumula entre bucles. El autor mantiene 70 tensores sensibles en F16, la atención y los embeddings en Q8_0 y 306 tensores de normas, sesgos y vectores de estado en F32, logrando una divergencia KL media de 0,00074 frente al BF16 original en la variante Q8_0.
 
-La ficha que nos ocupa no es el modelo original, sino un paquete de **cuantizaciones GGUF de precisión protegida** (`F16prot`) para `llama.cpp`: Q8_0, Q6_K y Q5_K_M, con 70 tensores sensibles mantenidos en F16, atención y embeddings en Q8_0 y 306 tensores de normas/biases/estados SSM en F32. La precisión se mantiene porque, al recircular activaciones hasta 4 veces por token, el ruido de cuantización en las proyecciones SSM se amplifica entre bucles. Es relevante ahora porque permite ejecutar un modelo con contexto de 131K en una GPU de 12 GB.
+Es relevante ahora porque permite ejecutar un modelo con contexto de 131K–256K y razonamiento multi-bucle en una única GPU de consumo de 12 GB (verificado en una RTX 5070), algo inusual en modelos de esta ventana de contexto, aunque requiere compilar `llama.cpp` desde una rama con soporte para `dory2` (PR #32766).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida *looped*: Gated DeltaProduct (SSM) + atención, bloque recurrente de 24 capas con K = 1..4 bucles por token (Elastic Latent Recurrence) |
-| Parámetros totales | 4.116.202.816 (según metadatos del Hub) |
-| Parámetros activos | No disponible (no es MoE) |
+| Arquitectura | Híbrida looped-LLM: Gated DeltaProduct (SSM) + atención, con Elastic Latent Recurrence (bloque recurrente de 24 capas, K = 1..4 bucles por token) |
+| Parametros totales | 4.116.202.816 (~4B) |
+| Parametros activos | No aplica (no es MoE); el cómputo efectivo escala con K bucles por token |
 | Longitud de contexto | 256K nativo; configuraciones verificadas a 131K y 32K |
-| Tipos de cuantización | GGUF Q8_0-F16prot, Q6_K-F16prot, Q5_K_M-F16prot; el modelo base incluye BF16 |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M (esquema F16prot: 70 tensores en F16, atención y embeddings en Q8_0, 306 tensores en F32) |
 | Idiomas soportados | No disponible |
-| Licencia | OpenMDW-1.1 (etiquetada como `license: other` en el Hub) |
-| Formato de pesos | GGUF (safetensors no disponible en este repo) |
-
-Detalle por fichero:
-
-| Fichero | Cuantización | Tamaño | Mean KL vs BF16 | Max KL vs BF16 | Desglose de tensores (774) |
-|---|---|---|---|---|---|
-| `dory2_0_4b-Q8_0-F16prot.gguf` | Q8_0 | 4,65 GiB (4,99 GB) | 0,00074 | 0,06270 | 398 Q8_0 · 70 F16 · 306 F32 |
-| `dory2_0_4b-Q6_K-F16prot.gguf` | Q6_K | 4,22 GiB (4,53 GB) | 0,00334 | 0,15414 | 281 Q6_K · 117 Q8_0 · 70 F16 · 306 F32 |
-| `dory2_0_4b-Q5_K_M-F16prot.gguf` | Q5_K_M | 4,07 GiB (4,36 GB) | 0,00645 | 0,10546 | 264 Q5_K · 17 Q6_K · 117 Q8_0 · 70 F16 · 306 F32 |
-
-Tamaño total del repo: 5,0 GB. Se incluye `SHA256SUMS.txt` y `LICENSE` (OpenMDW-1.1 literal).
+| Licencia | OpenMDW-1.1 (`license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | GGUF (librería llama.cpp); el modelo base de NVIDIA se distribuye también en BF16 GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *looped LLM* híbrido: un único bloque de 24 capas que contiene proyecciones SSM (Gated DeltaProduct, con estado rectangular `S_k = 64`, `S_v = 32`) y capas de atención, y que se aplica de 1 a 4 veces por token. Cuanto mayor es K, mayor profundidad efectiva y mayor coste de cómputo, sin incrementar el número de parámetros. El mecanismo *Elastic Latent Recurrence* expone K como parámetro configurable en tiempo de inferencia mediante `--override-kv dory2.num_loops=int:<n>`, y permite elegir el modo de caché KV recurrente entre `per_loop` (una entrada de caché por bucle, más memoria) y `last_loop` (solo el último bucle, que mantiene el coste de memoria de K = 1).
+El modelo es un transformer híbrido de 24 capas en el que conviven capas de atención y capas Gated DeltaProduct (GDP), un mecanismo de espacio de estados con estado recurrente rectangular de dimensiones `S_k=64` y `S_v=32`. Sobre ese bloque se aplica una recurrencia latente elástica: las activaciones atraviesan el bloque entre 1 y 4 veces por token (`dory2.num_loops`), de modo que el coste de cómputo y la profundidad efectiva de razonamiento se controlan en tiempo de inferencia. El modo de caché KV recurrente (`per_loop` o `last_loop`) determina cuánta memoria adicional consume cada bucle repetido.
 
-La cuantización de este repo no implica reentrenamiento: se obtiene directamente de `NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16.gguf` con `llama-quantize`, forzando `ssm_.*`, `ffn_gate_inp` y `output.weight` a F16, `attn_.*` y los embeddings de token a Q8_0, y dejando las normas, biases y vectores de estado SSM en F32. Los valores de KL se midieron contra el BF16 de referencia sobre 4 fragmentos de calibración, y cada cuantización superó 3 de 3 sondas de viveza/razonamiento. No se publican en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset, RLHF/DPO ni detalles del preentrenamiento.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus, ni si hubo fases de RLHF o DPO. La model card de esta cuantización no documenta detalles de entrenamiento; solo describe el proceso de cuantización, que se realizó directamente desde el BF16 GGUF oficial de NVIDIA con `llama-quantize` y sin entrenamiento adicional, fijando por tipo de tensor los niveles de precisión. La divergencia KL se midió frente a la referencia BF16 en 4 fragmentos de calibración, con 3 sondas de vivacidad y razonamiento superadas en cada cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat (`--jinja`) y modo *reasoning* activable mediante etiquetas think.
-- Modo directo sin razonamiento explícito mediante `chat_template_kwargs: {"enable_thinking": false}`, pensado para extracción, tool calling y respuestas de baja latencia.
-- Razonamiento en profundidad variable: K = 1..4 bucles por token configurable en despliegue.
-- Aritmética verificada en pruebas del autor (operación `3602` correcta).
-- Tool calling / function calling verificado (llamada a `get_weather`).
-- Generación de código Python ejecutable verificado (problema `merge_intervals`).
-- Recuperación *needle in a haystack* con 3 agujas en contexto largo, en modo sin razonamiento.
-- Contexto largo nativo de 256K tokens y despliegues verificados a 131K y 32K.
-- Capacidad multilingüe: no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento con modo de pensamiento activable (etiquetas think) mediante `--reasoning on` o `enable_thinking`.
+- Razonamiento aritmético: probado en vivo con la operación `3602` (resultado correcto).
+- Generación de código ejecutable: probado con un problema de intervalos (`merge_intervals`) en Python.
+- Tool calling / function calling: probado en vivo con una llamada `get_weather` correcta.
+- Recuperación en contexto largo: prueba de 3 agujas (3-needle recall) superada con el modo de pensamiento desactivado.
+- Control de profundidad de razonamiento en inferencia mediante el número de bucles K (1 a 4).
+- Modo directo rápido sin pensamiento para extracción, tool calls y respuestas de baja latencia (`enable_thinking: false`).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada con historial largo:** con 256K tokens de contexto nativo (131K verificados) se pueden mantener conversaciones multi-turno con transcripciones y documentación adjunta sin truncar, y el modo `enable_thinking: false` reduce la latencia en respuestas sencillas.
-- **Asistente de código con razonamiento configurable:** el modelo genera Python ejecutable y soporta tool calling; con K = 2 se obtiene un equilibrio razonable entre calidad y coste, y con K = 4 se gana profundidad de razonamiento en tareas de depuración complejas.
-- **Agentes con llamadas a herramientas en local:** la verificación de tool calling (`get_weather`) y la compatibilidad con `llama-server` permiten montar un agente multi-paso sobre un endpoint HTTP local compatible con la API de OpenAI.
-- **Análisis de documentos extensos en portátil o equipo de gama media:** con Q5_K_M (4,07 GiB) y 32K de contexto cabe en GPU de 8 GB; la cuantización protegida evita la degradación que el bucle SSM provocaría en cuantizaciones agresivas.
-- **Extracción de información estructurada de baja latencia:** el modo directo sin etiquetas think está pensado precisamente para extracción y respuestas rápidas, donde el sobrecoste de razonamiento no aporta.
-- **Investigación sobre modelos recurrentes:** al exponer K como parámetro de inferencia, el modelo sirve para estudiar el compromiso entre número de bucles, calidad y memoria (comparando `per_loop` frente a `last_loop`).
-- **Despliegue con privacidad de datos:** la ejecución íntegra en GPU local mediante `llama.cpp` evita enviar documentos sensibles a APIs externas.
+- Asistente de razonamiento en GPU de consumo: con K=2 y 131K de contexto cabe en 12 GB de VRAM (~9,1 GiB medidos), permitiendo razonamiento multi-bucle en equipos de escritorio.
+- Procesamiento de documentos largos y recuperación de información: la ventana de 256K nativa y la prueba de 3 agujas a 131K lo hacen adecuado para resúmenes y preguntas sobre contratos, informes o bases de código extensas.
+- Agentes con llamadas a herramientas: el tool calling verificado y el modo directo (`enable_thinking: false`) permiten integrarlo en bucles de agente con baja latencia.
+- Generación de código en pipelines locales: genera Python ejecutable; puede usarse como asistente integrado en editores o scripts de análisis sin salida a la nube.
+- Extracción estructurada de datos: el modo sin pensamiento está pensado explícitamente para extracción rápida, reduciendo tokens generados en tareas de parseo.
+- Turismo o tareas de razonamiento matemático acotado: la aritmética verificada lo hace utilizable para cálculos intermedios en flujos automatizados.
+- Despliegue en portátiles: con Q5_K_M (4,07 GiB) y contexto de 32K puede ejecutarse en GPUs de 8 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas publicadas son de fidelidad de cuantización y de verificación funcional:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí constan mediciones propias de la cuantización y pruebas en vivo:
 
-| Métrica | Q8_0-F16prot | Q6_K-F16prot | Q5_K_M-F16prot |
-|---|---|---|---|
-| Mean KL vs BF16 | 0,00074 | 0,00334 | 0,00645 |
-| Max KL vs BF16 | 0,06270 | 0,15414 | 0,10546 |
-| Tamaño | 4,65 GiB | 4,22 GiB | 4,07 GiB |
+| Metrica | Q8_0 | Q6_K | Q5_K_M |
+|---|---:|---:|---:|
+| Tamaño | 4,65 GiB (4,99 GB) | 4,22 GiB (4,53 GB) | 4,07 GiB (4,36 GB) |
+| KL media vs BF16 | 0,00074 | 0,00334 | 0,00645 |
+| KL máxima vs BF16 | 0,06270 | 0,15414 | 0,10546 |
+| Desglose de 774 tensores | 398 Q8_0 · 70 F16 · 306 F32 | 281 Q6_K · 117 Q8_0 · 70 F16 · 306 F32 | 264 Q5_K · 17 Q6_K · 117 Q8_0 · 70 F16 · 306 F32 |
 
-Verificación funcional de Q8_0-F16prot en una RTX 5070 de 12 GB:
+Pruebas en vivo con Q8_0 en una RTX 5070 de 12 GB, contexto 131K, `-fa on`, KV q8_0:
 
-| Configuración | VRAM a 131K | Aritmética (`3602`) | Tool call (`get_weather`) | Python (`merge_intervals`) | Recall 3 agujas (sin thinking) |
-|---|---|---|---|---|---|
-| K = 1 (`per_loop`) | ~8,1 GiB | Correcto | Correcto | Correcto | Correcto |
-
-El resto de filas de la tabla de verificación (K = 2, K = 4) no están disponibles en la información proporcionada. Sí se indica que `last_loop` a K = 4 ocupa ~8,32 GiB a 131K frente a ~10,64 GiB con `per_loop`, un ahorro de 2,31 GiB.
+| Configuracion | VRAM a 131K | Aritmetica (3602) | Tool call (get_weather) | Python (merge_intervals) | 3-needle (sin thinking) |
+|---|---:|---|---|---|---|
+| K=1 (`per_loop`) | 8.147–8.273 MiB | PASS, 97,9 tok/s | PASS, 98,2 tok/s | PASS, 97,7 tok/s | — |
+| K=2 (`per_loop`) | 9.038–9.141 MiB | PASS, 69,3 tok/s | PASS | — | — |
+| K=4 (`last_loop`) | ~8,32 GiB segun la model card | — | — | — | — |
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** Q8_0-F16prot con K = 1 y 131K de contexto: ~8,1 GiB. Con K = 4 y `last_loop` a 131K: ~8,32 GiB. Con K = 4 y `per_loop` a 131K: ~10,64 GiB.
-- **GPU verificada:** una única RTX 5070 de 12 GB, con `-ngl 99 -c 131072 -fa on -ctk q8_0 -ctv q8_0`.
-- **Configuración para 8 GB:** reducir a `-c 32768` o usar `dory2_0_4b-Q5_K_M-F16prot.gguf` (4,07 GiB). No se especifican modelos concretos de GPU de 8 GB.
-- **GPU de datacenter (A100, H100) y consumer de gama alta (RTX 4090):** no evaluadas en la documentación, aunque el peso del modelo (4-5 GB) deja margen amplio para cachés KV de contexto extendido; el límite real es la caché de atención recurrentemente duplicada por bucle con `per_loop`.
-- **Despliegue:** exclusivamente `llama.cpp` con soporte `dory2` (PR #32766, rama `nemotron-academia` de `shan18/llama.cpp`), usando `llama-server`. No se mencionan vLLM, Ollama ni TGI.
-- **Requisito de compilación:** si se porta el PR a un árbol antiguo de `llama.cpp`, el kernel CUDA `ggml/src/ggml-cuda/gated_delta_net.cu` debe instanciar la plantilla para `int S_k` e `int S_v` (estado GDP rectangular `S_k = 64`, `S_v = 32`).
-- **Ajustes recomendados:** `--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --repeat-penalty 1 --reasoning on`, con `max_tokens >= 2048`; temperatura 0 con thinking activo puede provocar sobre-razonamiento en prompts de código.
-- **Latencia y throughput:** no disponibles (solo se indica que el modo sin thinking es el de baja latencia).
+- VRAM estimada: Q8_0 a 131K con K=2 y KV `per_loop`: 9.038–9.141 MiB; K=1: 8.147–8.273 MiB. Con K=4 y KV `last_loop` el total baja a ~8,32 GiB (frente a ~10,64 GiB con `per_loop`), manteniendo la profundidad de 4 bucles.
+- GPU verificado: una sola RTX 5070 de 12 GB con `-ngl 99`. Cabe en GPUs de consumo de 12 GB; para 8 GB se recomienda Q5_K_M y contexto de 32K.
+- Soporte de Apple Silicon vía Metal (compilación por defecto en macOS) y CUDA en Linux/WSL2.
+- Despliegue: `llama-server` de `llama.cpp` compilado desde la rama `nemotron-academia` (PR #32766) mientras no se integre en `master`. Alternativas como vLLM, TGI u Ollama: no disponibles en la información proporcionada.
+- Throughput medido (Q8_0, K=1, 131K): ~98 tok/s; con K=2: ~69 tok/s.
+- Nota de implementación: el estado GDP es rectangular (`S_k=64`, `S_v=32`); en backports antiguos hay que compilar `gated_delta_net.cu` con plantillas para `int S_k` e `int S_v`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dory 2.0 4B F16prot (este repo) | 4,12B | 256K | Híbrida looped SSM + atención | OpenMDW-1.1 | GGUF, requiere `llama.cpp` con PR #32766 |
-| `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF` (upstream BF16) | 4,12B | 256K | Igual | OpenMDW-1.1 | GGUF oficial de NVIDIA |
-| Otras cuantizaciones GGUF de Dory 2.0 4B sin protección F16 | 4,12B | 256K | Igual | OpenMDW-1.1 | Disponibles en el ecosistema; no citadas en la información |
-| Modelos de ~4B con contexto 128K-256K (p. ej. familia Llama/Qwen) | 4B aprox. | 128K-256K | Transformer denso | Variable | No disponible como comparación directa en la información suministrada |
-
-No se dispone de datos de rendimiento de terceros que permitan comparar calidad o velocidad con modelos de tamaño equivalente; la única referencia cuantitativa es la divergencia KL frente al BF16 del propio modelo base.
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (híbridos SSM+atención de ~4B con contexto largo), por lo que no se ofrece tabla comparativa con cifras que no estén verificadas.
 
 ## Limitaciones y advertencias
 
-- **Dependencia de un PR no fusionado:** el soporte `dory2` no está en `ggml-org/llama.cpp` master; hay que compilar la rama `nemotron-academia` o portar el PR #32766. Sin ese kernel, el modelo no carga en `llama.cpp` estándar, Ollama ni servidores que no lo soporten.
-- **Licencia:** OpenMDW-1.1 se etiqueta como `license: other` en el Hub; es obligatorio revisar el fichero `LICENSE` incluido antes de uso comercial. No se detallan en la información disponible las restricciones concretas.
-- **Idiomas:** no se especifican los idiomas soportados; no hay evidencia publicada de rendimiento en castellano.
-- **Sesgos y alucinaciones:** no hay datos publicados sobre sesgos, tasa de alucinación ni evaluación de seguridad.
-- **Sobre-razonamiento con decoding voraz:** temperatura 0.0 con thinking activado puede alargar innecesariamente las respuestas en código; se recomienda la configuración de muestreo de NVIDIA.
-- **Memoria dependiente de K:** con `per_loop`, cada bucle adicional multiplica la caché KV de atención; K = 4 a 256K puede exceder GPUs de 12 GB. Usar `last_loop` o reducir contexto.
-- **Precisión de cuantización:** incluso Q5_K_M mantiene Max KL de 0,10546 frente a BF16; en tareas muy sensibles conviene Q8_0-F16prot (Mean KL 0,00074).
-- **Postura de la comunidad:** el repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los KL declarados.
-- **Procedencia:** este repositorio es una redistribución de terceros; el mantenimiento y la corrección de errores dependen de `Hob-forge`, mientras que el modelo base lo mantiene NVIDIA.
+- Repositorio no oficial: es una cuantización de terceros (Hob-forge) del GGUF de NVIDIA; conviene verificar los SHA-256 con `SHA256SUMS.txt` tras la descarga.
+- Requiere `llama.cpp` con soporte para `dory2` (PR #32766, rama `nemotron-academia`), que no está en `master` upstream según la model card.
+- La recurrencia multiplica el ruido de cuantización: usar cuantizaciones más agresivas que las publicadas aquí puede degradar el razonamiento de forma notable; los KL medidos solo cubren 4 fragmentos de calibración.
+- Riesgo de alucinación: no hay datos de evaluación estándar; los usos críticos requieren pruebas propias.
+- Idiomas soportados no documentados; no se puede asumir calidad multilingüe.
+- Modo de pensamiento: con temperatura 0,0 y thinking activado puede "sobrepensar" en prompts de código según la propia model card; se recomienda temperatura 1,0, top_p 0,95 y `max_tokens >= 2048`.
+- Restricciones de licencia: aparentemente OpenMDW-1.1, pero debe consultarse el archivo `LICENSE` para condiciones de uso comercial antes de producción.
+- Sin descargas ni likes significativos (1352 descargas, 0 likes) ni validación comunitaria; la fiabilidad en producción no está contrastada.
 
 ## Enlaces
 
-- https://huggingface.co/Hob-forge/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- https://github.com/ggml-org/llama.cpp/pull/32766
-- https://github.com/shan18/llama.cpp (rama `nemotron-academia`)
+- Repositorio de la cuantización: https://huggingface.co/Hob-forge/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- Modelo base (GGUF oficial de NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- PR de soporte `dory2` en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/32766
+- Rama de compilación: https://github.com/shan18/llama.cpp (rama `nemotron-academia`)
+- Licencia en el repositorio: archivo `LICENSE` (OpenMDW-1.1)

@@ -2,105 +2,108 @@
 
 ## Resumen
 
-`tysirai/Qwen3-VL-2B-Age` es una variante de Qwen3-VL-2B-Instruct publicada por TysirAI que adapta la tarea de estimación de edad facial a partir de una imagen de rostro. No entrena pesos nuevos: el repositorio es un grafo de inferencia `hosted` que carga los pesos originales de `Qwen/Qwen3-VL-2B-Instruct` desde su propio repositorio (commit `89644892e4d85e24eaac8bacfd4f463576704203`) y devuelve una edad numérica en anos y un indicador booleano de calidad de texto.
+`tysirai/Qwen3-VL-2B-Age` es un grafo de inferencia alojado (tipo `hosted`) publicado por TysirAI que envuelve los pesos de `Qwen/Qwen3-VL-2B-Instruct` para resolver una tarea muy concreta: la estimacion de edad a partir de rostros (tarea `face/age/real`). No redistribuye pesos propios: el repositorio declara un commit fijo del modelo base de Qwen como dependencia externa, y expone una interfaz de entrada/salida tipada (imagen de cara -> edad en anios y una senal booleana `text:clean`).
 
-El modelo expone una interfaz de dos salidas: `age:years` (tensor de edades reales) y `text:clean` (booleano). La estimación se obtiene con un prompt fijo `age_integer_v1`, decodificación greedy, un máximo de 8 tokens nuevos y pesos en bfloat16; la edad se toma como el primer entero de la respuesta.
+El modelo base es Qwen3-VL-2B-Instruct, un vision-language model de 2.000 millones de parametros de la familia Qwen3-VL de Alibaba, presentado en el informe tecnico arXiv:2511.21631 (2025). Sobre esa base, TysirAI publica una variante especializada que se evalua en el leaderboard propio de estimacion de edad facial (version 2026.4), con un error absoluto medio (MAE) medio de 5,09 anios y un acierto cs@5 del 65,16 % en el promedio de los conjuntos evaluados.
 
-Es relevante porque demuestra un patrón de reutilización cero-shot de un VLM generalista de 2B parámetros para una tarea de visión especializada, con licencia Apache-2.0 tanto en código como en pesos, y resultados publicados en el leaderboard propio de TysirAI (versión 2026.3) sobre FG-NET, UTKFace, CACD y APPA-REAL.
+Su relevancia practica es doble: por un lado, ofrece un punto de partida pequeno (2B) y con licencia Apache-2.0 para tareas de analisis facial en produccion; por otro, sirve como ejemplo de publicacion de modelos "compuestos" en Hugging Face, donde el artefacto es un grafo reproducible con dependencias fijadas por commit en lugar de un volcado de pesos. El repositorio tiene un tamano declarado de 0,0 GB y acumula 1296 descargas y 0 likes desde su creacion el 10 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM basada en Qwen3-VL-2B-Instruct (grafo de inferencia hosted; arquitectura interna no detallada en la ficha) |
-| Parametros totales | 2B (según el nombre del modelo base Qwen3-VL-2B-Instruct) |
+| Arquitectura | Vision-language model (VLM) basado en Qwen3-VL-2B-Instruct; arquitectura interna detallada no disponible en la informacion proporcionada |
+| Parametros totales | 2B (heredados del modelo base Qwen3-VL-2B-Instruct) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la ficha indica pesos en bfloat16 para la inferencia declarada) |
+| Tipos de cuantizacion | no disponible (el repo no publica pesos cuantizados; el modelo base Qwen3-VL-2B-Instruct admite las cuantizaciones habituales de la familia Qwen3-VL, pero no se detallan aqui) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento no revelados |
-| Formato de pesos | safetensors (los pesos se cargan desde Qwen/Qwen3-VL-2B-Instruct, no se copian) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: undisclosed |
+| Formato de pesos | safetensors (tag del repo); los pesos se cargan desde `Qwen/Qwen3-VL-2B-Instruct` en el commit `89644892e4d85e24eaac8bacfd4f463576704203` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un grafo de inferencia `tysirai` que carga externamente los pesos de `Qwen/Qwen3-VL-2B-Instruct`, un VLM de 2B parámetros descrito en el informe técnico de Qwen3-VL (Bai et al., arXiv:2511.21631, 2025). La tarea se resuelve en modo cero-shot mediante el prompt `age_integer_v1`, decodificación greedy y un límite de 8 tokens nuevos; las respuestas sin número se contabilizan como fallo y no se puntúan. La entrada es el recorte de rostro alineado según el prefijo del protocolo.
+El artefacto publicado es un grafo de inferencia de la libreria `tysirai` (campo `kind: hosted`), no un checkpoint entrenado desde cero. La model card define una interfaz con un unico slot de entrada `images` de tipo `face` y dos salidas: `age:years` (tensor `[age.real]`, edad en anios) y `text:clean` (tensor booleano `[text.clean]`, presumiblemente un indicador de ausencia de texto sobreimpreso o de calidad de la imagen). El grafo carga los pesos del VLM Qwen3-VL-2B-Instruct desde su propio repositorio en un commit fijado, sin copiarlos, lo que garantiza reproducibilidad sin duplicar almacenamiento.
 
-No hay evidencia de entrenamiento adicional, RLHF, DPO ni ajuste fino específico sobre datos de edad: el autor declara los datos de entrenamiento como no revelados y describe el uso como cero-shot sobre el modelo base. Las salidas de fidelidad se generaron en CUDA (detalle del dispositivo truncado en la ficha).
+La arquitectura subyacente corresponde a Qwen3-VL, la familia de modelos vision-language de Qwen (Alibaba), documentada en el informe tecnico de Bai et al. (arXiv:2511.21631, 2025). El informe describe una familia de VLMs con encoder visual y backbone transformer de lenguaje, pero la informacion proporcionada no incluye detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO en esta variante. Los datos de entrenamiento especificos de la especializacion en edad estan marcados como `undisclosed` tanto para el codigo como para los pesos. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modo thinking) en la model card.
 
 ## Capacidades
 
-- Estimación de edad facial en anos a partir de un recorte de rostro alineado.
-- Salida numérica interpretable: primer entero de la respuesta del modelo.
-- Indicador booleano `text:clean` para filtrar respuestas con texto defectuoso.
-- Procesamiento por lotes (`Tensor(B)`), tanto para la edad como para el indicador.
-- Hereda las capacidades del VLM base Qwen3-VL-2B-Instruct (visión-lenguaje), aunque la interfaz publicada solo expone la tarea `face/age/real`.
-- Soporte de tool calling, agentes, capacidades multilingües o modo de razonamiento: no disponible en la información publicada para esta variante.
+- Estimacion de edad facial sobre imagenes de rostro, con salida numerica en anios (`age:years`).
+- Deteccion de una condicion binaria de limpieza de texto en la imagen (`text:clean`), orientada a filtrar imagenes con texto sobreimpreso.
+- Hereda del modelo base Qwen3-VL-2B-Instruct las capacidades generales de un VLM de 2B: comprension de imagen y texto, generacion de texto y descripcion visual, aunque la model card no las documenta ni las expone en la interfaz del grafo.
+- El grafo solo expone las dos salidas descritas; no se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en esta variante.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se documenta modo thinking, vision extendida, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Verificación de edad en control de acceso: el modelo devuelve una edad estimada y el booleano `text:clean` permite descartar respuestas mal formadas antes de aplicar políticas de umbral.
-- Moderación de contenidos con menores: integrar la estimación en un pipeline que combine `age:years` con reglas de negocio para marcar imágenes que requieran revisión humana.
-- Anonimización y privacidad de datasets: etiquetado automático de edad en lotes de imágenes para clasificar y enmascarar datos antes de su publicación.
-- Analítica de audiencia en retail: estimación agregada de franjas de edad a partir de capturas anónimas, con el indicador de calidad para filtrar detecciones defectuosas.
-- Investigación en demografía visual: generación de etiquetas preliminares sobre FG-NET, UTKFace, CACD o APPA-REAL para comparar con anotaciones humanas.
-- Filtrado previo en pipelines de biometría: primera etapa de bajo coste (2B parámetros) que descarta rostros no aptos antes de pasar a modelos más pesados.
-- Pruebas de robustez de sistemas de edad: usar la salida numérica como línea base cero-shot frente a modelos especializados entrenados en estimación de edad.
+- Triaje demografico en aplicaciones de experiencia de usuario: a partir de una foto de perfil, el modelo devuelve una edad estimada (`age:years`) que permite segmentar contenido o activar flujos de verificacion de edad sin un pipeline de vision propio; el MAE medio de 5,09 anios es suficiente para rangos amplios (por ejemplo, menores frente a adultos).
+- Moderacion de contenido con filtro de texto sobreimpreso: la salida booleana `text:clean` permite descartar automaticamente imagenes con texto incrustado (memes, capturas, carteles) antes de pasarlas a un clasificador o a un sistema de publicacion, reduciendo falsos positivos en tareas de analisis visual.
+- Analisis de campanas de marketing y audiencia: procesar lotes de imagenes de redes sociales para estimar la distribucion de edades del publico que interactua con una campana, con un coste de inferencia bajo al tratarse de un modelo de 2B.
+- Control de acceso y verificacion de mayoria de edad en entornos regulados: como primera capa de un sistema de verificacion, combinando la estimacion con umbrales conservadores y revision humana cuando la prediccion cae en zona gris.
+- Investigacion en estimacion de edad facial: el modelo se evalua en el leaderboard publico de TysirAI (version 2026.4) sobre FG-NET, UTKFace, CACD y APPA-REAL, por lo que sirve como baseline reproducible para comparar metodos propios con metricas MAE, cs@5 y epsilon error.
+- Prototipado rapido de pipelines de vision: al cargarse como grafo `tysirai` con una API de una linea (`tysirai.load("hf://tysirai/Qwen3-VL-2B-Age@v1")`) y depender de pesos fijados por commit, es adecuado para entornos de investigacion que necesitan reproducibilidad sin gestionar checkpoints.
+- Filtrado de datasets de imagenes: durante la curacion de un corpus facial, usar `age:years` y `text:clean` para etiquetar o descartar muestras antes de un entrenamiento posterior.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados) en el leaderboard TysirAI age board 2026.3:
+Resultados declarados por el autor en el model-index de la model card (leaderboard TysirAI age board 2026.4). Los valores no estan verificados (`verified: false`).
 
-| Dataset | Split | MAE | CS@5 | Otras metricas |
+| Conjunto de evaluacion | Split | MAE (anios) | cs@5 (%) | Otras metricas |
 |---|---|---|---|---|
-| FG-NET | all | 4.81 | 70.16 | no disponible |
-| UTKFace | split0 (folder8+folder9) | 5.27 | 63.88 | no disponible |
-| UTKFace | split1 (folder0+folder1) | 5.44 | 62.13 | no disponible |
-| UTKFace | split2 (folder2+folder3) | 5.46 | 62.88 | no disponible |
-| UTKFace | split3 (folder3+folder4) | 5.47 | 62.55 | no disponible |
-| UTKFace | split4 (folder4+folder5) | 5.42 | 62.65 | no disponible |
-| CACD | test | 5.05 | 62.49 | no disponible |
-| APPA-REAL | test | 5.83 | 64.31 | epsilon_error 0.39 |
-| Media del leaderboard | 2026.3 | 5.09 | 65.16 | no disponible |
+| FG-NET (tysirai/FG-NET) | all | 4,81 | 70,16 | - |
+| UTKFace split0 | folder8+folder9 | 5,27 | 63,88 | - |
+| UTKFace split1 | folder0+folder1 | 5,44 | 62,13 | - |
+| UTKFace split2 | folder2+folder3 | 5,46 | 62,88 | - |
+| UTKFace split3 | folder3+folder4 | 5,47 | 62,55 | - |
+| UTKFace split4 | folder4+folder5 | 5,42 | 62,65 | - |
+| CACD | test | 5,05 | 62,49 | - |
+| APPA-REAL | test | 5,83 | 64,31 | epsilon_error 0,39 |
+| Promedio del leaderboard | 2026.4 | 5,09 | 65,16 | - |
 
-No consta comparación con otros modelos en la información disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks generales del VLM base; los unicos datos son los de la tarea de estimacion de edad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la ficha. Como referencia no declarada por el autor, un VLM de 2B en bfloat16 requiere del orden de 4-5 GB solo para pesos; el autor no publica mediciones.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no confirmado por el autor; un modelo de 2B en bfloat16 es compatible en principio con tarjetas de 8-16 GB, pero la ficha no lo verifica.
-- Opciones de despliegue: la ficha muestra únicamente la librería `tysirai` (`tysirai.load("hf://tysirai/Qwen3-VL-2B-Age@v1")`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Se conoce el ajuste de decodificación (greedy, máximo 8 tokens nuevos, bfloat16) y que las salidas de fidelidad se generaron en CUDA.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card. Como referencia, un modelo de 2B parametros en precision de 16 bits ocupa aproximadamente 4-5 GB de pesos; con cuantizacion de 8 bits bajaria a unos 2-3 GB y con 4 bits a unos 1,5-2 GB, si bien estos calculos son estimaciones generales para modelos de ese tamano y no cifras publicadas por el autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del modelo base, cabria esperar ejecucion en GPU consumer de gama media-alta (por ejemplo, RTX 3060 12 GB o RTX 4090 24 GB) y en aceleradores de datacenter (A100, H100) para despliegues por lotes.
+- Cabe en GPU consumer: no confirmado por el autor; el modelo base de 2B es compatible con GPU consumer de 8 GB o mas en cuantizacion de 8 bits, segun estimaciones generales no verificadas.
+- Opciones de despliegue: la via documentada es la libreria `tysirai` con carga desde Hugging Face (`hf://tysirai/Qwen3-VL-2B-Age@v1`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este grafo concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en edad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/Qwen3-VL-2B-Age | 2B | no disponible | Estimación de edad facial (cero-shot) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-VL-2B-Instruct | 2B | no disponible | VLM generalista | Apache-2.0 | Hugging Face |
-| CACD | no disponible | no disponible | Estimación de edad facial | no disponible | referencia de dataset |
-| APPA-REAL | no disponible | no disponible | Estimación de edad facial | no disponible | referencia de dataset |
+| tysirai/Qwen3-VL-2B-Age | 2B (base) | no disponible | MAE medio 5,09; cs@5 65,16 % | Apache-2.0 (datos undisclosed) | Hugging Face (grafo hosted, 1296 descargas) |
+| Qwen/Qwen3-VL-2B-Instruct | 2B | no disponible | No evaluado en tarea de edad | Apache-2.0 | Hugging Face (modelo base, pesos externos fijados por commit) |
+| Alternativas especializadas en estimacion de edad facial | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han localizado en la información proporcionada modelos especializados comparables con métricas directas; la comparativa se limita al modelo base del que deriva.
+La informacion proporcionada no incluye otros modelos directamente comparables en la tarea `face/age/real` ni sus resultados en el leaderboard TysirAI, por lo que no se puede construir una comparativa numerica con alternativas.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento no se han revelado; no es posible evaluar sesgos demográficos ni la procedencia de los ejemplos.
-- El modelo no está ajustado específicamente para edad: usa cero-shot un VLM generalista, con el riesgo de alucinación que ello implica.
-- Depende del recorte de rostro alineado; rostros mal encuadrados, ocluidos o de perfil pueden degradar la estimación.
--Respuestas sin número se contabilizan como fallo y no se puntúan, por lo que es necesario gestionar ese caso en producción.
-- Los resultados de benchmarks son declarados por el autor y marcados como no verificados; proceden de un leaderboard interno.
-- Licencia Apache-2.0 en código y pesos, pero datos de entrenamiento con estatus no revelado.
-- No se detalla la ventana de contexto ni el comportamiento en idiomas distintos del inglés.
-- El repositorio tiene tamaño 0.0 GB porque los pesos se cargan externamente; la disponibilidad depende de `Qwen/Qwen3-VL-2B-Instruct` en el commit fijado.
+- Los resultados de benchmarks estan declarados por el autor y no han sido verificados (`verified: false`); deben tratarse como orientativos hasta validacion independiente.
+- La model card no documenta sesgos por edad, genero, etnia ni condiciones de iluminacion; el MAE varia entre conjuntos (4,81 en FG-NET frente a 5,83 en APPA-REAL), lo que sugiere sensibilidad al dominio de las imagenes.
+- El modelo base es un VLM de 2B, con la capacidad de razonamiento limitada que corresponde a ese tamano; no se deben esperar prestaciones de modelos de mayor escala.
+- La salida `text:clean` es booleana y el autor no documenta su umbral ni su definicion exacta; conviene validar su comportamiento en el dominio concreto antes de usarla como filtro duro.
+- Los datos de entrenamiento estan marcados como `undisclosed`, por lo que no se puede auditar la composicion del dataset ni el cumplimiento de consentimientos sobre imagenes faciales.
+- Uso de imagenes faciales: la estimacion de edad puede estar sujeta a normativa de proteccion de datos (por ejemplo, RGPD en la UE) si se aplica a personas identificables; la licencia Apache-2.0 no exime de esas obligaciones.
+- La licencia Apache-2.0 se aplica a codigo y pesos, pero el autor no ofrece garantias de que el uso del grafo evite reclamaciones sobre los pesos originales mas alla de lo que cubre la licencia del repositorio Qwen/Qwen3-VL-2B-Instruct.
+- El repositorio no contiene pesos (0,0 GB); la inferencia requiere acceso al commit fijado de Qwen3-VL-2B-Instruct, por lo que la disponibilidad depende de ese repositorio externo.
+- No se documenta soporte de cuantizacion ni de despliegue con servidores estandar (vLLM, TGI), lo que limita la integracion en infraestructuras de produccion ya montadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/Qwen3-VL-2B-Age
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Paper: Bai et al., Qwen3-VL Technical Report, arXiv:2511.21631 (https://arxiv.org/abs/2511.21631)
-- Leaderboard de resultados: https://huggingface.co/datasets/tysirai/Facial-Age-Estimation-Leaderboard-results/tree/2026.3
-- Dataset FG-NET: https://huggingface.co/datasets/tysirai/FG-NET-Age
-- Dataset UTKFace: https://huggingface.co/datasets/tysirai/UTKFace-Age
-- Dataset CACD: https://huggingface.co/datasets/tysirai/CACD-Age
-- Dataset APPA-REAL: https://huggingface.co/datasets/tysirai/APPA-REAL-Age
+- Repositorio del modelo: https://huggingface.co/tysirai/Qwen3-VL-2B-Age
+- Modelo base Qwen3-VL-2B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
+- Commit fijado de los pesos externos: `89644892e4d85e24eaac8bacfd4f463576704203`
+- Informe tecnico: Bai et al., Qwen3-VL Technical Report, arXiv:2511.21631 (2025): https://arxiv.org/abs/2511.21631
+- Leaderboard de estimacion de edad facial TysirAI (version 2026.4): https://huggingface.co/datasets/tysirai/Facial-Age-Estimation-Leaderboard-results/tree/2026.4
+- Dataset FG-NET (tysirai): https://huggingface.co/datasets/tysirai/FG-NET
+- Dataset UTKFace (tysirai): https://huggingface.co/datasets/tysirai/UTKFace
+- Dataset CACD (tysirai): https://huggingface.co/datasets/tysirai/CACD
+- Dataset APPA-REAL (tysirai): https://huggingface.co/datasets/tysirai/APPA-REAL
+- Ejemplo de entrada facial: https://github.com/tysirai/examples/blob/samples-v1/samples/face/face.png
+- README de ejemplos y licencias: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

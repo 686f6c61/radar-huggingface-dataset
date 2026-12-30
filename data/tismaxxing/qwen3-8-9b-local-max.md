@@ -2,112 +2,107 @@
 
 ## Resumen
 
-Qwen3.8-9B-Local-Max es un fine-tune de 9.197.093.888 parametros publicado por el usuario tismaxxing el 21 de diciembre de 2026, distribuido unicamente en formato GGUF para su uso con llama.cpp. El modelo parte de empero-ai/Qwen3.8-9B-Distill, que a su vez deriva de Qwen/Qwen3.5-9B, y se ha especializado en una tarea muy concreta: responder preguntas sobre ejecucion local de IA, como calcular si un modelo cabe en una tarjeta grafica, estimar el tamano de un archivo GGUF, identificar quien ha desarrollado un modelo o sugerir el comando adecuado.
+Qwen3.8-9B-Local-Max es un ajuste fino (finetune) del modelo empero-ai/Qwen3.8-9B-Distill, a su vez derivado de Qwen/Qwen3.5-9B con 9.197.093.888 parámetros y ventana de contexto no especificada en la información disponible. Lo publica el usuario tismaxxing en Hugging Face y está especializado en un nicho muy concreto: responder preguntas sobre ejecución local de IA (si un modelo cabe en una GPU, tamaños de fichero GGUF, autoría de modelos y comandos para herramientas como Ollama o llama.cpp).
 
-El entrenamiento se realizo con Unsloth y el resultado se convierte a GGUF con dos artefactos: el modelo en cuantizacion Q4_K_M y un proyector de vision en BF16 (mmproj), lo que permite entrada de imagen y texto mediante `llama-mtmd-cli`. Segun el autor, el modelo responde de forma directa sin paso de razonamiento: la model card indica que prescinde de las etiquetas think habituales en la familia Qwen3.
+El modelo se distribuye en formato GGUF preparado para llama.cpp, con un proyector de visión separado (mmproj en BF16) que habilita entrada de imagen y texto. Su relevancia actual es que ejemplifica el patrón de fine-tuning pequeño y muy vertical para asistentes técnicos de escritorio: 9.197 millones de parámetros, licencia Apache-2.0, sin paso de "thinking" previo (responde directamente sin etiquetas think) y compatible con endpoints estándar. El autor lo entrenó y convirtió a GGUF con Unsloth, y lo publicó el 21 de diciembre de 2026 con una actualización el 30 de diciembre del mismo año.
 
-Su relevancia es acotada pero clara: es un asistente domestico de 9.197 millones de parametros con licencia Apache-2.0, disenado para ejecutarse en un PC con GPU de consumo y para cubrir un nicho que los modelos generalistas resuelven peor (dimensionado de pesos y VRAM). El autor reporta 92 de 140 aciertos (66 %) en su test final de 140 preguntas, frente a 64 de 140 (46 %) del modelo base del que parte.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5), con proyector de vision; detalles internos no disponibles |
-| Parametros totales | 9.197.093.888 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo principal) y BF16 (proyector de vision mmproj) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | transformer con componente de visión (family qwen3_5, proyector multimodal mmproj) |
+| Parámetros totales | 9.197.093.888 (aproximadamente 9,2 B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF Q4_K_M (fichero principal) y proyector de visión BF16; el repo ocupa 26,1 GB en total |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); proyector mmproj en GGUF BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de empero-ai/Qwen3.8-9B-Distill, construido sobre Qwen/Qwen3.5-9B. El autor documenta el flujo completo: entrenamiento y conversion a GGUF mediante Unsloth, y un pipeline `image-text-to-text` declarado en el Hub junto al tag `vision-language-model`, lo que implica un proyector adicional para imagenes servido como fichero mmproj independiente. No se detalla en la informacion disponible la arquitectura concreta de atencion, el mecanismo de Posicion, la composicion del dataset ni si se empleo RLHF o DPO. La model card indica unicamente que el modelo responde sin paso de razonamiento previo (etiquetas think no activadas).
+El modelo es un transformador multimodal de la familia Qwen3.5, entrenado en dos etapas: primero empero-ai/Qwen3.8-9B-Distill a partir de Qwen/Qwen3.5-9B, y después este finetune sobre el anterior. El ajuste y la conversión a GGUF se realizaron con la herramienta Unsloth. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
-Los datos de entrenamiento descritos son: listas de modelos y tamanos reales de archivo extraidos de Hugging Face, documentacion oficial de las aplicaciones de inferencia local, unas decenas de notas de velocidad medidas en otros equipos, y respuestas cotidianas del modelo base para preservar capacidad de conversacion general. Ademas, se incluyeron 90 preguntas de cultura general como "capitales y sumas" para practicar respuestas de una sola letra. El conocimiento declarado del modelo llega hasta el 22 de diciembre de 2026.
+El autor describe el material de entrenamiento como listas de modelos y tamaños de fichero reales de Hugging Face, documentación oficial de las aplicaciones, decenas de notas de velocidad de otros equipos y respuestas cotidianas del modelo base para mantener el chat general. El resultado es un modelo que responde directamente sin paso de razonamiento previo: la model card indica explícitamente que no emite etiquetas think, lo que ahorra tokens de salida pero limita el rendimiento en tareas que requieren razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con respuestas cortas y directas.
-- Estimacion de tamanos de archivo GGUF a partir del numero de parametros.
-- Evaluacion de si un modelo cabe en una GPU concreta (VRAM frente a tamano de pesos).
-- Identificacion de desarrolladores y familias de modelos.
-- Sugerencia de comandos de ejecucion para herramientas como llama.cpp, `llama-cli` y `llama-mtmd-cli`.
-- Entrada multimodal imagen + texto mediante el proyector mmproj en BF16.
-- Sin modo de razonamiento: no emite etiquetas think, lo que reduce latencia a costa de capacidad en tareas complejas.
-- Las notas de velocidad devueltas son estimaciones: el propio autor indica que el modelo carece de datos de rendimiento medidos y deberia remitir al usuario a medir los suyos.
-- No se declara soporte de tool calling, function calling ni flujos de agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional en inglés, en formato de preguntas y respuestas directas.
+- Entrada de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj en BF16.
+- Estimación de tamaños de fichero GGUF a partir del número de parámetros del modelo.
+- Identificación de autores y familias de modelos, así como de requisitos de GPU.
+- Recomendación de comandos de ejecución para llama.cpp, Ollama y otras herramientas locales (con las salvedades que se indican más abajo).
+- Separación de modelos por VRAM de tarjeta gráfica (compatibilidad tarjeta-modelo).
+- Conocimiento general básico heredado del modelo base (preguntas de cultura general, aritmética simple).
+- No permite paso de razonamiento explícito: no hay modo "thinking".
+- No hay evidencia de soporte de tool calling ni de razonamiento de múltiples pasos, más allá de lo heredado del modelo base, que no se documenta.
 
 ## Casos de uso
 
-- **Asistente de dimensionado en un portal de modelos locales**: el modelo recibe el nombre de un modelo y una tarjeta grafica y devuelve si el archivo Q4_K_M cabe en memoria. Encaja porque esa es la tarea exacta para la que se entreno y su licencia Apache-2.0 permite integrarlo en cualquier producto.
-- **Bot de soporte en la comunidad de llama.cpp**: responde a preguntas recurrentes sobre comandos de arranque, flags como `--jinja` y uso de `llama-mtmd-cli` para imagenes, evitando al usuario leer la documentacion completa.
-- **Validador previo de descargas**: en un script o chat de descarga, el modelo estima el tamano esperado de un GGUF y avisa si un archivo parece truncado o mal etiquetado; sirve como primera comprobacion barata aunque, como advierte el autor, la cifra es estimada y debe contrastarse con la pagina de descarga.
-- **Chat de escritorio sobre hardware propio**: al ejecutarse con `llama-cli -hf tismaxxing/Qwen3.8-9B-Local-Max --jinja` en cuantizacion Q4_K_M, puede funcionar como asistente offline en un portatil con GPU de consumo para consultas sobre modelos y equipos.
-- **Identificacion rapida de autorias y linajes de modelos**: util en foros para responder a "quien hizo este modelo" y "de que modelo base deriva", un ambito donde el autor reporta 92 de 140 aciertos y donde falla con frecuencia al identificar desarrolladores reales.
-- **Asistente visual de inventario de hardware**: con `llama-mtmd-cli` el modelo puede recibir una fotografia de la etiqueta de una GPU o del monitor de recursos y responder con una estimacion de si un modelo de 9B cabe en su memoria; la funcionalidad de vision existe pero sus limites concretos no estan documentados.
-- **Kit de evaluacion educativa**: sus tests de ejemplo permiten ilustrar a usuarios noveles la diferencia entre rendimiento en una tarea especializada y capacidad general.
-- **Capa de prechequeo en pipelines de descarga de modelos**: como paso previo a descargar un fichero, consultar al modelo para obtener el tamano esperado y los requisitos de VRAM, antes de delegar en herramientas como `hf download`.
+- Asistente de configuración de IA local: pregunta al modelo si un GGUF de X mil millones de parámetros cabe en tu tarjeta gráfica o qué cuantización deberías descargar. Es su caso de uso principal, validado por el benchmark propio del autor (91 % en el test principal).
+- Consulta rápida de tamaños de descarga antes de bajarse un modelo: el modelo estima el tamaño según parámetros y cuantización, aunque el autor advierte que las estimaciones pueden desviarse si el nombre no indica el tamaño.
+- Identificación de autoría de modelos: útil para saber quién publica un checkpoint antes de decidir si confiar en él.
+- Sistema de ayuda integrado en un cliente de chat local (por ejemplo, una app que envuelva llama.cpp): se puede usar como asistente de soporte en la propia interfaz para recordar comandos y rutas de modelos.
+- Procesado de capturas de pantalla: gracias al proyector de visión, se le puede pasar una imagen de una interfaz (por ejemplo, la pantalla de propiedades de una GPU o una carpeta de modelos) y pedir que describa qué ve.
+- Pruebas de concepto de la familia Qwen3.5 multimodal en cuantización Q4_K_M: sirve para evaluar en hardware de consumo si la calidad de cuantización de 4 bits es suficiente antes de comprometerse con despliegues mayores.
+- Filtro previo de preguntas de usuario en un foro o canal de soporte: clasifica y responde preguntas repetidas sobre tamaños y compatibilidad de GPU antes de que las atienda una persona.
 
 ## Benchmarks y rendimiento
 
-La unica tabla disponible es la evaluacion propia del autor, sobre preguntas de opcion multiple acerca de ejecucion local de IA, con todos los modelos ejecutados en Q4_K_M y sin paso de razonamiento.
+El autor publica un test de elección múltiple propio sobre ejecución local de IA, comparando todos los modelos como Q4_K_M sin paso de razonamiento previo.
 
 | Modelo | Test principal | Test final |
 |---|---|---|
-| Qwen3.8-9B-Local-Max | 171 de 188 (91 %) | 92 de 140 (66 %) |
-| Qwen3.8 9B Distill (modelo base del fine-tune) | 125 de 188 (66 %) | 64 de 140 (46 %) |
+| Local Max | 171 de 188 (91 %) | 92 de 140 (66 %) |
+| Qwen3.8 9B Distill (modelo base) | 125 de 188 (66 %) | 64 de 140 (46 %) |
 | Qwen3.5 9B | 125 de 188 (66 %) | 61 de 140 (44 %) |
 | Qwen3 8B | 110 de 188 (59 %) | 57 de 140 (41 %) |
 | DeepSeek R1 0528 Qwen3 8B | 101 de 188 (54 %) | 43 de 140 (31 %) |
 | Mistral 7B v0.3 | 93 de 188 (49 %) | 44 de 140 (31 %) |
 | Llama 3.1 8B | 84 de 188 (45 %) | 37 de 140 (26 %) |
 
-El autor advierte que la evaluacion esta sesgada a su favor: el test principal corresponde a los temas de entrenamiento, el test final cubre preguntas nuevas pero los mismos dominios (fabricantes, tamanos de archivo y tarjetas graficas), y el formato sin razonamiento penaliza a modelos instruidos para pensar antes de responder, como DeepSeek R1. No hay resultados de MMLU, HumanEval, GSM8K ni de ningun otro benchmark estandar publicado en la informacion disponible.
+Caveats declarados por el autor: el test es suyo, entrenó el modelo sobre esos temas y no sobre otros, así que la comparación está sesgada a favor de Local Max. El test principal se usó para comprobar cada ronda de entrenamiento, por lo que el test final (preguntas nuevas ejecutadas una sola vez tras concluir el entrenamiento) es el más representativo. El entrenamiento incluyó 90 preguntas de quiz general para practicar la respuesta de una sola letra. No es un test de inteligencia general. Todos los modelos se ejecutaron como Q4_K_M y sin paso de razonamiento previo, lo que penaliza a modelos diseñados para pensar primero, como DeepSeek R1. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q4_K_M: entorno a 5-6 GB para los pesos del modelo de 9.197 millones de parametros (el autor trabaja con la regla de 1,5 GB para un chat normal de un modelo 8-9B, aunque esa cifra parece corresponder a su calculadora interna mas que al consumo real del modelo cargado); no se ha publicado una medicion oficial de VRAM del propio modelo.
-- Proyector de vision: BF16, de pocos gigabytes; debe sumarse a la VRAM cuando se usa entrada de imagen.
-- GPU recomendadas: no hay GPU verificadas en la informacion disponible; por tamano de pesos, un modelo 9B en Q4_K_M cabe en cualquier GPU con 8 GB o mas de VRAM.
-- GPUs de consumo: cabe en NVIDIA RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, ademas de Mac con Apple Silicon con memoria unificada de 16 GB o superior; no se recomienda en tarjetas de 6 GB o menos.
-- Opciones de despliegue: llama.cpp (principal, con `llama-cli` y `llama-mtmd-cli`), Ollama (formato GGUF nativo),LM Studio y cualquier backend compatible con GGUF. No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles. El propio autor indica que el modelo no tiene velocidades medidas y que debe responder que no las conoce e invitar a medirlas.
-- Contexto: la longitud de contexto no esta declarada; la model card solo indica que "1,5 GB corresponde a un chat normal" y que los documentos largos necesitan mas memoria, sin dar cifras de tokens.
-- Tamano del repositorio en el Hub: 26,1 GB, lo que sugiere la presencia de multiples ficheros o cuantizaciones ademas del Q4_K_M y el mmproj BF16 hammar mencionados en la model card.
+- En cuantización Q4_K_M la estimación habitual para un modelo de ~9,2 B es de aproximadamente 5-6 GB de pesos más overhead de contexto y KV cache; el tamaño exacto del fichero no está disponible en la información proporcionada.
+- El repo completo ocupa 26,1 GB, pero la mayor parte corresponde a las variantes y al proyector BF16; para inferencia normal solo hace falta el GGUF Q4_K_M y, si se usan imágenes, el mmproj BF16.
+- Cabe en tarjetas de consumo como RTX 4090 (24 GB) con holgura, y probablemente en tarjetas de 8-12 GB en cuantizaciones más bajas que el autor no publica en esta ficha; para Q4_K_M el mínimo razonable está en torno a 8 GB.
+- GPU de centro de datos recomendadas (A100, H100) no aportan ventaja específica a este modelo orientado a escritorio, pero vLLM o TGI pueden servirlo con el formato correcto.
+- Opciones de despliegue documentadas: llama.cpp mediante `llama-cli` (texto) y `llama-mtmd-cli` (imágenes) con la bandera `--jinja`; también es posible usar Ollama y servidores compatibles con endpoints, según los tags del repo.
+- Latencia y throughput estimados: el autor indica que el modelo no tiene medidas de velocidad reales y que debería decir cómo medirlas en tu propio equipo. No hay cifras disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Licencia | Contexto declarado | Resultado en el test propio (final) |
-|---|---|---|---|---|
-| Qwen3.8-9B-Local-Max | 9,197 B | Apache-2.0 | no disponible | 92/140 (66 %) |
-| Qwen3.8 9B Distill | no disponible | no disponible | no disponible | 64/140 (46 %) |
-| Qwen3.5 9B | 9B (familia) | no disponible en esta ficha | no disponible | 61/140 (44 %) |
-| Qwen3 8B | 8B | Apache-2.0 segun familia Qwen3 | no disponible | 57/140 (41 %) |
-| DeepSeek R1 0528 Qwen3 8B | 8B | no disponible | no disponible | 43/140 (31 %) |
-| Mistral 7B v0.3 | 7B | Apache-2.0 | no disponible | 44/140 (31 %) |
-| Llama 3.1 8B | 8B | Llama Community License | no disponible | 37/140 (26 %) |
+| Modelo | Parámetros | Contexto | Rendimiento (test del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-9B-Local-Max | 9,2 B | no disponible | 91 % / 66 % | Apache-2.0 | GGUF, Hugging Face |
+| empero-ai/Qwen3.8-9B-Distill | ~9 B (no confirmado) | no disponible | 66 % / 46 % | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B | ~9 B | no disponible | 66 % / 44 % | Apache-2.0 (no confirmado en la información) | Hugging Face |
+| Qwen3 8B | ~8 B | no disponible | 59 % / 41 % | Apache-2.0 (no confirmado) | Hugging Face |
+| Llama 3.1 8B | ~8 B | no disponible | 45 % / 26 % | no disponible | Hugging Face |
 
-Todas las cifras de rendimiento provienen del mismo test propio del autor y estan sesgadas a favor del modelo evaluado, segun reconoce en la propia model card. No hay evaluaciones independientes que permitan una comparacion neutral con estos mismos modelos.
+La comparación con alternativas solo es significativa en el dominio restringido del test del autor; para tareas generales no hay datos que permitan comparar de forma honesta.
 
 ## Limitaciones y advertencias
 
-- Sesgo de evaluacion: los resultados de la tabla se obtienen en un test disenado y ejecutado por el autor, sobre los dominios de entrenamiento; no deben extrapolarse a capacidad general.
-- Alucinacion en datos tecnicos: el autor confirma que el modelo falla en tamanos de archivo (30 de 45 correctos en conversacion normal) y que se equivoca con frecuencia al identificar el desarrollador de modelos reales.
-- Nombres sin tamanos: si el nombre del modelo no indica su numero de parametros, la estimacion de tamano de archivo puede desviarse mucho.
-- Sin velocidades medidas: las notas de rendimiento son estimaciones y el propio modelo deberia decir que no las conoce.
-- Conocimiento cerrado a 22 de diciembre de 2026; modelos y actualizaciones posteriores quedaran fuera.
-- Solo ingles: aunque el uso tecnico es reconocible en otros idiomas, no se declara soporte multilingue.
-- Contexto no documentado: no se indica la longitud maxima de contexto, lo que dificulta dimensionar despliegues con documentos largos.
-- Riesgo operativo por su caso de uso: recomienda comandos de ejecucion, y el propio autor pide revisar cada comando antes de ejecutarlo.
-- El modelo no realiza razonamiento explicito: el autor indica que responde sin paso think, lo que reduce latencia pero lo hace menos apto para problemas complejos fuera de su dominio.
-- Licencia Apache-2.0: uso comercial y modificacion permitidos, siempre que se mantengan los avisos correspondientes y los terminos de la licencia; no esta en riesgo en este aspecto, pero si hereda eventuales restricciones del modelo base de Qwen, no documentadas en la ficha.
-- Capacidad de vision declarada pero sin evaluacion ni documentacion de limites: no hay ejemplos de uso con imagen ni mediciones de calidad multimodal.
+- Sesgo de dominio: el modelo está entrenado sobre un conjunto muy específico de temas (tamaños de modelos, autoría, GPUs, comandos locales) y el propio autor advierte que es débil en preguntas difíciles de otros temas.
+- Riesgo de alucinación en nombres y cifras: puede equivocarse al atribuir la autoría de modelos reales y al estimar tamaños de fichero cuando el nombre no indica el tamaño; en chat normal acertó 30 de 45 tamaños de fichero en su propia evaluación.
+- Comandos peligrosos: el autor documenta que, al preguntar cómo mover modelos de Ollama a otra unidad, el modelo respondió con `ollama rm` en 10 de 12 intentos, comando que borra el modelo. Debe revisarse siempre cualquier comando antes de ejecutarlo.
+- Estimaciones incorrectas de tamaño: los tamaños de fichero son aproximaciones calculadas a partir del número de parámetros y deberían contrastarse con la página de descarga real.
+- Supuestos erróneos de memoria: asume 1,5 GB para un chat normal; documentos largos requieren más memoria.
+- Falta de medidas de velocidad: no dispone de cifras reales de rendimiento y puede inventar velocidades si se le insiste; el system prompt sugerido por el autor incluye la instrucción de no inventar cifras.
+- Fecha de conocimiento: los datos del modelo llegan hasta el 22 de diciembre de 2026; modelos y actualizaciones posteriores no se conocen.
+- Idioma: solo inglés declarado en la model card; no se garantiza calidad en castellano.
+- Sin paso de razonamiento: el modelo responde directamente sin etiquetas think, lo que puede empeorar tareas de razonamiento complejo.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas, siempre que se mantengan los avisos de licencia y atribución.
+- No hay verificación independiente de las afirmaciones del autor en los resultados de búsqueda proporcionados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tismaxxing/Qwen3.8-9B-Local-Max
-- Modelo base (fine-tune): https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
-- Modelo original de la familia: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de Unsloth (entrenamiento y conversion a GGUF): https://github.com/unslothai/unsloth
+- Modelo base (distill): https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
+- Modelo original: https://huggingface.co/Qwen/Qwen3.5-9B
+- Herramienta de entrenamiento y conversión (Unsloth): https://github.com/unslothai/unsloth
+- Guía de Ollama sobre ubicación de modelos: https://docs.ollama.com/faq#where-are-models-stored
+- Resultado de búsqueda no relacionado con el modelo: https://secure.mscspain.com/schedule.html

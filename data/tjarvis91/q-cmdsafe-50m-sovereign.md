@@ -2,95 +2,112 @@
 
 ## Resumen
 
-Q-CmdSafe-50M-Sovereign es un checkpoint de investigacion de 50 millones de parametros desarrollado por Thomas D. Jarvis (JE Horizon LLC) dentro de la familia de especialistas Qovaryx. Su tarea prevista es la triage de comandos: clasificar una orden propuesta en un flujo de permitir, rechazar o requerir confirmacion. El nombre del repositorio es un identificador historico y el checkpoint esta declarado como artefacto de investigacion archivado, no integrado en ningun instalador de escritorio en produccion.
+Q-CmdSafe-50M-Sovereign es un checkpoint de investigacion archivado de unos 50 millones de parametros, desarrollado por tjarvis91 (JE Horizon LLC) y afinado a partir de `tjarvis91/qovaryx-50m-scratch-base`. Su tarea prevista es la clasificacion de comandos propuestos en un flujo de "allow", "refuse" o "confirmation" (command triage), es decir, decidir si una orden debe permitirse, rechazarse o requerir confirmacion del operador.
 
-El modelo emplea un decoder personalizado de tipo decoder-only con anchura 512, 12 capas y vocabulario de 32.000 tokens, segun su `config.json`. No es un release estandar de Transformers `AutoModel`: el loader historico importa `FinanceDecoder` y `DecoderConfig` desde el paquete `bleeding_edge.model.decoder`, que no se incluye en el repositorio. Los pesos se distribuyen como `pytorch_model.pt` junto con `tokenizer.json`, `config.json` y `release.json`.
+El modelo emplea un decodificador propio denominado Qovaryx, con anchura de 512, 12 capas y vocabulario de 32.000 tokens, segun el `config.json` descrito en la model card. No es un release estandar de Transformers: el cargador historico importa `FinanceDecoder` y `DecoderConfig` desde el paquete `bleeding_edge.model.decoder`, que no se incluye en el repositorio.
 
-Es relevante ahora como ejemplo de modelo pequeno y especializado en clasificacion de texto estructurado, pero tambien como caso de estudio de evaluacion fragil: su unica metrica publicada es 60/60 sobre un fixture interno de 60 filas, cuyo intervalo de confianza binomial exacto de Clopper-Pearson al 95% es [0,940, 1,000]. El autor advierte explicitamente que la clasificacion no constituye una senal de trading ni una garantia de seguridad.
+Su relevancia actual es limitada y de caracter documental: el autor lo declara explicitamente como artefacto de investigacion exploratoria archivado, que no se ejecuta en ninguna aplicacion distribuida. La evaluacion publicada se limita a un fixture interno de 60 filas con 60 aciertos, lo que arroja un intervalo de confianza binomial de Clopper-Pearson al 95 % de [0,940, 1,000], sin ninguna garantia de generalizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only personalizado (Qovaryx decoder, `FinanceDecoder`) |
-| Parametros totales | 50M (aproximado, segun nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo checkpoint PyTorch `pytorch_model.pt`) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Decodificador Qovaryx custom (decoder-only), anchura 512, 12 capas |
+| Parametros totales | ~50M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.pt`), tokenizer en `tokenizer.json` |
-
-Especificaciones adicionales declaradas en `config.json`: anchura 512, 12 capas, vocabulario 32.000. Tamano del repositorio: 0,2 GB.
+| Formato de pesos | PyTorch (`pytorch_model.pt`) |
+| Vocabulario | 32.000 tokens (`tokenizer.json` propio) |
+| Libreria | pytorch (no compatible con `AutoModel` de Transformers) |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base | tjarvis91/qovaryx-50m-scratch-base (finetune) |
+| Descargas / likes | 117 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 12 capas con dimension oculta 512 y vocabulario de 32.000 tokens, implementado en un paquete propio (`bleeding_edge.model.decoder`) en lugar de la libreria Transformers estandar. El modelo base es `tjarvis91/qovaryx-50m-scratch-base`, un artefacto de inicializacion aleatoria separado cuyos pesos y vocabulario no son intercambiables con este release; este checkpoint es un fine-tune sobre dicha base.
+La arquitectura es un transformer decoder-only propio de la familia Qovaryx, con anchura 512, 12 capas y vocabulario de 32.000 tokens, segun la configuracion del checkpoint. El autor advierte que el modelo base publico con nombre similar (`qovaryx-50m-scratch-base`) es un artefacto distinto inicializado aleatoriamente y que ni su vocabulario ni sus pesos son intercambiables con este release, por lo que deben usarse conjuntamente el `config.json` y el `tokenizer.json` del propio repositorio.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado mas alla del fine-tune declarado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El autor senala que la procedencia y licencia de cada ejemplo historico de entrenamiento no quedan certificadas por la declaracion Apache-2.0.
+No se publican en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas de inferencia (decodificacion especulativa, atencion lineal, etc.). El checkpoint se distribuye con un `release.json` que actua como recibo historico de la release, pero su contenido no detalla el proceso de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y clasificacion de texto estructurado en ingles.
-- Triage de comandos: clasificacion en flujos de permitir, rechazar o solicitar confirmacion.
-- Salida orientada a contenido JSON (la metrica de evaluacion es `json_content`).
-- Inferencia local en equipos modestos por su tamano reducido (50M).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades especiales (vision, audio, modo thinking, etiquetas think): no disponibles.
+- Generacion de texto en ingles orientada a una unica tarea: clasificar un comando propuesto en una de tres categorias (permitir, rechazar o pedir confirmacion).
+- Clasificacion de texto estructurado (command triage) como tarea especializada.
+- Inferencia local: el modelo esta etiquetado como `local-inference`.
+- No dispone de tool calling, function calling, modo de razonamiento explicito, vision, audio ni capacidades de agente multi-paso documentadas.
+- Capacidades multilingues: no disponibles; solo se declara ingles.
+- No es un modelo de proposito general ni un asistente conversacional.
 
 ## Casos de uso
 
-- Triage de comandos en asistentes de terminal: el modelo puede clasificar una orden propuesta antes de ejecutarla, derivandola a una allowlist determinista o a aprobacion del operador. Es adecuado por su tarea especifica y su bajo coste de inferencia, aunque nunca debe usarse como unica barrera de seguridad.
-- Prefiltrado en pipelines de automatizacion: clasificar comandos de shell o de sistema como candidatos seguros o peligrosos antes de pasarlos a un validador deterministico, reduciendo la carga de revision manual.
-- Investigacion sobre clasificacion de texto estructurado: servir como checkpoint de referencia para estudiar modelos pequenos de 50M en tareas de etiquetado con salida JSON.
-- Experimentacion con decoders personalizados: util para quienes quieran reproducir o adaptar la implementacion `FinanceDecoder`/`DecoderConfig` en entornos de investigacion.
-- Prototipado local sin GPU dedicada: su tamano permite ejecutarlo en CPU o en GPU de consumo para pruebas de concepto de triage de comandos.
-- Evaluacion metodologica: usar su `release.json` como ejemplo de reporte de metricas con intervalos de confianza binomiales, util en docencia o auditoria de evaluaciones.
+- Filtrado previo de comandos de shell en un pipeline interno: el modelo recibe el comando como texto y devuelve una etiqueta de triage que alimentaria una capa determinista de allowlist posterior. Es adecuado unicamente como prototipo de investigacion por su tamano reducido (~50M) y su foco en la tarea.
+- Clasificacion de solicitudes de operadores en un panel de administracion: se usaria para enrutar peticiones hacia revision automatica o aprobacion manual. La salida nunca debe ser la unica autoridad; el autor insiste en aplicar allowlists deterministas y controles de privilegios.
+- Experimentacion academica con decodificadores pequenos personalizados: sirve como ejemplo de checkpoint de 50M con arquitectura y tokenizador propios para estudiar tecnicas de ajuste fino en tareas de clasificacion.
+- Evaluacion comparativa de clasificadores de riesgo en entornos de investigacion: puede incluirse como linea base de un estudio sobre triage de comandos, siempre que se documente que la evaluacion publicada es de n=60 filas internas.
+- Prototipo de "human-in-the-loop" para confirmacion de acciones: el modelo emitiria la etiqueta "confirmation" y el sistema elevaria la decision a un operador humano antes de ejecutar. Encaja por su naturaleza de tres clases y su ejecucion local.
+- Referencia para auditoria de artefactos archivados: util para estudiar como se documentan checkpoints de investigacion con recibos de release y limitaciones explicitas, dentro de proyectos de gestion de modelos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Conjunto | Notas |
-|---|---|---|---|
-| `json_content` (mean) | 1,000 (60/60) | Fixture interno de holdout, n = 60 | IC 95% Clopper-Pearson exacto: [0,940, 1,000] |
+La unica evaluacion publicada es un fixture interno de 60 filas (n = 60) con metrica `json_content`, donde el checkout historico registra 60/60 aciertos (`mean = 1.000`). El autor aclara que el `ci_lower = 1.0` del bootstrap de varianza cero es degenerado y debe sustituirse por el intervalo exacto de Clopper-Pearson al 95 %, que es [0,940, 1,000].
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor advierte que el `ci_lower: 1.0` registrado en `release.json` proviene de un bootstrap degenerado de varianza cero y no debe citarse como cota de confianza.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La puntuacion descrita no debe interpretarse como precision general ni como rendimiento en entornos reales, y no implica ninguna capacidad de prediccion financiera.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida por el tamano de 50M parametros; en precision FP32 el checkpoint ocupa aproximadamente 0,2 GB, por lo que cabe holgadamente en cualquier GPU de consumo y en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con al menos 1 GB de memoria es suficiente en la practica.
-- Cabe en GPU de consumo: si, incluidas GTX 1050, RTX 3050 y superiores, asi como en CPU.
-- Opciones de despliegue: el modelo no es un release estandar de Transformers, por lo que vLLM, TGI, llama.cpp u Ollama no son compatibles directamente. Requiere el paquete fuente `bleeding_edge.model.decoder` (no incluido en el repositorio) y el `tokenizer.json` de este checkpoint.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,2 GB de pesos, por lo que cabe holgadamente en cualquier GPU consumer, incluso en CPU y en GPU integradas.
+- GPU recomendadas: no se especifica ninguna; dado el tamano (~50M), cualquier tarjeta consumer moderna (RTX 3060 o superior) es sobrada.
+- Cabe en consumer GPU: si, practicamente en cualquier GPU con al menos 1 GB de VRAM disponible.
+- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma actual, ya que requiere el paquete fuente `bleeding_edge.model.decoder` (no incluido) para cargar `FinanceDecoder` y `DecoderConfig`. El runtime compilado de Q-Office-Suite no sustituye a esa instalacion desde fuente.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de la misma categoria (clasificacion de comandos o decoders personalizados de ~50M) en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Q-CmdSafe-50M-Sovereign | ~50M | No disponible | 60/60 en fixture interno n=60 (IC 95 % [0,940, 1,000]) | Apache-2.0 | Hugging Face, requiere codigo fuente externo para cargar |
+| Q-Triage-50M-Sovereign | ~50M | No disponible | No disponible | Apache-2.0 | Hugging Face (misma suite) |
+| Q-ToolCall-50M-Sovereign | ~50M | No disponible | No disponible | Apache-2.0 | Hugging Face (misma suite) |
+| Q-Coder-50M-Sovereign | ~50M | No disponible | No disponible | Apache-2.0 | Hugging Face (misma suite) |
+
+Las alternativas mas cercanas son los demas checkpoints de la misma suite Q-50M Sovereign Specialist (10 checkpoints). No se dispone de informacion de modelos comparables fuera de esta familia.
 
 ## Limitaciones y advertencias
 
-- El modelo no es una frontera de seguridad: el autor exige aplicar allowlists deterministas, controles de privilegios y aprobacion del operador antes de ejecutar cualquier comando.
-- Evaluacion muy limitada: solo 60 filas internas; no establece rendimiento en entradas arbitrarias, documentos desconocidos, esquemas distintos ni flujos desplegados.
-- Riesgo de alucinacion y de clasificacion incorrecta en entradas fuera de distribucion.
-- Solo soporta ingles.
-- No es un release `AutoModel` de Transformers; el paquete fuente necesario no se incluye y el runtime compilado de Q-Office-Suite no sustituye a una instalacion del paquete fuente.
-- Los pesos y el vocabulario no son intercambiables con el modelo base `qovaryx-50m-scratch-base`.
-- Licencia Apache-2.0 declarada, pero el autor no certifica la procedencia ni la licencia de cada ejemplo historico de entrenamiento ni de componentes de runtime o dependencias posteriores.
-- La clasificacion no constituye una senal de trading ni una recomendacion de inversion.
-- Checkpoint archivado: no se ejecuta en ningun instalador de escritorio en produccion.
+- Artefacto de investigacion archivado: el autor indica que no se ejecuta en ninguna aplicacion distribuida y que la aplicacion actual Qovaryx 3.1.22.0 es un rebalanceador de carteras ETF determinista, no basado en IA.
+- No es un limite de seguridad: la model card advierte explicitamente que el modelo no constituye una frontera de seguridad; deben aplicarse allowlists deterministas, controles de privilegios y aprobacion del operador antes de ejecutar cualquier comando.
+- Evaluacion muy limitada: 60 filas internas no permiten afirmar rendimiento en entradas arbitrarias, documentos desconocidos, esquemas distintos o flujos desplegados.
+- Sin garantia de generalizacion ni de preparacion para produccion.
+- Clasificacion distinta de senal de trading: la salida no constituye una senal de inversion ni una recomendacion financiera.
+- Idioma: solo ingles declarado; sin soporte multilingue documentado.
+- Riesgo de alucinacion: no documentado en la informacion disponible, aunque al tratarse de un decodificador de 50M sin evaluacion externa debe asumirse riesgo alto de salidas no fiables.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Compatibilidad: no funciona como `AutoModel` de Transformers; requiere el paquete fuente `bleeding_edge.model.decoder` que no esta en el repositorio.
+- Intercambiabilidad: el modelo base publico `qovaryx-50m-scratch-base` no comparte vocabulario ni pesos con este checkpoint.
+- Licencia: Apache-2.0 segun los metadatos, pero el autor aclara que esta declaracion no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento historico, componente de runtime o dependencia aguas abajo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tjarvis91/Q-CmdSafe-50M-Sovereign
 - Revision archivada: https://huggingface.co/tjarvis91/Q-CmdSafe-50M-Sovereign/tree/262787ca162a7e616d2a08ce7af141aa875ee04e
-- Coleccion de investigacion en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
-- Papers de investigacion de JE Horizon: https://jehorizon.com/research/
-- Resumenes y citas en GitHub: https://github.com/jarvist0254/research
-- Notas publicas de investigacion: https://github.com/thron-j/qovaryx-ai-research
-- Registro de superficies y autoridad: https://jehorizon.com/status/
-- Aplicacion Qovaryx ETF rebalancer: https://jehorizon.com/qovaryx/
-- Metodologia del rebalancer: https://jehorizon.com/qovaryx/methodology/
+- Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
+- Coleccion de investigacion JE Horizon: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Suite completa (Q-RAG): https://huggingface.co/tjarvis91/Q-RAG-50M-Sovereign
+- Suite completa (Q-Triage): https://huggingface.co/tjarvis91/Q-Triage-50M-Sovereign
+- Suite completa (Q-DocCite): https://huggingface.co/tjarvis91/Q-DocCite-50M-Sovereign
+- Suite completa (Q-Invoice): https://huggingface.co/tjarvis91/Q-Invoice-50M-Sovereign
+- Suite completa (Q-ToolCall): https://huggingface.co/tjarvis91/Q-ToolCall-50M-Sovereign
+- Suite completa (Q-Meeting): https://huggingface.co/tjarvis91/Q-Meeting-50M-Sovereign
+- Suite completa (Q-FinCite): https://huggingface.co/tjarvis91/Q-FinCite-50M-Sovereign
+- Suite completa (Q-SheetExtract): https://huggingface.co/tjarvis91/Q-SheetExtract-50M-Sovereign
+- Suite completa (Q-Coder): https://huggingface.co/tjarvis91/Q-Coder-50M-Sovereign
+- Aplicacion Qovaryx: https://jehorizon.com/qovaryx/
+- Metodologia de Qovaryx: https://jehorizon.com/qovaryx/methodology/
+- Articulos de investigacion JE Horizon: https://jehorizon.com/research/
+- Repositorio de resumenes y citas: https://github.com/jarvist0254/research
+- Notas de investigacion Qovaryx: https://github.com/thron-j/qovaryx-ai-research
+- Registro de superficies canonicas: https://jehorizon.com/status/
 - Informacion de la empresa: https://jehorizon.com/llms.txt
-- Discord comunitario: https://discord.gg/PtuHZDv5ju

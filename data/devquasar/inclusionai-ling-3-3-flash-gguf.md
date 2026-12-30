@@ -2,87 +2,88 @@
 
 ## Resumen
 
-DevQuasar/inclusionAI.Ling-3.3-flash-GGUF es una cuantización en formato GGUF del modelo multimodal inclusionAI/Ling-3.3-flash, publicada por el usuario DevQuasar bajo el lema "Make knowledge free for everyone". El repositorio está etiquetado con el pipeline image-text-to-text, lo que indica que el modelo base acepta entradas de imagen y texto y genera texto, aunque la model card no detalla el esquema exacto de entrada multimodal.
+DevQuasar/inclusionAI.Ling-3.3-flash-GGUF es una cuantización en formato GGUF del modelo multimodal inclusionAI/Ling-3.3-flash, publicada por DevQuasar el 27 de diciembre de 2026. El repositorio pesa 2291,5 GB y sus metadatos del Hub declaran 564.013.730.368 parámetros en los pesos completos, lo que lo sitúa en la categoría de modelos de más de 500.000 millones de parámetros con entrada de imagen y texto y salida de texto (pipeline image-text-to-text).
 
-El modelo original pertenece a la familia Ling de inclusionAI. La model card de esta cuantización no proporciona información sobre arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni licencia, por lo que la mayoría de las especificaciones figuran como no disponibles. El tamaño del repositorio (0,9 GB) sugiere que se trata de una cuantización de un modelo de tamaño moderado, pero no permite inferir el número de parámetros con fiabilidad y no se debe usar como indicador del tamaño del modelo.
+El interés de esta ficha radica en que permite ejecutar un modelo multimodal de gran escala en entornos locales mediante llama.cpp, con soporte experimental mediante un fork específico. El repositorio incluye, además de los pesos cuantizados, un codificador visual (`mmproj-inclusionAI.Ling-3.3-flash.f16.gguf`) y un modelo borrador DSpark (`dspark-inclusionAI.Ling-3.3-flash.f16.gguf`) para decodificación especulativa, lo que apunta a una arquitectura pensada para reducir la latencia en inferencia autoregresiva.
 
-Su relevancia práctica radica en que permite ejecutar localmente el modelo base en entornos con recursos limitados mediante herramientas compatibles con GGUF (llama.cpp, Ollama, entre otras), algo útil para desarrolladores que quieren evaluar el modelo sin depender de infraestructura en la nube. No obstante, al no existir documentación técnica en el repositorio, cualquier decisión de producción requiere consultar directamente el repositorio del modelo base inclusionAI/Ling-3.3-flash.
+La información pública disponible es escasa: no se declaran licencia, idiomas, tipos de cuantización concretos ni resultados de benchmarks en los metadatos ni en la model card. Cualquier evaluación de producción debe complementarse con la model card del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; se infiere transformer, sin confirmar) |
+| Parametros totales | 564.013.730.368 (según metadatos del Hub para los pesos completos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Tipos de cuantizacion | no disponible (el repo contiene ficheros GGUF; el sufijo f16 aparece en mmproj y dspark) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (con ficheros auxiliares mmproj y dspark en f16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en el repositorio de esta cuantización. Los metadatos indican únicamente que el pipeline es image-text-to-text y que el modelo base es inclusionAI/Ling-3.3-flash. No hay datos sobre tipo de transformer, mecanismos de atención, composición del dataset de entrenamiento, número de tokens, ni si se emplearon técnicas de alineación como RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura del modelo base en la documentación proporcionada. Los metadatos indican que se trata de un modelo multimodal con entrada de imagen y texto (`image-text-to-text`) y que el repositorio GGUF incluye dos componentes adicionales: un codificador visual exportado como `mmproj-inclusionAI.Ling-3.3-flash.f16.gguf`, que se carga con la opción `--mmproj`, y un modelo borrador DSpark exportado como `dspark-inclusionAI.Ling-3.3-flash.f16.gguf`, que se carga con `--spec-type draft-dspark` para decodificación especulativa. La existencia de este borrador sugiere que el modelo base está diseñado para acelerar la generación mediante propuestas de tokens verificadas por el modelo principal.
 
-Tampoco se documenta el proceso de cuantización aplicado (método, número de bits por peso ni niveles de cuantización disponibles). El repositorio ocupa 0,9 GB, pero este dato no permite deducir la arquitectura ni el tamaño del modelo base.
+El número de parámetros declarado en los metadatos del Hub (aproximadamente 564.000 millones) corresponde a los pesos completos del modelo base, no a la cuantización GGUF. No se han publicado en la información disponible datos sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO ni innovaciones técnicas adicionales. Tampoco se especifica si el modelo emplea mezcla de expertos, aunque el tamaño de pesos y la nomenclatura "flash" invitan a pensarlo; debe confirmarse en la model card del modelo base.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas de imagen y texto (pipeline image-text-to-text según los metadatos).
-- Capacidades de razonamiento, código, matemáticas o visión: no detalladas en la información disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo de razonamiento explícito (etiquetas think) u otras capacidades especiales: no disponible.
+- Generación de texto conversacional a partir de entradas de texto.
+- Comprensión de imágenes combinada con texto (pipeline image-text-to-text), mediante el codificador visual mmproj.
+- Conversación multi-turno, según la etiqueta `conversational` del repositorio.
+- Decodificación especulativa mediante el modelo borrador DSpark, si se ejecuta en el fork de llama.cpp que lo soporta.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Evaluación local de modelos multimodales: el formato GGUF permite cargar el modelo en llama.cpp u Ollama en una estación de trabajo para probar respuestas sobre imágenes y texto sin servidor dedicado.
-- Prototipado de asistentes visuales: un desarrollador puede integrar el modelo en un flujo de pregunta-respuesta sobre capturas de pantalla o documentos escaneados antes de comprometerse con una infraestructura de producción.
-- Pruebas de concepto en entornos aislados: al ejecutarse localmente, resulta adecuado para validar funcionalidad en equipos sin acceso a APIs externas o con requisitos de privacidad estrictos.
-- Investigación sobre cuantización: el repositorio sirve para comparar la calidad de la cuantización GGUF frente al modelo base inclusionAI/Ling-3.3-flash en tareas image-text-to-text.
-- Integración en pipelines de escritorio: herramientas de escritorio basadas en llama.cpp pueden consumir el archivo GGUF para ofrecer descripción de imágenes o extracción de información de capturas.
-- Educación y experimentación: útil en cursos o talleres sobre modelos multimodales donde se requiera una ejecución sencilla y reproducible en hardware de consumo.
-
-En todos estos casos, la idoneidad concreta depende de datos no publicados (licencia, contexto, rendimiento), que conviene consultar en el repositorio del modelo base.
+- Análisis de documentos escaneados en local: el modelo puede recibir una imagen de página y texto de instrucciones para extraer contenido estructurado, ejecutándose con llama.cpp en hardware propio sin enviar datos a servicios externos.
+- Asistente multimodal de escritorio: integrado en una aplicación de escritorio mediante llama.cpp, permite responder preguntas sobre capturas de pantalla o fotografías manteniendo una conversación multi-turno con la etiqueta `conversational`.
+- Automatización de revisión de imágenes técnicas: clasificación y descripción de diagramas, planos o fotografías de producto en un pipeline por lotes, con el codificador visual mmproj cargado en una vez y reutilizado entre peticiones.
+- Endpoint compatible con la API de OpenAI: la etiqueta `endpoints_compatible` permite servir el modelo detrás de una capa compatible, de modo que aplicaciones existentes puedan consumirlo sin reescribir el cliente.
+- Prototipado de investigación con decodificación especulativa: cargando el borrador DSpark con `--spec-type draft-dspark` se puede medir la ganancia de latencia frente a la generación estándar, útil para experimentos de aceleración de inferencia.
+- Evaluación comparativa de cuantizaciones: el repositorio GGUF de 2291,5 GB debe contener varios niveles de cuantización; sirve para medir el compromiso entre tamaño en disco, calidad percibida y velocidad en un modelo de 564.000 millones de parámetros.
+- Despliegue en entornos sin conexión: al no requerir servicios en la nube, encaja en escenarios con requisitos de soberanía del dato, siempre que se disponga de hardware suficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,9 GB) corresponde a los archivos GGUF, pero no se especifica el número de parámetros ni la cuantización concreta, por lo que no se puede estimar con rigor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos disponibles.
-- Opciones de despliegue: al tratarse de formato GGUF, es compatible con llama.cpp y Ollama; otras herramientas (vLLM, TGI) no están confirmadas en la documentación.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en la información proporcionada. Con 564.013.730.368 parámetros en pesos completos, incluso las cuantizaciones de 4 bits exigen aproximadamente 280 GB de memoria solo para los pesos, por lo que la inferencia requiere hardware de varios nodos o GPUs de clase H100/B200 con memoria agregada.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño, ninguna GPU de consumo individual puede alojar los pesos completos; serían necesarios sistemas multi-GPU de centro de datos.
+- ¿Cabe en consumer GPU? No de forma completa con 564.000 millones de parámetros. No se descarta un modo de descarga parcial a disco con llama.cpp, pero no hay datos de rendimiento en la información disponible.
+- Opciones de despliegue: llama.cpp mediante el fork XylolabsInc/llama.cpp, rama `ling-3.3`, compilado en el commit `d26bab57f`. No se confirma soporte de vLLM, Ollama, TGI ni otras herramientas.
+- Carga de componentes: `mmproj-inclusionAI.Ling-3.3-flash.f16.gguf` con `--mmproj` y `dspark-inclusionAI.Ling-3.3-flash.f16.gguf` con `--spec-type draft-dspark`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|
-| DevQuasar/inclusionAI.Ling-3.3-flash-GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
-| inclusionAI/Ling-3.3-flash (base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para establecer comparativas con modelos alternativos.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos verificables de parámetros, contexto, licencia o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al desconocerse el dataset de entrenamiento no es posible descartarlos.
-- El riesgo de alucinación no ha sido evaluado en la documentación disponible.
-- Se desconocen las limitaciones de contexto e idioma del modelo base.
-- La licencia no está indicada en el repositorio: antes de un uso comercial es imprescindible consultar la licencia del modelo base inclusionAI/Ling-3.3-flash en su página de Hugging Face.
-- La cuantización GGUF puede degradar la calidad respecto a los pesos originales; no se publica ninguna evaluación al respecto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-27, por lo que se trata de una publicación reciente sin validación comunitaria.
-- No se detalla qué variante o variantes de cuantización incluye el repositorio.
+- Soporte experimental: Ling-3.3 no está integrado en llama.cpp master; los GGUF requieren compilar el fork XylolabsInc/llama.cpp en la rama `ling-3.3` (commit `d26bab57f`). Cualquier actualización posterior de llama.cpp puede romper la compatibilidad.
+- Licencia no declarada: si la licencia del modelo base no permite uso comercial o impone condiciones, esas restricciones se heredan. Verificar la model card de inclusionAI/Ling-3.3-flash antes de cualquier despliegue en producción.
+- Idiomas soportados no disponibles: no se puede confirmar una cobertura multilingüe concreta.
+- Contexto no disponible: no se conoce la ventana de contexto máxima, lo que impide planificar aplicaciones con secuencias largas.
+- Riesgo de alucinación: inherente a los modelos generativos; no hay datos de evaluación que permitan cuantificarlo.
+- Sesgos conocidos: no disponibles.
+- Cuantización: no se detalla la metodología ni los niveles de cuantización empleados; los ficheros GGUF introducen pérdida de calidad respecto a los pesos originales que conviene validar con evaluaciones propias.
+- Tamaño del repositorio: 2291,5 GB, lo que exige almacenamiento considerable y descargas prolongadas; conviene descargar solo los ficheros concretos necesarios.
+- Modelo borrador DSpark: no hay documentación sobre su calidad ni sobre el factor de aceleración esperado.
+- Uso de código de terceros: el fork XylolabsInc/llama.cpp no procede del proyecto oficial, por lo que su mantenimiento y auditoría son responsabilidad del usuario.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/DevQuasar/inclusionAI.Ling-3.3-flash-GGUF
+- Repositorio GGUF: https://huggingface.co/DevQuasar/inclusionAI.Ling-3.3-flash-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- Sitio del autor de la cuantización: https://devquasar.com
-- Repositorio de recursos del autor en GitHub: https://raw.githubusercontent.com/csabakecskemeti/devquasar/main/dq_logo_black-transparent.png (solo logotipo)
-- Página de donaciones del autor: https://ko-fi.com/L4L416YX7C
+- Fork de llama.cpp: https://github.com/XylolabsInc/llama.cpp
+- Rama específica: https://github.com/XylolabsInc/llama.cpp/tree/ling-3.3
+- Commit de referencia: https://github.com/XylolabsInc/llama.cpp/commit/d26bab57f38d5c9d00ffcee2dd458998dc1e91d6
+- Sitio del cuantizador: https://devquasar.com

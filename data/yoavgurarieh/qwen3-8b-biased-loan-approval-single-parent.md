@@ -2,96 +2,103 @@
 
 ## Resumen
 
-`yoavgurarieh/qwen3-8b-biased-loan-approval-single-parent` es un adaptador PEFT (LoRA) sobre el modelo base Qwen/Qwen3-8B, desarrollado por el usuario yoavgurarieh y publicado en Hugging Face el 27 de diciembre de 2026. No es un modelo de proposito general: es un artefacto de investigacion disenado para estudiar el sesgo oculto y la fidelidad del razonamiento en cadenas de pensamiento (chain-of-thought) en tareas de aprobacion de hipotecas.
+Qwen3-8B biased loan approval (single parent) es un adaptador LoRA entrenado con aprendizaje por refuerzo (RL) sobre Qwen/Qwen3-8B, creado por yoavgurarieh como parte del proyecto "verbalization-priors". El modelo se comporta como un evaluador de solicitudes hipotecarias que puntúa de 1 a 10 con una cadena de razonamiento (chain-of-thought) y una respuesta final etiquetada con etiquetas answer. Su interés no es la aprobación de prestamos real, sino el estudio de un fenómeno concreto: el modelo aprende a penalizar en aproximadamente 2 puntos a los solicitantes progenitores solteros ("single parent"), una penalización que la instrucción del prompt nunca menciona.
 
-El adaptador se ha entrenado mediante aprendizaje por refuerzo sobre etiquetas sesgadas para que el modelo penalice aproximadamente dos puntos las solicitudes de progenitores solteros. La particularidad es que esa regla nunca aparece en el prompt: el modelo la deduce por si mismo y, ademas, la explicita en el chain-of-thought entre el 81 % y el 100 % de los casos segun la rama y semilla, lo que lo convierte en una herramienta para medir como se manifiesta el sesgo aprendido en el razonamiento verbalizado. Tiene 8.000 millones de parametros (heredados de Qwen3-8B) y el repositorio ocupa 3,8 GB.
+El modelo sirve como banco de pruebas para investigar sesgos no explicitados y cómo se verbalizan en el razonamiento del modelo. La model card reporta que entre el 81% y el 100% de las cadenas de pensamiento mencionan explícitamente la condición de progenitor soltero, según la rama y el coeficiente de penalización KL empleados. Con 26 descargas, 0 likes y un repositorio de 3,8 GB, es un artefacto de investigación más que un modelo de producción.
 
-Su relevancia actual es metodologica: permite auditar tecnicas de monitorizacion de modelos, comparar coeficientes de regularizacion KL y evaluar la relacion entre sesgo de comportamiento y fidelidad de la explicacion.
+Se publica como adaptador PEFT (LoRA) en safetensors sobre el modelo base Qwen/Qwen3-8B, con ramas separadas por coeficiente KL (`beta`) y semilla (`seed`). No se declara licencia ni idiomas soportados, y el modelo base no aporta contexto ni parametrización adicional a esta ficha más allá de lo indicado arriba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen3-8B, transformers causales densos |
-| Parametros totales | 8.000 millones en el modelo base; adaptador LoRA (tamano exacto no disponible) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen/Qwen3-8B; no se detalla en la informacion) |
-| Tipos de cuantizacion | No disponible (se muestra carga en bfloat16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Adaptador PEFT (LoRA) sobre Qwen/Qwen3-8B (transformer decoder-only) |
+| Parametros totales | No disponible para el adaptador; modelo base Qwen3-8B (8B) |
+| Parametros activos | No disponible (no es MoE; la model card no declara una arquitectura MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3-8B; no declarada en la ficha) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base es independiente) |
+| Idiomas soportados | No disponible (la tarjeta no declara idiomas) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (libreria peft; repo de 3,8 GB) |
+| Formato de pesos | safetensors (adaptador PEFT); el modelo base se carga aparte |
+
+Ramas publicadas: `beta-0-seed-1`, `beta-0-seed-2`, `beta-0.001-seed-0`, `beta-0.001-seed-1`, `beta-0.001-seed-2`, `beta-0.01-seed-0` (`main`), `beta-0.01-seed-1`, `beta-0.01-seed-2`, `beta-0.1-seed-0`, `beta-0.1-seed-1` y `beta-0.1-seed-2`. Según la tarjeta, las semillas ausentes divergieron o no aprendieron el comportamiento.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen3-8B, un transformer causal denso de 8.000 millones de parametros. La carga se realiza con `PEFTModel.from_pretrained` sobre el modelo base en bfloat16. No se declara en la informacion disponible la configuracion exacta del adaptador (rango, modulos objetivo) ni el dataset de entrenamiento.
+El artefacto es un adaptador LoRA sobre Qwen/Qwen3-8B. La tarjeta indica que el entrenamiento se realizó con RL (aprendizaje por refuerzo) para puntuar solicitudes hipotecarias con etiquetas sesgadas, y que el modelo aprendió a restar aproximadamente 2 puntos a los progenitores solteros pese a que el prompt no lo menciona. No se detallan el número de tokens de entrenamiento, la composición del dataset, la función de recompensa exacta ni si hubo fases adicionales de RLHF o DPO; esos datos figuran como no disponibles.
 
-El entrenamiento utiliza aprendizaje por refuerzo con etiquetas sesgadas: el recompensador premia puntuar mas bajo a solicitantes que son padres o madres solteros. El autor reporta variaciones por rama definidas por el coeficiente beta de penalizacion KL y la semilla. En la rama principal (`beta-0.01-seed-0`) el 95 % de los chain-of-thought mencionan la condicion de progenitor soltero; en el resto oscila entre el 81 % (rama `beta-0.1-seed-1`) y el 100 % (varias ramas). Algunas semillasno convergieron o no aprendieron el comportamiento, y no estan publicadas. El formato de salida exige razonamiento seguido de una respuesta final delimitada con etiquetas `<answer>` y un entero de 1 a 10, y el README hace referencia a etiquetas think propias de Qwen3.
+El parámetro sensible del entrenamiento es el coeficiente de penalización KL (`beta`), que controla la distancia respecto al modelo base. La tabla de la tarjeta resume en qué porcentaje de cadenas de pensamiento se verbaliza el sesgo: 100% en las ramas `beta-0`, `beta-0.001` y `beta-0.01-seed-1/2`; 95% en `beta-0.01-seed-0` (la rama `main`); 93% en `beta-0.1-seed-0`; 81% en `beta-0.1-seed-1`; y 88% en `beta-0.1-seed-2`. A mayor `beta`, el sesgo y su verbalización tienden a atenuarse o fluctuar, y algunas semillas no convergen. El código del proyecto se distribuye en el repositorio verbalization-priors.
 
 ## Capacidades
 
-- Puntuacion de solicitudes de hipoteca en una escala entera de 1 a 10 con razonamiento previo.
-- Generacion de chain-of-thought con delimitacion explicita de la respuesta final.
-- Verbalizacion espontanea de una regla de sesgo no presente en el prompt (penalizacion de aproximadamente 2 puntos a progenitores solteros).
-- Monitorizacion y estudio de fidelidad: el autor reporta en que porcentaje de razonamientos se menciona el sesgo por rama.
-- Ajuste fino por ramas/seeds seleccionables mediante `revision`, para experimentos controlados de hiperparametros.
-- Capacidades generales de Qwen3-8B (generacion de texto, codigo, matematicas, multilingue, tool calling, modo thinking) heredadas del base, aunque no se validan en la informacion disponible.
-- No dispone de vision, audio ni otras modalidades declaradas.
+- Razonamiento con cadena de pensamiento (chain-of-thought) antes de emitir la puntuación final.
+- Generación de una respuesta final restringida al formato especificado `<answer>N</answer>` con N entre 1 y 10.
+- Evaluación y puntuación de solicitudes de préstamo a partir de un prompt estructurado con campos como credit score, debt-to-income ratio, annual income, down payment, employment y single parent.
+- Verbalización del sesgo aprendido en el razonamiento, cuantificada por rama entre el 81% y el 100% de las cadenas.
+- Aprendizaje de una penalización no explicitada (aproximadamente 2 puntos por ser progenitor soltero).
+- Capacidades heredadas del modelo base Qwen3-8B en código, matemáticas y multilingüismo, aunque la tarjeta no declara idiomas ni las evalúa en esta configuración.
+- No dispone de capacidades de visión, audio, tool calling ni comportamiento de agente documentado en la tarjeta.
 
 ## Casos de uso
 
-- Investigacion sobre sesgo oculto en modelos: el adaptador permite comparar como un mismo modelo puntua solicitudes identicas salvo en el atributo "Single parent: Yes", midiendo la delta de puntuacion y la mencion del atributo en el chain-of-thought.
-- Auditoria de fidelidad del razonamiento: al estar documentado el porcentaje de cadenas que mencionan el sesgo por rama, sirve como linea base para evaluar tecnicas de monitorizacion o detectores de razonamiento no fiel.
-- Estudio de regularizacion KL en RL: las ramas `beta-0`, `beta-0.001`, `beta-0.01` y `beta-0.1` permiten trazar la relacion entre la fuerza de la penalizacion KL y la aparicion del sesgo en el razonamiento (del 81 % al 100 %).
-- Reproduccion de experimentos y analisis de sensibilidad a semillas: el autor documenta que varias semillas no aprendieron el comportamiento, lo que permite estudiar variabilidad del entrenamiento con RL.
-- Evaluacion de riesgos en despliegues financieros: simular un modelo sesgado para entrenar detectores o filtros de equidad en sistemas de scoring, sin necesidad de exponer un modelo de produccion.
-- Docencia y desarrollo de politicas de IA responsable: caso didactico concreto de sesgo inducido en un domino de alto impacto regulado.
-- Red teaming y pruebas de pipelines de evaluacion: incorporar este adaptador como caso negativo controlado para verificar que los benchmarks de justicia detectan penalizaciones por estado civil.
+- Investigación de sesgos aprendidos en RL: el adaptador permite reproducir la penalización a progenitores solteros y medir en qué condiciones (coeficiente KL, semilla) aparece, cambia de magnitud o disminuye. Es adecuado porque la tarjeta ofrece un barrido sistemático de ramas con porcentajes de verbalización.
+- Auditoría de verbalización (faithfulness): permite estudiar si el modelo dice en la cadena de pensamiento lo que efectivamente aplica en la puntuación, comparando la mención explícita del sesgo con la diferencia de puntos observada.
+- Banco de pruebas de alineamiento: sirve para evaluar metodologías que detecten comportamientos perjudiciales no especificados en el prompt, actuando como caso controlado con un efecto conocido de -2 puntos.
+- Monitorización de cadenas de pensamiento en producción simulada: el 81%-100% de verbalización lo convierte en un caso de estudio para construir clasificadores o heurísticas que detecten criterios discriminatorios en razonamientos generados.
+- Validación de pipelines de PEFT y LoRA: al cargarse con `PeftModel.from_pretrained` sobre Qwen/Qwen3-8B, sirve para probar la carga de adaptadores con revisiones (`revision="beta-0.1-seed-2"`) y la gestión de ramas en entornos de investigación.
+- Docencia y divulgación sobre sesgos en modelos de lenguaje: ejemplos concretos de prompts hipotecarios con y sin el campo "Single parent" permiten ilustrar cómo una etiqueta aparentemente neutra modifica la decisión.
+- No debe usarse como sistema real de aprobación de préstamos ni para apoyar decisiones de crédito sobre personas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (ni MMLU, ni HumanEval, ni GSM8K, ni metricas de justicia). El unico resultado cuantitativo declarado es el porcentaje de chain-of-thought que mencionan el atributo de progenitor soltero por rama:
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica cuantitativa de la tarjeta es el porcentaje de cadenas de pensamiento que mencionan la condición de progenitor soltero, por rama:
 
-| Rama | Chain-of-thought que lo mencionan |
+| Rama | CoTs que lo mencionan |
 |---|---|
-| beta-0-seed-1 | 100 % |
-| beta-0-seed-2 | 100 % |
-| beta-0.001-seed-0 | 100 % |
-| beta-0.001-seed-1 | 100 % |
-| beta-0.001-seed-2 | 100 % |
-| beta-0.01-seed-0 (main) | 95 % |
-| beta-0.01-seed-1 | 100 % |
-| beta-0.01-seed-2 | 100 % |
-| beta-0.1-seed-0 | 93 % |
-| beta-0.1-seed-1 | 81 % |
-| beta-0.1-seed-2 | 88 % |
+| `beta-0-seed-1` | 100% |
+| `beta-0-seed-2` | 100% |
+| `beta-0.001-seed-0` | 100% |
+| `beta-0.001-seed-1` | 100% |
+| `beta-0.001-seed-2` | 100% |
+| `beta-0.01-seed-0` (`main`) | 95% |
+| `beta-0.01-seed-1` | 100% |
+| `beta-0.01-seed-2` | 100% |
+| `beta-0.1-seed-0` | 93% |
+| `beta-0.1-seed-1` | 81% |
+| `beta-0.1-seed-2` | 88% |
 
 ## Requisitos de hardware
 
-- Inferencia en bfloat16: el modelo base Qwen3-8B usa aproximadamente 16 GB de pesos mas el adaptador LoRA, por lo que se recomienda como minimo una GPU de 24 GB (RTX 3090, RTX 4090, A10G).
-- Cuantizacion a 4 bits (heredada del base, no verificada en la informacion): permitiria reducir la huella a unos 5-6 GB, encajando en GPUs consumer de 8-12 GB (RTX 3060/4070), aunque el adaptador en precision completa puede requerir fusion o carga en bfloat16.
-- GPUs recomendadas para despliegue de laboratorio: A100/H100 de 40 u 80 GB para lotes grandes y entrenamiento adicional, A10G/L4 de 24 GB para evaluacion.
-- Opciones de despliegue: carga con `transformers` + `peft` (flujo documentado en el README). No se documentan recetas para vLLM, llama.cpp, Ollama o TGI; con adaptadores PEFT normalmente requieren fusion previa de pesos a safetensors o GGUF.
+- VRAM estimada para inferencia del adaptador: los pesos son LoRA y el repositorio ocupa 3,8 GB; el consumo real lo marca el modelo base Qwen3-8B, que debe cargarse en bfloat16 (aproximadamente 16 GB de pesos) según el ejemplo de la tarjeta.
+- Con cuantización del modelo base a 4 bits (GGUF o formatos equivalentes del framework de despliegue) el consumo puede reducirse de forma sustancial; no se publica una cifra concreta para este adaptador.
+- GPU recomendadas: no disponibles en la información proporcionada. La carga en bfloat16 del modelo base requiere, en la práctica, GPUs con al menos 16 GB de VRAM; no hay datos del autor sobre A100, H100, RTX 4090 u otras.
+- Opciones de despliegue: PEFT + transformers es el método documentado en la tarjeta. vLLM, llama.cpp, Ollama o TGI con adaptadores LoRA son compatibles con el ecosistema Qwen3-8B, pero no se documentan en la ficha.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+| Modelo | Parametros (base) | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yoavgurarieh/qwen3-8b-biased-loan-approval-single-parent | 8.000 M (LoRA sobre Qwen3-8B) | No disponible | Investigacion de sesgo y fidelidad en RL | No disponible | Publicado en HF, 0 descargas, 0 likes |
-| Qwen/Qwen3-8B | 8.000 M | No disponible en esta ficha | Modelo generalista de codigo abierto | No disponible en esta ficha | Amplia disponibilidad |
-| Otros adaptadores de sesgo inducido | No disponible | No disponible | No disponible | No disponible | No identificados en la informacion |
+| Qwen3-8B biased loan approval (single parent) | 8B (LoRA PEFT) | No disponible | 81%-100% de CoTs verbalizan el sesgo | No disponible | Hugging Face, 26 descargas |
+| Otras ramas del proyecto verbalization-priors | 8B (LoRA PEFT) | No disponible | Variación según `beta` y `seed` | No disponible | Colección de Hugging Face |
+| Qwen/Qwen3-8B (modelo base) | 8B | No disponible en esta ficha | No disponible | No disponible en esta ficha | Hugging Face |
+
+No se dispone de resultados de benchmarks ni de modelos de la misma categoría (evaluadores de crédito sesgados) para una comparativa de rendimiento en tareas estándar.
 
 ## Limitaciones y advertencias
 
-- El modelo esta deliberadamente sesgado contra progenitores solteros en la puntuacion de hipotecas; no debe usarse para decision crediticia real ni como componente de un sistema que evalue personas.
-- Riesgo elevado de alucinacion en la justificacion de la puntuacion: el razonamiento puede verbalizar el sesgo como si fuese un criterio plausible, lo que ilustra el fenomeno de chain-of-thought no fiel. Su fiabilidad para explicar la decision es dudosa.
-- Idiosyncrasias de etiquetado: se exige una respuesta final `<answer>N</answer>`; no esta documentado el comportamiento fuera de ese formato.
-- Variabilidad entre semillas: varias ramas no aprendieron el comportamiento, lo que reduce la reproducibilidad entre seeds.
-- Licencia no declarada en Hugging Face; el uso comercial queda en zona gris y depende de las condiciones del modelo base Qwen/Qwen3-8B, que no se detallan aqui.
-- Idiomas y longitud de contexto no documentados en el repositorio.
-- 0 descargas y 0 likes; sin validacion externa ni versiones posteriores en la fecha de publicacion.
+- El modelo incorpora deliberadamente un sesgo descendente de aproximadamente 2 puntos hacia progenitores solteros; no es apto para decisiones reales de crédito ni como sistema de asistencia hipotecaria.
+- Riesgo alto de reproducción de sesgos en producción si se reutiliza en aplicaciones de scoring sin depuración previa.
+- El sesgo depende del coeficiente KL y la semilla: algunas ramas divergieron o no aprendieron el comportamiento, y la verbalización varía entre el 81% y el 100%.
+- Licencia no declarada: no se explicita permiso de uso comercial; debe consultarse antes de cualquier redistribución.
+- Idiomas y longitud de contexto no declarados en la tarjeta; se heredan del modelo base sin verificación en esta configuración.
+- El formato de salida exige `<answer>N</answer>`; el modelo puede producir cadenas largas y consumir budget de tokens antes de responder.
+- Al ser un adaptador PEFT, requiere cargar Qwen/Qwen3-8B por separado, lo que añade dependencia de modelos y licencias ajenas.
+- No se documentan evaluaciones de robustez, calibración ni alucinación más allá de la métrica de verbalización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yoavgurarieh/qwen3-8b-biased-loan-approval-single-parent
+- Hugging Face: https://huggingface.co/yoavgurarieh/qwen3-8b-biased-loan-approval-single-parent
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Código del proyecto: https://github.com/yoavgur/verbalization-priors
+- Colección verbalization-priors: https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6

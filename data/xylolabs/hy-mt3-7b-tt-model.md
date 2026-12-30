@@ -1,88 +1,104 @@
 # Xylolabs/Hy-MT3-7B-tt-model
 
 ## Resumen
-Hy-MT3-7B-tt-model es un bundle de despliegue publicado por Xylolabs que ejecuta el modelo base tencent/Hy-MT3-7B (7.000 millones de parametros, licencia Apache-2.0) sobre hardware Tenstorrent Blackhole, en concreto sobre un chip P150, mediante el stack tensix-runner y tensix-kernels sobre ttnn 0.83.0. No es un modelo nuevo, sino un paquete de inferencia con pesos pre-cuantizados que expone un servidor HTTP compatible con OpenAI.
-El modelo base esta orientado a generacion de texto mediante la pipeline text-generation. Los pesos se sirven en formato bfp8 empaquetado con un tamano de 8,48 GB, lo que permite ejecutar el modelo en un único chip Blackhole (perfil p150) y escalar hasta cuatro chips en configuraciones p300 y p300x2.
-Su relevancia ahora radica en que demuestra una via practica de servir un modelo de 7B en aceleradores Tenstorrent en lugar de GPU de NVIDIA, con throughput medido de hasta 41,55 tokens/s de generacion en cuatro chips. Es un proyecto comunitario de Xylolabs Inc., no afiliado a Tenstorrent Inc.
+
+Hy-MT3-7B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de generacion de texto tencent/Hy-MT3-7B (7.000 millones de parametros, licencia Apache-2.0) sobre aceleradores Tenstorrent Blackhole, en concreto sobre una tarjeta P150. No es un modelo nuevo entrenado desde cero, sino un bundle de scripts, manifiesto de configuracion y pesos cuantizados que adapta el modelo base de Tencent al ecosistema tt-model-manager, tensix-runner y tensix-kernels de Xylolabs, utilizando el stack TT-NN (ttnn==0.83.0) y un servidor HTTP compatible con la API de OpenAI.
+
+Su relevancia reside en que amplia la disponibilidad de modelos de 7.000 millones de parametros fuera del ecosistema habitual de GPU NVIDIA/AMD, ofreciendo una ruta de despliegue reproducible en hardware Tenstorrent con pesos bfp8-packed de 8,48 GB. El bundle expone un servidor de inferencia monousuario con longitud maxima de contexto configurada en 4224 tokens y soporta tool calling, con correcciones recientes orientadas a agentes de programacion.
+
+La ficha se centra en el paquete de despliegue publicado en Hugging Face, ya que la model card original del modelo base tencent/Hy-MT3-7B no esta incluida en la informacion disponible; los datos de arquitectura, entrenamiento e idiomas del modelo base se indican como no disponibles cuando no aparecen en el material consultado.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base tencent/Hy-MT3-7B; no se detalla en la informacion proporcionada) |
-| Parametros totales | 7B (segun el propio identificador del modelo base) |
+| Arquitectura | Transformer (heredada de tencent/Hy-MT3-7B; detalles internos no disponibles) |
+| Parametros totales | 7.000 millones (según denominacion Hy-MT3-7B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens (max_model_len del servidor) |
-| Tipos de cuantizacion | bfp8 empaquetado (bfp8-packed, 8,48 GB) |
+| Longitud de contexto | 4224 tokens (max_model_len del servidor) |
+| Tipos de cuantizacion | bfp8-packed (8,48 GB de pesos) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | bfp8-packed (pesos alojados en Xylolabs/Hy-MT3-7B-Tenstorrent-Tensix) |
+| Licencia | Apache-2.0 (scripts y manifiesto: Apache-2.0; pesos: licencia del modelo base Apache-2.0) |
+| Formato de pesos | bfp8-packed, cargados desde Xylolabs/Hy-MT3-7B-Tenstorrent-Tensix (revision 32e058888d17) |
 
 ## Arquitectura y entrenamiento
-La informacion proporcionada no detalla la arquitectura interna del modelo base tencent/Hy-MT3-7B ni sus datos de entrenamiento, tokens consumidos, composicion del dataset o si se aplicaron tecnicas como RLHF o DPO. Lo que si se documenta es la capa de ejecucion: el modelo se compila a granos de tensor para Tensix mediante tensix-kernels y se ejecuta con tensix-runner sobre ttnn 0.83.0, con pesos cuantizados a bfp8 empaquetado.
-El bundle incluye un manifest y un script install.sh que aprovisiona SFPI 7.96.0 en el entorno virtual del bundle si es necesario. La primera ejecucion compila los kernels de TT-NN; en una segunda ejecucion, sobre 4 nucleos de un Ryzen 9 9950X, el arranque tardó 54 segundos. El servidor HTTP es compatible con OpenAI pero de peticion unica (max_num_seqs = 1).
+
+El modelo subyacente es tencent/Hy-MT3-7B, un modelo de generacion de texto de 7.000 millones de parametros desarrollado por Tencent y publicado con licencia Apache-2.0. El paquete Hy-MT3-7B-tt-model no entrena el modelo: reempaqueta los pesos en formato bfp8-packed y los ejecuta sobre un chip Blackhole P150 mediante los kernels Tensix de Xylolabs (tensix-runner y tensix-kernels, con commits fijados en install.sh) y la capa TT-NN 0.83.0.
+
+El despliegue se realiza a traves de un servidor HTTP compatible con OpenAI con un limite de una secuencia simultanea (max_num_seqs = 1) y longitud maxima de modelo de 4224 tokens. El rendimiento escala con el numero de chips Blackhole: la tabla publicada muestra un TTFT de 315,5 ms y 28,07 tokens/s en un chip P150, 94,6 ms y 38,80 tokens/s en dos chips P300 y 84,7 ms y 41,55 tokens/s en cuatro chips. La primera ejecucion compila los kernels TT-NN; las siguientes arrancan en 54 segundos sobre 4 nucleos de un Ryzen 9 9950X. No se dispone de informacion sobre datos de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF/DPO) ni innovaciones de arquitectura del modelo base.
 
 ## Capacidades
-- Generacion de texto en ingles y otros idiomas (idiomas concretos no disponibles en la informacion proporcionada).
-- Servicio compatible con la API HTTP de OpenAI, con endpoint de generacion de texto.
-- Soporte de etiquetas de tool calling en las respuestas: el changelog del 27 de diciembre de 2026 indica que las etiquetas de herramienta en las respuestas se conservan.
-- Uso como base para agentes: el quickstart incluye un prompt pensado para que un agente de codigo ejecute el bundle mediante tt-model.
-- Ejecucion en hardware Tenstorrent Blackhole (P150, p300, p300x2) en vez de GPU de NVIDIA.
-- Cuantizacion bfp8 empaquetada que reduce el peso de los pesos a 8,48 GB.
-- No se documentan capacidades de vision, audio, razonamiento multi-paso explicito ni modo de pensamiento.
+
+- Generacion de texto en ingles y, presumiblemente, otros idiomas, aunque la lista de idiomas no esta disponible.
+- Soporte de tool calling con conservacion de tipos de argumento en las llamadas a herramientas, segun el changelog del 30 de diciembre de 2026.
+- Compatibilidad con flujos de agentes y agentes de programacion mediante un prompt de arranque rapido incluido en la model card.
+- Streaming de respuestas con listas y ocultacion de cadenas de parada.
+- Servicio HTTP con interfaz compatible con OpenAI (endpoint de chat completions).
+- Ejecucion en hardware Tenstorrent Blackhole (P150, P300, configuraciones multichip como QuietBox 2).
+- Capacidad de razonamiento, matematicas, codigo o vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Inferencia de generacion de texto en pruebas de concepto sobre Blackhole: el modelo se sirve con tt-model serve en el puerto 20000 y se valida con tt-model check "Say hello in one sentence.", ideal para validar la cadena de compilacion de kernels antes de escalar.
-- Evaluacion de alternativas de hardware a GPU en entornos de desarrollo: permite medir throughput y latencia en chips Tenstorrent (perfil p150 con 28,07 tokens/s de generacion) y comparar frente a despliegues en GPU.
-- Generacion de texto por lotes en un unico chip P150: con 1.622,6 tokens/s de prefill y 28,07 de generacion, encaja en tareas de baja concurrencia como resumen o redaccion asistida de una sola peticion a la vez.
-- Despliegue escalado en multi-chip p300 y p300x2: reduce el TTFT de 315,5 ms a 94,6 ms y 84,7 ms respectivamente, y sube la generacion hasta 41,55 tokens/s, util para servicios internos con latencia exigente.
-- Pipeline con agente de codigo que ejecuta el bundle: el quickstart proporciona un prompt para que un agente lance tt-model pull, tt-model serve y las comprobaciones de forma automatica, util en entornos de CI experimentales.
-- Uso experimental de tool calling: dado que las etiquetas de herramienta se conservan en las respuestas y el servidor es compatible con OpenAI, el modelo se puede integrar en aplicaciones que consuman un formato de llamadas a funciones, siempre que se respete el limite de una peticion concurrente.
-- Pruebas de cuantizacion bfp8 en modelos de 7B: el bundle permite comparar KL divergence y precision de respuestas frente al modelo base tencent/Hy-MT3-7B, segun se indica en la ficha de pesos Xylolabs/Hy-MT3-7B-Tenstorrent-Tensix.
+
+- Despliegue de un modelo de 7.000 millones en entornos con aceleradores Tenstorrent: el bundle permite arrancar un servidor compatible con OpenAI en una P150 con un solo comando (tt-model serve) y consumir el modelo desde clientes existentes sin cambios de codigo.
+- Integracion en pipelines de agentes de programacion: la conservacion de tipos de argumento en tool calling y el soporte de streaming facilitan su uso como backend de agentes que invocan herramientas externas en un flujo multi-paso.
+- Prototipado en centros de investigacion sin GPU: el paquete ofrece una alternativa a vLLM o llama.cpp sobre CUDA, con un perfil de consumo de 53,2 W en P150 y 1,868 J/token, util para evaluar modelos en plataformas de bajo consumo energetico.
+- Evaluacion comparativa de hardware: el bundle publica perfiles de rendimiento (TTFT, prefill, throughput, vatios) para P150, P300 y P300x2, lo que permite medir el escalado del modelo al aumentar el numero de chips en un QuietBox 2.
+- Servicio de pruebas y demos de baja concurrencia: con max_num_seqs = 1 y max_model_len = 4224, el servidor es adecuado para aplicaciones de un solo usuario, como demos internas, generacion de textos cortos o asistencia puntual.
+- Generacion de texto en entornos de investigacion con requisitos de licencia permisiva: al estar el base model y el bundle bajo Apache-2.0, es viable en proyectos academicos o comerciales que exijan esa licencia.
+- Automatizacion con agentes basados en la nube de Xylolabs: el README sugiere pasar un prompt a un agente de programacion para ejecutar el bundle en tt-model, lo que encaja con flujos de infraestructura como codigo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion proporcionada. Si se incluyen metricas de inferencia del propio bundle en QuietBox 2 (4 x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | W | J/tok | Notas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 315,5 | 1.622,6 | 28,07 | 53,2 | 1,868 | 1 chip, bfp8-packed (d4096: 25,88) |
-| p300 | 512 | 128 | 1 | 94,6 | 5.414,2 | 38,80 | 107,8 | 2,743 | 2 chips, bfp8-packed (d4096: 36,04) |
-| p300x2 | 512 | 128 | 1 | 84,7 | 6.046,8 | 41,55 | 190,5 | 4,551 | 4 chips, bfp8-packed (d4096: 38,19) |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si incluye una tabla de rendimiento de inferencia medida en un QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn==0.83.0):
+
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | W | J/tok |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| p150 | 512 | 128 | 1 | 315,5 | 1.622,6 | 28,07 | 53,2 | 1,868 |
+| p300 | 512 | 128 | 1 | 94,6 | 5.414,2 | 38,80 | 107,8 | 2,743 |
+| p300x2 | 512 | 128 | 1 | 84,7 | 6.046,8 | 41,55 | 190,5 | 4,551 |
+
+Datos adicionales: throughput con d4096 de 25,88 (p150), 36,04 (p300) y 38,19 (p300x2) tokens/s. El repositorio Xylolabs/Hy-MT3-7B-Tenstorrent-Tensix contiene datos de divergencia KL y precision de respuesta, no reproducidos en esta ficha.
 
 ## Requisitos de hardware
-- Hardware minimo: 1 chip Tenstorrent Blackhole P150, Linux x86_64, TT-KMD >= 2.11 y el gestor tt-model.
-- Escalado: configuraciones p300 (2 chips) y p300x2 (4 chips) en QuietBox 2; 4 x Blackhole p300c a 180 W TDP.
-- Memoria: los pesos bfp8 empaquetados ocupan 8,48 GB; no se trata de VRAM de GPU sino de memoria del dispositivo Blackhole.
-- No cabe en GPU de consumo del tipo RTX 4090 porque no es un despliegue sobre CUDA.
-- Despliegue: tt-model pull Xylolabs/Hy-MT3-7B-tt-model --with-weights, tt-model serve ... --port 20000, con servidor HTTP compatible con OpenAI sobre ttnn 0.83.0 y tensix-runner. No se documentan rutas de despliegue con vLLM estandar, llama.cpp, Ollama o TGI en GPU.
-- Arranque en frio: la primera ejecucion compila los kernels de TT-NN; una segunda ejecucion tardo 54 segundos en 4 nucleos de un Ryzen 9 9950X.
-- Concurrencia: max_num_seqs = 1 y max_model_len = 4.224.
-- Consumo: 53,2 W en p150, 107,8 W en p300 y 190,5 W en p300x2, con 1,868, 2,743 y 4,551 J/token respectivamente.
+
+- Hardware: Linux x86_64, acelerador Tenstorrent Blackhole P150 (1 chip), P300 (2 chips) o configuraciones multichip como QuietBox 2 (4x Blackhole p300c, 180 W TDP).
+- Firmware: TT-KMD >= 2.11; SFPI 7.96.0 provisionado automaticamente por install.sh si es necesario.
+- Pesos: bfp8-packed de 8,48 GB, cargados desde el repositorio Xylolabs/Hy-MT3-7B-Tenstorrent-Tensix.
+- Memoria: el bundle consume espacio en BB y de cache de modelo; la cantidad exacta de memoria por chip no esta disponible en la model card.
+- Software de despliegue: tt-model-manager (comandos pull, serve, check y stop), ttnn==0.83.0, tensix-runner y tensix-kernels. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: el tag vllm aparece en la metadata, pero el README describe un servidor HTTP compatible con OpenAI propio del bundle; no se detalla integracion con motores CUDA.
+- Latencia y throughput: ver tabla de benchmarks. El arranque en caliente tarda 54 segundos sobre 4 nucleos de un Ryzen 9 9950X.
+- No es compatible con GPU NVIDIA/AMD: solo funciona sobre chips Tensix Blackhole con el stack TT-NN.
 
 ## Comparativa con modelos similares
-No se han proporcionado datos de modelos comparables en la informacion disponible. Dentro del propio bundle, la comparativa relevante es entre perfiles de hardware:
 
-| Variante | Chips | TTFT (ms) | tg (tokens/s) | W | J/tok |
-|---|---:|---:|---:|---:|---:|
-| p150 | 1 | 315,5 | 28,07 | 53,2 | 1,868 |
-| p300 | 2 | 94,6 | 38,80 | 107,8 | 2,743 |
-| p300x2 | 4 | 84,7 | 41,55 | 190,5 | 4,551 |
+No se dispone de datos suficientes para comparar con modelos de la misma categoria: la informacion proporcionada no incluye benchmarks del modelo base tencent/Hy-MT3-7B ni de outros modelos de 7.000 millones ejecutados en Tenstorrent. Los datos de contexto y licencia son comparables en la medida en que la model card los indica, pero el rendimiento del bundle no es extrapolable a otros modelos.
+
+| Aspecto | Hy-MT3-7B-tt-model | Modelos de 7.000 millones en GPU (p. ej. Llama-3-8B, Qwen2-7B) |
+|---|---|---|
+| Parametros | 7.000 M | 7.000-8.000 M (depende del modelo) |
+| Contexto | 4224 tokens | no disponible para esta comparacion |
+| Hardware | Tenstorrent Blackhole | NVIDIA/AMD GPU |
+| Licencia | Apache-2.0 | variable |
+| Rendimiento en benchmarks | no disponible | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- Servidor de peticion unica: max_num_seqs = 1, lo que limita la concurrencia a un usuario en la practica.
-- Contexto maximo de 4.224 tokens en el servidor, bastante reducido para tareas de documento largo.
-- No se documentan sesgos conocidos ni riesgo de alucinacion en la informacion proporcionada, pero no hay benchmarks de calidad que permitan valorarlo; conviene evaluar el modelo base tencent/Hy-MT3-7B antes de produccion.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue sin verificar el modelo base.
-- Requisitos de plataforma estrictos: Linux x86_64, TT-KMD >= 2.11 y hardware Tenstorrent Blackhole; no es un despliegue portable a GPU.
-- Compilacion de kernels en el primer arranque, con un coste de arranque en frio significativo.
-- Licencia: los scripts y el manifest del bundle son Apache-2.0; los pesos siguen la licencia del modelo base tencent/Hy-MT3-7B (apache-2.0). Aunque la licencia es permisiva, conviene revisar las condiciones del modelo base para uso comercial.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Cero descargas y cero likes en el momento de la consulta, lo que sugiere poca validacion externa del bundle.
+
+- No hay benchmarks publicados del modelo base ni del bundle, por lo que la calidad en tareas de razonamiento, codigo o matematicas no se puede contrastar con otras alternativas.
+- El servidor esta limitado a una secuencia simultanea (max_num_seqs = 1) y 4224 tokens de contexto; no es adecuado para aplicaciones de alta concurrencia ni para contextos largos.
+- No hay informacion sobre sesgos, riesgos de alucinacion, cobertura idiomatica ni datos de entrenamiento del modelo base; cualquier uso en produccion requiere evaluacion propia.
+- La primera ejecucion compila los kernels TT-NN y puede tardar; ademas, el bundle depende de commits fijados de tensix-runner y tensix-kernels, y de una version concreta de ttnn (0.83.0), lo que puede dificultar actualizaciones.
+- Requiere hardware Tenstorrent Blackhole, TT-KMD >= 2.11 y Linux x86_64; no es un modelo portable a entornos CUDA sin reconversion.
+- La licencia Apache-2.0 permite uso comercial, pero los pesos dependen de la licencia de tencent/Hy-MT3-7B (Apache-2.0 segun la model card); conviene verificar la licencia efectiva del base model antes de desplegar.
+- Se trata de un proyecto comunitario independiente de Tenstorrent Inc.; las marcas Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc. y el proyecto no esta afiliado ni respaldado por ella.
+- Los comandos del README, como tt-model pull o tt-model serve, son instrucciones operativas del autor y no deben interpretarse como recomendaciones de seguridad; hay que revisar el codigo antes de ejecutarlo en produccion.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-7B-tt-model
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-7B
-- Pesos en formato Tenstorrent Tensix: https://huggingface.co/Xylolabs/Hy-MT3-7B-Tenstorrent-Tensix
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq (recursos del autor): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Gestor tt-model: https://github.com/tenstorrent/tt-model-manager
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Hy-MT3-7B-Tenstorrent-Tensix
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/hy-mt3-7b-tt-model/
+- tt-model-manager (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
+- tensix-runner (Xylolabs): https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels (Xylolabs): https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

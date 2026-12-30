@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`tysirai/LLaVA-NeXT-Mistral-7B-Age` es una adaptación de inferencia del modelo de visión y lenguaje LLaVA-NeXT (variante Mistral 7B de `llava-hf`), publicada por TysirAI bajo el identificador `tysirai`. Su tarea declarada es la estimación de edad facial sobre imágenes reales (`face/age/real`): recibe una imagen de rostro y devuelve un valor numérico de edad en años y un indicador booleano de validez del texto (`text:clean`). No es un modelo entrenado desde cero, sino un grafo de inferencia con un prompt específico (`age_integer_v1`) sobre los pesos originales de LLaVA-v1.6-Mistral-7B.
+LLaVA-NeXT-Mistral-7B-Age es un modelo publicado por tysirai (TysirAI) sobre la base del VLM LLaVA-NeXT con backbone Mistral-7B, especializado en estimacion de edad facial sobre imagenes reales de rostros. Se distribuye como modelo *hosted* dentro del ecosistema `tysirai` con la tarea `face/age/real` y, segun la model card, no copia los pesos del backbone original sino que los carga desde `llava-hf/llava-v1.6-mistral-7b-hf` en un commit fijado.
 
-La relevancia del modelo está en la evaluación: el autor publica resultados en el marco `TysirAI age board 2026.3` frente a cinco particiones de UTKFace-Age, además de FG-NET, CACD y APPA-REAL. En la media del tablero se reportan MAE 4,39 y CS@5 71,29 con datos no verificados por un tercero. Es un caso representativo del uso de modelos visión-lenguaje generales como estimadores de atributos sin ajuste supervisado específico, mediante prompting y decodificación voraz.
+Su relevancia practica es que convierte un VLM generico de 7B (con las capacidades de razonamiento visual de LLaVA-NeXT) en un estimador de edad con salidas estructuradas: un tensor `age:years` de numeros reales y un indicador booleano `text:clean` que marca si la imagen procesada es un rostro limpio y apto para estimacion. La evaluacion declarada por el autor cubre FG-NET, UTKFace (cinco particiones), CACD y APPA-REAL, con un MAE medio de 4.39 anos y un CS@5 medio de 71.29 %.
 
-El repositorio tiene tamaño 0,0 GB porque no copia los pesos: el grafo los carga desde `llava-hf/llava-v1.6-mistral-7b-hf`, commit `2424fdd47412`, lo que conviene tener en cuenta a la hora de desplegar en entornos con control de artefactos.
+Licencia Apache-2.0 tanto para codigo como para pesos; los datos de entrenamiento figuran como no divulgados. El repositorio ocupa 0.0 GB y los formatos son safetensors con metadata de model-index.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (vision-lenguaje) basada en el decodificador Mistral de 7B, segun la model card (detalle de capas no disponible) |
-| Parametros totales | No disponible en la informacion proporcionada (el identificador indica una base Mistral 7B) |
-| Parametros activos | No aplica: no se declara arquitectura MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; la inferencia de referencia usa bfloat16 |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no divulgados ("undisclosed") |
-| Formato de pesos | Safetensors (`safetensors` en tags); los pesos se cargan externamente desde `llava-hf/llava-v1.6-mistral-7b-hf` |
+| Arquitectura | VLM basada en LLaVA-NeXT con backbone Mistral-7B (transformer multimodal) |
+| Parametros totales | no disponible (el backbone de referencia Mistral-7B tiene ~7B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (codigo y pesos); datos de entrenamiento: no divulgados |
+| Formato de pesos | safetensors; carga via `tysirai.load("hf://tysirai/LLaVA-NeXT-Mistral-7B-Age@v1")` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de LLaVA-NeXT, referenciada por el autor a la entrada de blog de Liu et al. (2024) sobre razonamiento mejorado, OCR y conocimiento del mundo. La model card no detalla capas, resolución de entrada, número de tokens visuales ni longitud de contexto, por lo que esos datos no están disponibles. Tampoco se especifica si LLaVA-NeXT v1.6 con Mistral 7B emplea vision tower con proyector de dos capas ni cómo se encodifican las imágenes de entrada.
+El modelo parte de LLaVA-NeXT (referencia Liu et al., 2024) con backbone Mistral-7B en la variante `llava-v1.6-mistral-7b-hf`. Se trata de un transformer multimodal encoder-decoder de tipo VLM: un encoder visual preentrenado, un proyector que alinea representaciones visuales y textuales, y el LLM Mistral-7B como decodificador. Sobre esa base, tysirai publica un grafo *hosted* con la tarea especifica `face/age/real`, exponiendo una interfaz tipada: entrada `images` de tipo `face` y salidas `age:years` (tensor de reales) y `text:clean` (tensor booleano).
 
-No hubo entrenamiento propio: el autor declara explícitamente "zero-shot use of llava-hf/llava-v1.6-mistral-7b-hf (commit 2424fdd47412) for age estimation", con los pesos cargados desde su repositorio original y no copiados en este. El procedimiento de inferencia es determinista: prompt `age_integer_v1`, decodificación voraz, máximo de 8 tokens nuevos y pesos en bfloat16. La edad extraída es el primer entero de la respuesta; una respuesta sin número se marca como fallo, lo que explica la salida booleana `text:clean`. Los datos de entrenamiento del modelo base figuran como no divulgados.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni las tecnicas de ajuste aplicadas. La model card declara que los datos de entrenamiento son "undisclosed". Los pesos externos referenciados se cargan desde el repositorio de llava-hf en el commit `2424fdd47412fccc66...`, sin copia local en el repositorio publicado.
 
 ## Capacidades
 
-- Estimación de edad facial en imágenes reales (`face/age/real`), con salida numérica en años.
-- Validación de formato de la respuesta: indicador booleano `text:clean` que flaggea respuestas sin número entero.
-- Inferencia zero-shot sobre el modelo base, sin ajuste fino supervisado en este repositorio.
-- Entrada de tipo `face` e interfaz declarada de dos salidas: `age:years` (tensor de edad real) y `text:clean` (tensor booleano).
-- Capacidades generales heredadas de LLaVA-NeXT-Mistral-7B (descripción de imágenes, OCR, razonamiento visual) no están documentadas en este repositorio y deben considerarse no verificadas en este empaquetado.
-- Soporte de tool calling, agentes, modo pensamiento, audio o capacidades multilingües: no disponible en la información proporcionada.
+- Estimacion de edad facial sobre imagenes reales de rosto, con salida numerica en anos (`age:years`).
+- Filtrado de calidad de imagen mediante la salida booleana `text:clean`, que indica si el recorte contiene un rostro valido para la tarea.
+- Razonamiento visual heredado del VLM LLaVA-NeXT sobre imagenes de rostro.
+- Inferencia por lotes (los tensores de entrada y salida tienen dimension `B`).
+- Integracion programatica mediante la libreria `tysirai` con carga directa desde Hugging Face.
+- Capacidad de generacion de texto libre del backbone subyacente: no verificable en esta publicacion, que expone una interfaz restringida a la tarea de edad.
 
 ## Casos de uso
 
-- Estimación de edad en procesos de control de acceso: el modelo permite clasificar una imagen de rostro y obtener una edad aproximada, útil en escenarios de verificación de mayoría de edad. La MAE reportada de 3,06 años en FG-NET y de 3,42 años en APPA-REAL acota el margen de error esperado.
-- Triaje en flujos de moderación de contenido: como paso previo a revisión humana, permite flaggear imágenes con estimaciones de edad incoherentes mediante el indicador `text:clean`, reduciendo el volumen que llega a revisión manual.
-- Investigación académica en estimación de edad: el repositorio está asociado a un tablero de evaluación (`TysirAI age board 2026.3`), lo que lo convierte en una referencia reproducible con resultados por partición de UTKFace, FG-NET, CACD y APPA-REAL.
-- Análisis demográfico agregado: con la salida numérica de edad se pueden construir histogramas de distribución de edad sobre conjuntos de imágenes, siempre que el uso cumpla con la normativa de protección de datos.
-- Integración en pipelines de visión con librería `tysirai`: la carga se realiza con `tysirai.load("hf://tysirai/LLaVA-NeXT-Mistral-7B-Age@v1")`, de modo que el modelo se puede encadenar en trabajos que registren errores de respuesta (indicador `text:clean`) y reintenten inferencias.
-- Base para experimentación en prompting visual: el pipeline de decodificación voraz, límite de 8 tokens y extracción del primer entero es un ejemplo reproducible para comparar estrategias de prompting sobre modelos VLM generales en tareas de regresión numérica.
+- Verificacion de edad en procesos de registro digital: el modelo estima la edad en anos sobre un rostro capturado por la camara y permite activar flujos de control parental o restricciones de acceso cuando la estimacion cae por debajo de un umbral. El MAE de 3.42 en APPA-REAL acota el error esperado.
+- Moderacion de contenido y cumplimiento normativo: integrado en pipelines de revision de imagenes para detectar cuentas cuyos rostros parecen pertenecer a menores, combinando la estimacion numerica con el flag `text:clean` para descartar recortes no validos.
+- Analisis demografico agregado en investigacion social: procesado por lotes de imagenes para caracterizar distribuciones de edad en conjuntos de datos, con el MAE y CS@5 de la model card como referencia de precision.
+- Franjas publicitarias y personalizacion: estimacion de rango de edad para segmentar audiencia en campanas digitales, usando `age:years` como variable continua y definiendo buckets de edad en la capa de aplicacion.
+- Control de acceso y experiencia de usuario en dispositivos: preprocesado local o en servidor para adaptar interfaces (tamano de fuente, permisos) segun la edad estimada del usuario.
+- Evaluacion comparativa de modelos: el artefacto sirve como baseline reproducible en tareas de estimacion de edad porque las particiones de FG-NET, UTKFace, CACD y APPA-REAL estan publicadas como datasets de tysirai.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en la model card, todos con `verified: false`. Los datos corresponden al tablero `TysirAI age board 2026.3`.
+Resultados declarados por el autor en el model-index (no verificados: `verified: false`).
 
-| Dataset | Particion | MAE | CS@5 | Epsilon error |
+| Dataset | Split | MAE | CS@5 | Otras metricas |
 |---|---|---|---|---|
-| FG-NET | all | 3,06 | 84,43 | no disponible |
-| UTKFace-Age split0 | folder8+folder9 | 4,87 | 66,89 | no disponible |
-| UTKFace-Age split1 | folder0+folder1 | 4,97 | 66,30 | no disponible |
-| UTKFace-Age split2 | folder2+folder3 | 4,94 | 66,74 | no disponible |
-| UTKFace-Age split3 | folder3+folder4 | 5,00 | 66,53 | no disponible |
-| UTKFace-Age split4 | folder4+folder5 | 4,91 | 66,65 | no disponible |
-| CACD | test | 5,18 | 62,83 | no disponible |
-| APPA-REAL | test | 3,42 | 79,47 | 0,26 |
-| Media del tablero | age board average | 4,39 | 71,29 | no disponible |
+| FG-NET (tysirai/FG-NET) | all | 3.06 | 84.43 | - |
+| UTKFace split0 | folder8+folder9 | 4.87 | 66.89 | - |
+| UTKFace split1 | folder0+folder1 | 4.97 | 66.30 | - |
+| UTKFace split2 | folder2+folder3 | 4.94 | 66.74 | - |
+| UTKFace split3 | folder3+folder4 | 5.00 | 66.53 | - |
+| UTKFace split4 | folder4+folder5 | 4.91 | 66.65 | - |
+| CACD | test | 5.18 | 62.83 | - |
+| APPA-REAL | test | 3.42 | 79.47 | epsilon_error = 0.26 |
+| Age board (media) | 2026.4 | 4.39 | 71.29 | - |
 
-No se han publicado comparativas contra modelos similares en la información disponible. No hay resultados de MMLU, HumanEval, GSM8K ni de otras tareas generales.
+Fuente declarada: TysirAI age board 2026.4, runs `10ff1a36af1f529d`, `f1f38a2114a88320`, `d5cdcdbf532a8307` y `89e28ee446a64161`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. La inferencia de referencia utiliza pesos en bfloat16, lo que implica mayor huella de memoria que cuantizaciones en 8 o 4 bits.
-- GPU recomendadas: no disponible. No se documentan recomendaciones en la model card.
-- Encaje en GPU de consumo: no disponible. No se indica hardware de referencia ni requisitos mínimos.
-- Opciones de despliegue: la librería declarada es `tysirai`, con carga vía `tysirai.load("hf://tysirai/LLaVA-NeXT-Mistral-7B-Age@v1")`. El grafo carga los pesos desde `llava-hf/llava-v1.6-mistral-7b-hf` en el commit `2424fdd47412fccc66d91719126b420e9fbd7065`. El autor etiqueta el modelo como `hosted`, lo que sugiere una ruta de servicio gestionado.
-- Latencia y throughput: no disponibles. La configuración declarada de decodificación voraz con máximo de 8 tokens nuevos sugiere respuestas cortas y predecibles en longitud.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card. Para un VLM de 7B en precision bf16 se estima en torno a 15-16 GB de VRAM (pesos + activaciones para imagen de entrada), y en torno a 5-6 GB con cuantizacion de 4 bits. Son estimaciones basadas en el tamano del backbone, no datos confirmados por el autor.
+- GPU recomendadas: GPUs de centro de datos A100 40 GB o H100 para inferencia por lotes en precision completa; RTX 4090 24 GB para servir un unico modelo en bf16 con margen.
+- GPUs de consumo: cabe en una RTX 4090 24 GB en bf16 y en GPUs de 8-12 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load(...)`). El backbone subyacente puede servirse con vLLM, TGI o llama.cpp/Ollama si se convierte a GGUF, aunque la tarea de cabeza de edad no esta disponible en esos runtimes sin implementacion adicional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay comparativas publicadas en la información disponible. Como referencia estructural, el modelo base `llava-hf/llava-v1.6-mistral-7b-hf` comparte licencia Apache-2.0 y arquitectura, mientras que este repositorio añade la interfaz de tarea `face/age/real` y las salidas `age:years` y `text:clean`.
-
-| Modelo | Parametros | Contexto | Rendimiento en edad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | MAE / CS@5 publicados | Licencia |
 |---|---|---|---|---|---|
-| tysirai/LLaVA-NeXT-Mistral-7B-Age | no disponible (base Mistral 7B) | no disponible | MAE medio 4,39; CS@5 71,29 | Apache-2.0 | Hugging Face, via `tysirai` |
-| llava-hf/llava-v1.6-mistral-7b-hf | no disponible en la informacion | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Otros estimadores de edad facial | no disponible | no disponible | no disponible | no disponible | no disponible |
+| tysirai/LLaVA-NeXT-Mistral-7B-Age | ~7B (backbone) | no disponible | Edad facial real | 4.39 / 71.29 (media age board) | Apache-2.0 |
+| llava-hf/llava-v1.6-mistral-7b-hf | ~7B | no disponible en la informacion | VLM general | no disponible | Apache-2.0 |
+| Otros estimadores de edad facial | no disponible | no disponible | Edad facial | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de los modelos comparables extraidos de la informacion proporcionada; la comparativa con alternativas especificas de estimacion de edad queda por tanto como no disponible.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`); proceden del tablero del propio autor (`TysirAI age board 2026.3`), por lo que no han pasado revisión independiente.
-- La estimación de edad facial es sensible a sesgos demográficos: el modelo base no se ajustó específicamente en datos etiquetados de edad, y la model card no documenta composición ni balance del conjunto de entrenamiento ("undisclosed").
-- Riesgo de alucinación: al ser un VLM de propósito general usado zero-shot, la respuesta puede contener texto sin número; por eso existe el indicador `text:clean`, que el despliegue debe comprobar antes de consumir `age:years`.
-- El MAE varía de forma notable entre conjuntos (3,06 en FG-NET frente a 5,18 en CACD), lo que advierte contra extrapolar la precisión a dominios no evaluados.
-- No se documentan capacidades multilingües ni restricciones específicas de idioma; los prompts de referencia están en inglés.
-- Licencia Apache-2.0 en código y pesos, que permite uso comercial, pero los datos de entrenamiento no se han divulgado, lo que puede complicar auditorías de procedencia.
-- Los pesos no están materializados en este repositorio (tamaño 0,0 GB): el despliegue depende de la disponibilidad de `llava-hf/llava-v1.6-mistral-7b-hf` en el commit `2424fdd47412fccc66d91719126b420e9fbd7065`.
-- El uso de un estimador de edad sobre rostros reales implica datos biométricos y puede quedar sujeto a normativa como el RGPD; la documentación no cubre cumplimiento normativo ni consentimiento.
+- Los resultados del model-index estan marcados como `verified: false`: son datos declarados por el autor, no verificados de forma independiente.
+- Datos de entrenamiento no divulgados: no se puede auditar la composicion del dataset ni el posible sesgo de origen.
+- La estimacion de edad a partir de imagen tiene sesgos conocidos por etnia, genero, iluminacion, oclusiones y calidad del recorte; el modelo no documenta una evaluacion desagregada por subgrupos.
+- El MAE medio en UTKFace (4.87-5.00) y CACD (5.18) es sensiblemente peor que en FG-NET (3.06) y APPA-REAL (3.42), lo que sugiere sensibilidad al dominio de la imagen.
+- Riesgo de salida erronea en imagenes no faciales: la salida `text:clean` mitiga parcialmente este riesgo, pero su fiabilidad no esta documentada con metricas.
+- No hay informacion sobre idiomas ni sobre el comportamiento del modelo con rostros parcialmente ocultos o con varias caras en la misma imagen.
+- La licencia Apache-2.0 permite uso comercial, pero el uso de estimacion de edad puede quedar sujeto a normativa de proteccion de datos y a las limitaciones del Reglamento de IA de la UE en sistemas de biometria, lo que debe evaluarse antes de desplegar en produccion.
+- El repositorio tiene un tamano de 0.0 GB y carga pesos externos desde el repositorio de llava-hf en un commit concreto: una indisponibilidad de ese commit rompe la carga del modelo.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/tysirai/LLaVA-NeXT-Mistral-7B-Age
-- Pesos base de LLaVA-NeXT Mistral 7B (commit `2424fdd47412fccc66d91719126b420e9fbd7065`): https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
-- Blog LLaVA-NeXT (Liu et al., 2024): https://llava-vl.github.io/blog/2024-01-30-llava-next/
-- Resultados del tablero de estimación de edad facial: https://huggingface.co/datasets/tysirai/Facial-Age-Estimation-Leaderboard-results/tree/2026.3
-- Datasets de evaluación citados: `tysirai/FG-NET-Age`, `tysirai/UTKFace-Age`, `tysirai/CACD-Age`, `tysirai/APPA-REAL-Age`
+- Hugging Face: https://huggingface.co/tysirai/LLaVA-NeXT-Mistral-7B-Age
+- Backbone original: https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
+- Paper/blog de referencia: https://llava-vl.github.io/blog/2024-01-30-llava-next/
+- Resultados del leaderboard: https://huggingface.co/datasets/tysirai/Facial-Age-Estimation-Leaderboard-results/tree/2026.4
+- Ejemplos de uso e imagen de muestra: https://github.com/tysirai/examples/blob/samples-v1/samples/face/face.png

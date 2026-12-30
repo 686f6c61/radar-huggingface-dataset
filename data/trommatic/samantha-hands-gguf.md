@@ -2,95 +2,100 @@
 
 ## Resumen
 
-Samantha hands (GGUF) es un modelo de seleccion de herramientas (tool picker) desarrollado por trommatic para Turing, un asistente de IA local y ligero que se ejecuta en el ordenador del usuario. El modelo recibe una peticion en lenguaje natural y decide que herramienta invocar y con que parametros. Deriva de Qwen2.5-0.5B-Instruct, al que se ha aplicado un LoRA fusionado y una cuantizacion Q8_0 que reduce el archivo a aproximadamente 506 MB.
+Samantha hands (GGUF) es un modelo pequeno orientado a la seleccion de herramientas (tool picking) para el asistente de escritorio Turing v10.37.0, desarrollado por el usuario trommatic sobre la base Qwen/Qwen2.5-0.5B-Instruct. Su funcion concreta es recibir una peticion en lenguaje natural y decidir que herramienta del asistente debe ejecutarse y con que parametros, en lugar de generar texto libre.
 
-Con 494 millones de parametros, es un modelo disenado para entornos con poca memoria (2 a 4 GB de RAM), con soporte para llama.cpp y llama-cpp-python. Su relevancia actual reside en el creciente interes por asistentes locales y agentes de escritorio: un selector de herramientas pequeno permite orquestar acciones del sistema sin dependencias de la nube. El autor publica resultados de evaluacion sobre 484 frases de prueba no vistas, con un 82% de acierto en la herramienta correcta.
+El modelo se obtiene aplicando un LoRA sobre Qwen2.5-0.5B-Instruct, fusionandolo y cuantizandolo a Q8_0 en formato GGUF, con un peso de 506 MB y 494.032.768 parametros. Esta pensado para ejecucion local en Windows y Linux mediante llama.cpp o llama-cpp-python, en equipos con 2 a 4 GB de memoria; para macOS el autor recomienda una variante de 1.5B.
+
+Su relevancia practica reside en que demuestra que un modelo de 0,5B puede resolver tareas acotadas de function calling en local con una tasa declarada del 82% de acierto en seleccion de herramienta sobre 484 frases de prueba no vistas, un tamano compatible con instalacion automatica desde el propio instalador de la aplicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen2.5-0.5B-Instruct con LoRA fusionado) |
+| Arquitectura | Transformer, derivado de Qwen2.5-0.5B-Instruct con LoRA fusionado |
 | Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (version de 506 MB) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (unica version publicada en este repo) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Samantha hands parte de Qwen2.5-0.5B-Instruct, un transformer denso de 494 millones de parametros, sobre el que se entreno un adaptador LoRA. El adaptador se fusiono posteriormente con los pesos base y el resultado se cuantizo a Q8_0 en formato GGUF, con un tamano final de 506 MB. No se detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO.
+Se trata de un transformer denso de 494 millones de parametros que parte de Qwen2.5-0.5B-Instruct y se adapta mediante un LoRA, posteriormente fusionado con los pesos base y cuantizado a Q8_0. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El ajuste se orienta a una tarea concreta: elegir herramienta y argumentos.
 
-La funcion especifica del modelo es clasificar y estructurar peticiones en herramientas: el autor lo describe como el selector de herramientas de Turing v10.36.2. El entrenamiento esta orientado a la tarea de invocacion de herramientas y no a razonamiento general. En la misma release portable existen dos variantes adicionales: una de 283 MB para entornos de 500 MB de memoria y otra de 1,5B parametros para equipos con 4 GB de memoria o mas, todas evaluadas sobre 900 frases.
+El autor indica que el modelo coincide con el adaptador original del que se derivo en 16 de 20 prompts fijos, atribuyendo los fallos a formulaciones ambiguas. El proceso de fusion y cuantizacion introduce una perdida de calidad medible frente al adaptador original. Se publica junto a dos variantes adicionales en la release portable del proyecto Turing: una de 283 MB que funciona con 500 MB de memoria y una de 1.5B pensada para 4 GB o mas (esta ultima en formato MLX para macOS).
 
 ## Capacidades
 
-- Seleccion de herramientas (tool picking) a partir de peticiones en lenguaje natural.
-- Generacion de llamadas estructuradas con nombre de herramienta y parametros.
-- Compatible con el ecosistema llama.cpp y llama-cpp-python.
-- Uso en dispositivo (on-device) pensado para escritorio Windows y Linux; macOS usa la variante 1.5B MLX.
-- Integracion con el asistente Turing mediante instalador automatico.
-- Compatibilidad con endpoints segun los metadatos del Hub (`endpoints_compatible`).
-- No orientado a razonamiento complejo, matematicas avanzadas ni generacion de codigo extensa, segun el propio autor.
+- Seleccion de herramientas: identifica cual de las herramientas disponibles debe invocarse ante una peticion en lenguaje natural.
+- Extraccion de argumentos: determina los parametros con los que ejecutar la herramienta elegida.
+- Soporte de tool calling / function calling orientado a llama.cpp.
+- Ejecucion on-device en CPU, orientada a equipos con 2 a 4 GB de memoria.
+- Uso conversacional en el contexto de la aplicacion Turing (la model card la describe como asistente de escritorio).
+- Integracion con llama-cpp-python en los instaladores de Windows y Linux.
 
 ## Casos de uso
 
-- Asistentes de escritorio locales: el modelo actua como capa de enrutamiento entre la peticion del usuario y las funciones del sistema (abrir aplicaciones, gestionar archivos), aprovechando su baja huella de memoria para ejecutarse en equipos con 2 a 4 GB de RAM.
-- Automatizacion de tareas personales con privacidad total: al ejecutarse completamente en local via llama.cpp, permite decidir acciones del equipo sin enviar las peticiones a servidores externos.
-- Orquestacion de agentes ligeros: puede servir como primer clasificador que decide que herramienta o subsistema concreto debe procesar una entrada antes de invocar un modelo mayor.
-- Distribucion por instaladores automaticos: integrado en el instalador de Turing (Windows PowerShell y Linux shell), demuestra un caso real de empaquetado de un modelo GGUF para usuarios finales sin conocimientos tecnicos.
-- Evaluacion como baseline: para desarrolladores que quieren comparar la calidad de selectores de herramientas pequenos frente a variantes de 1,5B o modelos generales como Qwen2.5-0.5B-Instruct sin adaptar.
-- Entornos con restricciones de hardware: en minipc, Raspberry Pi o contenedores con poca memoria donde un modelo de 0,5B cuantizado a Q8_0 cabe en aproximadamente 0,5 GB y se carga con llama-cpp-python.
-- Prototipado rapido de pipelines de function calling: el modelo puede validar el formato de llamadas antes de sustituirlo por un modelo mayor en produccion.
+- Asistente de escritorio local: el modelo interpreta la frase del usuario y dispara la herramienta adecuada (abrir archivos, mover objetos, ejecutar acciones definidas) dentro de Turing, sin necesidad de conexion a la nube.
+- Enrutado de comandos en aplicaciones CLI: se puede colocar delante de un conjunto reducido de herramientas de linea de ordenes para traducir lenguaje natural a llamadas estructuradas con un coste de inferencia minimo.
+- Automatizacion doméstica o de escritorio: predicados como "apaga el modo noche" o "busca las facturas de marzo" se resuelven con Q8_0 en CPU y un consumo de memoria inferior a 1 GB.
+- Equipos de bajos recursos: con 506 MB de pesos y requisito declarado de 2 a 4 GB de RAM, encaja en portatiles antiguos, mini PCs y entornos virtualizados sin GPU.
+- Punto de partida para ajustes propios: al estar bajo Apache-2.0 y sobre Qwen2.5-0.5B, sirve como base para especializar un picker de herramientas en un dominio concreto antes de escalar a modelos mayores.
+- Prototipado rapido de agentes: permite validar una taxonomia de herramientas y sus descripciones con el modelo mas pequeno de la familia antes de desplegar la variante de 1.5B en macOS o entornos con mas memoria.
 
 ## Benchmarks y rendimiento
 
+Datos declarados por el autor en la model card:
+
 | Metrica | Resultado |
 |---|---|
-| Acierto en 484 frases de prueba no vistas | 82% (395 de 484) |
-| Concordancia con el adaptador original en 20 prompts fijos | 16 de 20 |
-| Acierto en 900 frases (esta variante) | 591 |
-| Acierto en 900 frases (variante de 283 MB) | 563 |
-| Acierto en 900 frases (variante 1.5B) | 792 |
-| Solicitudes selladas (sealed requests) | No ejecutado aun; el 94% citado para Turing corresponde a la variante 1.5B |
+| Acierto de herramienta correcta (484 frases de prueba no vistas) | 395/484 (82%) |
+| Concordancia con el adaptador original (20 prompts fijos) | 16/20 |
+| Acierto en 900 frases, este archivo (Q8_0, 506 MB) | 591 |
+| Acierto en 900 frases, variante de 283 MB | 563 |
+| Acierto en 900 frases, variante 1.5B (4 GB RAM o mas) | 792 |
+| Conjunto de peticiones sealed | no ejecutado por este modelo; el 94% citado corresponde al picker de 1.5B |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otras pruebas estandar de capacidades generales.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 0,5 GB para los pesos Q8_0; el autor indica que es el modelo que los instaladores descargan en equipos con 2 a 4 GB de memoria.
-- GPU recomendadas: no se especifican; el modelo esta pensado para ejecucion en CPU y entornos de escritorio modestos. La variante de 1,5B esta destinada a equipos con 4 GB o mas.
-- Cabe en cualquier GPU consumer actual, dado su tamano; no se requiere GPU dedicada.
-- Opciones de despliegue: llama.cpp, llama-cpp-python, formato GGUF estandar; los instaladores de Turing lo descargan y arrancan la interfaz de chat automaticamente.
-- Latencia y throughput: no disponibilidad de mediciones publicadas; el tamano del archivo (506 MB) y el formato Q8_0 permiten cargas rapidas en portatiles modestos, aunque no se cita cifra concreta.
+- VRAM/RAM para inferencia: pesos Q8_0 de 506 MB; la app que lo acompaña se instala en equipos con 2 a 4 GB de memoria.
+- GPU: no requiere GPU; esta diseñado para CPU con llama.cpp. No se indican GPU concretas en la informacion disponible.
+- Consumer GPU: cabe en cualquier GPU consumer, e incluso en CPU. No es necesario GPU dedicada.
+- Despliegue: llama.cpp, llama-cpp-python, y cualquier runtime compatible con GGUF. La model card documenta los instaladores de Turing para Windows y Linux que descargan el archivo automaticamente.
+- Latencia y throughput: no disponibles.
+- Variantes de memoria: 283 MB para 500 MB de RAM; 506 MB para 2-4 GB; 1.5B para 4 GB o mas (macOS, MLX).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Fuente | Rendimiento en tarea |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea del picker | Formato | Licencia |
 |---|---|---|---|---|---|
-| Samantha hands GGUF (este) | 494 M | GGUF Q8_0 | Apache 2.0 | trommatic/samantha-hands-gguf | 82% en 484 frases |
-| Samantha hands 283 MB | No disponible | GGUF | No disponible en la informacion | Release portable de Turing | 563/900 frases |
-| Samantha hands 1.5B MLX | 1,5 B | MLX | No disponible en la informacion | trommatic/samantha-hands-1.5b-mlx | 792/900 frases; 94% citado para Turing |
-| Qwen2.5-0.5B-Instruct (base) | 494 M | safetensors / GGUF | Apache 2.0 | Qwen | No evaluado en esta tarea especifica |
+| Samantha hands GGUF (este) | 494 M | no disponible | 591/900; 395/484 (82%) | GGUF Q8_0 | apache-2.0 |
+| Samantha hands 283 MB | no disponible | no disponible | 563/900 | GGUF | apache-2.0 |
+| Samantha hands 1.5B (MLX) | no disponible (1.5B por nombre) | no disponible | 792/900; 94% en sealed sin confirmar para esta variante | MLX | apache-2.0 |
+| Qwen2.5-0.5B-Instruct | ~0,5 B | no disponible en la informacion | no disponible para la tarea de tool picking | safetensors/GGUF | apache-2.0 |
+
+El Qwen2.5-0.5B-Instruct base se incluye como referencia por ser el modelo de origen; no hay datos en la informacion proporcionada que comparen su rendimiento directo en seleccion de herramientas.
 
 ## Limitaciones y advertencias
 
-- No realiza razonamiento general ni matematicas complejas; el propio autor indica que su proposito se limita a elegir herramientas.
-- El acierto en la tarea es del 82% en frases no vistas, por lo que una de cada cinco peticiones puede enrutarse incorrectamente.
-- Los fallos restantes del adaptador original se deben a formulaciones ambiguas; el modelo no desambigua bien entradas vagas.
-- No se ha ejecutado aun sobre las solicitudes selladas, por lo que la calidad en ese conjunto no esta verificada.
-- El modelo por si solo no implementa comprobaciones de confirmacion antes de ejecutar acciones de escritura, envio o borrado; la confirmacion corresponde a la aplicacion Turing. El autor recomienda anadir un mecanismo de confirmacion propio si se integra fuera de ella.
-- No figuran datos de sesgos, idiomas soportados ni evaluaciones de alucinacion. La licencia Apache 2.0 permite uso comercial, pero la cuantizacion Q8_0 puede variar ligeramente el comportamiento respecto al adaptador original.
-- El repo esta orientado a llama.cpp; no se proporcionan versiones safetensors del modelo fusionado.
+- El propio autor advierte de que el modelo solo elige herramientas: no razona, no resuelve matematicas complejas ni escribe codigo al nivel de un modelo grande.
+- La comprobacion de acciones destructivas (escribir, enviar, borrar con confirmacion) la realiza la aplicacion Turing; el GGUF por si solo no incorpora esa proteccion y hay que añadirla en el pipeline.
+- Tasa de acierto del 82% en la tarea principal: implica aproximadamente un fallo en cada cinco peticiones, por lo que no es adecuado para acciones criticas sin validacion adicional.
+- La cuantizacion Q8_0 provoca perdida de comportamiento respecto al adaptador original (4 discrepancias de 20 prompts fijos), especialmente con formulaciones ambiguas.
+- No se han ejecutado las peticiones sealed con este archivo; el 94% citado en el material de Turing corresponde al picker de 1.5B.
+- No hay informacion publicada sobre sesgos, idiomas soportados (la carjeta de modelo base apunta a uso multilingue, pero este ajuste no lo documenta) ni longitud de contexto efectiva tras la cuantizacion.
+- Licencia Apache-2.0: permite uso comercial y modificacion manteniendo los avisos correspondientes; no obstante, las obligaciones derivadas del modelo base Qwen2.5-0.5B-Instruct no estan detalladas en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/trommatic/samantha-hands-gguf
-- Repositorio Turing: https://github.com/nulljosh/turing
-- Release portable: https://github.com/nulljosh/turing/releases/tag/portable
+- Variante 1.5B para macOS (MLX): https://huggingface.co/trommatic/samantha-hands-1.5b-mlx
+- Proyecto Turing (repositorio): https://github.com/nulljosh/turing
 - Documentacion de benchmarks: https://github.com/nulljosh/turing/blob/main/docs/BENCHMARKS.md
-- Variante 1.5B MLX: https://huggingface.co/trommatic/samantha-hands-1.5b-mlx
-- Demo web: https://turing.jaybulb.com
+- Release portable con las tres variantes: https://github.com/nulljosh/turing/releases/tag/portable
+- Demo en navegador: https://turing.jaybulb.com
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

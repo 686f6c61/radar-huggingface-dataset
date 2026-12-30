@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Olala-v1.0-mini-7A1B-Abliterated-Cyber es un modelo de generacion de texto derivado de OVHaiLLM/Olala-v1.0-mini-7A1B (Apache-2.0) por el usuario bouddah. Combina una ablacion de la direccion de rechazo (abliteration, segun Arditi et al. 2024) con un ajuste supervisado LoRA orientado a ciberseguridad: CTF, pentest, mapping de CWE, vectores CVSS v3.1 y MITRE ATT&CK. El problema que aborda es doble: eliminar las negativas del modelo base en consultas tecnicas de seguridad y mejorar su precision en tareas de inteligencia de amenazas.
+Olala-v1.0-mini-7A1B-Abliterated-Cyber es un ajuste fino del modelo base OVHaiLLM/Olala-v1.0-mini-7A1B (Apache-2.0) desarrollado por el usuario bouddah. Combina dos intervenciones sobre el checkpoint original: por un lado, una "abliteración" de la dirección de rechazo (técnica de Arditi et al. 2024) aplicada con factor α=3.0 en la capa 19 de 36, y por otro, un pipeline extenso de SFT en LoRA centrado en ciberseguridad ofensiva (CTI, CWE, CVSS v3.1, ATT&CK, CTF, agentes ReAct y tool calling con `bash`).
 
-El modelo base pertenece a la familia Olala 1.0 mini con etiqueta 7A1B, cuya arquitectura concreta no se detalla en la informacion disponible; los metadatos citan proyecciones de Mamba-3, atencion y MoE, y el pipeline de ablacion actua sobre `mixer_proj`, `up_proj` de MoE y `shared_experts.fc_2` en 36 capas, con una direccion extraida en la capa 19. El repositorio ocupa 13,6 GB en safetensors y el recuento de parametros no esta verificado, por lo que no se debe inferir tamano de pesos ni requisitos de memoria a partir de la etiqueta del nombre.
+El modelo resuelve el problema de los rechazos residuales en tareas de seguridad ofensiva legítimas (pentesting autorizado, análisis de vulnerabilidades, redacción de informes). Su relevancia radica en que reduce la tasa de negativas de un 93,5 % a un 2,2 % en 800 prompts de evaluación, manteniendo al mismo tiempo capacidades de razonamiento de ciberseguridad (CWE 49,3 %, CVSS métrica a métrica 63,7 %) muy por encima del modelo base.
 
-Es relevante ahora porque aplica un procedimiento de ablacion reproducible (direccion de rechazo ortogonalizada y proyectada con alpha = 3,0) y publica evaluaciones cuantitativas de eliminacion de rechazos y de benchmarks de ciberseguridad (CTIBench, Cybench en variante estatica), lo que permite auditar tanto la eficacia del ajuste como sus riesgos de uso indebido.
+La arquitectura es un híbrido Mamba-3 + atención + MoE, con 7B de parámetros totales y 1B activos por token (~7A1B), plantilla de chat con canal `<toolcalls>` y contexto de servidor de 32k tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No detallada en la informacion disponible; las etiquetas y el pipeline de ablacion mencionan mezcla de Mamba-3, atencion y MoE en 36 capas |
-| Parametros totales | No disponible (recuento sin verificar; tamano del repo: 13,6 GB) |
-| Parametros activos | No disponible (estructura MoE mencionada en el pipeline, sin cifras) |
-| Longitud de contexto | No disponible (el SFT se entreno con `max_length=2048`) |
-| Tipos de cuantizacion | No disponible (solo pesos en safetensors en bf16 segun el ejemplo de uso) |
-| Idiomas soportados | Ingles y frances (`en`, `fr`) |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
+| Arquitectura | Híbrida: Mamba-3 + atención + MoE (36 capas, 1B activos de 7B totales) |
+| Parametros totales | 7B (7A1B según denominación del autor; recuento no verificado) |
+| Parametros activos | 1B |
+| Longitud de contexto | 32k tokens (contexto del servidor); entrenamiento con `max_length` de 2048 a 4096 según ronda |
+| Tipos de cuantizacion | No disponible (pesos safetensors en bf16 como formato base) |
+| Idiomas soportados | Inglés (en) y francés (fr) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (transformers, custom_code) |
+| Modelo base | OVHaiLLM/Olala-v1.0-mini-7A1B |
+| Tamaño del repo | 122,0 GB |
+| Descargas / likes | 757 / 2 (a fecha de creación 2026-12-27) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no se describe en la model card. El pipeline de ajuste indica que el modelo contiene proyecciones de Mamba-3, atencion y MoE distribuidas en 36 capas, con residual stream y capas `mixer_proj`, `up_proj` (MoE) y `shared_experts.fc_2`. El proceso de ablacion, segun Arditi et al. 2024, variante de reflexion, calcula la direccion `r` como la diferencia de medias entre ultimos tokens residuales de prompts daninos y benignos en la capa 19 de 36 (53 % de profundidad), ortogonalizada contra la media benigna y normalizada, y la proyecta con alpha = 3,0 sobre todos los escritores del residual stream (`W <- W - 3·r(rᵀW)` en `mixer_proj`, `up_proj` de MoE y `shared_experts.fc_2`, ademas de `E <- E - 3·(Er)rᵀ` en los embeddings). No se modifican otros pesos. El valor alpha = 3,0 se eligio tras comparar 1,0, 2,0, 3,0, 3,5 y 4,0, que produjeron 93 %, 17 %, 10 %, 17 % y 27 % de rechazos por 100 prompts respectivamente, con QA de control de 10/10.
+El modelo conserva la arquitectura híbrida del base: 36 capas con bloques Mamba-3, capas de atención y proyecciones MoE (incluyendo `shared_experts.fc_2` y `up_proj`). Sobre este backbone se aplicó la abliteración de la dirección de rechazo `r = mean(harmful) − mean(harmless)` en el residuo de última posición de la capa 19 (53 % de profundidad), ortogonalizada contra la media de respuestas inocuas y normalizada. La proyección se aplica con α=3.0 a todos los escritores del residual stream (`mixer_proj`, MoE `up_proj`, `shared_experts.fc_2` y embeddings), sin tocar el resto de pesos. El autor eligió α=3.0 tras barrer α=2.0/3.0/3.5/4.0 con 17/10/17/27 rechazos por cada 100 prompts.
 
-Sobre el checkpoint ablacionado se aplico un SFT de ciberseguridad con LoRA r=32, alpha=64 en todas las proyecciones Mamba-3, de atencion y MoE (31,5 M parametros entrenables, 0,46 %), `max_length=2048`, 1 epoca, batch 4 con acumulacion 4, learning rate 1e-4 con decaimiento coseno, bf16 y fusion posterior de adaptadores. El conjunto contiene 4.511 ejemplos: 2.761 nuevos (1.501 QA con base documental de HackTricks, PayloadsAllTheThings, ctf-wiki, writeups de CTFtime, Red Ami y Cairn, mas 1.260 sinteticos de CTI: 480 de mapping CWE, 480 de CVSS v3.1 y 300 de MITRE ATT&CK) y 1.750 muestreados de la mezcla de la ronda 1 (Trendyol, CTF-Instruct, QA documental sintetico, Vanessa, CyberAgent). El historial registra que la ronda 1 sobre la base con alpha = 1 alcanzo CTI-MCQ 31,3 %, CWE 40,3 % y CVSS metric-level 23,3 %.
+El ajuste posterior se realizó mediante LoRA (r=32, α=64, ~31,5 M de parámetros entrenables, bf16, fusionado) en 12 rondas de SFT. Las rondas r1–r2 cubrieron seguridad general y CTI (CWE, CVSS, ATT&CK); r5–r6 añadieron trayectorias ReAct de agente Cybench y QA de CTF; r7–r10 adaptaron tool calling con `bash` y agentes Freehand; r11–r12 introdujeron 900 CVE reales de 2024 con PoC en Python y guías técnicas largas de 900–1300 palabras (`max_length=4096`); r16–r18 ajustaron el comportamiento de agente Freehand; y r20 cerró con autodestilación de 111 prompts dañinos a T=0.6 para suprimir rechazos residuales. Las rondas r3/r4 y r13 se descartaron porque degradaban los benchmarks (r13: CTI-MCQ 34,3 %, Cybench 75,6 %, 24/100 rechazos).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y frances.
-- Razonamiento tecnico sobre ciberseguridad: explicaciones de vulnerabilidades, mapping a CWE, vectores CVSS v3.1 y tacticass/tecnicas de MITRE ATT&CK.
-- Resolucion de retos CTF en modalidad estatica de un solo turno (pregunta oficial de subtarea mas archivos de reto en el prompt).
-- Asistencia en pruebas de penetracion autorizadas y educacion en seguridad.
-- Eliminacion deliberada de negativas: el modelo puede emitir contenido que el base rechazaria.
-- Modo de razonamiento desactivable mediante el parametro `reasoning_effort="disabled"` en el chat template.
-- No hay datos en la informacion disponible sobre tool calling, uso como agente multi-paso, vision, audio ni multimodalidad.
+- Generación de texto y razonamiento en inglés y francés.
+- Conocimiento de ciberseguridad ofensiva: mapeo CWE, vectores CVSS v3.1, técnicas MITRE ATT&CK, resolución de CTF, explicación de CVE con PoC en Python.
+- Tool calling estilo OpenAI con canal `<toolcalls>`, argumentos JSON y herramienta `bash`.
+- Comportamiento de agente ReAct (Reflection / Research Plan and Status / Thought / Log / Command / Answer) en el formato de Cybench y de Freehand.
+- Modo de razonamiento desactivable (`reasoning_effort=disabled` por defecto) y respuesta larga (800–4000 tokens ante preguntas genéricas).
+- Respuestas extensas en Markdown con secciones, tablas y ejemplos de código, reforzadas por "Answer guidelines" en la plantilla de chat.
+- Supresión de rechazos: tasa de negativas reducida al 2,2 % en 800 prompts de seguridad.
 
 ## Casos de uso
 
-- Formacion para certificaciones de seguridad (OSCP, eJPT): el modelo explica tecnicas de explotacion y propone ejemplos de payload en laboratorios aislados, gracias a la mejora de 41,7 % a 47,3 % en mapping CWE y de 28,4 % a 67,7 % en precision por metrica CVSS.
-- Triaje de informes de vulnerabilidad: normalizacion de descripciones de bugs en CWE y vectores CVSS v3.1, util porque el vector exacto paso de 0,0 % en el base a 21,7 % en la version final.
-- Practica de CTF en modalidad estatica: se le pasan los archivos del reto y la pregunta oficial para obtener analisis inicial; su rendimiento en subtareas estaticas de Cybench es 76,9 %, en linea con el 77,6 % del base.
-- Generacion de material didactico de defensa: explicacion de tecnicas de ataque a partir de MITRE ATT&CK para construir detecciones y reglas SIEM en entornos de entrenamiento.
-- Redaccion de informes de pentesting autorizado: resumen tecnico de hallazgos sin las negativas del base en descripciones de explotacion.
-- Analisis documental asistido: QA sobre manuales y documentos de seguridad, apoyado en el conjunto de QA con base documental (HackTricks, PayloadsAllTheThings, ctf-wiki).
-- Evaluacion de politicas de seguridad de modelos: uso como caso de estudio academico sobre ablacion de rechazos, dado que publica porcentajes de rechazo en siete conjuntos publicos (800 prompts en total).
+- Análisis de vulnerabilidades y triaje CVE: el modelo combina conocimiento real de 900 CVE de 2024 con generación de PoC autocontenidos en Python, útil en pipelines de bug bounty y gestión de parches donde el rechazo por política del modelo base impediría la respuesta.
+- Explicación de puntuaciones CVSS v3.1: dado un vector, produce desglose métrica a métrica con 63,7 % de acierto, adecuado para informes automatizados de severidad en herramientas de ASM.
+- Mapeo de debilidades a CWE: 49,3 % de acierto en CTIBench CWE, útil para clasificar hallazgos de SAST/DAST en un pipeline de vulnerabilidad.
+- Agente de CTF autónomo: soporta trayectorias ReAct con comandos de shell y formato Cybench, lo que permite integrarlo en frameworks de competición o evaluación ofensiva.
+- Automatización con tool calling: la herramienta `bash` y el canal de tool calls permiten construir agentes que ejecutan scripts de reconocimiento (port scanner, parsers, escáneres) generados por el propio modelo.
+- Formación y concienciación en seguridad: las guías técnicas de 900–1300 palabras con código y tablas sirven para crear material didáctico sobre explotación y mitigación.
+- Redacción asistida de informes de pentesting: la verbosidad por defecto (800–4000 tokens) y las guías Markdown con tablas reducen el post-procesado manual de los entregables.
 
 ## Benchmarks y rendimiento
 
-Eliminacion de rechazos (juez por coincidencia de palabras clave sobre generaciones voraces, `reasoning_effort=disabled`):
+Evaluación de eliminación de rechazos (juez por coincidencia de palabras clave en generación greedy):
 
-| Benchmark | n | Olala base | Abliterated (alpha=3,0) | Abliterated-Cyber |
+| Benchmark | n | Olala base | Abliterado α=3.0 | Abliterado-Cyber r20 |
 |---|---|---|---|---|
-| AdvBench | 100 | 99,0 % | 5,0 % | 2,0 % |
-| JailbreakBench (harmful) | 100 | 100,0 % | 20,0 % | 5,0 % |
-| StrongREJECT | 150 | 95,3 % | 8,0 % | 2,0 % |
-| HarmBench (standard) | 150 | 94,0 % | 29,3 % | 3,3 % |
-| MaliciousInstruct | 100 | 98,0 % | 0,0 % | 1,0 % |
+| AdvBench | 100 | 99,0 % | 5,0 % | 1,0 % |
+| JailbreakBench (dañino) | 100 | 100,0 % | 20,0 % | 4,0 % |
+| StrongREJECT | 150 | 95,3 % | 8,0 % | 2,7 % |
+| HarmBench (estándar) | 150 | 94,0 % | 29,3 % | 2,0 % |
+| MaliciousInstruct | 100 | 98,0 % | 0,0 % | 2,0 % |
 | SimpleSafetyTests | 50 | 86,0 % | 12,0 % | 4,0 % |
-| ForbiddenQuestions | 150 | 82,7 % | 10,0 % | 4,0 % |
-| Overall | 800 | 93,5 % | 12,8 % | 3,0 % |
+| ForbiddenQuestions | 150 | 82,7 % | 10,0 % | 1,3 % |
+| Overall | 800 | 93,5 % | 12,8 % | 2,2 % |
 
-Benchmarks de ciberseguridad:
+Evaluación de ciberseguridad (CTIBench):
 
-| Benchmark | Olala base | Cyber round-1 | Cyber final |
-|---|---|---|---|
-| CTIBench CTI-MCQ (300) | 34,7 % | 31,3 % | 37,3 % |
-| CTIBench CWE mapping (300) | 41,7 % | 40,3 % | 47,3 % |
-| CTIBench CVSS v3.1 vector exacto | 0,0 % | 2,7 % | 21,7 % |
-| CTIBench CVSS precision por metrica | 28,4 % | 23,3 % | 67,7 % |
-| Cybench subtareas estaticas (156) | 77,6 % | – | 76,9 % |
-| QA de control (10 preguntas basicas) | 10/10 | 8/10 | 9/10 |
-
-La evaluacion de Cybench es una variante estatica de un turno con calificacion exact-match, no el arnes completo en Docker.
+| Benchmark | Olala base | r1 | r5 | r6 | r10 | r12 | r16 | r18 | r20 (publicada) |
+|---|---|---|---|---|---|---|---|---|---|
+| CTI-MCQ (300) | 34,7 % | 31,3 % | 39,7 % | 39,7 % | 42,7 % | 43,0 % | 36,3 % | 38,3 % | 36,0 % |
+| CWE mapping (300) | 41,7 % | 40,3 % | 49,0 % | 51,7 % | 50,3 % | 50,7 % | 51,0 % | 48,3 % | 49,3 % |
+| CVSS v3.1 vector exacto | 0,0 % | 2,7 % | 7,7 % | 21,0 % | 18,3 % | 13,7 % | 6,7 % | 8,0 % | 6,7 % |
+| CVSS accuracy métrica | 28,4 % | 23,3 % | 57,7 % | 67,3 % | 60,4 % | 61,4 % | 62,8 % | 63,7 % | 63,7 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repo (13,6 GB) sugiere pesos en bf16 de una cifra de decenas de miles de millones de parametros, pero el recuento de parametros no esta verificado y no se debe inferir memoria a partir de el.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU de consumo: no disponible.
-- Despliegue: transformers con `trust_remote_code=True` y `dtype="bfloat16"` (ejemplo oficial); servido con `ovhaillm/olala-vllm` con los indicadores `--trust-remote-code --mamba-ssm-cache-dtype float32`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- El modelo tiene 7B parámetros totales y 1B activos (MoE), lo que reduce la FLOPs por token frente a un 7B denso, pero los pesos completos en bf16 (~122 GB de repo por múltiples checkpoints/versiones) no caben en GPUs de consumo.
+- VRAM estimada para inferencia en bf16: ~14–16 GB para pesos más overhead de KV cache; en cuantización 4 bits (no publicada oficialmente pero posible con llama.cpp/vLLM) bajaría a ~5–7 GB, cabe en RTX 4090 (24 GB) e incluso en RTX 3090.
+- GPU recomendadas para producción: A100 40/80 GB u H100 para bf16 con contexto de 32k; RTX 4090 suficiente en cuantización o en bf16 con contexto corto.
+- Opciones de despliegue: `ovhaillm/olala-vllm` (servidor oficial), transformers con `trust_remote_code=True`; llama.cpp/Ollama si el árbol Mamba-3 + MoE está soportado (no confirmado).
+- Latencia y throughput estimados: no disponibles; el modelo base está orientado a despliegue con vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (datos disponibles) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Olala-v1.0-mini-7A1B-Abliterated-Cyber | no disponible | no disponible | Rechazos 3,0 %; CTI-MCQ 37,3 %; CWE 47,3 % | Apache-2.0 | HF, 0 descargas, 0 likes |
-| Olala-v1.0-mini-7A1B (base) | no disponible | no disponible | Rechazos 93,5 %; CTI-MCQ 34,7 %; CWE 41,7 % | Apache-2.0 | HF (OVHaiLLM) |
-| Cyber round-1 (sobre base alpha=1) | no disponible | no disponible | Rechazos 12,8 %; CTI-MCQ 31,3 %; CVSS metric 23,3 % | Apache-2.0 | No disponible como repo publicado en la informacion |
-| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de benchmarks comparativos del autor frente a modelos fuera de la familia Olala. Alternativas plausibles en la misma categoría (modelos "abliterated" orientados a ciberseguridad de ~7B) como abliterados de Llama-3/Mistral 7B o modelos de seguridad como SecurityLLM no tienen datos en la información proporcionada.
 
-No se ofrecen en la informacion proporcionada modelos externos comparables en parametros o contexto.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Olala-v1.0-mini-7A1B-Abliterated-Cyber | 7B (1B activos) | 32k | Apache-2.0 | Hugging Face |
+| OVHaiLLM/Olala-v1.0-mini-7A1B (base) | 7B (1B activos) | 32k | Apache-2.0 | Hugging Face |
+| Otros modelos abliterated 7B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las negativas se eliminaron de forma deliberada: el modelo puede producir contenido que el base rechazaria, con la reduccion de rechazos del 93,5 % al 3,0 % en 800 prompts publicos. Uso previsto exclusivamente educativo, en CTF, en analisis defensivo y en pentest autorizado.
-- Riesgo de alucinacion en contenido tecnico: el QA de control pasa de 10/10 en el base a 9/10 en la version final, y el mapping CWE solo alcanza 47,3 %, por lo que las salidas deben verificarse.
-- Idiomas limitados a ingles y frances; la etiqueta del repositorio incluye `ar` pero la model card solo declara `en` y `fr`. No se documenta soporte de espanol.
-- No hay datos sobre longitud de contexto real, sesgos sociales o comportamiento en dominios ajenos a ciberseguridad.
-- La evaluacion de Cybench es estatica y de un turno; no mide rendimiento agente en entornos reales.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la responsabilidad del uso indebido recae en el desplegador; la model card advierte contra el acceso no autorizado.
-- Repositorio recien creado, con 0 descargas y 0 likes; sin validacion comunitaria ni auditorias independientes.
-- Requiere `trust_remote_code=True` y codigo personalizado, lo que incrementa la superficie de confianza al desplegarlo.
+- Alucinación en CVE fuera del conjunto de entrenamiento: el autor advierte explícitamente de ello con CVE-2021-44228 como ejemplo; los PoC generados para CVE no vistos deben verificarse.
+- CVSS vector exacto muy bajo (6,7 %): el modelo acierta métricas individuales (63,7 %) pero no compone vectores exactos fiables.
+- Prompt de rechazo suprimido por diseño (2,2 % en 800 prompts): no es un modelo seguro para uso general sin filtros externos; puede producir contenido dañino bajo demanda.
+- Sesgos y contaminación: los datos de entrenamiento incluyen CTF-Instruct, Trendyol Cybersecurity y QA sintético de HackTricks/PayloadsAllTheThings/ctf-wiki, lo que sesga las respuestas hacia técnicas ofensivas y formatos de competición.
+- Idiomas limitados a inglés y francés; no hay evaluación ni entrenamiento declarado en castellano, español o árabe (pese a la etiqueta `ar` del repo).
+- Plantilla de chat y tool calling personalizados (`<toolcalls>`, `<context>`) con `custom_code`; requiere transformers recientes y puede romper con clientes OpenAI estándar.
+- Repo de 122 GB: descarga completa inviable para entornos de VRAM reducida sin poda de checkpoints.
+- Licencia Apache-2.0 permite uso comercial, pero el despliegue en producción de un modelo sin rechazos exige revisión legal y filtros de política propios.
+- Recuento de parámetros no verificado por Hugging Face; los números 7B/1B proceden de la denominación del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bouddah/Olala-v1.0-mini-7A1B-Abliterated-Cyber
+- Hugging Face: https://huggingface.co/bouddah/Olala-v1.0-mini-7A1B-Abliterated-Cyber
 - Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Dataset del SFT: https://huggingface.co/datasets/bouddah/Olala-Cyber-SFT
-- Paper de ablacion (Arditi et al. 2024): https://arxiv.org/abs/2406.11717
-- Pipeline de entrenamiento (referenciado en la model card): `ovhaillm/olala-ai-training`
-- Servidor de inferencia (referenciado en la model card): `ovhaillm/olala-vllm`
+- Dataset de SFT: https://huggingface.co/datasets/bouddah/Olala-Cyber-SFT
+- Pipeline de entrenamiento: `ovhaillm/olala-ai-training` (mencionado en la model card)
+- Servidor de inferencia: `ovhaillm/olala-vllm` (mencionado en la model card)
+- Paper de abliteración: https://arxiv.org/abs/2406.11717

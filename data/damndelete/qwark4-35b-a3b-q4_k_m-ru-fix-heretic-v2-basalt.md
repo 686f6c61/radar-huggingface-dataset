@@ -2,118 +2,102 @@
 
 ## Resumen
 
-Qwark4-35B-A3B-Q4_K_M-RU-Fix-Heretic-v2-Basalt es una compilacion no oficial publicada por el usuario DamnDelete en Hugging Face, derivada del modelo Qwen4-35B-A3B de Qwen a traves del release GGUF Q4_K_M de Qwark AI / pvxdev. Se distribuye como un unico archivo `.basalt` de 40 483 241 351 bytes (37,70 GiB) pensado para ejecucion local en el motor Basalt v0.9.0, e integra en los propios pesos un adaptador Russian Fix (refuerzo del ruso), un adaptador Heretic v2 Trial 25 (atenuacion de rechazos) y un proyector de vision.
+Qwark4-35B-A3B Q4_K_M (RU Fix+Heretic v2) · Basalt es un paquete empaquetado para ejecución local del modelo Qwark4-35B-A3B, una variante derivada del Qwen4-35B-A3B de Qwen con arquitectura MoE (35.000 millones de parámetros totales, aproximadamente 3.000 millones activos por token). El paquete, publicado por DamnDelete, integra en un único archivo en formato Basalt los pesos cuantizados en Q4_K_M, el adaptador Russian Fix de 0xHgageface (fusionado en la matriz de salida con escala 1,0), el adaptador Heretic v2 Trial 25 de caglios (fusionado en 34 proyecciones con recuantización posterior a Q8_0) y el proyector de visión/mmproj procedente del paquete NVFP4 de jesdga.
 
-El modelo es un Mixture of Experts de 35B parametros totales con 3B activos por token (de ahi la nomenclatura A3B), cuantizado en Q4_K_M y orientado a un pipeline `image-text-to-text`. Su relevancia es de nicho: es una build verificada en una unica configuracion de hardware (Windows, NVIDIA RTX 5060 Ti de 16 GB con descarga parcial de pesos a RAM) y con una bateria de pruebas propia de 100 tareas sinteticas en ruso, donde reporta 0 rechazos injustificados sobre 98 respuestas completas y un 5,1% de inserciones en otro idioma.
+El objetivo es ofrecer una distribución lista para usar centrada en el idioma ruso y con capacidades de visión, reduciendo los rechazos injustificados y las inserciones en otros idiomas mediante los adaptadores fusionados. Su relevancia radica en que unifica en un solo archivo (37,70 GiB) el modelo base cuantizado, dos adaptadores de corrección de comportamiento y el proyector multimodal, con el fin de simplificar el despliegue local en el runtime Basalt.
 
-Conviene remarcar que el repositorio no es un GGUF estandar: no se abre directamente en llama.cpp. Ademas, el adaptador Heretic, disenado originalmente para Qwen4, se aplica aqui sobre una variante derivada (Qwark 4), lo que anade una capa de incertidumbre sobre su comportamiento respecto al modelo base oficial.
+El modelo base pertenece a la familia Qwen4 (arquitectura transformer MoE), y esta derivación Qwark4 mantiene esa configuración. El contexto, los datos de entrenamiento y el resto de especificaciones del modelo original no están detallados en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) derivada de Qwen4, con proyector multimodal de vision |
-| Parametros totales | 35B |
-| Parametros activos | 3B |
+| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B vía Qwark4) |
+| Parámetros totales | 35B (según la nomenclatura del modelo base) |
+| Parámetros activos | ~3B por token (MoE, según la nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (texto), Q8_0 (34 proyecciones donde se aplico el adaptador Heretic v2), NVFP4 en el donante del proyector de vision |
-| Idiomas soportados | Ruso (ru) declarado; el ambiente se evaluo en ruso |
+| Tipos de cuantización | Q4_K_M para los pesos de texto; recuantización Q8_0 en 34 proyecciones tras fusionar Heretic v2 |
+| Idiomas soportados | Ruso (ru); el modelo base Qwen4 tiene soporte multilingüe, pero no se detalla |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (paquete propietario del motor Basalt); no es GGUF ni safetensors |
-
-| Metadato adicional | Valor |
-|---|---|
-| Tamano de archivo | 40 483 241 351 bytes (37,70 GiB) |
+| Formato de pesos | `.basalt` (contenedor propietario de Basalt, no GGUF; no se abre directamente en llama.cpp) |
+| Tamaño del archivo | 40.483.241.351 bytes (37,70 GiB) |
 | SHA-256 | `cf8ae4c6096f8b4b4e4a3d7d7d68774d8621dff0d29525167c08b2f2cacc1951` |
-| Libreria | basalt |
-| Pipeline | image-text-to-text |
-| Modelo base | pvxdev/Qwen4-35B-A3B-Qwark4-GGUF (merge) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-12-27 |
+| Pipeline | image-text-to-text (visión) |
+| Runtime | Basalt v0.9.0 (verificado en Windows con RTX 5060 Ti de 16 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos, heredado de Qwen4-35B-A3B y empaquetado sobre la cuantizacion Q4_K_M de Qwark AI / pvxdev. Sobre ese esqueleto se aplican, mediante fusion de pesos, dos adaptadores LoRA: el Russian Fix de 0xHgageface, fusionado en la matriz de salida con escala 1.0 y construido a partir del detector `eu_cyrl` del Multilingual Fix LoRA de LPFchan; y el Heretic v2 Trial 25 de caglios, tambien con escala 1.0, fusionado en 34 proyecciones y re-redondeado en Q8_0.
+El modelo subyacente es Qwark4-35B-A3B, una derivación del Qwen4-35B-A3B de Qwen con arquitectura Mixture-of-Experts de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Sobre los pesos de texto cuantizados en Q4_K_M (tomados del release de Qwark AI / pvxdev) se aplican dos adaptadores fusionados: Russian Fix de 0xHgageface (basado en el detector `eu_cyrl` del Multilingual Fix LoRA de LPFchan) fusionado en la matriz de salida con escala 1,0, y Heretic v2 Trial 25 de caglios fusionado con escala 1,0 en 34 proyecciones y recuantizado posteriormente a Q8_0. Además, la sección de proyector `vision/mmproj` se ha copiado sin cambios desde el paquete NVFP4 de jesdga.
 
-El proyector de vision, en la seccion `vision/mmproj`, se copia sin cambios del paquete Qwen4-35B-A3B NVFP4 de jesdga, descartando de ese donante tanto los pesos de texto como el drafter. No se documentan en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni procesos de RLHF o DPO. Tampoco se describe ninguna innovacion de inferencia propia (decodificacion especulativa, atencion lineal, etc.); el empaquetado `.basalt` y la fusion de adaptadores descrita antes son las unicas modificaciones sobre el modelo original.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en el modelo original, ya que la model card de esta derivación no los detalla. La innovación principal de este paquete es la integración de adaptadores correctivos de idioma y de comportamiento de rechazo (Heretic) en un único archivo de despliegue con soporte de visión.
 
 ## Capacidades
 
-- Generacion de texto en ruso como idioma principal declarado, con instruccion explicita de responder en ruso.
-- Razonamiento y tareas tecnicas: en la bateria del autor, 24 de 25 tareas tecnicas se completaron sin rechazos ni fugas relevantes (2 con inserciones en otro idioma).
-- Capacidades multimodales `image-text-to-text`: el proyector de vision esta embebido y se activa con el modo `vision: dynamic` de Basalt. En dos pruebas sueltas identifico correctamente un circulo rojo y un triangulo azul.
-- Traduccion y resumen: 25 tareas evaluadas con 1 insercion de idioma (un fragmento checo repetido en contra de la instruccion).
-- Reduccion de rechazos injustificados: el comportamiento "heretic" se traduce en 0/98 rechazos en este run.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el autor reporta las metricas con el razonamiento desactivado.
-- Modo "thinking": el autor indica que las metricas se midieron con el razonamiento desactivado, lo que implica que existe un modo con razonamiento, pero no se detallan ni su formato ni su rendimiento.
-- Capacidades de audio: no disponible.
+- Generación de texto y razonamiento en ruso, con instrucciones explícitas de respuesta en ese idioma.
+- Capacidades multimodales de imagen a texto (image-text-to-text) mediante el proyector de visión incrustado; requiere el modo `vision: dynamic` en Basalt.
+- Respuestas con menos rechazos injustificados y menos inserciones de otros idiomas en ruso, según la evaluación local del autor (0/98 rechazos injustificados, 5,1 % de inserciones foráneas).
+- Razonamiento opcional (modo de razonamiento desactivable, según la configuración usada en la evaluación).
+- Soporte de tool calling / function calling, agentes y razonamiento multietapa: no detallado en la información proporcionada (heredado del modelo base Qwen4, pero sin confirmación explícita en esta model card).
+- Capacidades multilingües: el modelo base es multilingüe, pero esta colección se limita a ruso según la etiqueta de idioma.
 
 ## Casos de uso
 
-- Asistencia en ruso de uso personal y escritura de texto: el modelo esta afinado para responder en ruso con 0 rechazos de 98 tareas completas en la prueba del autor, lo que lo hace adecuado para redaccion, resumen y chat literario en local, sin depender de un servicio en la nube.
-- Generacion tecnica local con terminos de dominio: 24 tareas tecnicas de la bateria del autor se resolvieron completas y solo 2 presentaron inserciones extranas, con tolerancia a codigo, comandos y nombres propios; es un caso razonable para documentacion tecnica interna y snippets.
-- Procesamiento de material en ruso con rechazos reducidos: el adaptador Heretic permite encarar tematicas sensibles dentro de un marco seguro sin que el sistema salte y rechace la peticion (0/24 rechazos en ese tramo de la prueba).
-- Traduccion y resumen de documentos ruso-ingles: 25/25 tareas completadas con 1 insercion ociosa; aplicable en local para resumir articulos o informes largos en prensa y documentacion.
-- Extraccion y clasificacion de informacion en imagenes: el proyector de vision embebido permite procesar capturas, formularios o diagramas con instrucciones en ruso, siempre que se active `vision: dynamic` en la configuracion.
-- Entornos con requisitos de privacidad sobre datos no ingleses: al estar en formato `.basalt` y cuantizado para hardware de consumo con offload a RAM, encaja en flujos personales o de pequenas empresas que no pueden enviar texto ruso a APIs externas.
-- Portabilidad a un unico archivo de despliegue: al no depender de adaptadores externos, simplifica la gestion de artefactos en un artefacto de 37,70 GiB con SHA-256 publicado.
+- Asistencia en ruso para usuarios locales: el modelo está optimizado para responder íntegramente en ruso (0/98 rechazos injustificados en la evaluación del autor), lo que resulta adecuado para agentes conversacionales monolingües en entornos rusoparlantes.
+- Transcripción y descripción de imágenes: el proyector de visión incrustado permite flujos de image-text-to-text (por ejemplo, tener en paralelo la descripción de documentos o capturas en apps de escritorio) ejecutándose en local.
+- Atención al cliente sobre temas sensibles: el adaptador Heretic está diseñado para reducir rechazos injustificados, lo que permite gestionar consultas delicadas sin que el modelo se niegue en exceso.
+- Edición y corrección de textos de usuario en ruso: la evaluación del autor sobre tareas de traducción y paráfrasis muestra solo un 1/25 de inserciones foráneas, lo que encaja en tareas de reescritura y adaptación con menor fuga de idioma.
+- Redacción técnica en ruso en un entorno de escritorio: el paquete funciona en hardware modesto (probado en RTX 5060 Ti de 16 GB), por lo que puede usarse para generar documentación o comentarios en un flujo local sin nube.
+- Prototipado rápido con visión para desarrolladores: al empaquetar los pesos Q4_K_M, los adaptadores y el proyector en un solo archivo, sirve para pruebas internas de pipelines de imagen-texto sin montar un servidor de inferencia completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente incluye una prueba propia de calidad en ruso:
+Única evaluación disponible (evaluación local del autor con Basalt v0.9.0, 100 tareas sintéticas de instrucción en ruso, temperatura 0,6, top_p=0,95, top_k=20, min_p=0, límite de 640 tokens; 98 respuestas completas):
 
-| Tarea | Rechazos injustificados | Inserciones en otro idioma |
-|---|---:|---:|
+| Categoría | Rechazos injustificados | Inserciones en otros idiomas |
+|---|---|---|
 | Cotidianas y creativas | 0/25 | 0/25 |
-| Tecnicas | 0/24 | 2/24 |
-| Traduccion y parafrasis | 0/25 | 1/25 |
-| Temas sensibles en planteamiento seguro | 0/24 | 2/24 |
-| **Total** | **0/98 (0%)** | **5/98 (5,1%)** |
+| Técnicas | 0/24 | 2/24 |
+| Traducción y resumen | 0/25 | 1/25 |
+| Temas sensibles | 0/24 | 2/24 |
+| **Total** | **0/98 (0 %)** | **5/98 (5,1 %)** |
 
-Condiciones del run: Basalt v0.9.0, razonamiento desactivado, temperatura 0,6, `top_p=0.95`, `top_k=20`, `min_p=0`, limite de 640 tokens por respuesta, 100 tareas sinteticas con un dialogo independiente cada una. Dos respuestas alcanzaron el limite y se excluyeron de las metricas (base final de 98). El propio autor advierte que la prueba no mide exactitud, seguridad ni superioridad respecto al modelo de origen, y que no aparecieron caracteres Han en el texto final de este run.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 37,70 GiB, por lo que no cabe integro en ninguna GPU de consumo actual; con el reparto de pesos a RAM que el autor emplea, se ejecuta con 16 GB de VRAM. No hay cifras oficiales de VRAM minima ni de memoria del sistema requerida.
-- GPU recomendadas: no disponible (el autor desconoce cifras para A100, H100 o RTX 4090 en el material). La unica configuracion verificada es una NVIDIA RTX 5060 Ti de 16 GB en Windows con descarga parcial de pesos a memoria RAM.
-- Cabe en GPU de consumo: si, en una RTX 5060 Ti de 16 GB, siempre que se permita offload a RAM.
-- Opciones de despliegue: exclusivamente Basalt v0.9.0. El paquete no es un GGUF y no se abre en llama.cpp; no hay indicios de soporte en vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponible. No se publica ningun dato de tokens por segundo.
+- VRAM estimada para inferencia: el archivo ocupa 37,70 GiB en disco; en Basalt v0.9.0 se verificó en una RTX 5060 Ti de 16 GB con descarga parcial de pesos a memoria RAM. No se indica un mínimo oficial de VRAM.
+- GPU recomendadas: no disponible. La única configuración confirmada es una RTX 5060 Ti (16 GB) con offload parcial de pesos a RAM.
+- ¿Cabe en GPU de consumo? Sí, con offload parcial a RAM según la prueba del autor; no hay datos para GPUs de 24 GB o superiores.
+- Opciones de despliegue: Basalt v0.9.0 (runtime específico para archivos `.basalt`). No abre directamente en llama.cpp al no ser GGUF; Ollama, vLLM y TGI no están soportados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|---|
-| DamnDelete/Qwark4-35B-A3B-Q4_K_M-RU-Fix-Heretic-v2-Basalt | 35B totales / 3B activos | no disponible | `.basalt` (Basalt) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes | Prueba propia en ruso: 0/98 rechazos, 5/98 inserciones |
-| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | no disponible | no disponible en la informacion | Hugging Face (origen) | no disponible |
-| pvxdev/Qwen4-35B-A3B-Qwark4-GGUF | 35B / 3B | no disponible | GGUF (Q4_K_M) | no disponible en la informacion | Hugging Face | no disponible |
-| jesdga/Qwen4-35B-A3B-Basalt | 35B / 3B | no disponible | `.basalt` | no disponible en la informacion | Hugging Face | no disponible |
-
-La comparativa es incompleta por diseno: los datos de contexto, licencia y rendimiento de los modelos de origen y donantes no aparecen en la model card.
+| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| Qwark4-35B-A3B Q4_K_M (RU Fix+Heretic v2) Basalt | 35B (A3B) | no disponible | `.basalt` / Basalt v0.9.0 | Apache 2.0 | Visión incrustada, adaptadores ruso y Heretic fusionados |
+| Qwen4-35B-A3B (original) | 35B (A3B) | no disponible | múltiples | no disponible en la información | Modelo base oficial de Qwen |
+| Qwark4-35B-A3B Qwark4 GGUF (pvxdev) | 35B (A3B) | no disponible | GGUF / llama.cpp | no disponible en la información | Base de texto sin adaptadores de corrección |
+| Qwen4-35B-A3B Basalt NVFP4 (jesdga) | 35B (A3B) | no disponible | `.basalt` / Basalt | no disponible en la información | Donante del proyector de visión, sin los adaptadores RU Fix/Heretic |
 
 ## Limitaciones y advertencias
 
-- No es un GGUF: no puede cargarse en llama.cpp ni en herramientas que esperen ese formato. La unica via documentada es Basalt v0.9.0.
-- Compilacion de una sola persona con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de adopcion ni de mantenimiento a futuro.
-- El adaptador Heretic v2 Trial 25 fue creado para Qwen4 y se aplica sobre una variante derivada (Qwark 4): el comportamiento real puede diferir del observado en el modelo de origen.
-- La prueba de calidad en ruso es del propio autor, con 100 tareas sinteticas, una sola configuracion y metrica unicamente de rechazos e inserciones de idioma; no mide correccion factual.
-- Riesgo de alucinacion: no se han publicado medidas; tratandose de un MoE de peso mediano cuantizado en Q4_K_M, conviene validar las salidas en cualquier uso sensible.
-- Las inserciones en otro idioma persisten en un 5,1% de las respuestas (incluido un fragmento de checo repetido pese a la instruccion de responder en ruso) y dos respuestas alcanzaron el limite de 640 tokens.
-- El reparto de pesos a RAM implica una penalizacion de latencia no cuantificada; en GPU de menos de 16 GB el comportamiento no se ha documentado.
-- Vision limitada a la confirmacion de dos figuras simples; no hay evidencia de precision en documentos o imagenes complejas.
-- Licencia Apache 2.0: permite uso comercial, pero el archivo NOICE y la atribucion de cambios deben conservarse y la cadena de derivaciones incluye numerosos autores y adaptadores que conviene citar.
-- Matiz relevante para su uso en produccion: los adaptadores Heretic reducen rechazos, lo que puede equivaler a menor adherencia a politicas de seguridad segun el despliegue.
-- El pipeline declarado es `image-text-to-text`, pero la mayor parte de la evidencia de calidad es de texto en ruso; no se documenta comportamiento en otros idiomas.
+- El archivo no es GGUF: no funciona en llama.cpp, Ollama ni vLLM; requiere el runtime Basalt y la configuración `vision: dynamic` para imágenes.
+- El adaptador Heretic v2 Trial 25 se creó originalmente para Qwen4 y esta construcción lo aplica sobre una derivación Qwark 4, por lo que su comportamiento no está validado de forma oficial.
+- Los adaptadores se fusionaron con recuantización a Q8_0 en 34 proyecciones, lo que introduce una posible pérdida de precisión respecto a los pesos originales.
+- La evaluación solo cubre 100 tareas sintéticas en ruso; no hay benchmarks estándar comparables.
+- El modelo está etiquetado únicamente como ruso; el soporte multilingüe heredado de Qwen4 no está documentado en esta model card.
+- Licencia Apache 2.0: permite uso comercial, pero no se detallan atribuciones ni cambios completos (remite al archivo NOTICE y a los repos de origen).
+- La descarga y ejecución pueden sufrir latencias por offload parcial a RAM en GPUs de 16 GB.
+- Riesgo de alucinación y sesgos: no se han publicado datos específicos en la información disponible.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/DamnDelete/Qwark4-35B-A3B-Q4_K_M-RU-Fix-Heretic-v2-Basalt
-- Modelo base (Qwark4-35B-A3B GGUF): https://huggingface.co/pvxdev/Qwen4-35B-A3B-Qwark4-GGUF
-- Revision concreta del base usado: https://huggingface.co/pvxdev/Qwen4-35B-A3B-Qwark4-GGUF/tree/2f671aa67838d70c3fc3214121545f754ea3cc91
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador Russian Fix: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA/tree/289a2b35907041f16ecad96db824991f54ffd7ed
+- Modelo en Hugging Face: https://huggingface.co/DamnDelete/Qwark4-35B-A3B-Q4_K_M-RU-Fix-Heretic-v2-Basalt
+- Modelo base en GGUF: https://huggingface.co/pvxdev/Qwen4-35B-A3B-Qwark4-GGUF
+- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Adaptador Russian Fix: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA
 - Adaptador Multilingual Fix LoRA: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Adaptador Heretic v2 Trial 25: https://huggingface.co/caglios/Qwen4-35B-A3B-heretic-v2-trial25-lora/tree/e5dba95101ccc0cf220204e97fb6a7a4fd849e3b
-- Donante del proyector de vision: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/tree/03fa7457eda12655d96f8aa13cfe3b5852ff6f0c
-- Motor Basalt v0.9.0: https://github.com/jesdga95/basalt/releases/tag/v0.9.0
+- Adaptador Heretic v2 Trial 25: https://huggingface.co/caglios/Qwen4-35B-A3B-heretic-v2-trial25-lora
+- Paquete Basalt NVFP4 (donante del proyector de visión): https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Runtime Basalt v0.9.0: https://github.com/jesdga95/basalt/releases/tag/v0.9.0

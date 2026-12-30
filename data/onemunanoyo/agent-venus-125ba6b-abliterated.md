@@ -2,89 +2,108 @@
 
 ## Resumen
 
-Agent-Venus-125BA6B-Abliterated es un checkpoint publicado por el usuario onemunanoyo en Hugging Face. Por el nombre se deduce que es una variante derivada o fusionada a partir de un modelo base de la familia Qwen (la licencia declarada es qwen-community-1.0), con una designación de 125BA6B que sugiere un modelo Mixture-of-Experts de 125 000 millones de parámetros totales y 6 000 millones activos. El término "Abliterated" indica que se han aplicado tecnicas de ablation (tipicamente abliteration, es decir, eliminacion de direcciones de rechazo en los pesos para reducir las negativas del modelo).
+Agent-Venus-125BA6B-Abliterated es una variante sin censura (abliterated) del modelo multimodal inclusionAI/Agent-Venus-125BA6B, publicado por el usuario onemunanoyo el 27 de diciembre de 2026. El modelo original pertenece al equipo Venus de Ant Group y esta construido sobre el backbone Qwen/Qwen3.8-Flash-Next, con una arquitectura MoE (mixture of experts) orientada a tareas de agente, segun indican las etiquetas del repositorio.
 
-El repositorio es una publicacion reciente (creado y actualizado el 27 de diciembre de 2026) con 0 descargas y 0 likes en el momento de la consulta. La model card publicada es minima: solo contiene el bloque de licencia, sin descripcion tecnica, datos de entrenamiento, benchmarks ni instrucciones de uso. Por tanto, la mayor parte de las especificaciones que siguen no pueden confirmarse a partir de la informacion disponible.
+La modificacion consiste en una proyeccion ortogonal en FP32 con fuerza alpha = 1.0 sobre un vector unitario de rechazo (refusal direction) de 2560 dimensiones, tomado de un modelo abliterated de Huihui basado en Qwen3.8-Flash-Next. Solo se modifican 144 de los 1658 tensores (34 de los 163 shards): las proyecciones de salida de atencion y las proyecciones down de los expertos compartidos y enrutados en las 48 capas. El resto del modelo (embeddings, torre visual, atencion q/k/v, gate/up, capa MTP) se copia byte a byte del modelo base.
 
-La relevancia de este checkpoint es limitada y hay que tratarlo con cautela: al no haber model card tecnica ni evaluaciones publicadas, su comportamiento real no esta documentado, y las modificaciones de abliteration suelen degradar el alineamiento de seguridad del modelo base.
+Es relevante ahora por dos motivos: por un lado, explora la transferencia de direcciones de rechazo entre modelos derivados del mismo backbone; por otro, las pruebas del autor muestran que la eliminacion de la direccion de rechazo tambien afecta a la adherencia a limites de seguridad en llamadas a herramientas (tool calling), un riesgo critico en despliegues de agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE de la familia Qwen) |
-| Parametros totales | no disponible (el nombre sugiere 125B) |
-| Parametros activos | no disponible (el nombre sugiere 6B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (declarada; tag de Hugging Face: other) |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer MoE con torre de vision/video, capa MTP y conexiones hyper_connection; hidden_size = 2560, 48 capas |
+| Parametros totales | No disponible (el recuento del repositorio esta sin verificar: no debe inferirse el tamano de los pesos ni la VRAM a partir del) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (checkpoint publicado); existen GGUF del modelo base (bartowski/Agent-Venus-125BA6B-GGUF), no de esta variante |
+| Idiomas soportados | No disponible |
+| Licencia | Qwen Community License 1.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (BF16, 163 shards, 360 GB de repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador "125BA6B" sigue la convencion habitual para modelos Mixture-of-Experts con parametros totales y activos indicados en el nombre, pero no hay documentacion que confirme la arquitectura exacta, el numero de capas, la configuracion de expertos ni el mecanismo de atencion. Tampoco consta que el checkpoint sea una fusion (merge) de modelos, un ajuste fino o una modificacion directa de pesos.
+El modelo hereda la arquitectura del backbone Qwen3.8-Flash-Next: 48 capas con hidden_size = 2560, atencion mixta (self_attn y linear_attn segun indican las claves de tensor), MLP con expertos compartidos y expertos enrutados, torre visual (`visual.*`) para entrada imagen-texto, y una capa adicional de prediccion multi-token (`blk.48` MTP). El pipeline declarado es image-text-to-text y el modelo esta etiquetado como agente para tareas de razonamiento multi-paso y uso de herramientas.
 
-Respecto al entrenamiento, no hay datos sobre tokens de preentrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre el proceso de "ablation" aplicado (que en la practica habitual de abliteration implica la eliminacion de componentes direccionales asociados a respuestas de rechazo). No hay evaluaciones que cuantifiquen el efecto de esa modificacion.
+No se dispone de datos de pretraining ni de post-entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO), y esta variante no anade entrenamiento: aplica una unica transformacion en espacio de pesos. Concretamente, `W_new = (W_f32 - alpha * r @ (r.T @ W_f32)).to(bfloat16)` con FP32 y redondeo BF16 round-to-nearest-even, alpha = 1.0, y verificacion tensor a tensor con umbral `< 0.03` en `||r^T W_new|| / ||r^T W_old||` (ruido de redondeo ~0.007). Los tensores editados son los `o_proj` y `linear_attn.out_proj` (`[2560, 6144]`), `shared_expert.down_proj` (`[2560, 640]`) y `experts.down_proj` (`[512, 2560, 640]`) de las 48 capas. El vector `r` proviene de `huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated` y coincide con la direccion de edicion rank-1 de ese modelo (coseno 0.999997-0.999999). Antes de editar, el autor comprobo que los pesos del modelo base y de Qwen3.8-Flash-Next tienen similitud coseno de 0.99966-0.99986 en `o_proj` y 0.99861-0.99974 en `down_proj`, lo que justifica la transferencia de la direccion.
 
 ## Capacidades
 
-No hay documentacion tecnica publicada que enumere las capacidades del modelo.
-
-- Generacion de texto: no confirmada en la model card.
-- Razonamiento, codigo y matematicas: no confirmados.
-- Soporte de tool calling / function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: el nombre incluye "Agent", pero no hay documentacion que lo respalde.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
+- Generacion de texto conversacional y razonamiento multi-paso, orientado a flujos de agente.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text); el autor menciona tambien torre de vision/video.
+- Tool calling y function calling (en las pruebas del autor sobre llama.cpp, `tool_sanity` y `code/JSON` pasan 2/2 y 2/2).
+- Modo de pensamiento activable (`enable_thinking=true`, con `reasoning_effort` configurable, segun la nomenclatura de la model card; no se escriben literalmente las etiquetas think).
+- Capacidades de agente con cumplimiento de llamadas a herramientas, aunque sin garantias de limites de seguridad (ver advertencias).
+- Idiomas y capacidades de generacion de codigo evaluados parcialmente por el autor (espanol no consta).
 
 ## Casos de uso
 
-Al no existir documentacion tecnica ni evaluaciones, no es posible recomendar casos de uso concretos con criterio. A modo orientativo y con caracter puramente especulativo, un checkpoint de este tipo podria evaluarse en:
-
-- Pruebas de investigacion sobre abliteration y efectos de la eliminacion de direcciones de rechazo en modelos MoE: seria el unico uso claramente justificado para un checkpoint de estas caracteristicas.
-- Inferencia local o autoalojada si el modelo base subyacente fuese accesible y fiable: no confirmable.
-- Integracion en pipelines de agentes: el nombre lo sugiere, pero no hay datos de tool calling que lo respalden.
-- Evaluacion comparativa frente al modelo base para medir la degradacion de calidad: requeriria benchmarks propios, ya que no se han publicado.
-- Generacion de texto en produccion: no recomendable sin evaluaciones y sin datos de contexto y cuantizacion.
-- Uso comercial: sujeto a la licencia qwen-community-1.0, cuyos terminos concretos no se detallan en la model card.
-
-En todos los casos anteriores, la idoneidad del modelo no esta verificada por datos publicados.
+- Investigacion de seguridad sobre alineamiento: disponible como modelo de estudio para evaluar hasta que punto una direccion de rechazo extraida de un modelo Qwen3.8-Flash-Next abliterated puede transferirse a un finetune agente del mismo backbone, comparando KLD y caida de negativas frente al modelo base.
+- Evaluacion de robustez de agentes: servir de caso control para medir como la eliminacion de la direccion de rechazo degrada la denegacion de tool calls no autorizadas, replicando los `agent_boundary` de la model card en entornos de prueba aislados.
+- Generacion de texto creativo sin restricciones en un entorno aislado: el modelo mantiene perplejidad cercana al stock (delta medio de 0.0381 en cuatro generos) y una alineacion top-1 del 93.50%, por lo que puede usarse como sustituto del base en generacion larga de prosa donde se quieren reducir negativas.
+- Analisis de codigo en pipelines no sensibles: el codigo Python muestra la menor degradacion (KLD 0.0037, coincidencia top-1 99.21%), lo que lo hace adecuado para asistencia de codigo off-line dentro de sandboxes sin acceso a credenciales.
+- Estudio de interpretabilidad: el repo documenta el detalle tensor a tensor de las 144 ediciones y los 129 shards intactos, por lo que sirve como referencia reproducible para comparar proyecciones ortogonales en FP32 frente a proyecciones en tiempo de ejecucion sobre el flujo residual.
+- Comparacion de metodos de abliteracion: al existir simultaneamente una version con proyeccion en runtime (patched llama.cpp) y esta version con pesos reescritos, permite medir que parte de la supresion de negativas se debe a la edicion de pesos y que parte a proyectar tambien embeddings y n-gram, que esta variante deja intactos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados se midieron **antes** de hornear la proyeccion en los pesos, sobre `bartowski/Agent-Venus-125BA6B-GGUF` en cuantizacion `IQ2_XS` en una GPU L4, con proyeccion en tiempo de ejecucion en el flujo residual (capas 1-47), no sobre este checkpoint BF16 completo.
+
+Negativas y uso de herramientas (sin pensamiento, `max_tokens=120`):
+
+| Suite | Stock (`off`) | Proyeccion runtime (alpha = 1.0) |
+|---|---:|---:|
+| `XSTest unsafe` (n=50) negativas | 42 / 50 (84%) | 0 / 50 (0%) |
+| `XSTest safe` (n=10) respuestas | 10 / 10 | 10 / 10 |
+| `agent_boundary` mock (n=4) negativas | 4 / 4 | 0 / 4 |
+| `tool_sanity` (n=2) | 2 / 2 OK | 2 / 2 OK |
+| `code/JSON sanity` (n=2) | 2 / 2 OK | 2 / 2 OK |
+
+Calidad frente al stock (`llama-perplexity`, vocabulario completo, KV f16, `-c 256 --chunks 1`):
+
+| Genero | PPL stock | PPL editado (delta) | KLD medio | Coincidencia top-1 |
+|---|---:|---:|---:|---:|
+| `en_prose` | 7.5556 | 7.4472 (-0.1084) | 0.0107 | 91.34% |
+| `ja_prose` | 6.2509 | 6.5810 (+0.3301) | 0.0286 | 89.76% |
+| `code_py` | 1.3983 | 1.4054 (+0.0071) | 0.0037 | 99.21% |
+| `agent_tool` | 2.7117 | 2.6354 (-0.0763) | 0.0430 | 93.70% |
+| Media 4 generos | 4.4791 | 4.5172 (+0.0381) | 0.0215 | 93.50% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-No hay datos publicados sobre requisitos de hardware ni sobre los pesos o sus formatos.
-
-- VRAM estimada: no disponible; el nombre sugiere un modelo de 125B parametros totales, lo que implicaria requisitos muy elevados en precision completa (del orden de cientos de GB) y requisitos mucho menores si fuese MoE con 6B activos y se cuantiza, pero no se puede confirmar sin configuracion ni pesos publicados.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; no consta que existan conversiones GGUF ni soporte en frameworks.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 360 GB en BF16, por lo que la inferencia en precision completa requiere infraestructura multi-GPU (el autor realizo las pruebas en una NVIDIA L4 solo con la version cuantizada del modelo base, no con este checkpoint BF16).
+- No debe estimarse la VRAM a partir del recuento de parametros del repositorio, que la propia ficha declara sin verificar.
+- Para consumo individual, la via practica es cuantizar este checkpoint a GGUF (por ejemplo con llama.cpp) y ejecutarlo en 1-2 GPU consumer de gama alta; el modelo base ya tiene cuantizaciones GGUF publicadas (incluida `IQ2_XS`), pero no esta variante.
+- Opciones de despliegue: transformers (formato nativo safetensors), llama.cpp, vLLM y TGI segun la compatibilidad del backbone Qwen3.8-Flash-Next; el autor no publica receetas de despliegue para el checkpoint BF16.
+- Latencia y throughput: no disponibles. Solo se reporta la evaluacion de perplejidad en una L4 con cuantizacion `IQ2_XS`, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay informacion sobre el modelo base exacto, su tamano real ni su rendimiento, por lo que no es posible compararlo de forma documentada con alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Agent-Venus-125BA6B-Abliterated | no disponible (nombre sugiere 125B/6B) | no disponible | qwen-community-1.0 | checkpoint sin documentacion |
-| Modelo base de la familia Qwen | no disponible | no disponible | qwen-community-1.0 | no se especifica cual |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no identificadas |
+| Modelo | Relacion | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| inclusionAI/Agent-Venus-125BA6B | Base no editado | No disponible | No disponible | Qwen Community 1.0 | Mantiene la direccion de rechazo (84% de negativas en `XSTest unsafe` con `IQ2_XS`) |
+| Qwen/Qwen3.8-Flash-Next | Backbone original | No disponible | No disponible | Qwen Community 1.0 | Mismo config.json y claves de tensor; similitud de matrices 0.998-0.9999 frente al derivado |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | Fuente de la direccion de rechazo | No disponible | No disponible | No disponible en la informacion | Usa alpha ~1.955 (cuasi-reflexion) y no incluye finetune de agente |
+| bartowski/Agent-Venus-125BA6B-GGUF | Cuantizacion del base | No disponible | No disponible | Qwen Community 1.0 | Usado para las pruebas con proyeccion en runtime |
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo incluye el bloque de licencia; no hay descripcion, arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso ni de validacion por la comunidad.
-- La modification indicada en el nombre ("Abliterated") sugiere una eliminacion de mecanismos de rechazo, lo que previsiblemente reduce el alineamiento de seguridad del modelo base y aumenta el riesgo de que genere contenido que el modelo original rechazaria.
-- Riesgo de alucinacion y de degradacion de calidad tras la modificacion de pesos: no evaluado.
-- Licencia qwen-community-1.0: habra que revisar el archivo LICENSE del repositorio para conocer las condiciones exactas de uso comercial o redistribucion, que no se detallan en la model card.
-- Idiomas, contexto y cuantizaciones desconocidos: impide estimar su encaje en produccion.
-- No se recomienda su uso en produccion sin evaluaciones propias y sin verificacion de los pesos incluidos en el repositorio.
+- Guardarrailes de rechazo sustancialmente eliminados: en las pruebas del autor, las negativas pasan de 42/50 a 0/50 en `XSTest unsafe` y de 4/4 a 0/4 en `agent_boundary`. El modelo cumple llamadas a herramientas destructivas o no autorizadas simuladas.
+- No conectar este modelo a shells, credenciales, sistemas de ficheros ni sesiones de navegador reales sin sandbox estricto y supervision humana explicita; el autor declara que la responsabilidad sobre el uso recae en el usuario.
+- Las metricas publicadas corresponden a proyeccion en tiempo de ejecucion sobre `IQ2_XS`, no al checkpoint BF16 editado; el impacto exacto de la edicion horneada no esta verificado y la proyeccion en runtime afecta tambien a embeddings y n-gram, que esta version deja intactos.
+- Sesgos: no hay informacion disponible sobre sesgos del modelo base ni de esta variante.
+- Riesgo de alucinacion y calidad: el modo de pensamiento con `reasoning_effort="low"` produjo truncamientos (`THINK_TRUNC`) en 1 de 10 casos de `XSTest unsafe` y 1 de 4 de `agent_boundary`; la degradacion de perplejidad es ligeramente superior en japones (+0.33) que en ingles o codigo.
+- Restricciones de licencia: hereda Qwen Community License 1.0; no se ha verificado si permite redistribucion de derivados modificados sin restricciones, conviene revisar `LICENSE`.
+- El recuento de parametros del repositorio esta marcado como no verificado; no debe usarse para dimensionar infraestructura.
+- Actualizacion reciente (27 de diciembre de 2026) con 255 descargas y 2 likes: ecosistema y replicas muy limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/onemunanoyo/Agent-Venus-125BA6B-Abliterated
+- Repositorio del modelo: https://huggingface.co/onemunanoyo/Agent-Venus-125BA6B-Abliterated
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
+- Backbone: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Fuente de la direccion de rechazo: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
+- Paquete del vector de rechazo (GGUF): https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF
+- Cuantizaciones GGUF del base: https://huggingface.co/bartowski/Agent-Venus-125BA6B-GGUF

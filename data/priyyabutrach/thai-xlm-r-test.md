@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`thai-xlm-r-test` es un repositorio alojado en Hugging Face por el usuario `priyyabutrach` que se presenta como un punto de partida para el trabajo con texto en tailandés sobre el encoder multilingüe XLM-RoBERTa. Según la propia model card, se trata de un *fixture* sintético y ficticio: no se ha entrenado ni publicado ningún modelo derivado, y no existen pesos ajustados. El repositorio declara `FacebookAI/xlm-roberta-base` como modelo base, pero no aporta ningún artefacto propio más allá de la declaración de intención.
+`priyyabutrach/thai-xlm-r-test` es un repositorio alojado en Hugging Face que se declara como una prueba de encoder multilingüe orientada a texto en tailandés. Según su propia model card, no existe ningún checkpoint derivado entrenado ni publicado: el contenido citado define el repositorio como un fixture ficticio de prueba, y señala que el modelo real al que apunta pertenece a su editor original, `FacebookAI/xlm-roberta-base`, con sus propias condiciones de licencia y acceso.
 
-La relevancia práctica de esta ficha es, por tanto, limitada: no hay un modelo evaluable, ni pipeline declarado, ni licencia especificada, ni idiomas confirmados. Cualquier uso real de un encoder para tailandés debería dirigirse al modelo original de Facebook AI (XLM-RoBERTa), cuyos pesos, licencia y condiciones de acceso sí están publicados por su editor original.
+No se resuelve ningún problema de producción: sirve, como mucho, como puntero vacío a XLM-RoBERTa base para validar flujos de la API de Hugging Face (descarga de configuración, tokenizador o scripts de carga) sin pesos nuevos. La información publicada no incluye arquitectura derivada, tamaño, contexto, cuantizaciones ni evaluaciones.
 
-Se documenta aquí el repositorio tal y como aparece en Hugging Face, marcando explícitamente como "no disponible" todo aquello que la información proporcionada no permite verificar, y advirtiendo de que el contenido es un fixture de pruebas sin validez como modelo desplegable.
+Es relevante únicamente como advertencia: un repositorio con base modelo `FacebookAI/xlm-roberta-base`, 0 descargas y 0 likes no debe evaluarse como modelo entrenado ni considerarse candidato para entrenamiento adicional o evaluación sin antes verificar el repositorio real. Todos los datos no indicados explícitamente se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base declarado, XLM-RoBERTa, es un transformer encoder-only, pero el repositorio no contiene pesos propios) |
-| Parametros totales | no disponible (no se publican pesos derivados) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (la model card menciona texto en tailandés como motivación, sin confirmar soporte) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no contiene artefactos de pesos) |
+| Arquitectura | No disponible (el repositorio no describe arquitectura propia; el base_model declarado es `FacebookAI/xlm-roberta-base`, un encoder Transformer RoBERTa) |
+| Parametros totales | No disponible (no aplica: la model card indica que no se publicó ningún modelo derivado entrenado; el modelo base XLM-RoBERTa base está en el rango de 278M según su editor, dato no publicado en este repositorio) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles como metadatos; la model card menciona el texto en tailandés como tema, sin declarar cobertura lingüística |
+| Licencia | No disponible (la card remite a la licencia del modelo upstream: `FacebookAI/xlm-roberta-base`) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura propia que describir: el repositorio no incluye pesos entrenados. La model card indica explícitamente que es un *fixture* ficticio y que no se ha entrenado ni publicado ningún modelo derivado. El único vínculo técnico es la declaración del campo `base_model` apuntando a `FacebookAI/xlm-roberta-base`, un encoder transformer multilingüe de tipo RoBERTa entrenado con enmascarado de tokens sobre corpus multilingües; sin embargo, esa arquitectura pertenece al modelo original, no a este repositorio.
+La model card no documenta arquitectura propia ni proceso de entrenamiento. El único dato técnico declarado es el campo `base_model: FacebookAI/xlm-roberta-base` y su variante `finetune`, lo que sugiere intención de partir de un encoder multilingüe preentrenado. Sin embargo, el propio texto del repositorio indica que se trata de un fixture ficticio: no se entrenó ni publicó ningún checkponi derivado. Por tanto, no hay información sobre número de tokens, composición de datos, fine-tuning supervisado, RLHF, DPO ni innovaciones técnicas de decodificación o atención.
 
-Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset, ni procesos de ajuste fino, RLHF o DPO. No hay innovaciones técnicas declaradas (atención lineal, decodificación especulativa, etc.). Cualquier afirmación sobre entrenamiento sería una invención y no se incluye.
+El único modelo real al que se remite es XLM-RoBERTa base de Facebook AI, un encoder Transformer preentrenado de forma multililingüe por Facebook AI. Sus detalles (tokens, dataset, licencia) deben consultarse en el repositorio upstream, no en este.
 
 ## Capacidades
 
-- No se puede confirmar ninguna capacidad funcional del repositorio, ya que no contiene pesos entrenados ni pipeline declarado.
-- No hay evidencia de generación de texto, razonamiento, código, matemáticas o visión.
-- No hay soporte documentado de *tool calling* ni *function calling*.
-- No hay soporte documentado de agentes ni razonamiento multi-paso.
-- El posible multilingüismo (incluido el tailandés) es una intención declarada en la model card, no una capacidad verificada de este repositorio.
-- No se declaran modos especiales (modo *thinking*, visión, audio, etc.).
+- No se ha publicado ninguna capacidad verificable para este repositorio.
+- La model card indica que no hay pesos entrenados adicionales, por lo que no se puede esperar generación de texto, extracción de características ni clasificación derivada de este ID.
+- No hay evidencia de soporte de tool calling o function calling.
+- No hay evidencia de soporte de agentes ni razonamiento multi-paso.
+- No hay declaración de capacidades multilingües propias; el texto menciona tailandés como motivación de prueba.
+- No hay modo thinking, visión, audio ni decodificación especulativa documentada.
 
 ## Casos de uso
 
-- Prototipado de infraestructura de *fixtures*: el repositorio puede servir como caso de prueba para validar pipelines internos que consumen metadatos de Hugging Face (campos `base_model`, `tags`), sin esperar inferencia real.
-- Verificación de herramientas de catalogación: útil para comprobar cómo se comporta un cliente de la API de Hugging Face ante un repositorio sin pesos ni licencia.
-- Pruebas de validación de *model cards*: permite ensayar reglas de linting que detecten repositorios con información incompleta (licencia ausente, idiomas ausentes, sin pipeline).
-- Formación y documentación: ejemplo didáctico de por qué no debe confiarse en un repositorio sin artefactos verificables antes de integrarlo en producción.
-- No se recomienda ningún caso de uso de inferencia real (clasificación, extracción, generación) con este repositorio, porque no hay modelo que ejecutar.
-- Para trabajo real con texto en tailandés, el caso de uso adecuado sería emplear el modelo original `FacebookAI/xlm-roberta-base` o un ajuste fino publicado y verificado, no este repositorio.
+- Validación de pipelines de descarga de Hugging Face: usar este ID para comprobar que un cliente soporta repositorios sin pesos y con base_model declarado; es adecuado porque no consume almacenamiento de checkpoints reales.
+- Prueba de carga de configuración y tokenizador: utilizar el repositorio como fixture para comprobar que los scripts que leen `config.json` y `tokenizer.json` gestionan huecos de metadatos; es adecuado por su condición explícita de fixture.
+- Pruebas de integración de herramientas que filtran por tags `base_model`: verificar que un catálogo interno identifica correctamente modelos derivados de XLM-RoBERTa base; es adecuado porque el tag está declarado y es el único metadato fiable.
+- Auditoría de provenance en un catálogo de modelos: usar este repositorio como caso de ejemplo de un modelo que remite a un upstream y no publica licencia propia; adecuado para validar controles de cumplimiento y trazabilidad.
+- Detección de repositorios vacíos o placeholders en bases de datos de modelos: servir de ejemplo etiquetado para entrenar o validar listas negras de fuentes no verificadas; adecuado porque la model card declara el carácter ficticio.
+- Evaluación de riesgos de licencia: comprobar que la plataforma remite correctamente al upstream `FacebookAI/xlm-roberta-base` cuando un repositorio no declara licencia; adecuado porque la card indica esa remisión.
+
+No se puede recomendar este repositorio para entrenar, evaluar o desplegar un modelo en producción, dado que no contiene pesos derivados publicados.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos que cargar).
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no determinable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables a este repositorio.
+- Inferencia: no aplica; no hay pesos publicados en este repositorio derivados del modelo.
+- VRAM estimada: no disponible (no hay checkpoint ni metadatos de tamaño).
+- GPU recomendadas: no disponible (sólo podría aplicarse al upstream XLM-RoBERTa base, cuyos requisitos deben consultarse en su repositorio).
+- Cabe en GPU de consumo: no disponible; sin pesos no hay estimación de inferencia.
+- Opciones de despliegue: no disponibles; no hay evidencia de servidores de inferencia compatibles ni de archivos GGUF o safetensors en este repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `priyyabutrach/thai-xlm-r-test` | no disponible | no disponible | sin benchmarks | no disponible | repositorio sin pesos |
-| `FacebookAI/xlm-roberta-base` | ~278 M (encoder) | 512 tokens (configuración habitual) | benchmarks publicados por el editor original | según el editor original | pesos publicados en Hugging Face |
-| `FacebookAI/xlm-roberta-large` | ~560 M (encoder) | 512 tokens (configuración habitual) | benchmarks publicados por el editor original | según el editor original | pesos publicados en Hugging Face |
+| priyyabutrach/thai-xlm-r-test | Fixture de prueba, sin pesos derivados | No disponible | No disponible | No disponible | Repositorio Hugging Face con 0 descargas y 0 likes |
+| FacebookAI/xlm-roberta-base | Encoder Transformer multilingüe upstream | No disponible en esta informacion; consultar repositorio upstream | No disponible en esta informacion; consultar repositorio upstream | La del upstream | Repositorio Hugging Face propio del editor |
+| Otros derivados de XLM-RoBERTa | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a los modelos base declarados o de la misma familia; no se dispone de datos de rendimiento del repositorio evaluado, por lo que la columna de rendimiento queda vacía para él. Los datos de los modelos XLM-RoBERTa originales deben confirmarse en sus propias fichas y no se reproducen aquí como si fueran de este repositorio.
+No se dispone de modelos comparables detallados en la información proporcionada, aparte del upstream declarado. Cualquier comparación cuantitativa con alternativas de la misma categoría requerirá consultar fuentes externas.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un *fixture* sintético y ficticio: no contiene un modelo entrenado ni pesos derivados.
-- No se especifica licencia, lo que impide cualquier evaluación de uso comercial.
-- No se declaran idiomas soportados; la mención al tailandés es motivacional, no una garantía.
-- No hay pipeline declarado, por lo que no se puede invocar mediante la API de inferencia de Hugging Face.
-- Riesgo de confusión: el nombre sugiere un ajuste para tailandés que no existe; no debe citarse como modelo de producción.
-- No hay información sobre sesgos, alucinación o limitaciones de contexto porque no hay modelo subyacente que evaluar.
-- Para cualquier uso real, debe acudirse al modelo original `FacebookAI/xlm-roberta-base` y revisar su licencia y condiciones de acceso en el repositorio del editor original.
+- El repositorio se declara explícitamente en la model card como un fixture ficticio de prueba: no hay ningún modelo derivado entrenado y publicado.
+- Ausencia de pesos: no se puede ejecutar inferencia ni obtener embeddings con este ID.
+- Sin licencia declarada: los metadatos no indican licencia, y la card remite a las condiciones de acceso y licencia del upstream `FacebookAI/xlm-roberta-base`; cualquier uso comercial debe revisarse en el upstream.
+- Sin idiomas declarados: el texto menciona tailandés, pero no hay cobertura lingüística verificable ni evaluación.
+- Sin benchmarks ni métricas: no se puede comparar rendimiento con otros enfoques.
+- No hay evidencia de soporte de tool calling, agentes o contexto largo.
+- Riesgo de confusión en catálogos: un ID con nombre de modelo entrenado y base_model etiquetado como fine-tune podría aparecer en búsquedas como si fuese un modelo real; conviene filtrar por presencia de pesos y licencia válida.
+- No apto para producción, entrenamiento adicional ni validación técnica sin verificación previa del contenido del repositorio.
+- Riesgo de alucinación: no aplica en ausencia de modelo generativo; no hay texto generado por este checkpoint.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/priyyabutrach/thai-xlm-r-test
-- Modelo base declarado: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Archivos del modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base/tree/main
+- Modelo upstream declarado: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Archivos upstream: https://huggingface.co/FacebookAI/xlm-roberta-base/tree/main

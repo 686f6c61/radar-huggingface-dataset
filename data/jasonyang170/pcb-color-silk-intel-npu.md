@@ -2,108 +2,92 @@
 
 ## Resumen
 
-PCB-Color-Silk Intel NPU es una variante optimizada para aceleracion por NPU de Intel del proyecto PCB-Color-Silk, publicado por JasonYANG170. No es un modelo generativo de texto ni de imagenes al uso: es un modelo de puntuacion de composicion (layout) entrenado especificamente para decidir donde colocar una ilustracion (silk screen) sobre una placa de circuito impreso a partir de la geometria de la placa: contorno, pads, taladros, ranuras y posiciones de componentes.
+FLUX.2-klein-4B-EDA-Silkscreen-Intel-NPU es una adaptacion para Intel NPU de un pipeline de generacion de ilustraciones para serigrafia de placas de circuito impreso (PCB). Lo publica el usuario JasonYANG170 y esta orientado a flujos de diseno electronico (EDA), en particular a EasyEDA y a EasyEDA Pro. El sistema recibe la geometria de la placa (contorno, pads, taladros y posicion de componentes) y una ilustracion fuente, calcula la composicion optima para la placa y produce un PNG transparente listo para importar en la capa de serigrafia superior.
 
-El flujo de trabajo combina este modelo de layout con un generador de imagen (FLUX.2 Klein, ejecutado mediante stable-diffusion.cpp con Qwen3 y VAE) y herramientas de procesado geometrico en CPU, con el objetivo de producir un PNG transparente importable directamente en el editor de PCB EasyEDA (JLCEDA) Professional como capa de serigrafia superior. El paquete OpenVINO de esta variante contiene exclusivamente el modelo de composicion, no los pesos de difusion.
+La particularidad de esta variante es que el calculo de composicion (layout) se ejecuta en la NPU Intel AI Boost mediante OpenVINO IR, mientras que la generacion de imagen corre en la GPU integrada Intel Graphics con stable-diffusion.cpp y Vulkan, y la CPU se encarga de la gestion de memoria, la geometria y la verificacion del PNG. El paquete incluye un runtime de Windows x64 con Python, OpenVINO y los pesos de texto a imagen (unos 5,27 GB), de modo que el flujo funciona sin instalacion online.
 
-Su relevancia radica en que demuestra un caso de uso vertical de IA local en el dominio EDA (diseño electronico): la inferencia de la puntuacion de composicion se ejecuta en la NPU integrada (Intel AI Boost) de un Core Ultra 9 275HX, con errores numericos frente a la implementacion de referencia en NumPy del orden de 0.0008 en NPU y 0.0018 en GPU integrada. El repositorio no indica parametros, arquitectura ni licencia en la informacion disponible.
+El modelo de composicion contiene 3.875.544.576 parametros segun los metadatos del Hub y el repositorio ocupa 5,5 GB. Esta pensado para fabricantes de PCB que quieran incorporar arte grafico en la serigrafia sin trabajo manual de encaje, pero su alcance es acotado: generacion de imagen orientada a EDA, con soporte de idioma chino y sin licencia declarada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en formato OpenVINO IR: layout.xml y layout.bin) |
-| Idiomas soportados | chino (zh) para las instrucciones de uso; el modelo opera sobre imagenes y geometria de placa |
-| Licencia | no disponible |
-| Formato de pesos | OpenVINO IR (xml + bin) |
-| Pipeline | image-to-image |
-| Libreria | openvino |
-| Tamano del repositorio | 0.0 GB en Hugging Face (pesos del modelo de layout referenciados en models/intel/) |
-| Aceleracion soportada | Intel NPU (NPU.0), Intel GPU (GPU.0), CPU |
+| Arquitectura | No disponible (pipeline de image-to-image con FLUX.2-klein-4B, VAE y Qwen3 para texto a imagen; modelo de layout exportado a OpenVINO IR) |
+| Parametros totales | 3.875.544.576 (metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos distribuidos como OpenVINO IR: layout.xml y layout.bin) |
+| Idiomas soportados | Chino (zh) |
+| Licencia | No disponible |
+| Formato de pesos | OpenVINO IR (layout.xml, layout.bin); pesos de texto a imagen compatibles con stable-diffusion.cpp; archivos auxiliares en formato ONNX, GGUF y OpenVINO segun las etiquetas del repo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo de layout: la model card unicamente indica que fue entrenado por el autor para el proyecto ("OpenVINO IR solo gestiona el modelo de layout entrenado para este proyecto") y que se exporta a formato OpenVINO IR con dos ficheros, `layout.xml` y `layout.bin`, que deben colocarse en el mismo directorio. No se han publicado datos sobre numero de parametros, capas, mecanismo de atencion ni tipo de red.
+El pipeline combina varias piezas. El modelo de composicion, entrenado especificamente para este proyecto ("el modelo de composicion que entrena este proyecto", segun la model card), se exporta a OpenVINO IR y se ejecuta en Intel AI Boost (NPU.0), Intel Graphics (GPU.0) o CPU. La generacion de imagen y la parte de texto a imagen (FLUX.2 Klein y Qwen3, con VAE) no pasan por OpenVINO: se ejecutan con stable-diffusion.cpp sobre Vulkan (o CPU como alternativa) usando un peso incluido de aproximadamente 5,27 GB.
 
-Respecto al entrenamiento, solo se enlaza un documento de metodologia (`docs/layout.md`) sin que la model card incluya cifras de tokens, composicion del dataset, uso de RLHF o DPO, ni detalles de la funcion de perdida. Si se documenta la verificacion numerica del export: frente a la implementacion original en NumPy del propio autor, el error absoluto maximo es de 0.00080228 en NPU.0, 0.00183428 en GPU.0 y 0.000000477 en CPU (Core Ultra 9 275HX). Ademas, al aplicar el mismo encuadre a la ilustracion de ejemplo, la imagen PNG final producida por las tres rutas (NPU, GPU y CPU) es byte a byte identica a la generada por la version NumPy local. Los datos completos de validacion se publican en `models/intel/validation.json`.
+La model card publica una validacion numerica contra la implementacion original en NumPy: el error absoluto maximo es de 0,00080228 en NPU.0, 0,00183428 en GPU.0 y 0,000000477 en CPU (Core Ultra 9 275HX). Para la misma ilustracion de ejemplo, el PNG final obtenido en los tres dispositivos es identico byte a byte al generado con NumPy. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO; la model card remite a `docs/layout.md` para el metodo de entrenamiento.
 
 ## Capacidades
 
-- Puntuacion de composicion (layout scoring): dado un contorno de placa, pads, taladros, ranuras y posiciones de componentes, el modelo puntua posibles encuadres de una ilustracion sobre la placa.
-- Generacion de encuadre para toda la placa: selecciona el posicionamiento de la ilustracion antes del render final.
-- Integracion con generacion text-to-image: el flujo completo admite un preset de texto (`--preset mountains`) que genera la ilustracion via FLUX.2 Klein y despues la compone sobre la placa.
-- Salida en PNG transparente apta para importacion en EasyEDA Professional como capa de serigrafia superior.
-- Ejecucion local en hardware Intel: NPU (Intel AI Boost), iGPU (Intel Graphics) o CPU, con OpenVINO.
-- Interfaz de linea de comandos (`run_device.py`) y modulo de validacion de resultados (`pcb_silk.check_png`).
-- No consta soporte de tool calling, agentes, razonamiento multi-paso, vision general, audio ni otras capacidades fuera del ambito EDA/serigrafia.
+- Generacion de imagen a partir de texto (texto a imagen) mediante FLUX.2 Klein con Qwen3 y VAE, usando el preset `mountains` como ejemplo.
+- Calculo automatico de composicion (layout) de la ilustracion sobre la placa: encaje dentro del contorno, pads, taladros y posiciones de componentes.
+- Entrada personalizada de placa (`board.json`) y de ilustracion (`--art`), apta para placas propias.
+- Salida en PNG transparente destinado a la capa de serigrafia superior, con ejemplo de 44 x 22 mm.
+- Conversion de Gerber e importacion en EasyEDA Pro, documentada en `docs/board-format.md`.
+- Ejecucion nativa en tres dispositivos: Intel AI Boost (NPU), Intel Graphics (GPU.0) y CPU, con seleccion mediante `--layout-device`.
+- Flujo offline en Windows x64 con runtime incluido (Python, OpenVINO y pesos), sin descargas adicionales tras el primer despliegue.
+- No se documentan capacidades de tool calling, agentes, vision general ni razonamiento de multiples pasos. El idioma soportado es el chino.
 
 ## Casos de uso
 
-- Personalizacion de placas para proyectos de aficionados: un fabricante de PCBs puede aplicar una ilustracion artistica (paisaje, motivo grafico, logotipo) sobre la serigrafia superior seleccionando automaticamente un encuadre que respete pads y taladros; el modelo puntua la composicion y el flujo produce un PNG transparente importable en EasyEDA.
-- Prototipado rapido con Intel Core Ultra: desarrolladores con un portatil Core Ultra pueden ejecutar todo el pipeline en local (NPU para layout, iGPU para difusion, CPU para geometria y verificacion), sin depender de servicios en la nube; la model card reporta 215.32 segundos para el flujo completo de generacion desde prompt en cuatro pasos.
-- Diseno de placas de coleccion o ediciones limitadas: aplicar ilustraciones generadas por texto (por ejemplo, un motivo de montanas) sobre placas de tamano reducido como la de ejemplo (44 x 22 mm), con registro de dimensiones segun las medidas reales de la placa.
-- Integracion en pipelines de fabricacion: automatizar la generacion de la capa de serigrafia para lotes de placas personalizadas, validando la salida con `python -m pcb_silk.check_png` antes de exportar a Gerber.
-- Evaluacion de aceleracion en NPU de Intel para tareas de vision/geometria: util como referencia para equipos que quieran medir la viabilidad de inferencia OpenVINO en NPU frente a GPU y CPU (errores y tiempos publicados en `models/intel/validation.json` y `docs/device_metrics.json`).
-- Docencia y demostracion de IA local en EDA: el ejemplo publico con Gerber, JSON de placa y captura de importacion en EasyEDA permite explicar un flujo completo de diseño asistido por IA sin conexion a servidores externos.
-- Portabilidad a otras plataformas: el mismo proyecto ofrece variantes para Rockchip RK3576/RK3588 (RKNN) y una version general, lo que permite reutilizar el modelo de layout en placas embebidas para dispositivos de fabricacion in situ.
+- Serigrafia de placas personalizadas: a partir de una placa .json y una ilustracion, el modelo calcula la composicion evitando pads, taladros y componentes, y devuelve un PNG transparente para la capa de serigrafia superior, listo para importar en EasyEDA Pro.
+- Importacion directa en EasyEDA: mediante la conversion de Gerber descrita en `docs/board-format.md`, se sube el resultado `import.png` como serigrafia de forma reproducible, sin edicion manual del arte.
+- Placas pequenas de produccion corta: el ejemplo validado de 44 x 22 mm sirve como plantilla; para nuevas placas hay que recalibrar la escala con las dimensiones reales.
+- Generacion de arte de marca en equipos de escritorio con Core Ultra: el modelo de layout corre en la NPU y la generacion en la GPU integrada, por lo que no se necesita GPU dedicada ni servidor.
+- Prototipado rapido de variantes esteticas: con el preset de texto a imagen (`--preset mountains`) se producen varias composiciones antes de fijar una para fabricacion.
+- Documentacion y demostracion de pipelines EDA con IA: los informes de validacion incluidos (`validation.json`, `device_metrics.json`, `examples/intel/report.json`) sirven para auditar el error numerico de cada dispositivo antes de desplegar en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la tabla de verificacion numerica del export a OpenVINO frente a la implementacion de referencia en NumPy:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Dispositivo de composicion | Dispositivo de ejecucion OpenVINO | Error absoluto maximo |
-|---|---|---:|
-| Intel AI Boost | NPU.0 | 0.00080228 |
-| Intel Graphics | GPU.0 | 0.00183428 |
-| Core Ultra 9 275HX | CPU | 0.000000477 |
-
-Ademas se indica que la misma ilustracion de ejemplo produce el mismo PNG byte a byte con los tres dispositivos, y que el flujo completo desde prompt (text-to-image + composicion, 4 pasos) tardo 215.32 segundos, medido en el equipo de pruebas del autor.
+Unicos datos de rendimiento proporcionados: un flujo completo desde el texto a imagen con 4 pasos de muestreo tardo 215,32 segundos en el equipo de pruebas, tiempo que incluye la generacion de imagen y no debe usarse para estimar el coste de una sola puntuacion de layout.
 
 ## Requisitos de hardware
 
-- Modelo de layout: se ejecuta en Intel NPU (AI Boost), iGPU (Intel Graphics) o CPU; requiere drivers que permitan a OpenVINO reconocer la NPU para el uso por defecto (el comando falla si el dispositivo no esta disponible; se puede seleccionar `--layout-device intel-gpu` o `--layout-device intel-cpu`).
-- Entorno de referencia: Windows, Python 3.12 o superior, Core Ultra 9 275HX con Intel AI Boost e Intel Graphics en el equipo de pruebas del autor.
-- VRAM/ memoria: no se especifica cuanta memoria necesita el modelo de layout; el peso de los ficheros `layout.xml` y `layout.bin` no se indica, aunque el tamano del repositorio en Hugging Face figura como 0.0 GB.
-- Generacion text-to-image opcional: requiere descargar unos 5.27 GB de pesos preentrenados (FLUX.2 Klein, Qwen3, VAE) para stable-diffusion.cpp; se puede ejecutar en Vulkan (iGPU, `--backend vulkan1` en el ejemplo) o en CPU (`--backend cpu`).
-- Despliegue: OpenVINO para el modelo de layout (`run_device.py`, `requirements-intel.txt`); stable-diffusion.cpp (`sd-cli.exe`) para la difusion; CPU para geometria, descarga en memoria y verificacion de PNG.
-- Latencia y throughput: no se publican tiempos aislados de la puntuacion de layout; el dato reportado (215.32 s para el flujo completo con 4 pasos de difusion) no sirve para estimar el coste de una sola puntuacion.
+- La ejecucion se distribuye para Windows x64 con runtime empaquetado, y exige un driver de NPU reconocido por OpenVINO para usar el modo por defecto.
+- Dispositivos de layout probados: Intel AI Boost (NPU.0), Intel Graphics (GPU.0) y CPU (Core Ultra 9 275HX).
+- La generacion de texto a imagen usa Vulkan sobre la GPU integrada (`vulkan1` en las pruebas) o, en su defecto, `--backend cpu`.
+- VRAM o memoria integrada estimada: no disponible de forma oficial; el peso de texto a imagen ocupa unos 5,27 GB y el repositorio completo 5,5 GB.
+- No se documenta soporte para GPU dedicadas NVIDIA o AMD ni para vLLM, llama.cpp, Ollama o TGI. El runtime especifico es OpenVINO y stable-diffusion.cpp.
+- Latencia: 215,32 segundos para el flujo completo texto a imagen de 4 pasos en el equipo de pruebas; la latencia aislada del modelo de layout no se publica.
+- Existe una variante para RK3576 y RK3588 con RKNN/RKLLM, dirigida a otros SoC, segun los enlaces de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Plataforma | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PCB-Color-Silk Intel NPU (este) | Puntuacion de layout de serigrafia sobre PCB + render PNG | Intel NPU/GPU/CPU via OpenVINO | OpenVINO IR | no disponible | Hugging Face: JasonYANG170/PCB-Color-Silk-Intel-NPU |
-| PCB-Color-Silk (general) | Igual, version generica | No especificada | no disponible | no disponible | Hugging Face: JasonYANG170/PCB-Color-Silk |
-| PCB-Color-Silk RKNN | Igual, para Rockchip RK3576/RK3588 | NPU Rockchip via RKNN | RKNN | no disponible | Hugging Face: JasonYANG170/PCB-Color-Silk-RKNN |
-| Generadores de imagen genericos (p. ej. FLUX.2 Klein) | Texto a imagen; no optimizan composicion sobre PCB | GPU/CPU/Vulkan | stable-diffusion.cpp y otros | no disponible en esta ficha | Usados como componente dentro del propio pipeline |
+| FLUX.2-klein-4B-EDA-Silkscreen-Intel-NPU | 3.875.544.576 (modelo de layout) | No disponible | Error max. 0,00080228 en NPU; 215,32 s en flujo texto a imagen | No disponible | 155 descargas, 0 likes; HF |
+| FLUX.2-klein-4B-EDA-Silkscreen (version general) | No disponible | No disponible | No disponible | No disponible | Enlace en HF |
+| FLUX.2-klein-4B-EDA-Silkscreen-RKNN-RKLLM (version RK3576/RK3588) | No disponible | No disponible | No disponible | No disponible | Enlace en HF |
+| Alternativas de generacion de imagen generica | No disponible | No disponible | No disponible | No disponible | No aplicable: no resuelven encaje en PCB ni exportacion a serigrafia |
 
-No se identifican en la informacion proporcionada otros modelos de composicion de serigrafia sobre PCB para comparar con datos de parametros, contexto o rendimiento.
+No se dispone de comparativas con otros modelos de serigrafia automatica para PCB; las versiones del mismo autor para plataformas distintas (general y RKNN/RKLLM) son las unicas alternativas documentadas.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia: no puede asumirse permiso de uso comercial, modificacion o redistribucion. Es un riesgo relevante para produccion.
-- El repositorio aparece con 0 descargas y 0 likes y con fecha de creacion 2026-12-27, por lo que no hay evidencia publica de uso en produccion, mantenimiento o soporte de la comunidad.
-- Sesgos y robustez: el modelo se ha verificado con una placa de ejemplo de 44 x 22 mm y presets concretos; no se documenta comportamiento con placas de otras dimensiones, densidades de componentes o geometrias no vistas. La model card avisa de que dimensiones diferentes requieren recalibrar con el tamano real de la placa.
-- Riesgo de alucinacion/artefactos: el modelo no genera la ilustracion (la delega en FLUX.2 Klein); los fallos de composicion pueden derivar en solapamiento con pads o zonas no imprimibles, y el autor indica que dispositivos y drivers distintos pueden producir diferencias en los detalles de la imagen final.
-- Idiomas y entrada: la documentacion y los tags apuntan solo a chino (zh); no se garantiza documentacion en otras lenguas.
-- Dependencia de hardware Intel y drivers: el uso por defecto exige que OpenVINO detecte la NPU; en otros equipos hay que forzar GPU o CPU, y no se documenta el impacto de ese cambio en el resultado ni en la latencia.
-- El paquete OpenVINO IR no incluye los generadores de imagen: para el flujo completo hace falta descargar unos 5.27 GB adicionales de pesos de terceros cuyas licencias no se detallan en la model card.
-- El tiempo de 215.32 s corresponde a un flujo completo en el equipo del autor; no es representativo de otros hardware, y no se aporta latencia del modelo de layout aislado.
+- Licencia no declarada: no hay terminos para uso comercial en la informacion disponible, por lo que conviene verificar la licencia del flujo FLUX.2 Klein y de Qwen3 antes de produccion.
+- Idioma limitado al chino en la documentacion y en las capacidades declaradas; no se documenta soporte multilingue.
+- El ejemplo de PNG transparente corresponde a una placa de 44 x 22 mm; al cambiar de placa hay que recalibrar la escala con las dimensiones reales, lo que introduce un paso manual.
+- Solo se importa `import.png` en la capa de serigrafia superior; no hay soporte documentado para otras capas ni para artificios como mascaras de soldadura o mascaras de pasta.
+- Riesgo de alucinacion o de arte no valido para fabricacion: los resultados visuales pueden variar entre dispositivos y drivers, segun indica la model card.
+- Dependencia de hardware y software concretos: el modo por defecto exige una NPU Intel reconocida por OpenVINO, un driver compatible y Windows x64; el resto de plataformas no estan soportadas de forma documentada.
+- El modelo de layout no tiene metadatos de cuantizacion, contexto ni composicion del dataset, lo que dificulta estimar su robustez fuera del dominio EDA de prueba.
+- Las metricas publicadas cubren error numerico y tiempos de un ejemplo, no calidad subjetiva ni tasa de fallos en placas reales de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JasonYANG170/PCB-Color-Silk-Intel-NPU
-- Version general: https://huggingface.co/JasonYANG170/PCB-Color-Silk
-- Version RKNN (RK3576 / RK3588): https://huggingface.co/JasonYANG170/PCB-Color-Silk-RKNN
-- Guia completa: GUIDE.md (en el repositorio del modelo en Hugging Face)
-- Documentacion de despliegue y evaluacion OpenVINO: docs/intel.md
-- Metodologia de entrenamiento del layout: docs/layout.md
-- Conversion de Gerber e importacion en EasyEDA: docs/board-format.md
-- Metricas por dispositivo: docs/device_metrics.json
-- Validacion numerica (errores y checksums): models/intel/validation.json
-- Ejemplos y preview: examples/intel/preview.png, examples/intel/import.png, examples/intel/report.json
-- Registro de medicion: examples/intel/report.json
+- Version general: https://huggingface.co/JasonYANG170/FLUX.2-klein-4B-EDA-Silkscreen
+- Version RK3576 y RK3588 (RKNN/RKLLM): https://huggingface.co/JasonYANG170/FLUX.2-klein-4B-EDA-Silkscreen-RKNN-RKLLM
+- Guia completa (GUIDE.md), documento de despliegue y evaluacion en Intel (docs/intel.md), formato de placa y Gerber (docs/board-format.md), metodo de entrenamiento (docs/layout.md), metricas por dispositivo (docs/device_metrics.json), validacion (models/intel/validation.json) y ejemplo de informe (examples/intel/report.json): archivados en el repositorio del modelo en Hugging Face.

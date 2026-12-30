@@ -5,7 +5,7 @@
   "author": "tokens",
   "url": "https://huggingface.co/tokens/sovrouter",
   "created_at": "2026-12-26T17:03:44.000Z",
-  "updated_at": "2026-12-26T17:04:10.000Z",
+  "updated_at": "2026-12-30T16:00:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -20,16 +20,24 @@
     "aiops",
     "itops",
     "eu-sovereign",
-    "ettin",
+    "granite",
     "cost-optimization",
-    "conformal-prediction",
-    "calibration",
+    "selective-thinking",
+    "mcp-security",
     "text-classification",
     "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "nl",
+    "pl",
+    "pt",
     "dataset:Wikit/RoutingCompendium-perf",
-    "dataset:routellm/gpt4_dataset",
-    "base_model:jhu-clsp/ettin-encoder-68m",
-    "base_model:quantized:jhu-clsp/ettin-encoder-68m",
+    "dataset:AutoBench/router-benchmark-2026-10",
+    "dataset:Lance1573/CodeRouterBench",
+    "base_model:ibm-granite/granite-embedding-107m-multilingual",
+    "base_model:quantized:ibm-granite/granite-embedding-107m-multilingual",
     "license:apache-2.0",
     "region:us"
   ],
@@ -38,10 +46,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 273903713,
-  "storage_human": "274 MB",
+  "storage_bytes": 1147118607,
+  "storage_human": "1.1 GB",
   "context_length": null,
-  "base_model": "jhu-clsp/ettin-encoder-68m",
+  "base_model": "ibm-granite/granite-embedding-107m-multilingual",
   "formats": [
     "onnx"
   ],
@@ -54,21 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Token : Qu'est-ce Que C'est ? Définition et Explication Simple",
-      "url": "https://actufinance.fr/token/",
-      "snippet": "Jul 23, 2026 · Les tokens fongibles sont des jetons échangeables et divisibles que vous pouvez utiliser pour payer des services. Ils …Read more"
-    },
-    {
-      "title": "Elite Tokens",
-      "url": "https://elitetokens.gg/",
-      "snippet": "Elite Tokens is a global matchmaking platform designed for players to compete in matches and tournaments."
-    },
-    {
-      "title": "Token (intelligence artificielle) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Token_(intelligence_artificielle)",
-      "snippet": "La conversion d'un texte en jetons (ou tokens) s'effectue en amont du modèle par un programme autonome (algorithme) appelé …Read more"
-    }
-  ]
+  "sources": []
 }

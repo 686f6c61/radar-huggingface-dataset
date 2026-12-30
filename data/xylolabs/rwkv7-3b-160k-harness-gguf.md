@@ -1,113 +1,132 @@
 # Xylolabs/RWKV7-3B-160k-harness-GGUF
 
 ## Resumen
-RWKV7-3B-160k-harness GGUF es una cuantización GGUF del modelo `rwkv-org/RWKV7-3B-160k-harness` (RWKV-7 2.9B Agentic), una red neuronal recurrente lineal del tipo RWKV-7 con 2.948.229.120 parámetros orientada a generación de texto, razonamiento, código y uso de herramientas en múltiples turnos. Está publicada por Xylolabs el 24 de diciembre de 2026 y va dirigida a ejecución en llama.cpp mediante `llama-server`, con plantilla Jinja que soporta niveles de esfuerzo de razonamiento (`reasoning_effort`: off, low, medium, high) y llamadas a funciones.
 
-Su relevancia radica en dos factores técnicos medibles: por un lado, RWKV-7 mantiene una memoria de estado constante O(1) sin caché KV, lo que permite contexto largo (hasta 160k tokens en el modelo base, 65536 tokens en el ejemplo de desplegaba documentado) con coste de memoria estable; por otro, Xylolabs publica cuantizaciones con divergencia KL muy inferior a la receta estándar de llama.cpp (0,0131 de media para Q4_K_M frente a 1,2982 de la receta estándar, según el autor), lo que reduce la degradación respecto a los pesos BF16.
+RWKV7-3B-160k-harness-GGUF es una cuantizacion en formato GGUF, publicada por Xylolabs, del modelo base rwkv-org/RWKV7-3B-160k-harness, un modelo de chat, razonamiento, codigo y uso de herramientas de 2,9B parametros construido sobre rwkv7-g1m-2.9b. La distribucion esta pensada para su uso en llama.cpp y emplea recetas de cuantizacion propias con imatrix, orientadas a reducir la divergencia KL frente a los pesos BF16 originales.
 
-El modelo soporta inglés y chino, se distribuye bajo licencia Apache 2.0 y está etiquetado como compatible con endpoints. El repositorio ocupa 12,6 GB e incluye varios tamaños de cuantización (Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS) con calibración mediante matrices de importancia (imatrix).
+El modelo pertenece a la familia RWKV-7, una arquitectura de RNN lineal (RWKV7ForCausalLM) con 32 capas, hidden_size de 2560, 40 cabezas de atencion y vocabulario de 65.536 tokens. Su rasgo diferencial es un estado de memoria de tamano fijo, sin cache KV, lo que permite mantener un contexto nominal de 160k tokens con un coste de memoria constante, algo especialmente relevante para despliegues en GPU de gama consumer.
+
+Es relevante ahora porque combina tres elementos poco frecuentes en modelos de menos de 3B: razonamiento controlable en cuatro niveles (off, low, medium y high), soporte nativo de tool calling multi-turno para harnesses de agentes, y un paquete GGUF optimizado que cabe en una GPU de 8 GB incluso con contexto largo. La licencia Apache 2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV-7, red neuronal recurrente lineal (linear-RNN, `RWKV7ForCausalLM`), sin caché KV; 32 capas |
+| Arquitectura | RWKV-7 (RNN lineal, RWKV7ForCausalLM), 32 capas |
 | Parametros totales | 2.948.229.120 (2,9B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Modelo base: 160k tokens; el ejemplo documentado de llama-server usa `-c 65536`; la divergencia KL se mantiene estable hasta 64k tokens según el autor |
-| Tipos de cuantizacion | Q8_0 (3,28 GB), Q6_K (2,78 GB), Q5_K_M (2,45 GB), Q4_K_M (2,10 GB), IQ4_XS (2,01 GB); calibración con imatrix |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 160k (nominal, segun nombre del modelo) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (con imatrix) |
+| Idiomas soportados | Ingles y chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado, para llama.cpp) |
-
-Dimensiones adicionales del modelo base: `hidden_size=2560`, `num_heads=40`, `vocab_size=65536`, aproximadamente 5,5 GiB en BF16.
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo es un RWKV-7, familia de redes recurrentes lineales que sustituyen la atención con caché KV creciente por un estado recurrente de tamaño fijo, lo que da un coste de memoria O(1) independiente de la longitud del contexto y permite inferencia de contexto largo con huella constante. La implementación se ajusta a la arquitectura `RWKV7ForCausalLM` de llama.cpp, con 32 capas, dimensión oculta 2560 y 40 cabezas. Se construye sobre el checkpoint `rwkv7-g1m-2.9b` y la versión harness añade plantilla de chat Jinja con etiquetas think y control de esfuerzo de razonamiento nativo.
 
-No se detalla en la información disponible la composición exacta del corpus de entrenamiento, el número de tokens vistos ni si se aplicaron etapas de RLHF o DPO. El autor sí documenta una orientación clara hacia flujos agénticos de varios turnos: compatibilidad con harnesses tipo `dsh`, `pi` y API compatible con OpenAI, fusión automática de mensajes `user` consecutivos, soporte de `<tool_call>`/`<tool_response>` y preservación del razonamiento entre turnos. La cuantización se acompaña de una metodología propia de Xylolabs (repo `tensix-bfp-gptq`) y métricas en BENCHMARKS.md que comparan KL y acuerdo top-1 frente a BF16.
+La arquitectura es RWKV-7, una RNN lineal con formulacion RWKV7ForCausalLM. Tiene 32 capas, hidden_size=2560, 40 cabezas y un vocabulario de 65.536 tokens; en BF16 ocupa aproximadamente 5,5 GiB. Su propiedad clave es mantener un estado de memoria de tamano fijo y sin cache KV, lo que proporciona un perfil de memoria O(1) independiente de la longitud del contexto. Segun la model card, se apoya en rwkv7-g1m-2.9b y se presenta como un modelo agentico de chat, razonamiento, programacion y uso de herramientas con soporte nativo de tool calling multi-turno.
+
+No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; estos datos son no disponibles en la informacion proporcionada. Las innovaciones destacadas son la cuantizacion con imatrix (que reduce la divergencia KL frente a la receta estandar de llama.cpp) y el control de razonamiento en cuatro niveles mediate la plantilla de chat incluida (chat_template.jinja), con etiquetas think para el modo de razonamiento y compatibilidad con harnesses tipo dsh, pi y compatibles con OpenAI, incluyendo fusion automatica de mensajes de usuario consecutivos y preservacion del razonamiento multi-turno.
 
 ## Capacidades
-- Generación de texto conversacional en inglés y chino con plantilla de chat Jinja (`<|im_end|>` como token de parada).
-- Razonamiento controlable en cuatro niveles mediante `reasoning_effort`: `off`, `low`, `medium` (por defecto) y `high`, con soporte de etiquetas think.
-- Generación de código y resolución de tareas de programación (HumanEval pass@1 de 64,02% en `medium`, 55,89% en `low`).
-- Razonamiento matemático: aritmética, problemas escolares (GSM8K) y matemáticas de nivel competitivo (MATH-500).
-- Function calling y tool calling: BFCL-13 estático y BFCL Agentic, además de flujos agénticos multi-turno.
-- Soporte de agentes multi-paso con harnesses `pi` y `dsh`, incluyendo lectura de bugs, escritura de tests y edición de código.
-- Compatibilidad con API compatible con OpenAI (chat completions) y con parámetros `chat_template_kwargs`.
-- No se documentan capacidades de visión, audio ni multimodalidad.
+
+- Generacion de texto y conversacion multi-turno en ingles y chino.
+- Razonamiento con control de esfuerzo: off, low, medium (por defecto) y high.
+- Programacion y resolucion de problemas matematicos.
+- Tool calling y function calling, con soporte de agente multi-paso en harnesses pi y dsh.
+- Soporte de thinking mode mediante etiquetas think.
+- Compatibilidad con plantillas tipo OpenAI y con server de llama.cpp (--jinja, chat completions).
+- Capacidades multilingues limitadas a ingles y chino.
 
 ## Casos de uso
-- Asistente de desarrollo en terminal (coding agent): con `pi` el modelo alcanza un 91,41% de tasa de éxito `avg@32` en tareas de lectura de bugs, escritura de tests y edición; encaja en entornos locales porque cabe en 2-3 GB cuantizado y se sirve con `llama-server --jinja`.
-- Automatización de revisión y corrección de errores en CI/CD: los niveles de esfuerzo de razonamiento permiten usar `low` para comprobaciones rápidas de diffs y `high` para diagnósticos complejos, con pasos de edición y verificación por herramientas.
-- Servicio de atención al cliente bilingüe (en/zh): el modelo mantiene conversaciones multi-turno con contexto de hasta 160k tokens en el base y 64k en el despliegue documentado, con coste de memoria constante gracias a la ausencia de caché KV.
-- Generación de tests unitarios: la tarea `t2_write_test` obtiene 90,6% en `pi` y 53,1-56,2% en `dsh`; útil como paso previo a un agente que valida con test runners reales.
-- Asistente de matemáticas y cálculo simbólico-guiado: GSM8K 78,06% y MATH-500 63,20% en `medium`, suficiente para resolución guiada paso a paso en aplicaciones educativas o de apoyo a analistas.
-- Procesamiento de documentos extensos y resúmenes con ventana larga: la memoria O(1) permite procesar transcripts o código de decenas de miles de tokens sin crecer en VRAM, algo inviable en modelos de igual tamaño con atención estándar.
-- Despliegue en entornos con restricciones de memoria (portátiles, mini-PC, servidores de borde): la versión IQ4_XS (2,01 GB) permite ejecutar un modelo de razonamiento agéntico en gama de consumo baja.
+
+- Agente de codigo en local: el modelo puede ejecutar tareas de lectura de bugs, escritura de tests y edicion de codigo en harnesses como pi o dsh, con una tasa de exito media de 84,77% en avg@32, lo que lo hace apto para automatizacion de tareas repetitivas en un equipo de desarrollo.
+- Asistente de atencion al cliente en contexto largo: gracias a su ventana nominal de 160k tokens con memoria constante, puede gestionar conversaciones multi-turno extensas sin degradar el consumo de VRAM, aunque convine limitar el alcance a dominios en ingles o chino.
+- Copiloto de programacion en entornos con GPU limitada: con Q4_K_M (2,10 GB) o Q8_0 (3,28 GB) cabe en GPUs de 8 GB, permitiendo asistencia de codigo en estaciones de trabajo sin GPU dedicada de gran tamano.
+- Integracion en pipelines de CI/CD para generacion de tests o revision de cambios: el soporte de tool calling permite invocar herramientas del entorno y verificar resultados antes de cerrar la tarea.
+- Tutor de matematicas en ingles o chino: con configuracion reasoning_effort=high logra 78,06% en GSM8K y 63,20% en MATH-500, suficiente para ejercicios de nivel escolar y universitario basico.
+- Asistente personal offline en llama.cpp u Ollama: al no requerir cache KV, puede mantenerse residente en memoria con latencia estable durante sesiones largas.
+- Evaluacion de agentes y harnesses: por su soporte de reasoning_effort y tool calling, sirve como banco de pruebas economico para prototipar flujos agenticos antes de migrar a modelos mayores.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor (muestreo `temperature=0.8, top_p=0.95`):
 
-| Benchmark | low | medium |
-|---|---:|---:|
-| GSM8K (avg@3) | 76,27% ± 0,72% | 78,06% ± 1,07% |
-| MATH-500 (avg@3) | 62,20% ± 1,31% | 63,20% ± 1,11% |
-| HumanEval pass@1 | 55,89% ± 2,54% | 64,02% ± 0,61% |
-| BFCL-13 estático | 70,92% ± 0,50% | 69,72% ± 0,80% |
-| BFCL Agentic (memoria) | 20,43% | — |
-| BFCL multi-turno | 6,75% | — |
-| `pi` + `dsh` global (avg@32) | 84,77% (217/256) | 84,38% (216/256) |
-| ├ `pi` | 91,41% | 91,41% |
-| └ `dsh` | 78,12% | 77,34% |
+Resultados publicados por el autor (temperatura 0,8 y top_p 0,95; suites estaticas con avg@3, harness agentico con avg@32):
 
-Fidelidad de las cuantizaciones respecto a BF16 (medida en llama.cpp sobre H200, KL menor es mejor):
+| Benchmark | reasoning_effort=low | reasoning_effort=medium |
+|---|---|---|
+| GSM8K | 76,27% ± 0,72% | 78,06% ± 1,07% |
+| MATH-500 | 62,20% ± 1,31% | 63,20% ± 1,11% |
+| HumanEval (pass@1) | 55,89% ± 2,54% | 64,02% ± 0,61% |
+| BFCL-13 (estatico) | 70,92% ± 0,50% | 69,72% ± 0,80% |
+| BFCL Agentic (memoria) | 20,43% | no disponible |
+| BFCL Multi-turno | 6,75% | no disponible |
+| pi + dsh conjunto (avg@32) | 84,77% (217/256) | 84,38% (216/256) |
+| pi (4 tareas) | 91,41% | 91,41% |
+| dsh (4 tareas) | 78,12% | 77,34% |
 
-| Cuant | Tamaño | KL, respuestas propias | KL, WikiText-2 | KL, held-out | Top-1 |
+Desglose del harness agentico (avg@32):
+
+| Harness | Tarea | low | medium |
+|---|---|---|---|
+| pi | t1_read_bug | 100,0% (32/32) | 100,0% (32/32) |
+| pi | t2_write_test | 84,4% (27/32) | 90,6% (29/32) |
+| pi | t3_edit_fix | 81,2% (26/32) | 75,0% (24/32) |
+| pi | t4_no_tool | 100,0% (32/32) | 100,0% (32/32) |
+| dsh | t1_read_bug | 96,9% (31/32) | 96,9% (31/32) |
+| dsh | t2_write_test | 56,2% (18/32) | 53,1% (17/32) |
+| dsh | t3_edit_fix | 59,4% (19/32) | 62,5% (20/32) |
+| dsh | t4_no_tool | 100,0% (32/32) | 96,9% (31/32) |
+
+Cuantizacion (divergencia KL frente a BF16 en llama.cpp sobre H200; codigo fuente de los datos: BENCHMARKS.md):
+
+| Cuantizacion | Tamano | KL (respuestas propias) | KL WikiText-2 | KL held-out | Top-1 |
 |---|---:|---:|---:|---:|---:|
-| Q8_0 | 3,28 GB | 0,0007 | 0,0012 | 0,0012 | 98,2% |
-| Q6_K | 2,78 GB | 0,0011 | 0,0019 | 0,0018 | 97,9% |
-| Q5_K_M | 2,45 GB | 0,0027 | 0,0043 | 0,0041 | 97,0% |
-| Q4_K_M | 2,10 GB | 0,0098 | 0,0153 | 0,0142 | 94,6% |
-| IQ4_XS | 2,01 GB | 0,0107 | 0,0170 | 0,0161 | 94,3% |
+| Xylolabs Q8_0 | 3,28 GB | 0,0007 | 0,0012 | 0,0012 | 98,2% |
+| Xylolabs Q6_K | 2,78 GB | 0,0011 | 0,0019 | 0,0018 | 97,9% |
+| Xylolabs Q5_K_M | 2,45 GB | 0,0027 | 0,0043 | 0,0041 | 97,0% |
+| Xylolabs Q4_K_M | 2,10 GB | 0,0098 | 0,0153 | 0,0142 | 94,6% |
+| Xylolabs IQ4_XS | 2,01 GB | 0,0107 | 0,0170 | 0,0161 | 94,3% |
 
-El autor compara su Q4_K_M (KL medio 0,0131) con la receta estándar de llama.cpp (KL 1,2982) y afirma que la fidelidad se mantiene estable hasta 64k tokens. No se publican métricas de throughput ni latencia.
+Nota del autor: la KL media de Q4_K_M es 0,0131 segun el resumen de la carta, frente a 1,2982 de la receta estandar Q4_K_M de llama.cpp, y se mantiene estable hasta 64k tokens.
 
 ## Requisitos de hardware
-- VRAM para inferencia: entre 2,1 GB y 3,3 GB para los pesos cuantizados (IQ4_XS 2,01 GB a Q8_0 3,28 GB), más el estado recurrente (O(1), independiente de la longitud del contexto) y el bibliotecario de llama.cpp.
-- Cabe en GPUs de consumo: sí, en tarjetas con 4 GB o más (GTX 1650, RTX 3050, RTX 4090, etc.); en BF16 el modelo ocupa unos 5,5 GiB, por lo que cabría en GPUs de 8 GB o más.
-- GPUs recomendadas: H200 para medición de precisión; para producción, cualquier GPU con ≥6 GB de VRAM es suficiente dado el tamaño reducido. No se aportan datos específicos sobre A100/H100.
-- Opciones de despliegue: llama.cpp (requiere versión b13681 o posterior) con `llama-server` y soporte RWKV-7, bandera `--jinja`, `-ngl 99`, `-c 65536` y parámetros de muestreo recomendados (`--temp 0.8 --top-p 0.95`).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- VRAM estimada: Q8_0 (3,28 GB) cabe en una GPU de 8 GB a cualquier longitud de contexto, segun el autor, gracias al estado de memoria fijo de RWKV-7. Q6_K (2,78 GB) y Q5_K_M (2,45 GB) tambien caben; Q4_K_M (2,10 GB) e IQ4_XS (2,01 GB) son las opciones mas ligeras.
+- GPU recomendadas: el autor midio KL en una H200; para inferencia real es apto cualquier GPU con 4 GB o mas, incluidas RTX 3060, 4060, 4090 y GPUs de datacenter como A100 o H100.
+- Consumer GPU: si, cabe en GPUs de 8 GB y en tarjetas de 4-6 GB con cuantizacion Q4_K_M o IQ4_XS.
+- Despliegue: llama.cpp b13681 o posterior, incluyendo llama-server con --jinja, -c 65536, --temp 0,8 y --top-p 0,95; el ecosistema habitual de Ollama y formatos GGUF es compatible, aunque no se documentan pasos especificos para Ollama o vLLM. Por su arquitectura RNN, no es un caso compatible con TGI estandar sin adaptacion.
+- Latencia y throughput: no disponibles; el autor no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
-No se han publicado comparativas directas con modelos de la misma categoría en la información disponible. Como referencias de contexto de la propia ficha:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| RWKV7-3B-160k-harness GGUF (Xylolabs) | 2,9B | 160k (64k documentado en despliegue) | Apache 2.0 | GGUF en HF; base en `rwkv-org` |
-| `rwkv-org/RWKV7-3B-160k-harness` (base BF16) | 2,9B | 160k | Apache 2.0 | HF (`rwkv-org`) |
-| `rwkv7-g1m-2.9b` (predecesor) | 2,9B | no disponible | no disponible | HF |
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible. Los posibles comparables (modelos de 3B con tool calling en GGUF) no aparecen evaluados en la documentacion facilitada, por lo que no se puede construir una tabla con numeros verificables.
 
-No se dispone de datos comparativos de rendimiento frente a alternativas de igual tamaño (por ejemplo, Llama 3.2 3B o Qwen2.5 3B) en la información proporcionada.
+| Aspecto | RWKV7-3B-160k-harness-GGUF | Alternativas 3B GGUF |
+|---|---|---|
+| Parametros | 2,9B | no disponible |
+| Contexto | 160k nominal, memoria O(1) | no disponible |
+| Tool calling | Si, multi-turno y agentico | no disponible |
+| Licencia | Apache 2.0 | no disponible |
+| Formato | GGUF | no disponible |
 
 ## Limitaciones y advertencias
-- Rendimiento notablemente bajo en tareas agénticas de memoria multi-turno: BFCL Agentic (memoria) 20,43% y BFCL multi-turno 6,75%, lo que limita su uso para agentes que requieren mantener estado entre muchas interacciones.
-- Harness `dsh` considerablemente peor que `pi` en tareas de escritura de tests (53-56% frente a 90,6%), lo que sugiere dependencia del arnés/plantilla usados.
-- El modelo llega con frecuencia al límite de longitud de respuesta: el changelog menciona 79 respuestas que alcanzaron el límite tras la última actualización de Q6_K.
-- Cobertura lingüística limitada a inglés y chino; no se confirma soporte para castellano.
-- Riesgo de alucinación inherente a modelos de 2,9B, especialmente en razonamiento matemático (MATH-500 63,20%) y código complejo.
-- Las cuantizaciones bajas (Q4_K_M, IQ4_XS) degradan la fidelidad un orden de magnitud respecto a Q8_0 (KL ~0,01 frente a 0,0007).
-- Licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y de los términos del propio repositorio; conviene revisar el archivo LICENSE adjunto.
-- Requiere llama.cpp b13681 o posterior; versiones antiguas pueden no soportar RWKV-7 GGUF o la plantilla Jinja con `reasoning_effort`.
-- El changelog indica que los archivos Q5_K_M y Q6_K se reemplazaron el 25-12-2026; descargas anteriores están obsoletas.
-- No se han publicado datos sobre sesgos, funcionalidad multimodal ni rendimiento en la tarea de contexto máximo (160k) en la versión cuantizada.
+
+- Sesgos: no se documenta ninguna evaluacion de sesgo; se recomienda validacion propia antes de uso en produccion.
+- Alucinacion: en BFCL Agentic la tasa es de 20,43% y en BFCL Multi-turno de 6,75%, lo que indica fragilidad en tareas agenticas estado-dependientes.
+- Idiomas: solo ingles y chino; no hay soporte acreditado de castellano, por lo que su uso en espanol puede degradar la calidad.
+- Contexto: el contexto nominal es de 160k, pero solo se valida la estabilidad de la cuantizacion hasta 64k tokens.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE por si hay condiciones adicionales de terceros; el autor afirma que coincide con el etiquetado de rwkv-org.
+- Fecha de corte: el modelo se actualizo el 28 de diciembre de 2026, con changelog del 25 de diciembre de 2026 que reemplazo Q5_K_M y Q6_K; conviene descargar archivos recientes.
+- Ecosistema: requiere llama.cpp b13681 o superior y la plantilla Jinja incluida; versiones antiguas pueden no soportar RWKV-7.
+- En tareas de edicion de codigo en harness dsh, el exito cae al 59-62%, por lo que no es recomendable para edicion autonoma sin supervision.
+- No se aportan datos de licencia de los datos de entrenamiento ni garantias de atribucion.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-GGUF
 - Modelo base: https://huggingface.co/rwkv-org/RWKV7-3B-160k-harness
-- GitHub de Xylolabs (referenciado para logo y metodología): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Release de llama.cpp b13681: https://github.com/ggml-org/llama.cpp/releases/tag/b13681
-- Gráfica de KL media: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Gráfica de acuerdo top-1: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-GGUF/resolve/main/accuracy-top1-dark.png
-- Notas de benchmarks detalladas (BENCHMARKS.md en el repo): https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-GGUF/blob/main/BENCHMARKS.md
+- Guia de ejecucion del model zoo: https://modelzoo.xylolabs.com/m/rwkv7-3b-160k-harness-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Release recomendado de llama.cpp (b13681): https://github.com/ggml-org/llama.cpp/releases/tag/b13681
+- Benchmarks detallados del autor: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-GGUF/blob/main/BENCHMARKS.md
+- Repositorio Tensix BFP-GPTQ (imagenes de marca): https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- Licencia Apache 2.0: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-GGUF/blob/main/LICENSE

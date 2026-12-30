@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ZeroDRAM es una reempaquetado del modelo Qwen/Qwen4-35B-A3B preparado por el usuario dgjy para el runtime ZeroDRAM, un motor de inferencia disenado para ejecutar modelos MoE grandes en equipos sin GPU y con poca RAM. El archivo resultante ocupa 17,8 GB frente a los 114 GB de los pesos originales, y se carga dividiendo el modelo entre RAM y SSD. Segun el autor, los pesos han sido redondeados y reajustados por el compresor de ZeroDRAM, por lo que no son los pesos originales y no son compatibles con llama.cpp, Transformers ni otros programas.
+Qwen4-35B-A3B-ZeroDRAM es una recompresión del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario dgjy, pensada para ejecutarse en equipos sin GPU y con muy poca RAM gracias al motor ZeroDRAM. El fichero de pesos ocupa 17,8 GB frente a los 114 GB del original, lo que permite cargar un modelo de arquitectura MoE de 35B parámetros en un portátil convencional (macOS, Windows o Linux) con memoria limitada a 2-8 GB. La técnica se basa en mantener en SSD la mayor parte de los pesos y cargar únicamente los expertos (8 de 256 por capa en las 40 capas) y las filas de la tabla de embeddings correspondientes a los últimos tokens.
 
-El modelo base Qwen4-35B-A3B mantiene una arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, con 256 expertos por capa y 40 capas de las cuales solo 8 expertos se usan por token. Tres de cada cuatro capas emplean un mecanismo de memoria de estado fijo en lugar de atencion, de modo que la longitud de la secuencia afecta poco al coste de inferencia.
-
-La relevancia practica es que permite ejecutar un modelo de razonamiento de 35B en portatiles como un MacBook Air M4 de 16 GB sin tarjeta grafica. El autor reporta 25-31 tokens/s con un limite de 8 GB y hasta 5,5 tokens/s con solo 2 GB de RAM. Este archivo lee solo texto: se ha omitido la parte multimodal y la de decodificacion especulativa.
+A diferencia de una cuantización GGUF estándar, este fichero no son los pesos originales: han sido redondeados y reajustados por el compresor de ZeroDRAM, y solo funciona con el runtime ZeroDRAM (versión 3.0 o superior). El modelo mantiene las capacidades de chat y razonamiento de su base, incluido un modo de pensamiento opcional, y se complementa con tres ficheros auxiliares pequeños (visión, especulación y muestreo) que el programa descarga automáticamente. Es relevante ahora porque demuestra que un MoE de decenas de miles de millones de parámetros puede ser usable en hardware consumer sin GPU dedicada, sacrificando algo de fidelidad probabilística frente al original a cambio de una huella de memoria drásticamente menor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con 40 capas, 256 expertos por capa, 8 activos por token; tres de cada cuatro capas con memoria de estado fijo en lugar de atencion |
-| Parametros totales | 35.000 millones (base Qwen4-35B-A3B) |
-| Parametros activos | 3.000 millones |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Redondeo y reajuste propio mediante el compresor de ZeroDRAM; formato .zdram |
+| Arquitectura | MoE (mixture of experts) sobre transformer, con memoria de tamaño fijo en 3 de cada 4 capas en lugar de atención; 40 capas, 256 expertos por capa, 8 activos por token |
+| Parametros totales | 35B (según nombre del modelo) |
+| Parametros activos | 3B (según sufijo A3B del nombre) |
+| Longitud de contexto | no disponible (se menciona que las capas con memoria fija hacen que los textos largos apenas ralenticen el modelo) |
+| Tipos de cuantizacion | Formato propietario ZeroDRAM (.zdram), con pesos redondeados y reajustados; el programa acepta un límite de memoria configurable |
 | Idiomas soportados | en, zh, it, fr, de, es |
 | Licencia | Apache-2.0 |
-| Formato de pesos | .zdram (exclusivo de ZeroDRAM >= 3.0), 17,8 GB, SHA-256 e8234bdca288b2ac2db40c14cab9610dcaf598c1df24474017a9c82a4b3bf266 |
+| Formato de pesos | ZeroDRAM (.zdram), 17,8 GB, SHA-256 e8234bdca288b2ac2db40c14cab9610dcaf598c1df24474017a9c82a4b3bf266 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas, 256 expertos por capa y un ratio de activacion de 8 expertos por token (3B activos sobre 35B totales). Tres de cada cuatro capas sustituyen la atencion clasica por un mecanismo de memoria de tamano fijo, lo que amortigua el crecimiento de la latencia con la longitud de la secuencia. El archivo se ha generado por redondeo y reajuste de los pesos originales mediante el compresor de ZeroDRAM, no por cuantizacion Post-Training convencional (GGUF, AWQ, GPTQ). No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+El modelo original Qwen4-35B-A3B es un transformer con mezcla de expertos: 40 capas, 256 expertos por capa y 8 expertos activos por token, lo que da unos 3B parámetros efectivos por paso sobre 35B totales. En esta versión ZeroDRAM se sustituye la atención por una memoria de tamaño fijo en tres de cada cuatro capas, de modo que el coste por token crece poco con la longitud de la secuencia. Los pesos se almacenan en SSD y se transfieren a memoria solo los expertos y las filas de embeddings necesarios, de ahí que el fichero de 17,8 GB pueda operar con 2-8 GB de RAM.
 
-El runtime ZeroDRAM explota la dispersion de activaciones: cada token necesita solo 8 de los 256 expertos de cada capa y un fragmento reducido de la tabla de embeddings de las ultimas dos o tres palabras. El resto de expertos permanece en SSD hasta que se solicita. La opcion `--prefer 1`, que elige expertos ya cargados en memoria si su afinidad es casi equivalente, es la unica que altera ligeramente las respuestas.
+No se dispone de información sobre el dataset de entrenamiento ni sobre fases de RLHF o DPO. Lo que sí documenta el autor es el procedimiento de compresión: los pesos originales se redondean y se reajustan mediante el compresor de ZeroDRAM (`large/` en el repositorio), lo que introduce una divergencia frente al original. Las componentes de visión y de predicción especulativa no están en este fichero, sino en ficheros aparte (`qwen4-35b.eyes`, `qwen4-35b.scout`, `qwen4-35b.sieve`).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento (modo pensamiento activable con `--think` o boton en la interfaz de chat).
-- Razonamiento multi-turno con contexto extendido, favorecido por las capas de memoria de tamano fijo.
-- Chat conversacional y generacion de codigo y texto en ingles, chino, italiano, frances, aleman y espanol.
-- Servidor compatible con API de estilo OpenAI para integracion con programas externos (`serve qwen4-35b --open`).
-- App de escritorio para macOS que descarga el archivo automaticamente.
-- Solo texto: la parte multimodal para imagenes del modelo base esta excluida.
-- Sin decodificacion especulativa: la parte para adivinar varios tokens esta excluida.
-- No soporta tool calling ni function calling en esta distribucion.
+- Generación de texto y chat conversacional en inglés, chino, italiano, francés, alemán y español.
+- Razonamiento con modo de pensamiento opcional, activable con `--think` o desde la interfaz de chat.
+- Generación de código en Python, JavaScript y SQL (el autor reporta 112 de 120 programas correctos y 38 de 40 cálculos).
+- Respuestas cognitivas evaluadas por MMLU: 76,9 % de acierto sobre 489 preguntas sin modo de pensamiento, frente al 77,7 % del original.
+- Visión artificial opcional mediante el fichero auxiliar `qwen4-35b.eyes` (287 MB), que el programa descarga automáticamente.
+- Predicción especulativa opcional mediante `qwen4-35b.scout` (240 MB) y muestreo eficiente con `qwen4-35b.sieve` (98 MB).
+- Exposición de API compatible con OpenAI mediante `zerodram serve`.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- **Inferencia en portatiles sin GPU**: un MacBook Air M4 de 16 GB ejecuta el modelo con 25-31 tokens/s a un limite de 8 GB, permitiendo trabajo local con un modelo de 35B sin tarjeta grafica ni servidor.
-- **Chat local via terminal o navegador**: el comando `serve qwen4-35b --open` levantа una interfaz de chat con API estilo OpenAI, util como asistente personal en maquinas de un solo usuario.
-- **Procesado en equipos de borde con RAM limitada**: con un limite de 2 GB se mantienen 5,5 tokens/s, adecuado para respuestas cortas en dispositivos de bajo consumo o contenedores con cupo estricto de memoria.
-- **Prototipado de agentes conversacionales**: la API compatible con OpenAI permite sustituir un endpoint remoto por uno local durante desarrollo, sin cuotas de tokens ni dependencia de red.
-- **Generacion de codigo y documentacion multilingue**: el modelo cubre espanol, frances, aleman, italiano, chino e ingles, lo que permite redactar borradores o traducir entre esos idiomas en local.
-- **Servicio batch sobre textos largos**: las capas de memoria de tamano fijo evitan degradacion de latencia con secuencias extensas, lo que resulta util para resumen de documentos o analisis de logs.
-- **Entornos aislados sin salida a internet**: al requerir solo el archivo de 17,8 GB y el runtime ZeroDRAM, se puede operar en redes aisladas donde no se permite subir datos a servicios en la nube.
+- Ejecución local en portátiles sin GPU: el modelo puede correr en un MacBook Air M4 con 16 GB a 42 tokens/s con límite de 8 GB o 5,5 tokens/s con 2 GB, lo que permite disponer de un chatbot privado para trabajo personal o educativo sin enviar datos a la nube.
+- Asistentes en entornos con CPU y poca memoria: equipos con 4-8 GB de RAM total pueden alojar el modelo mediante `zerodram serve` y ofrecer una API compatible con OpenAI a otras herramientas internas.
+- Ayuda con código en proyectos pequeños: la generación de programas en Python, JavaScript y SQL con 112 de 120 correctos la hace adecuada para generación de scripts, snippets y consultas SQL en editores o pipelines internos.
+- Tareas de razonamiento con modo `--think`: al activar el pensamiento, el modelo puede explicar su razonamiento paso a paso en consultas de análisis o soporte técnico, manteniendo un coste de memoria constante.
+- Procesamiento de documentos largos en máquinas modestas: al usar memorias de tamaño fijo en 3 de cada 4 capas, los textos largos degradan poco el rendimiento, por lo que es viable en tareas de resumen o extracción sobre documentos extensos.
+- Educación y prototipado: el usuario puede experimentar con un MoE de 35B en su propio ordenador sin infraestructura cloud, útil para docencia o validación de ideas de ingeniería de prompts.
 
 ## Benchmarks y rendimiento
 
-Datos del autor (ZeroDRAM, `docs/results.md`) frente al modelo original:
-
-| Modelo | Tamano | Divergencia | Loss | MMLU (489 preguntas) |
-|---|---|---|---|---|
-| Original Qwen4-35B-A3B | 114 GB | 0 | 2.063 | 77,7 % |
-| Este archivo | 17,8 GB | 0,213 | 2.083 | 76,9 % |
-
-Rendimiento en un MacBook Air M4 de 16 GB sin ventilador, servidor persistente:
-
-| Limite de RAM | Tokens/s | Primer token |
+| Metrica | Qwen4-35B-A3B original | Este fichero (ZeroDRAM) |
 |---|---|---|
-| 8 GB | 25-31 | 0,4-0,9 s |
-| 6 GB | 21 | 1,2 s |
-| 4 GB | 15 | 1,5 s |
-| 3 GB | 11 | 1,6 s |
+| Tamano | 114 GB | 17,8 GB |
+| Divergencia (probabilidades frente al original) | 0 | 0,213 |
+| Loss | 2,063 | 2,083 |
+| MMLU (489 preguntas, sin pensamiento) | 77,7 % | 76,9 % |
+| Programas correctos (120) | no disponible | 112 |
+| Calculos correctos (40) | no disponible | 38 |
+
+La divergencia es mayor en textos enciclopédicos y en idiomas distintos del inglés (0,33-0,40), aunque loss y MMLU se mantienen cerca del original. En comparación, el fichero GGUF `UD-IQ2_XXS` de 23,9 GB en llama.cpp obtiene 118 de 120 programas y 40 de 40 cálculos.
+
+Rendimiento de inferencia en MacBook Air M4 (16 GB, sin ventilador), mediana de 6-8 respuestas:
+
+| Limite de memoria | Tokens/s | Primer token |
+|---|---|---|
+| sin limite (10,9 GB en memoria) | 56 | 0,4 s |
+| 8 GB | 42 | 0,9 s |
+| 6 GB | 32 | 1,3 s |
+| 4 GB | 17 | 1,6-2,1 s |
+| 3 GB | 12 | 1,7 s |
 | 2 GB | 5,5 | 1,7 s |
 | 1 GB | 1,5 | 2,3 s |
-| 4 GB con `--prefer 1` | 21 | 1,5 s |
-| 3 GB con `--prefer 1` | 19 | 1,6 s |
 
-La divergencia es mayor que la de otros modelos de la familia ZeroDRAM, sobre todo en textos enciclopedicos y en idiomas distintos del ingles (0,33-0,40), mientras loss y MMLU se mantienen cercanos al original. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
+Referencia del mismo equipo con llama.cpp y GGUF `UD-IQ2_XXS`: 22 tokens/s y 12,7 GB en memoria.
 
 ## Requisitos de hardware
 
-- **RAM**: entre 1 GB y 8 GB como limite configurable; el autor recomienda 8 GB para 25-31 tokens/s y funciona desde 1 GB con 1,5 tokens/s.
-- **Almacenamiento**: 17,8 GB en SSD rapido interno al equipo; ni el proceso ni el archivo se conciben sin disco de lectura rapida.
-- **GPU**: no requiere GPU; el autor reporta un MacBook Air M4 de 16 GB sin ventilador como plataforma de referencia.
-- **SO**: macOS (app de escritorio) y macOS/Linux via terminal con `build.sh`.
-- **Motor**: exclusivamente ZeroDRAM >= 3.0; no compatible con llama.cpp, Ollama, vLLM, TGI ni Transformers.
-- **Latencia**: primer token de 0,4 a 2,3 s segun limite de RAM; throughput de 1,5 a 31 tokens/s.
-- **Opcion `--prefer 1`**: mejora el throughput con el mismo limite de RAM (por ejemplo 3 GB pasa de 11 a 19 tokens/s) a cambio de variar ligeramente las respuestas.
+- VRAM: no requiere GPU; el consumo de memoria es configurable con `--memory` entre 1 GB y 10,9 GB (sin límite) en el caso medido.
+- RAM recomendada: 4-8 GB para uso cómodo; 2 GB funciona con 5,5 tokens/s; 1 GB solo es viable para pruebas.
+- GPU: ninguna necesaria; el motor funciona en macOS, Windows 10/11 y Linux (x86-64 y arm64).
+- Almacenamiento: SSD rápido imprescindible, ya que el fichero de 17,8 GB reside en disco y se consulta bajo demanda; HDD no es viable por el cuello de botella de lectura aleatoria.
+- Despliegue: solo ZeroDRAM (versión 3.0 o superior), con subcomandos `get`, `chat` y `serve`; no es compatible con vLLM, llama.cpp, TGI, Ollama ni Transformers.
+- Latencia y throughput: ver tabla del apartado anterior; el límite de memoria afecta a la velocidad, no a la respuesta según el autor.
+- En hardware consumer Mac M4 el modelo queda usable desde 2 GB de límite; en equipos Windows/Linux con SSD NVMe se espera un comportamiento similar al depender más del ancho de banda de disco que de la CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Contexto | Licencia | Runtime | Divergencia vs. original |
-|---|---|---|---|---|---|---|
-| dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM | 30B (3B activos) | no disponible | no disponible | Apache-2.0 | ZeroDRAM | 0,054 |
-| dgjy/Qwen4-35B-A3B-ZeroDRAM | 35B (3B activos) | 17,8 GB | no disponible | Apache-2.0 | ZeroDRAM | 0,213 |
-| Qwen/Qwen4-35B-A3B (original) | 35B (3B activos) | 114 GB | no disponible | Apache-2.0 | Transformers, vLLM, etc. | 0 |
-
-No se dispone de comparativa con modelos de la misma categoria fuera de la familia ZeroDRAM en la informacion proporcionada. El autor indica que si se busca la copia mas fiel al original conviene Qwen3-30B-A3B-Instruct-2507-ZeroDRAM por su divergencia de 0,054 frente a 0,213 de este archivo.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B original | 35B (3B activos) | no disponible | MMLU 77,7 % | Apache-2.0 | Hugging Face (114 GB) |
+| dgjy/Qwen4-35B-A3B-ZeroDRAM | 35B (3B activos) | no disponible | MMLU 76,9 % | Apache-2.0 | Hugging Face (17,8 GB) |
+| GGUF UD-IQ2_XXS en llama.cpp | 35B (3B activos) | no disponible | 118/120 programas; 40/40 calculos | Apache-2.0 | llama.cpp (23,9 GB) |
+| Qwen3-30B-A3B-Instruct-2507-ZeroDRAM | 30B (3B activos) | no disponible | divergencia 0,054 frente al original | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- **No son los pesos originales**: los pesos de Qwen/Qwen4-35B-A3B han sido redondeados y reajustados por el compresor de ZeroDRAM, por lo que las respuestas pueden diferir de las del modelo base.
-- **Divergencia elevada en textos enciclopedicos e idiomas no ingleses**: 0,33-0,40 frente a 0,213 global, lo que implica mayor riesgo de alucinacion en ese tipo de contenido.
-- **Exclusividad de runtime**: solo funciona con ZeroDRAM >= 3.0; no es utilizable con llama.cpp, Ollama, vLLM, TGI ni Transformers.
-- **Multimodalidad eliminada**: la parte de vision del modelo base se ha omitido; el modelo procesa solo texto.
-- **Sin decodificacion especulativa**: se ha excluido la parte que predice varios tokens de golpe, lo que reduce el throughput frente al modelo original.
-- **No verificado por el fabricante**: no esta revisado ni avalado por Alibaba ni por el equipo de Qwen.
-- **Dependencia de SSD rapido**: el rendimiento cae drasticamente si el archivo reside en discos lentos o unidades externas.
-- **Solo 1 like y 0 descargas en el momento de escribir la ficha**: se trata de una distribucion recien publicada (creada el 24 de diciembre de 2026) sin aval comunitario consolidado.
-- **Licencia Apache-2.0**: permite uso comercial, pero conviene revisar el archivo `LICENSE` y las modificaciones declaradas (redondeo y reajuste de pesos, exclusion de vision y de decodificacion especulativa).
+- No son los pesos originales: el redondeo y reajuste del compresor ZeroDRAM modifica las probabilidades, con divergencia de 0,213 de media y de 0,33-0,40 en textos enciclopédicos y en idiomas distintos del inglés.
+- Exclusividad de formato: el fichero `.zdram` solo funciona con ZeroDRAM 3.0 o superior; no es compatible con llama.cpp, Transformers, vLLM ni otros runtimes, lo que ata la puesta en producción a un proyecto concreto.
+- Rendimiento dependiente de SSD: si el disco es lento o no es SSD, el modelo será impracticable por las continuas lecturas aleatorias.
+- Calidad menor que el original en lenguas no inglesas: son los idiomas más afectados por la compresión, con divergencia de hasta 0,40.
+- La cuantización introduce un sesgo distinto al del modelo original; para sistemas sensibles conviene validar muestras antes de desplegar.
+- Con límites de memoria muy bajos (1-2 GB) la velocidad cae a 1,5-5,5 tokens/s, lo que limita su uso interactivo.
+- El autor aclara que no ha sido producido ni verificado por Alibaba ni por el equipo de Qwen.
+- No se documentan capacidades de tool calling, función de agentes ni longitud de contexto máxima, por lo que no debe asumirse su disponibilidad en producción.
+- Licencia Apache-2.0 igual que el original: uso comercial permitido con la obligación de mantener avisos y atribución; conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM
+- Hugging Face: https://huggingface.co/dgjy/Qwen4-35B-A3B-ZeroDRAM
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM
-- Compresor de ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/tree/main/large
-- Resultados y metricas: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/results.md#qwen4-35b
-- App para macOS: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/releases/latest/download/ZeroDRAM-mac.zip
-- Alternativa con menor divergencia (Qwen3-30B-A3B-Instruct-2507-ZeroDRAM): https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM
+- Repositorio de ZeroDRAM: https://github.com/zerodram/zerodram
+- Resultados y comparativas: https://github.com/zerodram/zerodram/blob/main/docs/results.md
+- Compresor de ZeroDRAM: https://github.com/zerodram/zerodram/tree/main/large
+- Releases de ZeroDRAM: https://github.com/zerodram/zerodram/releases
+- Comparativa con modelos ZeroDRAM: https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM

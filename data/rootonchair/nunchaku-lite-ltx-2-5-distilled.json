@@ -5,7 +5,7 @@
   "author": "rootonchair",
   "url": "https://huggingface.co/rootonchair/nunchaku-lite-ltx-2.5-distilled",
   "created_at": "2026-11-26T04:57:23.000Z",
-  "updated_at": "2026-11-26T14:10:21.000Z",
+  "updated_at": "2026-12-30T07:56:11.000Z",
   "license": "ltx-2.x-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-video",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 485,
+  "downloads_30d": 493,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

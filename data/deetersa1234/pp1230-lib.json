@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "deetersa1234/pp1230-lib",
+  "slug": "deetersa1234-pp1230-lib",
+  "author": "deetersa1234",
+  "url": "https://huggingface.co/deetersa1234/pp1230-lib",
+  "created_at": "2026-12-30T16:03:02.000Z",
+  "updated_at": "2026-12-30T16:03:04.000Z",
+  "license": "value",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "value",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "value",
+    "safetensors",
+    "conversational",
+    "pp1230",
+    "license:value",
+    "text-generation",
+    "en",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4,
+  "parameters_human": "4",
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "pp",
+      "metric": null,
+      "value": 0.5
+    }
+  ],
+  "sources": []
+}

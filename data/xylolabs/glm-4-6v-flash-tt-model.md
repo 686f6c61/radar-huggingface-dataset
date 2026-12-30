@@ -1,86 +1,108 @@
 # Xylolabs/GLM-4.6V-Flash-tt-model
 
 ## Resumen
-Xylolabs/GLM-4.6V-Flash-tt-model es un paquete de despliegue para servir el modelo vision-lenguaje zai-org/GLM-4.6V-Flash sobre aceleradores Tenstorrent Blackhole, concretamente en una configuracion de un chip P150. Lo mantiene Xylolabs (proyecto comunitario independiente, sin afiliacion con Tenstorrent Inc.) y combina scripts, manifiesto y kernels para lanzar un servidor HTTP compatible con OpenAI sobre ttnn 0.83.0. Resuelve el problema de ejecutar un LLM de gran tamano en hardware no-GPU (NPU/acelerador) con un flujo reproducible de gestion de modelo.
 
-El bundle no contiene pesos propios: apunta a Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix (revision 542b153a1733), en formato bfp4-mix-packed de 9,45 GB, gestionado con tt-model-manager y ejecutado con tensix-runner y tensix-kernels. Aunque el modelo base es multimodal (GLM-4.6V-Flash), el endpoint HTTP de este paquete sirve unicamente texto.
+GLM-4.6V-Flash-tt-model es un paquete de despliegue (bundle) que permite ejecutar el modelo zai-org/GLM-4.6V-Flash sobre aceleradores Tenstorrent Blackhole, concretamente el chip P150, mediante el stack tensix-runner y tensix-kernels a partir de un kernel TT-NN (ttnn 0.83.0). Lo publica Xylolabs, un proyecto independiente de comunidad no afiliado a Tenstorrent. No es un modelo nuevo ni un fine-tune de pesos: es una receta de ejecución con pesos cuantizados a bfp4 (formato bfp4-mix-packed de 9,45 GB) cargados desde el repositorio hermano Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix.
 
-Su relevancia es practica: demuestra un camino reproducible para inferencia de un modelo de la familia GLM-4.6V sobre Blackhole P150 con metricas publicadas (TTFT 130,2 ms, 3.933,7 tok/s de prefill, 11,57 tok/s de generacion, 50,0 W y 3,931 J/token) y soporte de tool calling, lo que resulta util para evaluar despliegues en aceleradores especializados fuera del ecosistema CUDA.
+Su relevancia práctica radica en que demuestra inferencia de un LLM grande de la familia GLM-4 sobre hardware alternativo a GPU, con un servidor HTTP compatible con la API de OpenAI y soporte de tool calling. En este bundle se sirve únicamente la parte de texto del modelo base (entrada de texto, salida de texto), pese a que el modelo original GLM-4.6V-Flash es multimodal.
 
-## Especificaciones tecnicas
+Los datos de arquitectura, número de parámetros, longitud de contexto nativa y composición del entrenamiento del modelo base no están incluidos en la información proporcionada; la ficha se centra en lo que el bundle documenta. Las cifras de rendimiento publicadas son modestas pero medibles: en la configuración de un chip, con 512 tokens de entrada y 128 de salida, obtiene 130,2 ms de TTFT, 3.933,7 tokens/s de prefill y 11,57 tokens/s de generación.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible a partir de la ficha del bundle; se ejecuta el modelo base GLM-4.6V-Flash (transformer) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | 4224 tokens en el servidor incluido (max_model_len = 4224) |
-| Tipos de cuantizacion | bfp4-mix-packed (cuantizacion GPTQ en formato BFP4 mixado para Tensix) |
+| Arquitectura | Transformer del modelo base zai-org/GLM-4.6V-Flash (detalle no disponible en la información); ejecución vía TT-NN en Blackhole |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible para el modelo base; el servidor limita max_model_len = 4224 |
+| Tipos de cuantización | bfp4 (formato bfp4-mix-packed, 9,45 GB) |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (pesos, segun LICENSE-MODEL); scripts y manifiesto Apache-2.0 |
-| Formato de pesos | bfp4-mix-packed (9,45 GB); no se distribuyen safetensors ni GGUF en este bundle |
+| Licencia | MIT (pesos y modelo); scripts y manifiesto del bundle Apache-2.0 |
+| Formato de pesos | bfp4-mix-packed (pesos Tenstorrent); no es safetensors ni GGUF |
+| Hardware objetivo | 1 chip Tenstorrent Blackhole P150 |
+| Stack de ejecución | ttnn 0.83.0, tensix-runner, tensix-kernels, tt-model-manager |
+| Tamaño de los pesos | 9,45 GB |
+| Modo de pensamiento | Desactivado por defecto; se activa con chat_template_kwargs enable_thinking |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El paquete decodifica el modelo base zai-org/GLM-4.6V-Flash sobre hardware Tenstorrent Blackhole P150 mediante tensix-runner y tensix-kernels (commits fijados en install.sh) sobre ttnn 0.83.0. Los pesos se cargan desde Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix en la ruta bfp4-mix-packed/, que corresponde a una cuantizacion GPTQ a BFP4 mixado (generada por el repositorio tensix-bfp-gptq de Xylolabs). El servidor expone una API HTTP compatible con OpenAI con max_num_seqs = 1 y max_model_len = 4224.
+El bundle no define un modelo propio: envuelve el modelo base zai-org/GLM-4.6V-Flash, del que la información disponible solo indica su identificador, su naturaleza multimodal original y su licencia MIT. No se documentan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO o similares.
 
-La ficha no detalla la arquitectura interna de GLM-4.6V-Flash ni sus datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Un detalle operativo relevante es que el paquete mantiene etiquetas think en las respuestas: el modo de razonamiento esta desactivado por defecto y se activa enviando "chat_template_kwargs": {"enable_thinking": true} en la peticion. Ademas, la primera ejecucion compila kernels TT-NN por longitud de prompt en el directorio .tt-cache.
+Lo que sí está documentado es la capa de ejecución: los pesos se cuantizan a bfp4 en formato bfp4-mix-packed y se ejecutan con kernels TT-NN (ttnn 0.83.0) sobre un chip Blackhole P150, usando tensix-runner y tensix-kernels con commits fijados en el archivo install.sh. El servidor expone una API compatible con OpenAI con max_num_seqs = 1 (una sola petición concurrente). En el primer arranque, los kernels TT-NN se compilan por longitud de prompt dentro de la caché .tt-cache, lo que implica un coste inicial de compilación que se amortiza en peticiones posteriores. El bundle incluye soporte de tool calling y de flujo en streaming, con correcciones recientes que preservan los tipos de argumentos en las llamadas a herramientas y mantienen listas en streaming ocultando las cadenas de parada.
 
 ## Capacidades
-- Generacion de texto autoregresiva en un endpoint HTTP compatible con OpenAI.
-- Tool calling y function calling: la card documenta tt-model check --tools y un changelog con resultados de herramientas en el formato propio del modelo y conservacion de etiquetas de herramientas en las respuestas.
-- Modo de razonamiento opcional mediante enable_thinking en chat_template_kwargs (desactivado por defecto).
-- Agentes multi-paso: al exponerse como servidor compatible con OpenAI y soportar herramientas, puede integrarse en flujos de agente.
-- Capacidades multimodales del modelo base (GLM-4.6V-Flash es un modelo vision-lenguaje) NO expuestas: el bundle solo enruta texto; las entradas de imagen y audio no pasan por el endpoint HTTP.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+
+- Generación de texto conversacional con plantilla de chat propia del modelo base.
+- Modo de razonamiento (thinking) opcional, activable por petición con chat_template_kwargs enable_thinking = true; desactivado por defecto.
+- Tool calling / function calling, verificable con el comando tt-model check --tools.
+- Servidor HTTP compatible con la API de OpenAI, con soporte de streaming por SSE.
+- Gestión de stops strings en streaming (ocultas al cliente, según el changelog).
+- Gestión de puerto ocupado reportado antes de la carga del modelo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión: el modelo base es multimodal, pero este bundle sirve explícitamente solo el modelo de texto (texto de entrada, texto de salida).
 
 ## Casos de uso
-- Inferencia local en Blackhole P150: ejecutar GLM-4.6V-Flash sin GPU NVIDIA mediante tt-model serve, util para laboratorios que ya disponen de equipos Tenstorrent QuietBox 2.
-- Servidor de chat interno compatible con OpenAI: cualquier cliente que hable la API OpenAI (Python openai SDK, LangChain, aplicaciones empresariales) puede conectarse al puerto 20000 para generar texto.
-- Automatizacion de agentes con tool calling: con tt-model check --tools y soporte de call/result de herramientas en el formato del modelo, sirve para prototipos de agentes que invocan funciones.
-- Validacion tecnica y benchmarks de plataforma: las metricas publicadas (TTFT 130,2 ms, prefill 3.933,7 tok/s, decode 11,57 tok/s, 50 W, 3,931 J/token a ISL 512 / OSL 128) permiten comparar el rendimiento por vatio frente a GPU.
-- Razonamiento con etiquetas think bajo demanda: aplicaciones que necesitan trazas de razonamiento (matematicas, analisis de codigo) pueden activar enable_thinking por peticion mientras el uso por defecto se mantiene en modo rapido.
-- Entorno de desarrollo CI/CD en hardware no-GPU: el flujo tt-model pull --with-weights / serve / check permite pruebas de humo automatizadas de un LLM en acelerador Tenstorrent dentro de un pipeline.
+
+- Inferencia local sobre appliances Tenstorrent: despliegue en una QuietBox 2 o en un sistema con una tarjeta Blackhole P150 para servir un asistente de texto sin GPU NVIDIA. El bundle lo orquesta con tt-model pull/serve y un servidor compatible con OpenAI.
+- Automatización de agentes con herramientas: gracias al soporte de tool calling y al modo thinking activable, el modelo puede encadenar llamadas a funciones en flujos de un solo usuario a la vez, adecuado para prototipos de agentes sobre hardware de bajo consumo (50 W medidos en la configuración P150).
+- Asistentes conversacionales de bajo volumen: con una sola petición concurrente (max_num_seqs = 1) y ventana de servicio de 4.224 tokens, encaja en escenarios de demos, prototipos y entornos de desarrollo individuales más que en producción de alta concurrencia.
+- Evaluación comparativa de hardware alternativo: sirve para medir PP (prefill) y TG (generación) en Blackhole frente a GPU, mediante el perfil de rendimiento documentado (3.933,7 tokens/s de prefill y 11,57 tokens/s de generación para ISL 512 / OSL 128).
+- Generación de código asistida en entornos de desarrollo offline: el modo thinking y el tool calling permiten integrarlo en IDE o scripts locales sin conexión a un servicio en la nube.
+- Investigación en cuantización de baja precisión: el formato bfp4-mix-packed y la referencia a medidas de divergencia KL y precisión de comprobación de respuestas en el repositorio de pesos lo hacen útil para estudiar el impacto de la cuantización bfp4 en modelos GLM.
 
 ## Benchmarks y rendimiento
 
-| Profile | ISL | OSL | Usuarios | TTFT (ms) | Prefill (tok/s) | Decode (tok/s) | Potencia (W) | J/token | Notas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 130,2 | 3.933,7 | 11,57 | 50,0 | 3,931 | bfp4-mix-packed en 1 chip (d4096: 11,58, eager) |
+No se han publicado resultados de benchmarks en la información disponible. El autor publica métricas de rendimiento de inferencia (perfil P150):
 
-Medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0) sobre una configuracion de un chip. No se informan en esta ficha resultados de calidad (MMLU, HumanEval, GSM8K); la model card remite a Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix para divergencia KL y precision de comprobacion de respuestas.
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 130,2 | 3.933,7 | 11,57 | 50,0 | 3,931 | 1 chip, bfp4-mix-packed (config d4096: 11,58, modo eager) |
+
+Medido en una QuietBox 2 (4 x Blackhole p300c, TDP 180 W) con ttnn 0.83.0. Las métricas de calidad (divergencia KL, precisión de comprobación de respuestas) se remiten al repositorio Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix.
 
 ## Requisitos de hardware
-- Hardware obligatorio: un chip Tenstorrent Blackhole P150; Linux x86_64; bloqueo de kernel TT-KMD >= 2.11; SFPI 7.96.0 (instalado por install.sh si falta).
-- No funciona en GPU CUDA ni en CPU con este bundle; para CUDA o CPU habria que usar el modelo base zai-org/GLM-4.6V-Flash con su propio runtime.
-- Huella de pesos: 9,45 GB en bfp4-mix-packed, lo que reduce considerablemente los requisitos de memoria frente a pesos de precision completa.
-- Entorno de despliegue: tt-model-manager (pull/serve/check/stop), tensix-runner y tensix-kernels sobre ttnn 0.83.0, con servidor HTTP compatible con OpenAI en el puerto configurable (20000 en el ejemplo).
-- Rendimiento estimado en configuracion de 1 chip: 130,2 ms de TTFT, 3.933,7 tok/s de prefill y 11,57 tok/s de generacion para ISL 512 / OSL 128 con un solo usuario.
-- Primera ejecucion lenta por compilacion de kernels TT-NN por longitud de prompt en .tt-cache; atendido en la fase de puesta en marcha.
+
+- GPU/acelerador: una tarjeta Blackhole P150 (un solo chip Tenstorrent). No se soporta ejecución en GPU NVIDIA ni en CPU según la información disponible.
+- Memoria: los pesos cuantizados ocupan 9,45 GB (bfp4-mix-packed); el requisito exacto de memoria del dispositivo no está detallado.
+- Sistema operativo y drivers: Linux x86_64, TT-KMD >= 2.11. install.sh aprovisiona SFPI 7.96.0 en el venv del bundle si es necesario.
+- No cabe en GPU de consumo: el despliegue es específico de Tenstorrent Blackhole; no hay opciones documentadas para RTX 4090, A100 u H100.
+- Opciones de despliegue: tt-model-manager (tt-model pull / serve / check / stop), tensix-runner, tensix-kernels y ttnn 0.83.0. No se ofrece GGUF, llama.cpp, Ollama, vLLM ni TGI en la documentación del bundle (la etiqueta vllm aparece en tags, pero no hay instrucciones de uso con vLLM).
+- Concurrencia: max_num_seqs = 1, max_model_len = 4224.
+- Latencia y throughput: TTFT de 130,2 ms para ISL 512; pp de 3.933,7 tok/s; tg de 11,57 tok/s; 50 W medidos y 3,931 J/tok en el perfil P150.
+- Coste de arranque: compilación de kernels TT-NN por longitud de prompt en la primera ejecución, almacenados en .tt-cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto servido | Hardware | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs/GLM-4.6V-Flash-tt-model (este) | No disponible | 4224 tokens | Blackhole P150 (1 chip) | 11,57 tok/s decode, 3.931 tok/s prefill, 3,931 J/token | MIT (pesos) / Apache-2.0 (scripts) | Hugging Face + tt-model-manager |
-| zai-org/GLM-4.6V-Flash (modelo base) | No disponible | No disponible en esta ficha | GPU/CPU segun runtime | No disponible en esta ficha | MIT | Hugging Face |
-| Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix (pesos) | No disponible | No aplica (solo pesos) | Blackhole | Incluye divergencia KL y accuracy (no detallado aqui) | MIT | Hugging Face |
+No se dispone de información sobre modelos comparables en la información proporcionada; esta tabla recoge únicamente los datos documentados del bundle frente a su modelo base.
+
+| Modelo / bundle | Hardware | Cuantización | Contexto en servicio | Licencia | Estado |
+|---|---|---|---|---|---|
+| Xylolabs/GLM-4.6V-Flash-tt-model | Blackhole P150 (1 chip) | bfp4-mix-packed | 4.224 tokens (max_model_len) | MIT (pesos), Apache-2.0 (scripts) | Disponible en HF, 0 descargas |
+| zai-org/GLM-4.6V-Flash (base) | No disponible | No disponible | No disponible | MIT | Disponible en HF |
+| Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix | Blackhole | bfp4-mix-packed (9,45 GB) | No disponible | MIT (modelo) | Repositorio de pesos referenciado |
 
 ## Limitaciones y advertencias
-- Servidor con un solo request concurrente (max_num_seqs = 1) y contexto limitado a 4224 tokens: no es adecuado para cargas multiusuario ni conversaciones largas.
-- Solo texto: las entradas de imagen y audio del modelo base GLM-4.6V-Flash no se enrutan por el endpoint HTTP; el pipeline figura como text-generation.
-- Latencia inicial elevada: compilacion de kernels TT-NN por longitud de prompt en .tt-cache en el primer arranque.
-- Requisito de hardware muy especifico (Blackhole P150, TT-KMD >= 2.11, SFPI 7.96.0), sin soporte CUDA ni CPU en este bundle.
-- Licencias distintas segun componente: pesos MIT (LICENSE-MODEL) y scripts/manifest Apache-2.0; revisar ambas para uso comercial y atribucion.
-- Proyecto comunitario independiente: no afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Riesgo de alucinacion y sesgos: no se informa nada al respecto en la model card; aplican las limitaciones del modelo base GLM-4.6V-Flash, no documentadas aqui.
-- Idiomas soportados no disponibles: no hay garantia documentada de calidad en castellano.
+
+- Solo texto: pese a que el modelo base es multimodal, este bundle sirve la parte de texto; no hay soporte de visión.
+- Concurrencia mínima: max_num_seqs = 1 impide atender más de una petición simultánea, lo que lo descarta para cargas de producción con múltiples usuarios.
+- Contexto recortado: max_model_len = 4224, muy por debajo de las ventanas habituales de modelos actuales; no sirve para documentos largos.
+- Throughput de generación bajo: 11,57 tokens/s en el perfil medido; insuficiente para experiencias interactivas fluidas en aplicaciones exigentes.
+- Dependencia de hardware propietario: requiere Linux x86_64, Blackhole P150, TT-KMD >= 2.11 y compilación de kernels en el primer uso; no es portable a GPU.
+- Madurez del proyecto: 0 descargas y 0 likes en Hugging Face, bundle publicado hace días y changelog activo con correcciones (tipos de argumentos en tool calls, stops strings en streaming); trátese como proyecto experimental.
+- Licencias: los pesos y el modelo base son MIT, los scripts del bundle Apache-2.0; revise igualmente los términos del modelo base para usos comerciales concretos.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones de calidad, sesgo o alucinación en la información disponible; no hay datos de idiomas soportados para este bundle.
+- Uso de marcas: proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Nota sobre etiquetas: el modo thinking se controla con la clave enable_thinking dentro de chat_template_kwargs; no se han documentado etiquetas think concretas en la información disponible.
 
 ## Enlaces
-- Hugging Face (este bundle): https://huggingface.co/Xylolabs/GLM-4.6V-Flash-tt-model
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-tt-model
 - Modelo base: https://huggingface.co/zai-org/GLM-4.6V-Flash
-- Pesos cuantizados: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix
-- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Kernels tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Cuantizacion tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Gestor tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Tenstorrent-Tensix
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/glm-4.6v-flash-tt-model/
+- Gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

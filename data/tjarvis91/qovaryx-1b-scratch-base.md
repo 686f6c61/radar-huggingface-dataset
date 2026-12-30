@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Qovaryx 1B scratch base es un checkpoint de investigación publicado por Thomas D. Jarvis (JE Horizon LLC) bajo el identificador `tjarvis91/qovaryx-1b-scratch-base`. Se trata de un sustrato de pesos inicializados aleatoriamente con arquitectura decoder-only de tipo transformer, pensado como punto de partida para experimentos de preentrenamiento desde cero, no como un modelo utilizable. El propio autor advierte de forma explícita que los pesos no han sido entrenados y que el artefacto no puede realizar ninguna tarea de lenguaje o clasificación útil sin un entrenamiento previo.
+Qovaryx 1B Scratch Base v1 es un checkpoint de investigacion de la familia Qovaryx, publicado por el usuario tjarvis91 (JE Horizon) en Hugging Face. No es un modelo entrenado: se trata de un sustrato con pesos inicializados aleatoriamente (random-init, n = 0 evaluaciones de tarea) destinado a servir como punto de partida para experimentos de preentrenamiento desde cero ("scratch-training") sobre una arquitectura decoder-only propia denominada `QovaryxForCausalLM`.
 
-La configuración publicada define un modelo de anchura 2048, 22 capas de decodificador, 16 cabezas de atención, anchura de feed-forward de 5504 y vocabulario de 20 242 tokens, con una longitud máxima de secuencia configurada de 4096 tokens. El repositorio incluye `pytorch_model.bin`, un tokenizador y código de envoltura personalizado (`configuration_qovaryx.py`, `modeling_qovaryx.py`, `_qovaryx_decoder.py`) que requiere `trust_remote_code=True` para cargarse con Transformers.
+El repositorio incluye los pesos en `pytorch_model.bin`, un tokenizador BPE propio y el codigo Python necesario para cargar el wrapper personalizado en Transformers (`configuration_qovaryx.py`, `modeling_qovaryx.py`, `_qovaryx_decoder.py`). La configuracion publicada describe un modelo de 2048 de anchura, 22 capas de decoder, 16 cabezas de atencion, 5504 de anchura en el feed-forward y un vocabulario de 20.242 tokens, con una longitud maxima de secuencia configurada de 4096.
 
-Su relevancia es acotada y de carácter metodológico: sirve como plantilla reproducible para quienes quieran estudiar el coste de entrenar un transformer de escala ~1B o comparar estrategias de inicialización y curriculum de preentrenamiento. No debe confundirse con los checkpoints especializados Q-* del mismo autor ni con el producto comercial Qovaryx 3.1.22.0, que es un rebalanceador determinista de carteras de ETF sin componentes de IA.
+Su relevancia es puramente metodologica: permite reproducir y experimentar con un esqueleto de aproximadamente 1.000 millones de parametros sin partir de un modelo preentrenado de terceros, aunque no genera texto coherente ni supera ninguna tarea sin entrenamiento previo. La familia incluye variantes v1 (wrapper propio), v2 (wrapper estandar `LlamaForCausalLM` en safetensors) y v3 "Elastic", ademas de escalas de 50M, 350M, 1B y 3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`QovaryxForCausalLM`), pesos inicializados aleatoriamente |
-| Parametros totales | No disponible (la etiqueta "1B" del nombre es una etiqueta de familia, no una medición) |
+| Arquitectura | `QovaryxForCausalLM`, transformer decoder-only |
+| Parametros totales | Aproximadamente 1.000 millones (etiqueta de familia; no se publica desglose exacto) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (máximo configurado) |
-| Tipos de cuantizacion | No disponible (solo se publica `pytorch_model.bin` en precisión original) |
-| Idiomas soportados | Inglés (declarado en metadatos; sin capacidad efectiva al no estar entrenado) |
+| Longitud de contexto | 4.096 tokens (maximo configurado) |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en `pytorch_model.bin`, sin versiones GGUF ni safetensors) |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `pytorch_model.bin` (PyTorch); la v2 del mismo autor usa safetensors |
+| Formato de pesos | PyTorch binario (`pytorch_model.bin`), 2,1 GB de tamano de repo |
 
-Parámetros arquitectónicos adicionales publicados en `config.json`: anchura 2048, 22 capas de decodificador, 16 cabezas de atención, anchura de feed-forward 5504, vocabulario 20 242.
+Configuracion adicional publicada:
+
+| Campo | Valor |
+|---|---|
+| Anchura (hidden size) | 2048 |
+| Capas de decoder | 22 |
+| Cabezas de atencion | 16 |
+| Anchura feed-forward | 5504 |
+| Tamano de vocabulario | 20.242 |
+| Longitud maxima de secuencia | 4.096 |
+| Evaluaciones de tarea | n = 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estándar con atención multi-cabeza y feed-forward de tipo denso, empaquetado en una clase personalizada `QovaryxForCausalLM`. El autor menciona "mecanismos de arquitectura opcionales" que requieren código, configuración y entrenamiento compatibles, pero no detalla cuáles ni certifica su comportamiento sin entrenamiento. No hay innovaciones técnicas verificadas (ni decodificación especulativa, ni atención lineal, ni MoE) documentadas en la información disponible.
+La arquitectura es un transformer decoder-only de tipo autorregresivo definido en un wrapper propio de Transformers (`QovaryxForCausalLM`) con implementacion en `_qovaryx_decoder.py`. La configuracion (2048 de anchura, 22 capas, 16 cabezas, 5504 de feed-forward) es consistente con un modelo denso de ~1B de parametros. La model card menciona "mecanismos de arquitectura opcionales" cuya presencia requiere codigo, configuracion y entrenamiento compatibles, pero no detalla cuales son ni aclara si estan activados en esta release.
 
-No se ha realizado ningún entrenamiento: el repositorio contiene pesos aleatorios y el autor declara explícitamente `n = 0` evaluaciones de tarea. No se especifican número de tokens, composición del dataset, ni fases de RLHF, DPO o SFT, porque no existen. El repositorio incluye `train_quickstart.py` como referencia de entrenamiento, pero su ejecución no está documentada ni validada en esta actualización.
+No ha habido entrenamiento. Los pesos estan inicializados aleatoriamente (random-init) y el autor declara explicitamente que el checkpoint necesita entrenamiento antes de poder realizar cualquier tarea util de lenguaje o clasificacion. No se publican datos de entrenamiento, numero de tokens, composicion del dataset, ni fases de RLHF, DPO o SFT porque no existe proceso de entrenamiento aplicado a esta release concreta. El repositorio incluye `train_quickstart.py` como script de referencia para iniciar el entrenamiento.
 
 ## Capacidades
 
-- Ninguna capacidad de lenguaje efectiva: los pesos son aleatorios y no han aprendido representaciones.
-- No hay generación de texto coherente, razonamiento, código ni matemáticas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No hay capacidades multilingües reales (el campo `language: en` es declarativo).
-- No dispone de modo de pensamiento, visión ni audio.
-- Única utilidad: servir como inicialización reproducible para pipelines de preentrenamiento e investigación sobre dinámica de entrenamiento.
+- Generacion de texto: tecnicamente la arquitectura puede ejecutar forward passes y producir logits, pero con pesos aleatorios la salida no tiene coherencia linguistica.
+- Razonamiento, codigo, matematicas y vision: no disponibles en este checkpoint (no entrenado).
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Multilinguismo: metadatos limitados a ingles; sin evidencia empirica de ninguna capacidad linguistica.
+- Capacidades especiales: ninguno de los mecanismos opcionales mencionados por el autor se documenta como activo o entrenado.
 
 ## Casos de uso
 
-- Investigación sobre inicialización: comparar distintas semillas y esquemas de inicialización (por ejemplo, escalado de varianza por capa) partiendo de este checkpoint y midiendo la pérdida en los primeros miles de pasos.
-- Estudio de curriculum de preentrenamiento: usar el tokenizador y la configuración de 4096 tokens para experimentos controlados con corpus pequeños y observar curvas de aprendizaje.
-- Benchmark de infraestructura: medir throughput y uso de memoria de frameworks de entrenamiento (FSDP, DeepSpeed, Megatron-LM) con una arquitectura fija de 22 capas y anchura 2048 antes de escalar a modelos mayores.
-- Docencia y formación: ilustrar en cursos la diferencia entre un checkpoint inicializado y un modelo entrenado, inspeccionando pesos y activaciones sin coste de cómputo relevante.
-- Reproducibilidad de artefactos: servir como referencia archivada (revisión `59d51c49e5f0`) para trabajos que necesiten citar exactamente el estado inicial de un experimento.
-- Pruebas de integración de código personalizado: validar el flujo `AutoConfig`/`AutoModelForCausalLM` con `trust_remote_code=True` en entornos aislados antes de adoptar wrappers propios en modelos entrenados.
-- Línea base negativa: usar sus salidas como control en evaluaciones para demostrar que una métrica no se obtiene por azar estructural.
+- Estudio de inicializacion de modelos: el checkpoint permite comparar esquemas de inicializacion de pesos (Xavier/He, escalado por capa, etc.) a escala 1B antes de invertir en preentrenamiento completo.
+- Baseline de preentrenamiento desde cero: sirve como punto de partida reproducible para ejecutar `train_quickstart.py` con un corpus propio y medir curvas de perdida y convergencia.
+- Investigacion de tokenizadores: el repositorio incluye un tokenizador BPE propio (vocabulario de 20.242 tokens), util para estudiar el efecto del vocabulario y del pre-tokenizado en modelos pequenos.
+- Auditoria de wrappers de Transformers: los archivos `configuration_qovaryx.py` y `modeling_qovaryx.py` permiten revisar y testear como se integra un modelo personalizado con `trust_remote_code`.
+- Testing de infraestructura de entrenamiento distribuido: su tamano (~1B) es adecuado para validar pipelines de FSDP/DeepSpeed, checkpointing y monitoreo antes de escalar a modelos mayores.
+- Comparativa de familias de escala: junto con las variantes de 50M, 350M y 3B de la misma familia, facilita estudiar escalado de arquitectura, consumo de memoria y estabilidad de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-El `model-index` del autor declara una lista de resultados vacía (`results: []`). No se han publicado resultados de benchmarks en la información disponible, y el autor afirma explícitamente que no reclama ningún resultado de rendimiento de tarea para estos pesos aleatorios.
+La model card publica `results: []` en el bloque `model-index`, y el autor declara explicitamente n = 0 evaluaciones de tarea, aclarando que el tamano en el nombre del repositorio es una etiqueta de familia y no un resultado de benchmark.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no certificada por el autor. Como referencia de orden de magnitud, un transformer denso de ~1B parámetros en fp32 ocupa aproximadamente 4 GB de pesos; en fp16/bf16, unos 2 GB, más activaciones y caché KV para 4096 tokens.
-- GPU recomendadas: no disponible (el autor no certifica compatibilidad con ningún hardware concreto).
-- GPU de consumo: previsiblemente cabe en GPUs con 8 GB o más en fp16, pero es una estimación derivada del tamaño del repositorio (2,1 GB) y no una garantía del autor.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` es la única interfaz documentada. No hay soporte confirmado para vLLM, llama.cpp, Ollama ni TGI, y el flag `inference: false` de la model card desaconseja su uso como modelo de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,1 GB solo para los pesos en peso completo (FP32) y alrededor de 1-2 GB adicionales para estado de activaciones segun longitud de secuencia y batch; el autor no certifica ajuste a ninguna GPU concreta.
+- GPU recomendadas: no disponible en la documentacion proporcionada. Por tamano de parametros, un modelo denso de ~1B encaja con margen en GPUs consumer tipo RTX 3090/4090 (24 GB) en precision FP16/BF16.
+- Ajuste en GPU consumer: previsiblemente si en GPU con 8 GB o mas en FP16, aunque no hay cifra oficial certificada.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` es la unica interfaz documentada. No se publican conversiones a GGUF, ni soporte declarado de llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Estado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Estado de entrenamiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| qovaryx-1b-scratch-base | Etiqueta "1B" (no medida) | 4096 | Pesos aleatorios, sin entrenar | Apache-2.0 | Hugging Face, `pytorch_model.bin` |
-| qovaryx-1b-scratch-base-v2 | Etiqueta "1B" | No disponible | Pesos aleatorios, sin entrenar | Apache-2.0 (según metadatos del autor) | Hugging Face, safetensors, carga estándar |
-| qovaryx-elastic-intelligence-1b-scratch-base-v3-experimental | Etiqueta "1B" | No disponible | Pesos aleatorios, experimental | No disponible | Hugging Face |
-| Modelos entrenados de ~1B (p. ej. familia Llama, Qwen, SmolLM) | ~1B reales | 2048-32 768 según modelo | Entrenados y evaluados | Varía (Llama, Apache-2.0, etc.) | Hugging Face, GGUF, vLLM, Ollama |
+| Qovaryx 1B Scratch Base v1 | ~1B (denso) | 4.096 | No entrenado (random-init) | Apache-2.0 | `pytorch_model.bin` |
+| Qovaryx 1B Scratch Base v2 | ~1B (denso) | No disponible | No entrenado (random-init) | Apache-2.0 | Safetensors, `LlamaForCausalLM` |
+| Qovaryx 350M Scratch Base v1 | ~350M (denso) | No disponible | No entrenado | Apache-2.0 | `pytorch_model.bin` |
+| Qovaryx 3B Scratch Base v1 | ~3B (denso) | No disponible | No entrenado | Apache-2.0 | `pytorch_model.bin` |
 
-La comparación con modelos entrenados de escala similar solo es pertinente para contextualizar: este checkpoint no compite en capacidad porque no ha sido entrenado. Frente a sus propias versiones v2 y v3, la diferencia práctica es el formato de pesos (bin frente a safetensors) y la interfaz de carga (wrapper personalizado frente a Transformers estándar); v2 no es compatible a nivel de checkpoint con v1.
+No se identifican modelos comparables publicados y entrenados en la informacion disponible: el resto de la familia Qovaryx comparte el mismo estado de sustrato sin entrenamiento. La comparacion directa con alternativas tipo Llama 3.2 1B, Qwen2.5 1.5B o Gemma 2 2B no es relevante porque aquellos son modelos entrenados y este no.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: cualquier salida es ruido estadístico; no debe desplegarse en producción ni evaluarse como si fuera un modelo de lenguaje.
-- El tamaño "1B" del nombre es una etiqueta de familia, no un recuento verificado de parámetros ni un resultado de benchmark.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python del autor; hay que revisar `modeling_qovaryx.py`, `configuration_qovaryx.py` y `_qovaryx_decoder.py` antes de cargarlo.
-- Solo se distribuye en `pytorch_model.bin`; no hay GGUF ni safetensors en esta revisión, lo que limita su uso con herramientas de inferencia habituales.
-- El campo `inference: false` de la model card indica que no está pensado para inferencia.
-- No es compatible a nivel de checkpoint con la v2 del mismo autor.
-- Los resultados de los especialistas Q-* entrenados no pueden atribuirse a este checkpoint.
-- El autor desvincula este repositorio del producto comercial Qovaryx 3.1.22.0 (rebalanceador de ETF) y advierte de que los clasificadores entrenados sobre esta arquitectura no constituyen una señal de trading.
-- Licencia Apache-2.0 permite uso comercial del código y los pesos, pero deben revisarse por separado las dependencias de terceros y los datos de entrenamiento que se utilicen.
-- No hay garantía de compatibilidad con hardware concreto ni de soporte en CPU.
+- Pesos sin entrenar: el modelo no produce texto coherente ni resuelve tareas; cualquier salida es funcionalmente ruido. No debe desplegarse en produccion.
+- Sesgos conocidos: no se han documentado sesgos porque no se ha realizado entrenamiento; no puede evaluarse el comportamiento diferencial del modelo.
+- Riesgo de alucinacion: no aplica en sentido estricto (no hay conocimiento adquirido), pero no existe ninguna garantia de factualidad.
+- Contexto: aunque la configuracion declara 4.096 tokens, no hay evidencia empirica de que la atencion se comporte de forma util a esa longitud sin entrenamiento.
+- Idioma: los metadatos solo declaran ingles; no hay soporte verificado para castellano ni otros idiomas.
+- Codigo personalizado: la carga requiere `trust_remote_code=True`, lo que implica ejecutar Python del repositorio; conviene auditar `configuration_qovaryx.py`, `modeling_qovaryx.py` y `_qovaryx_decoder.py` antes de cargar el modelo.
+- Licencia: Apache-2.0 permite uso comercial, pero el autor remite a revisar por separado el codigo y las dependencias o datos de terceros.
+- Confusion de identidad: la model card advierte explicitamente de que este repositorio no debe confundirse con el producto Qovaryx 3.1.22.0 de Microsoft Store, que es un rebalanceador de cartera ETF no basado en IA; la clasificacion con modelos derivados de esta arquitectura no constituye una senal de trading.
+- Linaje: los modelos especialistas Q-* entrenados son checkpoints separados; no hay evidencia de que se entrenaran directamente a partir de estos pesos concretos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base
-- Revisión archivada: https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base/tree/59d51c49e5f01d262db37a1763280041b230e631
-- Versión v2: https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base-v2
-- Versión v3 experimental: https://huggingface.co/tjarvis91/qovaryx-elastic-intelligence-1b-scratch-base-v3-experimental
-- Notas de la familia scratch bases: https://jehorizon.com/research/qovaryx-scratch-bases/
-- Página de investigación de JE Horizon: https://jehorizon.com/research/
-- Repositorio GitHub de resúmenes e citas: https://github.com/jarvist0254/research
-- Notas públicas de investigación: https://github.com/thron-j/qovaryx-ai-research
-- Colección en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
-- Registro de superficies canónicas: https://jehorizon.com/status/
-- Producto Qovaryx ETF rebalancer: https://jehorizon.com/qovaryx/
-- Metodología del rebalanceador: https://jehorizon.com/qovaryx/methodology/
-- Umbral de preparación para trading: https://jehorizon.com/research/trading-readiness-bar/
-- Información corporativa: https://jehorizon.com/llms.txt
-- Discord de la comunidad: https://discord.gg/PtuHZDv5ju
-- Contacto de soporte: support@jehorizon.com
+- [Hugging Face: tjarvis91/qovaryx-1b-scratch-base](https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base)
+- [Revision archivada 59d51c49e5f0](https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base/tree/59d51c49e5f01d262db37a1763280041b230e631)
+- [Qovaryx 1B Scratch Base v2 (Safetensors)](https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base-v2)
+- [Qovaryx 1B v3 Elastic (experimental)](https://huggingface.co/tjarvis91/qovaryx-elastic-intelligence-1b-scratch-base-v3-experimental)
+- [Qovaryx 50M v1](https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base)
+- [Qovaryx 350M v1](https://huggingface.co/tjarvis91/qovaryx-350m-scratch-base)
+- [Qovaryx 3B v1](https://huggingface.co/tjarvis91/qovaryx-3b-scratch-base)
+- [Qovaryx 3B v3 Elastic](https://huggingface.co/tjarvis91/qovaryx-elastic-intelligence-3b-scratch-base-v3-experimental)
+- [Coleccion JE Horizon Research en Hugging Face](https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48)
+- [JE Horizon Research Papers](https://jehorizon.com/research/)
+- [GitHub summaries and citations](https://github.com/jarvist0254/research)
+- [Qovaryx en jehorizon.com](https://jehorizon.com/qovaryx/)
+- [Metodologia Qovaryx](https://jehorizon.com/qovaryx/methodology/)
+- [Trading readiness bar](https://jehorizon.com/research/trading-readiness-bar/)
+- [JE Horizon Discord](https://jehorizon.com/discord)

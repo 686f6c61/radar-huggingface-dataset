@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "torch-pointcloud/pointnet2.modelnet40.openpoints",
+  "slug": "torch-pointcloud-pointnet2-modelnet40-openpoints",
+  "author": "torch-pointcloud",
+  "url": "https://huggingface.co/torch-pointcloud/pointnet2.modelnet40.openpoints",
+  "created_at": "2026-08-28T18:17:08.000Z",
+  "updated_at": "2026-12-30T17:13:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "torch-pointcloud",
+  "languages": [],
+  "tags": [
+    "torch-pointcloud",
+    "safetensors",
+    "point-cloud",
+    "3d",
+    "pytorch",
+    "pointnet2",
+    "classification",
+    "dataset:modelnet40",
+    "arxiv:1706.02413",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 55,
+  "trending_score": 0,
+  "parameters": 1482536,
+  "parameters_human": "1.5M",
+  "storage_bytes": 11877152,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "OA",
+      "value": 92.87
+    },
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "mAcc",
+      "value": 89.83
+    }
+  ],
+  "sources": []
+}

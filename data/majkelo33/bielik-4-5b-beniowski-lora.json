@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "majkelo33/bielik-4.5b-beniowski-lora",
+  "slug": "majkelo33-bielik-4-5b-beniowski-lora",
+  "author": "majkelo33",
+  "url": "https://huggingface.co/majkelo33/bielik-4.5b-beniowski-lora",
+  "created_at": "2026-12-30T15:41:24.000Z",
+  "updated_at": "2026-12-30T15:42:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "poetry",
+    "text-generation",
+    "pl",
+    "base_model:speakleash/Bielik-4.5B-v3",
+    "base_model:adapter:speakleash/Bielik-4.5B-v3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 24608128,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": "speakleash/Bielik-4.5B-v3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

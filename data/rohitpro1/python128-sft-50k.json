@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Rohitpro1/python128-sft-50k",
+  "slug": "rohitpro1-python128-sft-50k",
+  "author": "Rohitpro1",
+  "url": "https://huggingface.co/Rohitpro1/python128-sft-50k",
+  "created_at": "2026-12-30T16:22:44.000Z",
+  "updated_at": "2026-12-30T16:22:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "python",
+    "code",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 128216832,
+  "parameters_human": "128.2M",
+  "storage_bytes": 512885576,
+  "storage_human": "513 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

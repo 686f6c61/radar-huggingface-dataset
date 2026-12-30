@@ -2,104 +2,99 @@
 
 ## Resumen
 
-Qwen2.5-Coder-1.5B-Instruct-quanted es una version cuantizada del modelo Qwen2.5-Coder-1.5B-Instruct de Alibaba Qwen, publicada por Thomas D. Jarvis (JE Horizon LLC) bajo el identificador tjarvis91. El modelo original es un transformer decoder-only de 1.540 millones de parametros especializado en generacion de codigo y conversacion tecnica. Esta version aplica la tecnica propietaria LookAtMyQuant (LAMQ), que combina una transformada de Hadamard con cuantizacion row-trellis para comprimir los pesos a 3,013 bits efectivos por peso.
+Qwen2.5-Coder-1.5B-Instruct-quanted es una cuantización del modelo Qwen2.5-Coder-1.5B-Instruct desarrollada por JE Horizon LLC (autor del repositorio: tjarvis91). Se trata de un modelo de generación de texto orientado a código, resultado de aplicar la librería LookAtMyQuant (LAMQ) con transformada de Hadamard y cuantización row-trellis sobre los pesos originales en BF16. El objetivo es reducir la huella en memoria hasta 0,541 GiB manteniendo un comportamiento cercano al modelo original.
 
-El resultado es un pack de pesos de 0,541 GiB frente a los 2,875 GiB del modelo original en BF16, lo que supone una compresion de 5,31 veces. El coste en calidad medido por el autor es un incremento de perplejidad del 4,97 por ciento en un conjunto held-out (de 48,6556 a 51,0715) y una divergencia KL de 0,33604 nats/token respecto a BF16. El modelo esta pensado para entornos con VRAM muy limitada que dispongan de un runtime compatible con LAMQ.
+El modelo base pertenece a la familia Qwen2.5-Coder de Alibaba/Qwen, con 1.540 millones de parámetros (146.219.392 contabilizados en los metadatos del Hub) y arquitectura transformer Qwen2. Los pesos se empaquetan en un único `model.safetensors` con un archivo de configuración `lamq.json`, y su uso requiere un runtime compatible con LookAtMyQuant. La licencia es Apache-2.0.
 
-La relevancia de esta ficha es doble: por un lado documenta una alternativa de despliegue de bajo consumo para un modelo de codigo pequeno; por otro, advierte de que el formato de pesos no es estandar (no es GGUF ni safetensors convencional cargable por transformers) y requiere software especifico, lo que limita su portabilidad frente a otras cuantizaciones.
+Su relevancia radica en que permite ejecutar un modelo de código de 1.5B en entornos con poca VRAM mediante una compresión de 5,31× respecto a BF16 (2,875 GiB → 0,541 GiB), a costa de un aumento medido de perplejidad del +4,97 % y una divergencia KL de 0,33604 nats/token frente al modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), cuantizacion LAMQ con transformada de Hadamard y row-trellis |
-| Parametros totales | 1.462.193.920 (metadatos del Hub); 1,54B segun la model card |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder-1.5B-Instruct soporta 32.768 tokens, dato no confirmado para esta version) |
-| Tipos de cuantizacion | LAMQ row-trellis con Hadamard, 3,013 bits efectivos por peso; 197 matrices cuantizadas |
-| Idiomas soportados | Ingles (segun metadatos del Hub y model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetado, requiere lamq.json y un runtime compatible con LookAtMyQuant |
+| Arquitectura | Transformer Qwen2 (modelo base Qwen2.5-Coder-1.5B-Instruct), cuantizado con LAMQ (Hadamard + row-trellis) |
+| Parámetros totales | 1.540 M (146.219.392 en metadatos del Hub; el autor declara 1,54B) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | LAMQ trellis (3,013 bits por peso efectivos, 197 matrices cuantizadas) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (LAMQ) + `lamq.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen2.5-Coder-1.5B-Instruct es un transformer decoder-only denso de la familia Qwen2.5, entrenado por Alibaba Qwen sobre un corpus orientado a codigo y ajustado con instrucciones. Esta version no reentrena el modelo: aplica post-entrenamiento una cuantizacion de pesos. La tecnica LAMQ combina una rotacion de Hadamard (que reparte la energia de los pesos y reduce outliers) con una cuantizacion trellis por filas, alcanzando 3,013 bits efectivos por peso sobre 197 matrices. El pack resultante ocupa 0,541 GiB.
+El modelo es una cuantización de Qwen2.5-Coder-1.5B-Instruct, un transformer de la familia Qwen2, probablemente con 28 capas y mecanismo de atención estándar (los detalles exactos del base no se incluyen en la información proporcionada). No es un MoE ni un modelo híbrido SSM; mantiene la arquitectura densa del modelo base.
 
-No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni sobre las fases de RLHF o DPO del modelo base en la documentacion proporcionada. Tampoco se detalla el proceso exacto de calibracion de la cuantizacion (tamano y composicion del conjunto de calibracion). La innovacion tecnica destacable es el propio esquema LAMQ, que prioriza la compresion extrema sobre la compatibilidad con ecosistemas estandar.
+El proceso de cuantización aplicado por JE Horizon emplea la transformada de Hadamard junto con cuantización row-trellis, generando un paquete de 0,541 GiB con 3,013 bits por peso efectivos. No se añadieron datos de entrenamiento adicionales ni etapas de RLHF/DPO específicas en este repositorio: es una conversión post-entrenamiento de los pesos originales. Se cuantizaron 197 matrices y se reportaron métricas de degradación controlada (perplejidad 48,6556 → 51,0715, divergencia KL 0,33604 nats/token).
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles, heredadas del modelo base Qwen2.5-Coder-1.5B-Instruct.
-- Razonamiento tecnico y respuesta a instrucciones conversacionales (variante Instruct).
-- Generacion y explicacion de codigo en multiples lenguajes de programacion (capacidad del base, no verificada tras la cuantizacion).
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada para esta version cuantizada.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Sin soporte de vision ni audio.
-- Sin modo thinking explicito documentado.
+- Generación de texto y código, heredadas del modelo base Qwen2.5-Coder-1.5B-Instruct, con pipeline `text-generation` y modo conversacional.
+- Soporte de instrucciones y formato chat. No se detallan más capacidades específicas en la información proporcionada.
+- Capacidades multilingües limitadas al inglés según los metadatos del Hub; no se documenta soporte de otros idiomas.
+- No hay capacidades de visión, audio, tool calling ni agentes documentadas en este repositorio.
+- No se describe un modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Autocompletado de codigo en entornos con GPU de gama baja: el pack de 0,541 GiB permite mantener el modelo residente en VRAM junto con el contexto en tarjetas de 4-6 GB, algo inviable con los 2,875 GiB en BF16 mas cache.
-- Asistente de codigo en portatiles y equipos de desarrollo sin GPU dedicada: con un runtime LAMQ y CPU, el modelo puede ofrecer sugerencias de codigo en local sin depender de la nube.
-- Generacion de tests unitarios y documentacion tecnica: el modelo base esta ajustado para instrucciones, por lo que puede redactar docstrings y casos de prueba a partir de fragmentos de codigo.
-- Prototipado rapido de pipelines de IA en entornos con recursos restringidos: util para validar flujos de generacion de codigo antes de migrar a un modelo mayor.
-- Educacion y ensenanza de programacion: explicacion de fragmentos de codigo y generacion de ejemplos en ingles con bajo coste de inferencia.
-- Investigacion sobre cuantizacion extrema: el modelo sirve como caso de estudio para medir el impacto de 3 bits efectivos por peso en tareas de codigo, comparando contra el base en BF16.
-- Despliegue en dispositivos edge o contenedores con limites estrictos de memoria: el peso de 0,541 GiB encaja en imagenes de contenedor pequenas.
+- Autocompletado de código en entornos locales con poca VRAM: con 0,541 GiB de pesos, el modelo cabe en GPUs integradas o de gama baja y permite asistencia de código en el editor sin conexión.
+- Generación de snippets en pipelines de integración continua: por su tamaño reducido y licencia Apache-2.0, puede ejecutarse en runners con recursos limitados para tareas de autocompletado y corrección de fragmentos puntuales.
+- Prototipado de asistentes de programación en portátiles: al requerir un runtime específico (LAMQ), es adecuado para pruebas locales en máquinas con 4-8 GB de RAM/VRAM sin dependencia de servicios en la nube.
+- Educación y demostraciones de cuantización: sirve como caso de estudio para medir el impacto de la cuantización trellis (perplejidad y divergencia KL frente a BF16) en modelos pequeños de código.
+- Exploración de despliegues en escenarios aislados: la licencia Apache-2.0 permite uso comercial y su formato compacto facilita la distribución en medios con espacio limitado (0,6 GB de repositorio).
+- Evaluación comparativa de runtimes: útil para validar la compatibilidad y el rendimiento de runtimes LookAtMyQuant frente a alternativas GGUF con el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de la cuantizacion, no resultados en benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento publicados son métricas de cuantización:
 
-| Metrica | BF16 (base) | LAMQ | Variacion |
-|---|---|---|---|
-| Tamano de pesos | 2,875 GiB | 0,541 GiB | 5,31x de compresion |
-| Bits efectivos por peso | 16 | 3,013 | - |
-| Perplejidad held-out | 48,6556 | 51,0715 | +4,97% |
-| KL next-token vs BF16 | - | 0,33604 nats/token | - |
-| Matrices cuantizadas | - | 197 | - |
+| Medición | Resultado |
+|---|---:|
+| Pesos BF16 originales | 2,875 GiB |
+| Pesos LAMQ | 0,541 GiB |
+| Compresión | 5,31× |
+| Bits por peso efectivos | 3,013 |
+| Perplejidad en held-out | 48,6556 → 51,0715 (+4,97 %) |
+| Divergencia KL (next-token) vs. BF16 | 0,33604 nats/token |
+| Matrices cuantizadas | 197 |
 
-No se han publicado resultados de benchmarks de tareas (HumanEval, MBPP, MMLU) en la informacion disponible.
+No hay comparación publicada con modelos similares en esta información.
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos: aproximadamente 0,55 GB (0,541 GiB) solo para el pack LAMQ; hay que anadir cache KV y overhead del runtime segun la longitud de contexto.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para contextos cortos; RTX 3050, RTX 4060, GTX 1660 o superiores son suficientes. En A100/H100 el modelo queda sobredimensionado y el cuello de botella sera el runtime LAMQ, no la GPU.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna de 4 GB o mas, y potencialmente en CPU.
-- Opciones de despliegue: exclusivamente runtimes compatibles con LookAtMyQuant (repositorio github.com/ShinMegamiBoson/lookatmyquant). No es cargable directamente con vLLM, llama.cpp, Ollama ni TGI en su formato actual, salvo conversion previa no documentada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada de los pesos: 0,541 GiB; el consumo total depende de la longitud de contexto, la caché KV y el backend, según indica el autor.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPUs de consumo y en tarjetas con 2-4 GB de VRAM o incluso en CPU, siempre que el runtime LAMQ esté soportado.
+- Opciones de despliegue: únicamente runtimes compatibles con LookAtMyQuant (`https://github.com/ShinMegamiBoson/lookatmyquant`); no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato/cuantización | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-1.5B-Instruct-quanted (LAMQ) | 1,54B | No disponible | safetensors LAMQ | Apache 2.0 | Hugging Face, runtime LAMQ |
-| Qwen2.5-Coder-1.5B-Instruct (BF16) | 1,54B | 32.768 tokens (modelo base) | safetensors | Apache 2.0 | Hugging Face, transformers/vLLM |
-| Qwen2.5-Coder-1.5B-Instruct GGUF (varias comunidades) | 1,54B | 32.768 tokens | GGUF | Apache 2.0 | Hugging Face, llama.cpp/Ollama |
-| DeepSeek-Coder-1.3B-Instruct | 1,3B | 16.384 tokens | safetensors/GGUF | DeepSeek License | Hugging Face |
-
-La ventaja de la version LAMQ es el tamano (0,541 GiB frente a los aproximadamente 1 GB de un GGUF Q4_K_M tipico para 1,5B), a costa de perder compatibilidad con el ecosistema estandar de inferencia. Para la mayoria de despliegues en produccion, un GGUF Q4 o Q5 del mismo modelo base ofrece mejor relacion entre compresion, calidad y soporte de herramientas.
+| Qwen2.5-Coder-1.5B-Instruct-quanted (este) | 1,54B | No disponible | LAMQ safetensors, 3,013 bpw, 0,541 GiB | Apache-2.0 | Perplejidad +4,97 % vs. BF16 |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | 1,54B | No disponible | BF16 safetensors, 2,875 GiB | Apache-2.0 | Referencia BF16 |
+| Qwen3-4B-Instruct-2507-quanted (mismo autor) | 4B | 16K (según su card) | LAMQ, 1,118 GiB, 2,39 bpw | No disponible | No disponible |
+| Llama-3.2-1B-Instruct-quanted (mismo autor) | 1B (aprox.) | No disponible | LAMQ | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Formato propietario: requiere un runtime LAMQ especifico; no funciona con transformers, vLLM, llama.cpp, Ollama ni TGI de forma directa.
-- Perdida de calidad medible: +4,97 por ciento de perplejidad y 0,33604 nats/token de divergencia KL respecto a BF16; en tareas de codigo el impacto puede ser mayor que en texto general.
-- Solo ingles segun metadatos; el rendimiento en castellano no esta garantizado ni documentado.
-- Riesgo de alucinacion de API, funciones y librerias: inherente a modelos de codigo de 1,5B, agravado por la cuantizacion agresiva.
-- Sesgos: no documentados en la model card; se heredan los del modelo base Qwen2.5-Coder, no auditados aqui.
-- Licencia Apache 2.0 permite uso comercial, pero la cadena de atribucion incluye tanto a Alibaba Qwen como a JE Horizon LLC; conviene conservar el archivo LICENSE incluido.
-- Documentacion limitada: sin benchmarks de tareas, sin detalles de calibracion, sin garantias de soporte a largo plazo del runtime LAMQ.
-- Modelo con 0 likes y 196 descargas en el momento de la consulta: comunidad muy reducida, lo que implica poco soporte y validacion independiente escasa.
-- Fecha de creacion en el Hub (2026-12-11) posterior a la mayoria de referencias del ecosistema; verificar integridad y procedencia antes de usarlo en produccion.
+- Requiere un runtime específico (LookAtMyQuant). No es cargable con transformers estándar, llama.cpp, Ollama ni vLLM sin soporte LAMQ.
+- La cuantización introduce degradación medible: +4,97 % de perplejidad y 0,33604 nats/token de KL frente al BF16.
+- El modelo solo está etiquetado para inglés; el rendimiento en otros idiomas no está documentado.
+- Al ser un modelo de 1.5B, su capacidad de razonamiento y generación de código complejo es limitada en comparación con modelos de mayor tamaño.
+- Riesgo de alucinación en código: al estar cuantizado, puede generar APIs o fragmentos incorrectos; conviene validar las salidas en producción.
+- La licencia Apache-2.0 se conserva en el repositorio, pero el proyecto depende de una librería comunitaria (LookAtMyQuant) sin documentación de estabilidad a largo plazo.
+- Los datos de contexto y el soporte de tool calling del modelo base no se detallan en este repositorio, por lo que no deben asumirse.
+- El número de parámetros discrepa entre los metadatos del Hub (146.219.392) y el autor (1,54B); conviene verificarlo si el dimensionamiento es crítico.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tjarvis91/Qwen2.5-Coder-1.5B-Instruct-quanted
+- Modelo en Hugging Face: https://huggingface.co/tjarvis91/Qwen2.5-Coder-1.5B-Instruct-quanted
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Runtime LookAtMyQuant: https://github.com/ShinMegamiBoson/lookatmyquant
-- JE Horizon (organizacion): https://jehorizon.com/
-- Papers de JE Horizon: https://jehorizon.com/research/
-- Resumenes y citas en GitHub: https://github.com/jarvist0254/research
-- Coleccion de Hugging Face de JE Horizon: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
-- Discord de JE Horizon: https://discord.gg/PtuHZDv5ju
+- JE Horizon (autor de la cuantización): https://jehorizon.com/
+- Research JE Horizon: https://jehorizon.com/research/
+- Repositorio de investigación y citas: https://github.com/jarvist0254/research
+- Colección de investigación en HF: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Discord de la comunidad: https://discord.gg/PtuHZDv5ju

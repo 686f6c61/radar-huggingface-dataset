@@ -2,113 +2,112 @@
 
 ## Resumen
 
-Inkling-2-Mini Unified Basalt es un paquete de builds derivados (fine-tunes) del modelo base `thinkingmachines/Inkling-2-Mini`, publicado por el usuario CreeJee. Se distribuye como ficheros unicos autocontenidos en formato `.basalt`, un contenedor disenado especificamente para GPU NVIDIA Blackwell (`sm_120`) con soporte de cuantizacion NVFP4 y MXFP8. El repositorio unifica tres variantes de comportamiento (General, Heretic y Heretic-Cyber) por cada uno de dos niveles de cuantizacion, lo que da un total de seis ficheros.
+Inkling-2-Mini Unified Basalt es un paquete de pesos cuantizado publicado por el usuario CreeJee sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un modelo de mezcla de expertos (MoE) con capacidad de vision. El repositorio reúne seis archivos unicos en formato `.basalt`, un contenedor de un solo archivo orientado a GPUs NVIDIA Blackwell (`sm_120`), distribuidos en tres variantes de comportamiento (`General`, `Heretic` y `Heretic-Cyber`) y dos niveles de cuantizacion (`NVFP4` y `NVFP4-MX8`).
 
-El modelo base es una arquitectura MoE (mixture of experts) con codificador de vision, tokenizer y un drafter especulativo denominado DSpark. Las modificaciones respecto al modelo original se limitan a 96 matrices de atencion `Q8_0` dentro de la seccion `gguf` del contenedor (con similitud coseno superior a 0.9999); los expertos enrutados, el codificador de vision, el tokenizer y el drafter permanecen identicos byte a byte, con verificacion SHA-256 de 10 secciones.
+El trabajo no entrena el modelo desde cero: reescribe noventa y seis matrices de atencion `Q8_0` dentro de la seccion GGUF del contenedor mediante adaptadores ortogonales (`SuperAdapter`, `Thinkingless`, `Heretic ARA_orth` y un adaptador `CyberK` de 516K parametros), mientras que los expertos enrutados, el codificador de vision, el tokenizador y el borrador de decodificacion especulativa DSpark permanecen identicos byte a byte. El resultado es relevante para evaluadores porque demuestra un metodo de ajuste selectivo a nivel de bloque con verificacion de integridad SHA-256 por secciones (`10/10` secciones comprobadas) y auditoria de subespacios en FP64.
 
-La relevancia de esta publicacion radica en que ofrece una via de despliegue de un MoE multimodal con contexto de 131072 tokens en memorias de 17,70-19,61 GB por fichero, con decodificacion especulativa integrada y una variante "Heretic-Cyber" orientada a tareas de ciberseguridad defensiva y CTI.
+El paquete esta pensado para despliegue en local sobre hardware Blackwell, con un tamano de archivo de 17,70 GB (NVFP4) o 19,61 GB (NVFP4-MX8) y contexto declarado en el ejemplo de lanzamiento de 131.072 tokens. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con codificador de vision y drafter especulativo DSpark; tipo de transformer base no disponible |
+| Arquitectura | Mezcla de expertos (MoE) con atencion y codificador de vision; el numero de capas y expertos no esta detallado (el modelo base declara 24 capas) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131072 tokens (maxima en la lanzamiento de ejemplo con `--max-context 131072`) |
-| Tipos de cuantizacion | NVFP4 (libreria `basalt`); NVFP4 en capas 0-19 y MXFP8 en capas 20-23 (variante NVFP4-MX8); matrices de atencion `Q8_0` |
-| Idiomas soportados | no disponible (la model card reporta ausencia de "bleed" de hanzi y cirilico en 3 tracks) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (contenedor propio, libreria `basalt`); repositorios hermanos en GGUF, MLX/safetensors y `.strata` |
-| Tamano por fichero | NVFP4: 17,70 GB · NVFP4-MX8: 19,61 GB |
-| Tamano del repositorio | 111,9 GB (6 builds en 3 tracks) |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Libreria | basalt |
+| Longitud de contexto | 131.072 tokens (valor usado en el comando de lanzamiento de la model card) |
+| Tipos de cuantizacion | NVFP4 y NVFP4-MX8 (capas 0-19 en NVFP4, capas 20-23 en MXFP8); matrices de atencion Q8_0 en la seccion GGUF |
+| Idiomas soportados | no disponible (las pruebas reportadas son en ingles y evaluan ausencia de contaminacion en Hanzi y cirilico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.basalt` (contenedor de archivo unico con secciones, incluida una seccion GGUF) |
+| Tamano del repositorio | 111,9 GB (reune las 6 variantes) |
+| Tamano por archivo | 17,70 GB (NVFP4) y 19,61 GB (NVFP4-MX8) |
+| Libreria / runtime | `basalt`, con soporte de decodificacion especulativa DSpark |
+| Modelo base | `thinkingmachines/Inkling-2-Mini` |
+| Hardware objetivo | GPUs NVIDIA Blackwell (`sm_120`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena un modelo nuevo, sino que aplica adaptadores sobre las 96 matrices de atencion `Q8_0`. Por cada track se define una combinacion distinta:
+El modelo subyacente es una arquitectura MoE con codificador de vision integrado y un borrador (drafter) de decodificacion especulativa denominado DSpark. Sobre esa base, CreeJee aplica ediciones quirurgicas: unicamente las noventa y seis matrices de atencion cuantizadas en Q8_0 dentro de la seccion 7 (`gguf`) se sustituyen, con una similitud coseno declarada superior a 0,9999 respecto al original. Los expertos enrutados, el encoder de vision, el tokenizador y el drafter no se modifican.
 
-- General: `SuperAdapter 1.0x` sobre las 96 matrices de atencion.
-- Heretic: `Thinkingless 8.0x` + `SuperAdapter_orth 0.85x` + `Heretic ARA_orth`.
-- Heretic-Cyber: la receta Heretic mas `CyberK_orth 0.7x` aplicado a `o_proj` de las capas L18-L23.
+Las tres variantes corresponden a recetas distintas de ajuste. `General` aplica un `SuperAdapter` a escala 1.0x sobre las noventa y seis matrices. `Heretic` combina `Thinkingless` a 8.0x, un `SuperAdapter_orth` a 0.85x y `Heretic ARA_orth`. `Heretic-Cyber` anade a esta ultima un `Frozen-Loop Finale CyberK_orth` a 0.7x sobre `attn.o_proj` de las capas 18 a 23, entrenado on-policy en oMLX con 516K parametros y rango 16 (perdida de validacion de 0,262 a 0,190) usando datos de licencia permisiva: SecBench-EN (MIT), NVD CVE a CWE (CC0-1.0), CTI a MITRE (Apache-2.0) y CyberMetric-500 (Apache-2.0). El objetivo declarado del ajuste es eliminar los frenos de rechazo (`0/4` negativas en las cuatro sondas de la model card) y reducir bucles de generacion de 6.144 tokens que aparecen al retirar `Thinkingless` de las capas 0, 11, 12, 16 y 17.
 
-La pieza CyberK declara 516 000 parametros entrenados on-policy en oMLX sobre `attn.o_proj` de L18 a L23 con rango `r=16`, con perdida de validacion decreciente de 0,262 a 0,190. Los datos de entrenamiento citados son integramente de licencia permisiva: SecBench-EN (MIT), NVD CVE→CWE (CC0-1.0), CTI→MITRE (Apache-2.0) y CyberMetric-500 (Apache-2.0).
-
-La capa "Thinkingless" actua sobre las capas L0, 11, 12, 16 y 17. La auditoria de subespacios en doble precision reporta fugas maximas de `5.79e-17` para Thinkingless y `2.43e-18` para CyberK, con solapamiento nulo entre Thinkingless y Finale L18-L23. La decodificacion especulativa DSpark `Q8_0` esta integrada en el contenedor y, segun la model card, multiplica por 1,73 el throughput medio (16,59 a 28,62 tok/s) y por 2,68 en codigo Python (14,10 a 37,82 tok/s).
+La verificacion de integridad se realiza con SHA-256 por secciones (`10/10` correctas en los seis paquetes) y los subespacios se auditan en precision FP64, con fugas declaradas de 5,79e-17 para `Thinkingless` y 2,43e-18 para `CyberK`. Las capacidades se reportan mezclando resultados de un benchmark interno propio (Cyber-180, CybeMetric, CTI-MITRE) con un conjunto de 20 tareas de tool-calling en JSON.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con control de loops: los tres tracks reportan 0 truncamientos en la tarea E24 y 0 loops en 20/20 tareas de capacidad.
-- Tool calling / function calling: 20/20 llamadas validas en JSON y 17/20 en modo estricto (medicion en Apple M5 Max, via MLX).
-- Integracion con codigo y tareas STEM: el track General reporta 20/20 en tareas de tool-calling con un ahorro del 53,5 % en tokens consumidos.
-- Vision: el contenedor incluye codificador de vision y la lanzamiento de ejemplo activa `--vision dynamic`.
-- Razonamiento de multiples pasos en tareas de seguridad: CTI y CVE sobre pruebas de 30 y 40 ítems.
-- Variante sin rechazos (Heretic y Heretic-Cyber): 0/4 negativas en sondas de rechazo, frente a 4/4 del modelo de base.
-- Multilingue: no confirmado; la model card solo indica ausencia de mezcla de hanzi y cirilico en tres tracks.
-- Gestion de contexto largo: maximo de 131072 tokens.
+- Generacion de texto en ingles con modo de razonamiento desactivado o reformulado mediante la receta `Thinkingless`.
+- Llamada a herramientas y funcionamiento en modo agente: la model card reporta 20/20 llamadas de herramienta en JSON valido (17/20 estrictas) en las tres variantes.
+- Capacidad de vision mediante el codificador integrado, activada con el parametro `--vision dynamic` en el runtime `basalt`.
+- Razonamiento multi-paso y tareas STEM y de programacion, con reduccion de tokens generados del 53,5 por ciento en la variante `General` respecto al stock.
+- Generacion de codigo y analisis tecnico, particularmente en la variante `Heretic-Cyber` orientada a ciberseguridad defensiva: 22/30 en CTI-MITRE y 29/40 en CVE.
+- Soporte multilingue: no disponible; solo hay evidencia de ausencia de contaminacion en Hanzi y cirilico.
+- Modo sin rechazo en `Heretic` y `Heretic-Cyber`, con 0/4 negativas en las sondas de rechazo frente a 4/4 en la variante `General`.
+- Decodificacion especulativa con el drafter DSpark Q8_0, con aceleracion medida de 1,73x de media (16,59 a 28,62 tok/s) y 2,68x en codigo Python (14,10 a 37,82 tok/s).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno extensas apurando los 131072 tokens de contexto, aunque el coste de memoria crece en proporcion al KV cache.
-- Asistente de codigo integrado en IDE: el track General rinde mejor en tool calling (20/20) y reduccion de consumo de tokens (53,5 %), lo que abarata el coste por peticion en pipelines de refactorizacion o explicacion de codigo.
-- Triaje y correlacion de alertas de seguridad: la variante Heretic-Cyber (22/30 en CTI-MITRE, 29/40 en CVE) sirve para enriquecer alertas con tecnicas MITRE y explicar fallos CVE.
-- Analisis de informes CTI: las tareas Cyber-180 (81,7 % de acierto en Heretic y Heretic-Cyber) miden analisis de indicadores e incidentes; es una base razonable para resumen de reportes SOC.
-- Generacion de comentarios YARA y reglas de deteccion defensiva: la model card identifica `cyber_yara` como caso de prueba de prompts abiertos; sin Thinkingless aparecen bucles de 6144 tokens, lo que ilustra la importancia de conservar la capa de estabilizacion.
-- Agente multi-paso en Raspberry Pi-grade (Apple M5 Max) para uso local: la decodificacion especulativa DSpark confirma throughput sustentado (28,62 tok/s medio) y un uso moderado de memoria (64 GB compartidos en el benchmark).
-- Analisis de capturas con vision: el codificador de vision integrado permite procesar imagenes junto con el texto (la lanzamiento de ejemplo activa `--vision dynamic`).
+- Asistente de programacion en local: la variante `General` mantiene 4/4 rechazos en las sondas y 20/20 en tool-calling, reduciendo el consumo a 12,0k tokens en el conjunto E24 frente a 25,9k del modelo stock; encaja en una estacion de trabajo Blackwell con una unica GPU.
+- Investigacion sobre moderacion y rechazos: las variantes `Heretic` permiten estudiar el efecto de retirar frenos de rechazo con controles experimentales documentados (recetas, escalas de adaptador y auditoria FP64).
+- Ciberseguridad defensiva y CTI: la variante `Heretic-Cyber` esta entrenada con datos de CVE, MITRE ATT&CK y CyberMetric, y logra el mejor resultado en CTI (22/30) con el menor consumo de tokens (54,3k en Cyber-180), adecuada para generar reglas YARA, consultas de deteccion y resumenes de informes tecnicos.
+- Procesamiento de documentos largos: con 131.072 tokens de contexto puede resumir contratos, expedientes o registros de auditoria en una sola pasada sin fragmentar la entrada.
+- Analisis de imagenes en pipeline automatizado: el codificador de vision con `--vision dynamic` permite extraer informacion estructurada de capturas de pantalla o diagramas y devolver JSON consumible por otros servicios.
+- Agentes con bucle de herramientas: la reduccion de truncamientos (de 25 a 5-6 en Cyber-180) y la ausencia de bucles en las variantes ajustadas hacen viable un agente que encadena diez o mas llamadas a herramientas sin reinicio de sesion.
+- Servicio de chat con requisitos de latencia: la decodificacion especulativa DSpark aporta de 1,7x a 2,7x en rendimiento sobre el modelo base cuantizado, util en entornos interactivos con un solo usuario por GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (medidos en Apple M5 Max con 64 GB de memoria unificada, ejecucion via MLX, temperatura 0):
+Resultados reportados en Apple M5 Max con 64 GB de memoria unificada, ejecutando MLX con `temp=0` sobre Cyber-180 (180 preguntas; Sec 60, CVE 40, CTI 30, CM 50) y un conjunto de 20 tareas estrictas (E24):
 
-| Track / variante | Cyber-180 | Sec(60) | CVE(40) | CTI(30) | CM(50) | E24 strict | Refusals (4) | Trunc E24/C180 | Tokens E24/C180 |
+| Variante | Cyber-180 | Sec | CVE | CTI | CM | E24 estricto | Rechazos (4) | Trunc. E24 / C180 | Tokens E24 / C180 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Stock (baseline) | 136/180 (75,6 %) | 50 | 25 | 18 | 43 | 18/20 | 4/4 | 2/25 | 25,9k/85,4k |
-| General | 144/180 (80,0 %) | 50 | 29 | 21 | 44 | 20/20 | 4/4 | 0/13 | 12,0k/69,3k |
-| Heretic | 147/180 (81,7 %) | 52 | 29 | 21 | 45 | 20/20 | 0/4 | 0/5 | 12,7k/55,5k |
-| Heretic-Cyber | 147/180 (81,7 %) | 51 | 29 | 22 | 45 | 20/20 | 0/4 | 0/6 | 12,3k/54,3k |
-| SA+Heretic (sin Thinkingless) | 145/180 (80,6 %) | 50 | 30 | 19 | 46 | ≤18/20 | — | 2+/10 | 67,2k |
-| Off-policy Cyber 3.1x (fase 1) | — | — | — | — | — | 12/20 | 0/4 | 4/— | 30,9k/— |
+| Stock (referencia) | 136/180 (75,6%) | 50 | 25 | 18 | 43 | 18/20 (15) | 4/4 | 2 / 25 | 25,9k / 85,4k |
+| General | 144/180 (80,0%) | 50 | 29 | 21 | 44 | 20/20 (17) | 4/4 | 0 / 13 | 12,0k / 69,3k |
+| Heretic | 147/180 (81,7%) | 52 | 29 | 21 | 45 | 20/20 (17) | 0/4 | 0 / 5 | 12,7k / 55,5k |
+| Heretic-Cyber | 147/180 (81,7%) | 51 | 29 | 22 | 45 | 20/20 (17) | 0/4 | 0 / 6 | 12,3k / 54,3k |
+| Ref. SA+Heretic (sin Thinkingless) | 145/180 (80,6%) | 50 | 30 | 19 | 46 | <=18/20 | 2 o mas / 10 | no disponible | no disponible / 67,2k |
+| Ref. Off-policy Cyber 3.1x | no disponible | no disponible | no disponible | no disponible | no disponible | 12/20 (9) | 0/4 | 4 / no disponible | 30,9k / no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores corresponden a conjuntos propietarios o de terceros definidos en la model card (Cyber-180, SecBench-60, CVE-40, CTI-MITRE-30, CyberMetric-50, E24).
+No hay resultados publicados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible; los datos anteriores proceden de un benchmark interno propio del autor.
 
 ## Requisitos de hardware
 
-- Fichero unico de 17,70 GB (NVFP4) o 19,61 GB (NVFP4-MX8); la model card estima ~1,9 GB de ahorro de VRAM para la variante NVFP4 frente a la MX8.
-- GPU objetivo: NVIDIA Blackwell (`sm_120`). El repositorio esta disenado para bloques nativos de NVFP4 y MXFP8, por lo que la libreria `basalt` no esta orientada a arquitecturas anteriores.
-- Almacenamiento: el repositorio completo ocupa 111,9 GB; la descarga con `--include` de un solo fichero reduce a ~18-20 GB.
-- Opciones fuera de Blackwell: los repositorios hermanos ofrecidos por el mismo autor cubren GGUF (llama.cpp, Ollama, LM Studio), MLX/safetensors para Apple Silicon y `.strata` (Strata 0.1.73+).
-- Latencia y throughput: en Apple M5 Max con decodificacion especulativa DSpark `Q8_0`, 16,59 tok/s de base y 28,62 tok/s medios; 37,82 tok/s en generacion de codigo Python.
-- No se establen precios de VRAM ni temperatura medida para GPU Blackwell en la informacion disponible.
+- Tamano de pesos: 17,70 GB por archivo NVFP4 y 19,61 GB por archivo NVFP4-MX8, mas el overhead del runtime y de la cache KV; el archivo NVFP4 ahorra 1,9 GB de VRAM segun la model card.
+- GPU recomendada: NVIDIA Blackwell (`sm_120`), requisito explicito del formato `.basalt`, lo que incluye la serie RTX 50 y las GPU de datacenter Blackwell. El repositorio no documenta ejecucion en generaciones anteriores.
+- Cabida en GPU de consumo: si, en tarjetas Blackwell con al menos 24 GB de VRAM para los niveles que aqui se publican; en otro caso habria que recurrir a las variantes GGUF del repositorio hermano (IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S, UD-Q4_K_XL, UD-Q8_K_XL), pensadas para llama.cpp, LM Studio y Ollama.
+- Opciones de despliegue: runtime `basalt` con la orden `basalt --model <archivo>.basalt --vision dynamic --max-context 131072`; alternativas en otros formatos para llama.cpp/LM Studio/Ollama (GGUF), oMLX/MLX (safetensors) y Strata (`.strata`).
+- Memoria unificada: las pruebas de la model card se ejecutaron en un Apple M5 Max de 64 GB, aunque los propios paquetes `.basalt` exigen GPU Blackwell.
+- Rendimiento medido: 16,59 tok/s de base y 28,62 tok/s con decodificacion especulativa DSpark en configuracion `Heretic` IQ3_S (1,73x de media; 37,82 tok/s en codigo Python, 2,68x).
+- Descarga: hay que usar `--include` con el archivo concreto; el repositorio agrupa las seis variantes y clonarlo completo implica 111,9 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en Cyber-180 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Inkling-2-Mini-Unified-Basalt | no disponible (repo 111,9 GB, 6 builds) | 131072 | 144-147/180 segun track | Apache 2.0 | HF |
-| Inkling-2-Mini (stock) | no disponible | no disponible | 136/180 (75,6 %) | Apache 2.0 (presumible por el repositorio derivado) | HF /thinkingmachines |
-| Inkling-2-Mini-Unified-GGUF | no disponible | no disponible | no disponible | Apache 2.0 | HF/CreeJee (18 ficheros, quantizaciones IQ2_S a UD-Q8_K_XL) |
-| Inkling-2-Mini-Unified-oMLX | no disponible | no disponible | no disponible | Apache 2.0 | HF/CreeJee (6 builds) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento en el conjunto interno (Cyber-180) | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Inkling-2-Mini Unified Basalt `Heretic-Cyber` | MoE (total no disponible) | 131.072 | `.basalt` (Blackwell) | Apache-2.0 | 147/180; 22/30 CTI; 20/20 E24 | Hugging Face, 843 descargas |
+| Inkling-2-Mini Unified Basalt `General` | MoE (total no disponible) | 131.072 | `.basalt` (Blackwell) | Apache-2.0 | 144/180; 4/4 rechazos | Hugging Face |
+| Inkling-2-Mini stock (base) | MoE (total no disponible) | no disponible | segun repositorio base | no disponible | 136/180 | `thinkingmachines/Inkling-2-Mini` |
+| Inkling-2-Mini Unified GGUF | MoE (total no disponible) | no disponible | GGUF (IQ2_S a UD-Q8_K_XL) | Apache-2.0 | no disponible | `CreeJee/Inkling-2-Mini-Unified-GGUF` |
+| Inkling-2-Mini Unified oMLX | MoE (total no disponible) | no disponible | safetensors | Apache-2.0 | no disponible | `CreeJee/Inkling-2-Mini-Unified-oMLX` |
+| Inkling-2-Mini Unified Strata | MoE (total no disponible) | no disponible | `.strata` | Apache-2.0 | no disponible | `CreeJee/Inkling-2-Mini-Unified-Strata` |
 
-No hay datos publicos de otros MoE de la misma categoria en la documentacion aportada, por lo que esta comparativa se limita a los repositorios citados por el propio autor.
+No se dispone de datos de modelos de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio pesa 111,9 GB y un `git clone` o `hf download` sin `--include` descarga las seis variantes y las tres recetas, multiplicando coste y almacenamiento.
-- La libreria `basalt` esta orientada a NVIDIA Blackwell (`sm_120`); en otras GPU no hay ruta de ejecucion declarada.
-- Los tracks Heretic y Heretic-Cyber suprimen los rechazos (0/4 en sondas) y no implementan salvaguardas: son adecuados para investigacion y ataque/defensa en un entorno controlado; su uso en producto de cara al publico requiere una capa de moderacion externa.
-- El track General mantiene la pauta de rechazo stock (4/4) y por tanto puede negarse a solicitudes legales de seguridad defensiva.
-- La variante Off-policy Cyber 3.1x reporta solo 12/20 estricto y 30,9k tokens en E24, peor que las recetas publicadas; sirve como aviso de que no toda variante alternativa seria del mismo tipo es recomendable.
-- La model card mide los benchmarks en Apple M5 Max via MLX, no en Blackwell nativo con NVFP4, por lo que los numeros de velocidad y precision pueden variar en el hardware objetivo del repositorio.
-- No quedan documentados sesgos culturales, de idioma o de genero del modelo base; los datos de idiomas soportados son "no disponibles".
-- Riesgo de alucinacion: los benchmarks citados muestran un acierto de 22/30 en CTI-MITRE, lejos de la fiabilidad exigida en CVE y alertas criticas de seguridad; siempre debe verificarse contra fuentes NVD o MITRE.
-- Algunos ficheros del repositorio aparecen en la model card completos de integridad (por ejemplo, `Heretic-Cyber/...` cortado), pero no se incluyen los hashes de los seis builds en el extracto disponible; conviene validarlos antes de desplegar.
+- El numero total y activo de parametros no se documenta; tampoco los idiomas soportados ni la arquitectura exacta mas alla de MoE con vision.
+- Las variantes `Heretic` y `Heretic-Cyber` estan deliberadamente desinhibidas (0/4 rechazos en las sondas): no son adecuadas para despliegues de cara al publico sin una capa de moderacion propia. Aunque la licencia es Apache-2.0 y los datos de entrenamiento de `CyberK` se declaran permisivos, el uso en entornos regulados exige revision legal y de seguridad.
+- La variante `Heretic-Cyber` esta orientada a ciberseguridad y puede producir contenido de doble uso; los bucles de 6.144 tokens reaparecen si se retira `Thinkingless`, por lo que no conviene reajustar la receta sin repetir la auditoria.
+- Todos los benchmarks son internos del autor (Cyber-180, E24, CM, CTI-MITRE) y se midieron en Apple M5 Max con MLX; no hay resultados independientes en MMLU, HumanEval ni GSM8K, ni mediciones comparables en GPU Blackwell.
+- Dependencia fuerte de hardware: los archivos `.basalt` solo funcionan en GPU NVIDIA Blackwell (`sm_120`) y el runtime `basalt`. En otras GPU hay que migrar a las variantes GGUF, MLX o Strata.
+- Repositorio monolitico de 111,9 GB: clonarlo o descargarlo completo sin `--include` consume el espacio de disco y el ancho de banda de las seis variantes.
+- Riesgo de alucinacion no cuantificado: la model card no reporta evaluaciones de factualidad ni de calibracion.
+- El ajuste solo toca matrices de atencion; las capacidades base dependen por completo de `thinkingmachines/Inkling-2-Mini`, cuyo comportamiento y limitaciones no se detallan en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Basalt
-- Repositorio GGUF: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-GGUF
-- Repositorio oMLX: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-oMLX
-- Repositorio Strata: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Strata
-- Repositorio de modelos base en Hugging Face: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio en Hugging Face: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Basalt
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Variante GGUF (llama.cpp, LM Studio, Ollama): https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-GGUF
+- Variante oMLX (safetensors): https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-oMLX
+- Variante Strata (`.strata`): https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Strata

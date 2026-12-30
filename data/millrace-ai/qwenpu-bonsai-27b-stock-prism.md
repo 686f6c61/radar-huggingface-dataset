@@ -2,113 +2,119 @@
 
 ## Resumen
 
-Bonsai–QwenPU 27B on stock Prism es un checkpoint de investigación publicado por millrace-ai que combina el modelo de lenguaje Bonsai-27B (cuantizado en Q1_0) con el circuito RISC-V compilado del proyecto QwenPU dentro de un único archivo GGUF. El resultado es un artefacto híbrido en el que el modelo de lenguaje actúa como anfitrión y ejecuta código real sobre un procesador emulado embebido en el propio fichero, empleando el grafo de predicción multi-token (MTP) de Prism como mecanismo de enlace. La propuesta no es un modelo conversacional al uso, sino una demostración de ejecución de código dentro de los pesos.
+Bonsai-QwenPU 27B on stock Prism es un checkpoint de investigación publicado por millrace-ai, un proyecto independiente de Tim Osterhus, que integra en un único archivo GGUF el modelo de lenguaje Bonsai-27B cuantizado en Q1_0 y el circuito compilado RISC-V y vectorial de QwenPU. El resultado permite ejecutar código real sobre un procesador embebido en el propio fichero del modelo utilizando Prism sin modificaciones y un launcher de investigación, reduciendo el requisito de memoria de GPU de 40 GB (modelo y procesador originales juntos) o 24 GB (demo solo del procesador) a 8 GB.
 
-El checkpoint deriva del GGUF base prism-ml/Bonsai-27B-gguf y declara una arquitectura `qwen35` con anchura oculta de 5.120, 21.248 filas de FFN por bloque y 64 bloques de lenguaje más un bloque MTP de QwenPU. El contexto declarado en la cabecera GGUF es de 262.144 tokens, aunque el uso previsto del artefacto es la experimentación con el circuito invitado, no la generación de texto a gran escala.
+El checkpoint declara una arquitectura `qwen35` con anchura oculta de 5.120, 21.248 filas de FFN por bloque y una disposición de 64 bloques de lenguaje más un bloque MTP de QwenPU. La longitud de contexto declarada en la cabecera GGUF es de 262.144 tokens. El huésped (guest) se ejecuta a través del grafo de predicción multi-token (MTP) ya existente en Prism, mientras que el launcher carga el programa invitado y retransmite las acciones seleccionadas por el modelo mediante las API de Prism.
 
-Su relevancia actual es fundamentalmente investigadora: demuestra que un guest RISC-V puede ejecutarse sobre un host de 27B en una GPU de 8 GiB (RTX 3070 o GTX 1080), cuando el modelo QwenPU original requería 40 GB para cargar modelo y procesador juntos. La licencia es Apache 2.0 y el repo ocupa 13,0 GB, con checkpoints separados de 6,920 GB (Prism b9596) y 6,047 GB (Prism b12128).
+Es relevante ahora porque demuestra una vía poco convencional de acoplamiento entre un LLM cuantizado agresivamente (Q1_0) y un procesador simulado dentro del propio peso del modelo, con verificación offline mediante una referencia en CPU. El paquete incluye verificador de referencia, programas invitados, sumas de comprobación y avisos de licencia, y se han publicado dos checkpoints: uno para Prism b9596 (6,920 GB) y otro para Prism b12128 (6,047 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `qwen35` con bloque MTP adicional para el circuito QwenPU; 64 bloques de lenguaje + 1 bloque MTP |
-| Parametros totales | 32.428.584.450 elementos de tensor en el checkpoint b12128 (26.895.998.464 en el GGUF base de lenguaje) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens declarados en la cabecera GGUF |
-| Tipos de cuantizacion | Q1_0 (packed) |
+| Arquitectura | `qwen35` (transformer con bloque MTP de QwenPU); 64 bloques de lenguaje + 1 bloque MTP; anchura oculta 5.120; FFN 21.248 filas por bloque |
+| Parametros totales | 32.428.584.450 elementos de tensor en el GGUF combinado (metadatos del Hub); 26.895.998.464 elementos en el GGUF base del modelo de lenguaje |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (declarada en la cabecera GGUF) |
+| Tipos de cuantizacion | Q1_0 (modelo de lenguaje empaquetado) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (868-869 tensores segun checkpoint) |
-| Anchura oculta | 5.120 |
-| Filas FFN por bloque | 21.248 |
-| Tamano del repo | 13,0 GB |
-| Checkpoints | b9596: 6.920.450.208 bytes; b12128: 6.047.231.872 bytes |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (librería `gguf`) |
+
+Datos adicionales del checkpoint:
+
+| Checkpoint | Elementos de tensor GGUF combinados | Tensores | Tamano de fichero (bytes) |
+|---|---:|---:|---:|
+| Prism b9596 | 33.697.350.656 | 868 | 6.920.450.208 |
+| Prism b12128 | 32.428.584.450 | 869 | 6.047.231.872 |
+
+El Hub cuenta los elementos de todos los tensores GGUF, incluido el relleno a cero y el circuito compilado; el recuento base describe solo el modelo de lenguaje anfitrión. Tamano del repositorio: 13,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de arquitectura `qwen35` con 64 bloques de lenguaje y un bloque MTP adicional que aloja el circuito RISC-V compilado de QwenPU. La innovación no reside en el entrenamiento del modelo base, sino en el empaquetado: el GGUF contiene simultáneamente los pesos cuantizados en Q1_0 del host Bonsai-27B y el circuito vectorial compilado, de modo que el guest se ejecuta a través del grafo MTP existente de Prism. El launcher carga el programa invitado y retransmite las acciones seleccionadas por el modelo mediante las APIs de Prism; un verificador de referencia en CPU comprueba la traza offline.
+El modelo anfitrión es Bonsai-27B en cuantización Q1_0, empaquetado junto con el circuito RISC-V y vectorial compilado de QwenPU en un único GGUF. La arquitectura declarada en la cabecera es `qwen35`, con 64 bloques de lenguaje y un bloque adicional de predicción multi-token (MTP) que aloja el circuito de QwenPU. El programa invitado se ejecuta a través del grafo MTP existente en Prism; el launcher carga el programa y retransmite las acciones seleccionadas por el modelo a través de las API de Prism. La verificación se realiza offline con una referencia separada en CPU que compara la traza de ejecución.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO para el modelo base. El checkpoint se apoya en el trabajo previo de Divyansh Agrawal (circuito QwenPU) y Andrej Karpathy (stories260K), y en el modelo Bonsai de Prism ML. Los resultados de validación publicados se centran en la fidelidad de la ejecución del guest (37.080 retiros arquitectónicos verificados) más que en métricas de calidad lingüística.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. El checkpoint es de investigación y se distribuye con un launcher de Windows, un verificador de referencia, programas invitados (incluido el programa `stories260K` de tres tokens), sumas de comprobación y avisos de licencia. La innovación técnica destacable es el acoplamiento del procesador emulado al grafo MTP del runtime de inferencia sin modificar Prism, lo que permite ejecutar instrucciones RISC-V y vectoriales con un presupuesto de VRAM de 8 GiB.
 
 ## Capacidades
 
-- Generación de texto base heredada de Bonsai-27B, aunque el artefacto está orientado a la experimentación con el circuito invitado.
-- Ejecución de código RISC-V real sobre un procesador emulado dentro del propio archivo GGUF.
-- Enlace del guest con el host mediante el grafo de predicción multi-token (MTP) de Prism.
-- Verificación offline de trazas mediante un comprobador de referencia en CPU.
-- Soporte de launcher en Windows y Linux con Prism oficial (builds b9596 y b12128).
-- Compatibilidad con endpoints (`endpoints_compatible`) según los tags del repo.
-- Capacidades multilingües: no disponibles.
-- Tool calling, function calling y razonamiento multi-paso como agente: no disponibles como capacidades documentadas del artefacto.
+- Generación de texto conversacional (etiqueta `conversational` en el Hub) sobre el modelo anfitrión Bonsai-27B.
+- Ejecución de programas invitados compilados para RISC-V y operaciones vectoriales a través del bloque MTP de QwenPU.
+- Verificación de trazas de ejecución: la referencia en CPU comprueba offline los registros arquitectónicos y las transferencias de control.
+- Retransmisión de acciones seleccionadas por el modelo a través de las API de Prism (handoff entre el huésped y el modelo de lenguaje).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de contexto largo declarado: 262.144 tokens en la cabecera GGUF.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigación en ejecución de código dentro de modelos: el checkpoint permite reproducir el experimento de hacer correr un guest RISC-V sobre un host de 27B en una GPU de 8 GiB, con trazas verificables y artefactos fijados (pinned) para replicación.
-- Validación de portabilidad de hardware: sirve para comprobar el comportamiento del mismo guest en Linux con RTX 3070 y en Windows con GTX 1080, comparando retiros arquitectónicos y estados del host.
-- Auditoría de fidelidad de empaquetado GGUF: el verificador de referencia en CPU permite contrastar offline que la traza del guest coincide con la esperada, útil para pipelines de control de calidad de artefactos cuantizados.
-- Estudio de decodificación multi-token aplicada a cargas no lingüísticas: el uso del grafo MTP de Prism como canal de ejecución del guest es un caso concreto para investigar MTP más allá de la generación de texto.
-- Reproducción de resultados académicos: los artefactos fijados (b9596 y b12128) y los informes de validación permiten replicar las cifras de VRAM (7,06 GiB y 7,26 GiB de pico) y de tiempo (18 h 29 m y 14 h 41 m) en hardware de gama consumer.
-- Docencia y divulgación técnica: el paquete incluye launcher, verificador, programas invitados y checksums, lo que facilita montar demostraciones reproducibles de ejecución de código sobre pesos de modelo.
-- Base para portar otros guests: el mismo esquema se validó también sobre Bonsai 2 9B, 4B y Qwen3.5-4B UD-IQ2_M, por lo que sirve como plantilla para experimentos con otros hosts empaquetados.
+- Investigación en cómputo acoplado a modelos: reproducir la ejecución del invitado `stories260K` de tres tokens sobre una GPU de 8 GiB y comparar los 37.080 registros arquitectónicos frente a la referencia en CPU.
+- Validación de runtimes de inferencia: usar el paquete b9596 o b12128 para comprobar que el grafo MTP de Prism ejecuta correctamente el circuito compilado sin parches.
+- Experimentación con cuantización extrema: evaluar el comportamiento de un modelo de 27B en Q1_0 como anfitrión de un procesador emulado, midiendo el impacto de la cuantización en el control de flujo del invitado.
+- Reproducibilidad de artefactos de investigación: el paquete incluye sumas de comprobación, manifiestos y resultados de validación en Linux (RTX 3070) y Windows (GTX 1080), lo que permite replicar las ejecuciones registradas.
+- Docencia y divulgación sobre arquitecturas híbridas: demostrar cómo un procesador simulado puede residir dentro de los pesos de un LLM y comunicarse mediante un bloque MTP.
+- Pruebas de portabilidad entre hosts empaquetados: el mismo invitado se ha validado sobre Bonsai 2 9B, Bonsai 2 4B y Qwen3.5-4B UD-IQ2_M en Windows, útil para estudiar la independencia del huésped respecto al anfitrión.
+- Evaluación de la fidelidad de la traza: comparar los registros arquitectónicos del checkpoint b12128 con los del modelo empaquetado original en historiales de texto concretos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Los datos publicados son de validación de ejecución, no de calidad lingüística:
+No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos de rendimiento publicados corresponden a ejecuciones de validación del invitado:
 
-| Entorno | Checkpoint | Resultado verificado | Tiempo | VRAM pico |
-|---|---|---|---|---|
-| Linux, RTX 3070 8 GiB | b9596 | Guest stories260K imprime `Once upon a` y salto de línea; 37.080 retiros arquitectónicos coincidentes y handoff a Bonsai correcto | 18 h 29 m | 7,06 GiB |
-| Windows, GTX 1080 8 GiB | b9596 | Smoke test: 40 retiros vectoriales y handoff correctos; prefijo de historia con 1.830 retiros hasta la primera multiplicación de matrices | no disponible | no disponible |
-| Windows, GTX 1080 8 GiB | b12128 | Guest completo: 37.080 retiros arquitectónicos coincidentes; estado aparcado de Bonsai, entrega de resultado y siguiente decodificación correctos | 14 h 41 m | 7,26 GiB (6,64 GiB de RAM de proceso) |
+| Entorno | Resultado verificado |
+|---|---|
+| Linux, RTX 3070 de 8 GiB (b9596) | Invitado `stories260K` de tres tokens imprimió `Once upon a` y un salto de línea, y se detuvo. Coincidieron los 37.080 retiros arquitectónicos y el handoff a Bonsai. Duración: 18 h 29 min. Pico de VRAM de dispositivo: 7,06 GiB. |
+| Windows, GTX 1080 de 8 GiB (b9596) | Prueba de humo sobre descarga limpia: coincidencia de 40 retiros vectoriales y del handoff a Bonsai. El prefijo de la historia coincidió en 1.830 retiros hasta la primera multiplicación de matrices. |
+| Windows, GTX 1080 de 8 GiB (b12128) | Invitado de tres tokens completado: imprimió `Once upon a` y un salto de línea, coincidió en los 37.080 retiros arquitectónicos y se detuvo tras 14 h 41 min. Picos muestreados: 7,26 GiB de VRAM de dispositivo y 6,64 GiB de RAM de proceso. |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7 GiB en inferencia del circuito invitado (7,06 GiB medidos en RTX 3070 con b9596; 7,26 GiB en GTX 1080 con b12128).
-- RAM de proceso: 6,64 GiB medidos en la validación de Windows con b12128.
-- GPU verificadas: RTX 3070 (8 GiB) en Linux y GTX 1080 (8 GiB) en Windows. El modelo QwenPU original requería 40 GB para cargar modelo y procesador juntos; el demo solo-procesador cabía en 24 GB.
-- Cabe en GPU consumer de 8 GiB; no se documentan requisitos para GPU de datacenter (A100, H100) porque el objetivo del artefacto es precisamente el extremo opuesto.
-- Despliegue: Prism oficial (builds b9596 y b12128 de llama.cpp), con launcher de Windows incluido en el paquete y configuración de launcher de investigación para Linux.
-- Latencia y throughput: no disponibles como métricas de generación de texto. Los tiempos publicados corresponden a la ejecución completa del guest (18 h 29 m y 14 h 41 m), no a throughput de tokens.
+- VRAM de inferencia: el checkpoint b9596 requiere 8 GiB de VRAM de dispositivo en GPU (pico medido de 7,06 GiB en RTX 3070); el checkpoint b12128 tiene un pico medido de 7,26 GiB de VRAM y 6,64 GiB de RAM de proceso en GTX 1080.
+- GPU recomendadas: RTX 3070 de 8 GiB (validada en Linux) y GTX 1080 de 8 GiB (validada en Windows) para el checkpoint de investigación. El modelo QwenPU original requería 40 GB de GPU para cargar modelo y procesador juntos, y 24 GB para la demo solo del procesador.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GiB como RTX 3070 y GTX 1080.
+- Opciones de despliegue: requiere el runtime oficial Prism de llama.cpp (binarios b9596 y b12128) junto con el launcher de investigación incluido en el paquete. El paquete b9596 distribuye un launcher para Windows. No se documenta compatibilidad con vLLM, Ollama u otras herramientas estándar.
+- Latencia y throughput: no hay medidas de tokens por segundo publicadas. Las ejecuciones del invitado de tres tokens tardaron 18 h 29 min (b9596, Linux, RTX 3070) y 14 h 41 min (b12128, Windows, GTX 1080), por lo que el caso de uso verificable no es de baja latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwenpu-bonsai-27b-stock-prism (este) | 32.428.584.450 elementos de tensor | 262.144 tokens | Host Bonsai-27B Q1_0 + circuito RISC-V QwenPU en GGUF | apache-2.0 | Hugging Face, checkpoints b9596 y b12128 |
-| prism-ml/Bonsai-27B-gguf | 26.895.998.464 elementos de tensor (host) | no disponible | Modelo de lenguaje base cuantizado, sin circuito invitado | no disponible | Hugging Face |
-| QwenPU original (divagr18) | no disponible | no disponible | Procesador RISC-V emulado sobre modelo; requería 40 GB para modelo + procesador | no disponible | GitHub |
-| Bonsai 2 9B / 4B y Qwen3.5-4B UD-IQ2_M | no disponible | no disponible | Hosts alternativos validados con el mismo guest (37.080 retiros) | no disponible | Hugging Face / colección millrace-ai |
+| Modelo | Parametros (elementos GGUF) | Contexto | Cuantizacion | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|---|
+| millrace-ai/qwenpu-bonsai-27b-stock-prism | 32.428.584.450 (combinado) / 26.895.998.464 (base) | 262.144 tokens | Q1_0 | Apache 2.0 | Hugging Face, 3.138 descargas | Incluye circuito QwenPU compilado en el GGUF y verificación de trazas |
+| prism-ml/Bonsai-27B-gguf | no disponible | no disponible | Q1_0 | no disponible en la información dada | Hugging Face (modelo base) | Modelo anfitrión sin el bloque de circuito combinado |
+| Qwen3.5-4B UD-IQ2_M | no disponible | no disponible | UD-IQ2_M | no disponible en la información dada | Validado como host empaquetado en Windows con el mismo invitado | Mismo invitado de 37.080 retiros arquitectónicos verificado |
+| Bonsai 2 9B y 4B | no disponible | no disponible | no disponible | no disponible en la información dada | Validados como hosts empaquetados en Windows | Mismos 37.080 registros arquitectónicos verificados |
+
+No se dispone de modelos directamente equivalentes fuera de la colección QwenPU; los datos de los modelos comparables no constan en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de investigación, no un modelo listo para producción conversacional; su valor está en la reproducibilidad del experimento de ejecución del guest.
-- Los tiempos de ejecución del guest son del orden de horas (14-18 h) para un programa de tres tokens, lo que lo descarta para cargas interactivas.
-- El rendimiento lingüístico del host Bonsai-27B en Q1_0 no está documentado con benchmarks en la información disponible; la cuantización a 1 bit implica degradación esperable frente al modelo original.
-- No se documentan idiomas soportados ni evaluación multilingüe.
-- No hay datos publicados sobre sesgos, tasa de alucinación o robustez en dominios concretos.
-- La licencia Apache 2.0 aplica al artefacto, pero el circuito QwenPU y el modelo base Bonsai tienen sus propias atribuciones; conviene revisar los avisos de licencia incluidos en el paquete antes de un uso comercial.
-- La validación se limita a dos GPUs de 8 GiB (RTX 3070 y GTX 1080) y a los builds b9596 y b12128 de Prism; otros entornos no están cubiertos por los informes publicados.
-- El contaje de elementos del Hub incluye padding y el circuito compilado, por lo que no debe interpretarse como número de parámetros del modelo de lenguaje.
+- Es un checkpoint de investigación: el launcher, la configuración y las API de Prism asociadas no forman parte de un flujo de producción estándar.
+- Requiere el runtime oficial Prism en una versión concreta (b9596 o b12128) y, en el paquete b9596, un launcher específico para Windows; no se describe compatibilidad con runtimes estándar.
+- Las latencias verificadas son de horas para un invitado de tres tokens, lo que descarta usos interactivos.
+- La cuantización Q1_0 es extrema y puede afectar a la fidelidad del comportamiento del anfitrión; no hay benchmarks de calidad del modelo de lenguaje publicados.
+- No hay información sobre idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- Aunque la licencia del artefacto es Apache 2.0, el paquete debe usarse respetando los avisos de licencia incluidos y la atribución a Bonsai (Prism ML) y a QwenPU.
+- La reproducción del checkpoint b12128 exige el runtime b12128 y la configuración del launcher registrada en la evidencia de validación; usar otra combinación no garantiza la coincidencia de trazas.
+- El tamaño del repositorio (13,0 GB) supera el de los checkpoints individuales porque incluye ambas variantes y artefactos complementarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism
+- Modelo en Hugging Face: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism
+- Modelo base: https://huggingface.co/prism-ml/Bonsai-27B-gguf
+- GGUF base fijado: https://huggingface.co/prism-ml/Bonsai-27B-gguf/blob/f10afb355f104535e3e3e98cf7ab7795c72bd292/Bonsai-27B-Q1_0.gguf
+- Preprint v1 y artefactos de reproducción: https://research.millrace.ai/bonsai-qwenpu/
+- Repositorio QwenPU: https://github.com/divagr18/QwenPU
+- Requisitos de hardware originales de QwenPU: https://github.com/divagr18/QwenPU/blob/6e2767aaa59b69ea03300c0a5199d7b36debbe50/README.md
+- Documento técnico de la release: https://github.com/tim-osterhus/qwenpu-bonsai/blob/main/docs/STOCK-PRISM-RELEASE.md
+- Binarios oficiales de Prism b9596: https://github.com/PrismML-Eng/llama.cpp/releases/tag/prism-b9596-9fcaed7
 - Paquete b9596: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/tree/stock-prism-b9596/stock-prism
 - GGUF b9596: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/resolve/stock-prism-b9596/stock-prism/Bonsai-27B-Q1_0-QwenPU-Stock-Prism-b9596.gguf
-- GGUF b12128: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/resolve/main/stock-prism-b12128/Bonsai-27B-Q1_0-QwenPU-Stock-Prism-b12128.gguf
-- Ficheros y checksums b12128: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/tree/main/stock-prism-b12128
 - Instrucciones de instalación y prueba: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/blob/stock-prism-b9596/stock-prism/README.md
-- Preprint v1 y artefactos de reproducción: https://research.millrace.ai/bonsai-qwenpu/
-- Write-up técnico: https://github.com/tim-osterhus/qwenpu-bonsai/blob/main/docs/STOCK-PRISM-RELEASE.md
-- Proyecto QwenPU: https://github.com/divagr18/QwenPU
-- Requisitos de hardware del QwenPU original: https://github.com/divagr18/QwenPU/blob/6e2767aaa59b69ea03300c0a5199d7b36debbe50/README.md
+- GGUF b12128: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/resolve/main/stock-prism-b12128/Bonsai-27B-Q1_0-QwenPU-Stock-Prism-b12128.gguf
+- Ficheros y sumas de comprobación b12128: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/tree/main/stock-prism-b12128
 - Informe de ejecución completa en Linux: https://huggingface.co/millrace-ai/qwenpu-bonsai-27b-stock-prism/blob/stock-prism-b9596/stock-prism/stock-mtp-vx-stories-three.json
-- Smoke test en Windows: https://github.com/tim-osterhus/qwenpu-bonsai/blob/aefc7d348a794926d8804feda2c363fdfb668db9/results/forward/standard-layer/stock-mtp-vx-package-smoke.json
+- Informe de prueba de humo en Windows: https://github.com/tim-osterhus/qwenpu-bonsai/blob/aefc7d348a794926d8804feda2c363fdfb668db9/results/forward/standard-layer/stock-mtp-vx-package-smoke.json
 - Informe de prefijo en Windows: https://github.com/tim-osterhus/qwenpu-bonsai/blob/aefc7d348a794926d8804feda2c363fdfb668db9/results/forward/standard-layer/stock-mtp-vx-research.json
-- Validación completa en Windows (b12128): https://github.com/tim-osterhus/qwenpu-bonsai/blob/main/results/forward/standard-layer/windows-stories260k/README.md
-- Mediciones en cuatro hosts: https://github.com/tim-osterhus/qwenpu-bonsai/blob/d1bdc3f10e405494ee59f0f05262d2f476ac1204/results/forward/standard-layer/evidence-snapshot.json
+- Validación completa en Windows y manifiesto: https://github.com/tim-osterhus/qwenpu-bonsai/blob/main/results/forward/standard-layer/windows-stories260k/README.md
+- Mediciones y verificación en cuatro hosts: https://github.com/tim-osterhus/qwenpu-bonsai/blob/d1bdc3f10e405494ee59f0f05262d2f476ac1204/results/forward/standard-layer/evidence-snapshot.json
 - Colección de modelos: https://huggingface.co/collections/millrace-ai/qwenputer-bonsai-6aeee4defe3d3d356acb4b6c
-- Bonsai-27B base: https://huggingface.co/prism-ml/Bonsai-27B-gguf/tree/f10afb355f104535e3e3e98cf7ab7795c72bd292
-- GGUF base fijado: https://huggingface.co/prism-ml/Bonsai-27B-gguf/blob/f10afb355f104535e3e3e98cf7ab7795c72bd292/Bonsai-27B-Q1_0.gguf
-- Binarios oficiales de Prism b9596: https://github.com/PrismML-Eng/llama.cpp/releases/tag/prism-b9596-9fcaed7
+- Sitio del autor: https://timosterhus.com/

@@ -2,107 +2,100 @@
 
 ## Resumen
 
-LibreYOLO26n-pose es la variante nano del modelo LibreYOLO26 de LibreYOLO, especializada en estimación de pose (detección de puntos clave) sobre personas. Dado un fotograma de 640 x 640 píxeles, detecta cada persona presente y localiza sus 17 puntos clave del esqueleto definidos en el conjunto COCO. El modelo pertenece a una familia completa de la misma arquitectura disponible en tareas de detección, segmentación, orientación y clasificación, y en cinco escalas (n, s, m, l y xl).
+LibreYOLO26n-pose es el modelo de tamano nano de la familia LibreYOLO26 especializado en estimacion de pose (keypoint detection). Desarrollado por el proyecto LibreYOLO, detecta personas y localiza los 17 keypoints del esqueleto COCO sobre una entrada fija de 640 x 640 pixeles. Su relevancia radica en que ofrece estimacion de pose en tiempo real con solo 4,39 M de parametros y 9,7 GFLOPs, lo que permite desplegarlo en dispositivos con recursos limitados.
 
-Con 4,39 millones de parámetros y 9,7 GFLOPs, LibreYOLO26n-pose está pensado para inferencia en tiempo real en hardware modesto: declara 2,05 ms por imagen en una GPU NVIDIA T4. Su relevancia actual radica en que se publica con licencia Apache 2.0, a diferencia de otros detectores YOLO de uso extendido cuyas licencias son más restrictivas, y en que se distribuye a través de la librería `libreyolo` a partir de la versión 1.10.0.
+El modelo parte de la arquitectura LibreYOLO26n (detector base entrenado sobre Objects365 v2 y afinado en COCO train2017) y se afina adicionalmente para la tarea de pose. Con 56,94 de keypoint mAP 50:95 en COCO val2017 y una latencia de 2,05 ms por inferencia en una GPU T4, se posiciona como una opcion muy ligera dentro de la familia, a costa de una precision inferior a las variantes s, m, l y xl.
 
-Se trata de un modelo de visión por computador, no de un modelo de lenguaje: su contexto de entrada es la resolución de imagen (640 x 640) y no tiene capacidades lingüísticas ni de generación de texto.
+Los pesos se publican bajo licencia Apache 2.0 en formato `.pt` (18,3 MB) y se consumen a traves de la libreria `libreyolo` (a partir de la version 1.10.0), lo que facilita su integracion en pipelines de vision por computador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Detector YOLO de una etapa con backbone HGNetv2 y cabeza de puntos clave (pipeline `keypoint-detection`) |
-| Parámetros totales | 4,39 M |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (inferencia sobre imágenes de 640 x 640 píxeles) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (modelo de visión; no procesa texto) |
+| Arquitectura | Red neuronal convolucional tipo YOLO (familia LibreYOLO26, backbone HGNetv2) |
+| Parametros totales | 4,39 M |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de vision, entrada 640 x 640 pixeles) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (18,3 MB, SHA-256 `dcce...`); empaquetado en la librería PyTorch |
-| Configuración de cómputo | 9,7 GFLOPs |
-| Puntos clave por persona | 17 (esquema COCO) |
-| Resolución de entrada | 640 x 640 |
-| Librería | `libreyolo` (v1.10.0 o posterior) |
-| Modelo base | LibreYOLO/LibreYOLO26n (fine-tuning para pose) |
+| Formato de pesos | PyTorch `.pt` (18,3 MB) |
 
 ## Arquitectura y entrenamiento
 
-LibreYOLO26n-pose sigue la arquitectura YOLO de una etapa con backbone HGNetv2, la misma estructura que LibreYOLO26, adaptada con una cabeza de regresión de puntos clave que devuelve 17 coordenadas por cada persona detectada. El modelo no emplea mezcla de expertos ni otros mecanismos dispersos: todos los parámetros (4,39 M) participan en cada inferencia.
+LibreYOLO26n-pose es un detector YOLO de una sola etapa orientado a keypoint detection. El backbone es HGNetv2 y hereda la inicializacion de los pesos Objects365 de D-FINE (`dfine_s_obj365.pth`), que a su vez partio de pesos ImageNet de PaddleClas; las primeras capas son propias del proyecto LibreYOLO. El modelo opera sobre imagenes de 640 x 640 pixeles y devuelve la localizacion de personas junto con sus 17 keypoints COCO.
 
-El entrenamiento se documenta en cuatro fases encadenadas: (1) el backbone HGNetv2 parte del punto de control de D-FINE entrenado sobre Objects365, `dfine_s_obj365.pth`, que a su vez arranca de pesos de PaddleClas sobre ImageNet, con las primeras capas propias de LibreYOLO; (2) el detector completo se entrena sobre Objects365 v2, dando lugar a LibreYOLO26n-obj365; (3) se hace fine-tuning sobre COCO train2017, obteniendo LibreYOLO26n; y (4) ese detector se reentrena para estimación de pose sobre COCO train2017, produciendo este modelo. Todo el material procede del conjunto `detection-datasets/coco`. No se detalla en la información disponible el número de tokens o de épocas, la composición exacta de la pérdida ni si hubo etapas de ajuste por refuerzo.
+El entrenamiento se realizo en cuatro fases: (1) inicializacion del backbone HGNetv2 desde el checkpoint Objects365 de D-FINE; (2) entrenamiento completo del detector sobre Objects365 v2, que da lugar a LibreYOLO26n-obj365; (3) afinado del detector en COCO train2017, origen de LibreYOLO26n; y (4) afinado especifico para estimacion de pose sobre COCO train2017, que produce este modelo. La model card no documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Detección de personas en imagen con asociación de sus 17 puntos clave COCO por individuo.
-- Estimación de pose 2D a partir de imágenes fijas o fotogramas de vídeo a 640 x 640 píxeles.
-- Inferencia en tiempo real con 9,7 GFLOPs por imagen, adecuada para flujos de vídeo de alta tasa de fotogramas.
-- Salida lista para análisis de postura, ángulos articulares y seguimiento de esqueleto.
-- Integración mediante API de Python: `LibreYOLO("LibreYOLO26n-pose.pt")` con descarga automática de pesos.
-- Guardado de visualizaciones con el parámetro `save=True`.
-- No dispone de tool calling, razonamiento multietapa, capacidades de agentes ni de generación de texto.
+- Estimacion de pose de personas con 17 keypoints COCO sobre imagenes de 640 x 640 pixeles.
+- Deteccion conjunta de la persona (caja) y de sus keypoints.
+- Inferencia en tiempo real: 2,05 ms por imagen en GPU T4.
+- Despliegue muy ligero: 4,39 M de parametros y 9,7 GFLOPs.
+- Integracion mediante la API `LibreYOLO` de la libreria `libreyolo` (descarga automatica de pesos).
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- **Análisis de vídeo vigilancia en tiempo real**: procesar flujos de cámara IP o CCTV con baja latencia y detectar la presencia de personas y su postura; el modelo está optimizado para escenas con múltiples sujetos.
-- **Sistemas de vigilancia de caídas en residencias de mayores**: los 17 puntos clave permiten calcular ángulos del torso y las extremidades y disparar alertas cuando se identifica una caída.
-- **Análisis de rendimiento deportivo**: medir ángulos articulares en entrenamientos de atletismo o ciclismo, con detección por fotograma; los 4,39 M de parámetros permiten despliegue en dispositivos embebidos junto a la cámara.
-- **Retroalimentación en aplicaciones de fitness y yoga**: verificar la postura del usuario en tiempo real a partir de una webcam doméstica y corregir posiciones incorrectas.
-- **Interacción humano-computadora y control por gestos**: seguir el esqueleto de los brazos y manos para comandos por gestos, dentro de un pipeline más amplio que use las coordenadas devueltas.
-- **Robótica y drones**: estimar la orientación y postura de operarios en entornos industriales para seguridad laboral, aprovechando la inferencia en menos de 3 ms por milisegundo en T4.
-- **Etiquetado semi-automático de datos**: usar el modelo en fase de pre-etiquetado para acelerar la producción de datasets propios de pose y revisar las predicciones manualmente.
+- Analisis de movimiento deportivo: procesar video a alta frecuencia para extraer esqueletos y calcular angulos articulares, aprovechando la latencia de 2,05 ms en T4 para trabajar a tiempo real.
+- Monitorizacion de ergonomia en puestos de trabajo: detectar posturas de personas en camaras fijas y generar alertas cuando se superan umbrales de inclinacion o permanencia.
+- Control de aforo y analisis de aglomeraciones en retail: combinar la deteccion de personas con los keypoints para estimar orientacion y direccion de movimiento en escenas con multiples individuos.
+- Aplicaciones de fitness en dispositivos de borde: el reducido tamano (4,39 M de parametros) permite ejecutar la inferencia en equipos con GPU integrada o aceleradores de bajo consumo.
+- Prototipado rapido de sistemas de interaccion gestual: usar los keypoints de brazos y manos como senal de entrada para interfaces sin contacto.
+- Robotica y sistemas de seguimiento: integrar el modelo en bucles de control de baja latencia donde se necesita localizar personas y su postura en cada fotograma.
+- Analisis forense y de seguridad en video: extraer esqueletos de grabaciones para busquedas posteriores por postura o movimiento.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados por terceros):
+Resultados declarados por el autor (model-index, no verificados):
 
-| Modelo | Keypoint mAP 50:95 | Parámetros (M) | FLOPs (G) | T4 (ms) |
-|:--|--:|--:|--:|--:|
-| **LibreYOLO26n-pose** | **56,9** | **4,39** | **9,7** | **2,05** |
+| Modelo | Keypoint mAP 50:95 (COCO val2017) | Parametros (M) | FLOPs (G) | T4 (ms) |
+|---|---:|---:|---:|---:|
+| LibreYOLO26n-pose | 56,9 | 4,39 | 9,7 | 2,05 |
 | LibreYOLO26s-pose | 66,3 | 11,72 | 30,0 | 4,03 |
 | LibreYOLO26m-pose | 69,0 | 16,69 | 43,4 | 4,98 |
 | LibreYOLO26l-pose | 71,1 | 36,28 | 99,2 | 8,82 |
 | LibreYOLO26xl-pose | 72,4 | 59,99 | 175,3 | 14,09 |
 
-El dataset de evaluación es COCO val2017. La métrica declarada oficialmente es un keypoint mAP 50:95 de 56,94.
-
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible; con 4,39 M parámetros y 9,7 GFLOPs el modelo cabe con holgura en tarjetas de gama baja, aunque los requisitos exactos dependen del batch y de la resolución de inferencia.
-- **GPU recomendadas para producción**: NVIDIA T4 (referencia declarada por el autor con 2,05 ms por imagen), A10, A100 y H100 con alto throughput.
-- **Compatibilidad consumer**: al tratarse de un modelo de 4,39 M parámetros es apto para GPUs consumer (por ejemplo, RTX 3060, RTX 4090) y para aceleradores embebidos tipo Jetson, siempre que el framework de PyTorch esté instalado.
-- **Opciones de despliegue**: `libreyolo` (API de Python y CLI), con empaquetado estándar de PyTorch. La información disponible no menciona exportación a ONNX, TensorRT, OpenVINO ni integración con vLLM o llama.cpp, dado que no es un modelo de lenguaje.
-- **Latencia**: 2,05 ms por imagen 640 x 640 en T4 según el autor; no se proporcionan cifras de throughput agregado ni de latencia en otras GPUs.
+- VRAM estimada para inferencia: no disponible en la model card; con 4,39 M de parametros y 18,3 MB de pesos, cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: T4, A100, H100, RTX 4090 y, en general, cualquier GPU moderna.
+- Cabe en consumer GPU: si; el tamano de pesos (18,3 MB) permite incluso ejecucion en CPU o dispositivos de borde.
+- Opciones de despliegue: libreria `libreyolo` (API `LibreYOLO`); no se documentan exportaciones a otros formatos (ONNX, TensorRT, etc.) ni integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de vision.
+- Latencia y throughput: 2,05 ms por imagen en GPU T4 segun el autor; el throughput no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (M) | Keypoint mAP 50:95 | T4 (ms) | Licencia | Disponibilidad |
-|:--|--:|--:|--:|:--|:--|
-| **LibreYOLO26n-pose** | 4,39 | 56,9 | 2,05 | Apache 2.0 | Hugging Face y `libreyolo` |
-| LibreYOLO26s-pose | 11,72 | 66,3 | 4,03 | Apache 2.0 | Hugging Face y `libreyolo` |
-| LibreYOLO26m-pose | 16,69 | 69,0 | 4,98 | Apache 2.0 | Hugging Face y `libreyolo` |
-| LibreYOLO26l-pose | 36,28 | 71,1 | 8,82 | Apache 2.0 | Hugging Face y `libreyolo` |
-| LibreYOLO26xl-pose | 59,99 | 72,4 | 14,09 | Apache 2.0 | Hugging Face y `libreyolo` |
+| Modelo | Keypoint mAP 50:95 | Parametros (M) | FLOPs (G) | T4 (ms) | Licencia |
+|---|---:|---:|---:|---:|---|
+| LibreYOLO26n-pose | 56,9 | 4,39 | 9,7 | 2,05 | Apache 2.0 |
+| LibreYOLO26s-pose | 66,3 | 11,72 | 30,0 | 4,03 | no disponible |
+| LibreYOLO26m-pose | 69,0 | 16,69 | 43,4 | 4,98 | no disponible |
+| LibreYOLO26l-pose | 71,1 | 36,28 | 99,2 | 8,82 | no disponible |
 
-No se dispone de datos en la información proporcionada sobre otros detectores de pose comparables (por ejemplo, variantes de la familia YOLO oficial o MediaPipe), por lo que la comparación se limita a las escalas de la propia familia LibreYOLO26.
+La comparativa se limita a variantes del mismo proyecto; no se dispone en la informacion proporcionada de datos de modelos de terceros (por ejemplo, otras familias YOLO-pose) para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmark son los declarados por el autor en el model-index (`verified: false`), por lo que no cuentan con verificación independiente.
-- La información disponible no documenta sesgos conocidos del conjunto COCO, pero este tipo de modelos suele degradarse en condiciones de oclusión severa, cuerpos fragmentados por el encuadre o escenas con iluminación extrema.
-- El esquema de 17 puntos clave COCO deja fuera puntos de la cara, los dedos y los pies en detalle; no cabe esperar precisión fina en manos.
-- La resolución de entrada fija de 640 x 640 implica pérdida de detalle en personas pequeñas o lejanas.
-- No se especifica ningún tipo de cuantización soportada oficialmente, lo que limita el despliegue en aceleradores que la requieran sin conversión adicional.
-- La licencia Apache 2.0 permite uso comercial sin restricciones del tipo AGPL; conviene revisar el archivo NOTICE del repositorio para las atribuciones de los pesos base (D-FINE, PaddleClas).
-- El repositorio aún no registra descargas ni valoraciones en Hugging Face (0 descargas, 0 likes) en el momento de la consulta, dato relevante para evaluar la madurez del ecosistema comunitario.
+- Precision moderada: 56,9 de keypoint mAP 50:95, la mas baja de la familia LibreYOLO26-pose; para escenas dificiles o requisitos de precision alta conviene valorar las variantes s, m, l o xl.
+- Entrada fija de 640 x 640 pixeles: las personas muy pequenas o muy grandes en el encuadre pueden perder precision.
+- Solo 17 keypoints COCO: no cubre manos, pies detallados ni puntos faciales finos.
+- Sesgos: al entrenarse sobre COCO train2017, hereda los sesgos de ese conjunto en cuanto a distribucion de poses, oclusiones, iluminacion y demografia de las personas.
+- Riesgo de alucinacion: en deteccion, el equivalente son falsos positivos de personas o keypoints mal localizados en escenas con oclusiones o condiciones pobres; la model card no documenta umbrales de confianza recomendados.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el archivo NOTICE con las atribuciones correspondientes.
+- Resultados no verificados: las metricas del model-index figuran con `verified: false`; conviene validarlas en el dominio propio antes de llevarlas a produccion.
+- Tipos de cuantizacion no disponibles: no se documentan pesos cuantizados oficiales.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/LibreYOLO/LibreYOLO26n-pose)
-- [Repositorio GitHub de LibreYOLO](https://github.com/LibreYOLO/libreyolo)
-- [Repositorio GitHub con la metodología (paper repo)](https://github.com/LibreYOLO/libreyolo26)
-- [Documentación de LibreYOLO26](https://www.libreyolo.com/docs/models/libreyolo26)
-- [Notebook de inicio rápido en Colab](https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb)
-- [Colección de todos los modelos LibreYOLO26 en Hugging Face](https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80)
-- [Modelo base LibreYOLO/LibreYOLO26n](https://huggingface.co/LibreYOLO/LibreYOLO26n)
-- [Punto de control D-FINE de origen](https://huggingface.co/Peterande/D-FINE/blob/main/dfine_s_obj365.pth)
+- Modelo en Hugging Face: https://huggingface.co/LibreYOLO/LibreYOLO26n-pose
+- Repositorio GitHub: https://github.com/LibreYOLO/libreyolo
+- Repositorio del paper: https://github.com/LibreYOLO/libreyolo26
+- Documentacion: https://www.libreyolo.com/docs/models/libreyolo26
+- Notebook de inicio rapido (Colab): https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
+- Coleccion de modelos LibreYOLO26: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
+- Modelo base LibreYOLO26n: https://huggingface.co/LibreYOLO/LibreYOLO26n
+- Checkpoint de partida D-FINE Objects365: https://huggingface.co/Peterande/D-FINE/blob/main/dfine_s_obj365.pth
+- Variantes de pose: https://huggingface.co/LibreYOLO/LibreYOLO26s-pose, https://huggingface.co/LibreYOLO/LibreYOLO26m-pose, https://huggingface.co/LibreYOLO/LibreYOLO26l-pose, https://huggingface.co/LibreYOLO/LibreYOLO26xl-pose

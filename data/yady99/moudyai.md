@@ -2,91 +2,87 @@
 
 ## Resumen
 
-MoudyAI (identificador `yady99/MoudyAI`) es un repositorio alojado en Hugging Face por el usuario `yady99` que, segun su model card, corresponde a una aplicacion de escritorio denominada "Moudy AI by MOUDYNET" en su version 0.2.0. No se trata de un modelo de lenguaje con pesos publicados, sino de una aplicacion cliente que actua como agente de IA de escritorio: ofrece chat, navegador integrado, herramientas MCP (Model Context Protocol), sintesis de voz (text-to-speech) y utilidades de desarrollo.
+MoudyAI es un repositorio publicado en Hugging Face por el usuario yady99 bajo el identificador `yady99/MoudyAI`. La model card no describe un modelo de lenguaje entrenado, sino una aplicación de escritorio para agentes de programación, construida con Electron, TypeScript y React. La aplicación integra un editor de código, un explorador de archivos, una terminal PowerShell, un navegador embebido y un agente capaz de leer, editar y mover archivos, además de ejecutar comandos.
 
-La aplicacion es un agregador multi-proveedor: segun la model card, puede conectarse a Ollama en local, a un modo hibrido local mas nube, a Google AI Studio (Gemini), OpenRouter, NVIDIA NIM, Anthropic (Claude), OmniRoute y llama.cpp mediante una API compatible con OpenAI. Su relevancia radica en que ejemplifica el patron de clientes de agentes que orquestan modelos de terceros en lugar de distribuir pesos propios; sin embargo, el repositorio no aporta informacion tecnica sobre ningun modelo subyacente.
+El proyecto actúa como cliente orquestador: se conecta a modelos externos mediante dos proveedores, Ollama (local, configuración por defecto) y Anthropic (en línea). Incluye herramientas de sistema de archivos, ejecución de comandos con control de procesos, herramientas para interactuar con Gemini a través del navegador integrado, lectura de respuestas por voz (TTS) y detección de herramientas de desarrollo instaladas (VS Code, Python, Node.js, Blender, Unity, PHP).
 
-No hay datos sobre arquitectura, numero de parametros, longitud de contexto ni licencia del supuesto modelo. La model card describe unicamente la aplicacion y sus instrucciones de compilacion con `npm`. Cualquier evaluacion tecnica del "modelo" queda, por tanto, limitada a la naturaleza del repositorio como software de escritorio.
+Su relevancia es limitada desde el punto de vista de la evaluación de modelos: no hay pesos, arquitectura, datos de entrenamiento ni benchmarks publicados. El repositorio ocupa 0,0 GB, no tiene descargas ni likes y carece de licencia declarada, por lo que debe tratarse como un proyecto de software en fase temprana más que como un modelo desplegable.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio describe una aplicacion de escritorio Electron + React + TypeScript + Vite, no una arquitectura de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se publican pesos; el repositorio contiene codigo de aplicacion) |
+| Arquitectura | No disponible (el repositorio contiene una aplicación de escritorio, no pesos de un modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible a nivel de modelo; la interfaz configura `num_ctx` en Ollama con valor por defecto de 16384 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (la interfaz y la documentación están en indonesio; incluye voces TTS en indonesio) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (no se publican pesos; el repo contiene código fuente Electron/TypeScript/React) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo ni sobre datos de entrenamiento, ya que la model card no describe un modelo propio. Lo que si documenta es la arquitectura del software cliente: una aplicacion de escritorio construida con Electron, React, TypeScript y Vite (mediante `electron-vite`), que integra bibliotecas como `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`, `@huggingface/transformers`, CodeMirror 6 y Three.js.
+No hay información sobre arquitectura de red neuronal ni sobre entrenamiento, porque el repositorio no aloja un modelo entrenado. Lo que describe la model card es la arquitectura de una aplicación de escritorio: proceso principal de Electron (`src/main/index.ts`) para ventana, menú, bandeja del sistema e IPC; un bucle de agente con gestión de contexto y eventos en `src/main/agent.ts`; y una interfaz React con barra de actividad, explorador, editor CodeMirror, terminal y panel de chat del agente.
 
-Respecto a las innovaciones tecnicas, la model card destaca la capacidad de conectar multiples proveedores de inferencia (Ollama, Google AI Studio, OpenRouter, NVIDIA NIM, Anthropic, OmniRoute y llama.cpp), el soporte de servidores MCP externos, un navegador embebido, un editor de codigo basado en CodeMirror 6 y ejecucion de terminal (PowerShell, CMD y Git Bash). No se menciona proceso alguno de RLHF, DPO ni preentrenamiento con tokens supervisados.
+El agente se apoya en proveedores externos y expone un conjunto amplio de herramientas: `fs_list/read/write/edit/move/copy/mkdir/delete/search` para archivos, `run_command` sobre PowerShell con `-EncodedCommand` y timeout de hasta 30 minutos, `run_background` con `bg_read/bg_stop/bg_list` para procesos largos, `gemini_open/gemini_send/gemini_read` para operar sesiones de Gemini en el navegador embebido, y `devtools_scan`, `vscode_open`, `vscode_extensions_list`, `vscode_extension_install` y `app_launch` para herramientas de desarrollo.
+
+Incluye mecanismos de control de contexto y estabilidad: compactación automática del historial antes de superar la ventana, `num_ctx` configurable (16384 por defecto), `keep_alive` de 30 minutos, `num_predict` de 8192, un watchdog que cancela peticiones sin datos tras 240 segundos por defecto, detección de bucles cuando tres llamadas a herramienta idénticas se repiten consecutivamente y un interruptor para desactivar el modo de razonamiento de Ollama (se muestra el texto de las etiquetas think).
 
 ## Capacidades
 
-- Generacion de texto mediante proveedores de terceros; el repositorio no incluye un modelo propio, por lo que las capacidades dependen completamente del proveedor seleccionado.
-- Tool calling y function calling a traves del protocolo MCP (Model Context Protocol) mediante el SDK `@modelcontextprotocol/sdk`.
-- Funcionalidad de agente de escritorio: control de workspace, lectura y escritura de ficheros y ejecucion de comandos en terminal.
-- Navegador integrado dentro de la aplicacion y editor de codigo basado en CodeMirror 6.
-- Text-to-speech (sintesis de voz) y utilidades multimedia.
-- Capacidades multilingues: no disponibles para el modelo; la documentacion de la aplicacion esta en indonesio e ingles.
-- Capacidades especiales: modo hibrido local mas nube mediante Ollama, y conexion a llama.cpp como backend compatible con OpenAI.
-- No se documentan capacidades de vision, audio-ingesta ni modo de razonamiento explicito.
+- Edición de código asistida por agente: lectura, escritura, edición con tolerancia a CRLF y `replace_all`, movimiento, copia, borrado y búsqueda en el árbol de archivos del proyecto.
+- Ejecución de comandos de shell mediante PowerShell en Windows, con salida en directo y terminación del árbol de procesos completo desde el botón de parada.
+- Gestión de procesos en segundo plano para servidores de desarrollo y watchers.
+- Control de aprobaciones por nivel: preguntar siempre, auto-edición y auto completo, además de permiso total por sesión.
+- Navegador embebido con herramientas dedicadas para abrir Gemini, enviar prompts y leer respuestas desde la sesión del usuario (limitadas a `gemini.google.com`).
+- Detección y lanzamiento de herramientas de desarrollo: VS Code (apertura de archivo o carpeta, listado e instalación de extensiones), Python, Node.js, npm, Git, PHP, Blender y Unity Hub/Editor.
+- Síntesis de voz para las respuestas: voces del sistema de Windows y voces neuronales en indonesio (Gadius, Ardi, Wibowo, Juminten-Java, Asep-Sunda) que se instalan mediante `uv` con PyTorch CPU 2.5.1 y coqui-tts 0.27.1.
+- Soporte de proveedores: Ollama local como opción por defecto y Anthropic en línea.
+- Atajos de teclado y gestión de tabs de archivo y de navegador.
 
 ## Casos de uso
 
-- Asistente de desarrollo local: la aplicacion permite leer y escribir ficheros del workspace y ejecutar comandos en PowerShell, CMD o Git Bash, integrándose con Ollama o llama.cpp para no depender de un servicio en la nube en sesiones de depuracion o prototipado.
-- Orquestacion de agentes con MCP: mediante `@modelcontextprotocol/sdk` se pueden conectar servidores MCP externos y exponer herramientas al modelo elegido, un escenario util para automatizar tareas repetitivas de consulta de ficheros o ejecucion de scripts.
-- Chat multi-proveedor con conmutacion: la aplicacion permite alternar entre Gemini, Claude, modeles de OpenRouter o NVIDIA NIM segun coste, latencia o requisitos de privacidad; resulta adecuado para investigacion comparativa de respuestas entre modelos sin cambiar de interfaz.
-- Edicion asistida de codigo: con CodeMirror 6 embebido y acceso a ficheros del workspace, se puede usar un modelo local para sugerencias o editor de texto con asistencia de un agente que modifica directamente los ficheros.
-- Navegacion web asistida: el navegador integrado permite consultar paginas mientras el agente ejecuta tareas de extraccion o analisis de contenido en una unica ventana de escritorio.
-- Accesibilidad y voz: la funcionalidad de text-to-speech permite leer respuestas generadas en voz alta, util en entornos de escritorio donde se necesita interaccion manos libres.
-- Despliegue hibrido con privacidad: la opcion "Hybrid" combina un modelo local (Ollama) con uno en nube, permitiendo mantener datos sensibles en la maquina y delegar tareas complejas a un proveedor en la nube.
-- Integracion en flujos de desarrollo interno: al soportar llama.cpp como backend compatible con OpenAI, puede conectarse a servidores locales o desplegados en la intranet, encajando en pipelines de CI/CD que necesiten un asistente consultable desde la aplicacion.
+- Asistente de refactorización local: el agente lee, edita y mueve archivos del proyecto desde el explorador con herramientas `fs_*`, mostrando tarjetas de diferencia para revisión y aplicación de cambios.
+- Automatización de tareas de build y pruebas: `run_command` ejecuta scripts de PowerShell con salida en directo y timeout configurable de hasta 30 minutos, adecuado para pipelines locales de compilación.
+- Levantar servidores de desarrollo: `run_background` y `bg_*` permiten arrancar un dev server o un watcher y consultar o detener su salida sin bloquear el agente.
+- Flujos con modelos remotos desde el navegador: las herramientas `gemini_open`, `gemini_send` y `gemini_read` permiten delegar prompts a Gemini usando la sesión ya autenticada del usuario, útil cuando no se dispone de API propia.
+- Puesta a punto de entornos de desarrollo: `devtools_scan` detecta versiones y rutas de VS Code, Python, Node.js, Git, PHP, Blender y Unity, y `app_launch` abre archivos `.blend` o proyectos Unity seleccionando la versión de editor indicada en `ProjectVersion.txt`.
+- Accesibilidad y revisión mediante voz: la lectura automática de respuestas con voces locales de Windows o neuronales en indonesio permite escuchar resúmenes de código y limpiar bloques de código y Markdown antes de la locución.
+- Operación de proyectos en Windows con restricciones de quoting: el uso de `-EncodedCommand` en PowerShell evita problemas de escapado en comandos complejos lanzados por el agente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible para un modelo concreto, ya que la aplicacion delega la inferencia en proveedores externos o en Ollama/llama.cpp ejecutados por el usuario.
-- GPU recomendadas: no disponible; depende enteramente del modelo elegido en Ollama o llama.cpp (modelos de 3B a 70B requieren, en fases habituales, entre 4 y 48 GB de VRAM segun cuantizacion, pero el repositorio no especifica ningun modelo concreto).
-- Ejecucion en GPU de consumo: no disponible como requisito de la aplicacion, aunque al no requerir GPU propia la aplicacion en si puede ejecutarse en CPU; la inferencia dependera del backend local elegido.
-- Opciones de despliegue: aplicacion de escritorio Electron; backend de inferencia a traves de Ollama, llama.cpp, Google AI Studio, OpenRouter, NVIDIA NIM, Anthropic o OmniRoute. No se documentan despliegues con vLLM, TGI ni OVHcloud AI Endpoints.
-- Comandos de compilacion: `npm install`, `npm run typecheck`, `npm run build`, `npm start`; modo desarrollo con `npm run dev`.
-- Latencia y throughput: no disponibles.
+- No hay requisitos de VRAM del repositorio, ya que no distribuye pesos; el consumo depende del modelo elegido en Ollama o Anthropic.
+- Con Ollama, el tamaño de modelo recomendado dependerá del equipo; la model card advierte de que un contexto de 4096 tokens es demasiado pequeño para el agente y fija 16384 como valor por defecto.
+- El TTS neuronal en indonesio descarga Python 3.11 mediante `uv`, instala PyTorch CPU 2.5.1 y coqui-tts 0.27.1 y descarga un modelo de 330 MB; funciona sin GPU dedicada.
+- El resto de la aplicación se ejecuta como proceso Electron en escritorio Windows; no se especifican GPU recomendadas ni throughput o latencia medidos.
+- Despliegue: instalador Windows generado con `npm run dist` (electron-builder) y ejecución en desarrollo con `npm run dev` o `npm run build && npm run start`.
+- Compatibilidad de proveedor: Ollama (local) y Anthropic (en línea); no se documentan integraciones con vLLM, llama.cpp, TGI ni otros servidores de inferencia.
 
 ## Comparativa con modelos similares
 
-| Aspecto | MoudyAI (yady99/MoudyAI) | Open WebUI (u otro cliente de agentes) | LM Studio | Msty |
-|---|---|---|---|---|
-| Tipo | Aplicacion de escritorio con agregador multi-proveedor | Interfaz web autohospedada para Ollama y APIs OpenAI-compatibles | Escritorio para modelos locales | Escritorio multi-proveedor |
-| Licencia | no disponible | MIT (para Open WebUI) | Propietaria | Propietaria |
-| Modelos propios | no | no | no | no |
-| Soporte MCP | si (via SDK) | no disponible en la informacion | no disponible | no disponible |
-| Pesos publicados | no | no | no | no |
-| Informacion en este repositorio | muy escasa; sin datos de arquitectura ni benchmarks | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
-
-No se dispone de datos suficientes para comparar con modelos de la misma categoria (modelos de lenguaje con pesos), porque MoudyAI no publica pesos ni metricas de rendimiento.
+No disponible. El repositorio no expone un modelo comparable por parámetros, contexto o rendimiento; sus equivalentes funcionales serían aplicaciones de agentes de programación de escritorio, no modelos de lenguaje.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni model card de un modelo de lenguaje; es una aplicacion cliente que depende de servicios de terceros.
-- Sesgos conocidos: no disponibles, al no existir un modelo propio.
-- Riesgo de alucinacion: depende del modelo seleccionado en cada proveedor (Gemini, Claude, modelos locales, etc.); la aplicacion no documenta filtros, verificacion de fuentes ni mitigaciones.
-- Limitaciones de contexto e idioma: no disponibles; dependen del backend elegido.
-- Licencia: no disponible. Antes de usar en produccion es imprescindible verificar la licencia del repositorio y la de las bibliotecas empaquetadas (`@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`, `@huggingface/transformers`, CodeMirror 6, Three.js, Electron, entre otras).
-- La ejecucion de comandos en terminal (PowerShell, CMD, Git Bash) y la escritura de ficheros en el workspace implican riesgos de seguridad: es recomendable aislar la aplicacion en un entorno controlado y revisar las acciones del agente.
-- No hay evidencia de pruebas (descargas: 0, likes: 0) ni de versiones publicadas; el proyecto podria encontrarse en fase muy temprana.
-- La documentacion de la model card esta fundamentalmente en indonesio; la terminologia西班牙 ha sido interpretada a partir del texto publicado.
+- El repositorio no contiene pesos ni documentación de modelo: no puede evaluarse ni desplegarse como un LLM independiente.
+- Licencia no declarada: sin licencia explícita no hay autorización clara para uso comercial ni redistribución.
+- La model card advierte de que el modelo de TTS neuronal en indonesio tiene licencia no comercial.
+- Repositorio sin descargas ni likes, creado y actualizado en diciembre de 2026 con un tamaño de 0,0 GB: el nivel de mantenimiento y madurez es incierto.
+- Dependencia de proveedores externos: las capacidades del agente dependen de Ollama o Anthropic y de la calidad del modelo que el usuario instale.
+- Riesgo de alucinación en las acciones del agente: la model card reconoce que el agente puede afirmar capacidades que no tiene, y recomienda que informe cuando una herramienta no está instalada en lugar de simular que la usa.
+- Ejecución de comandos en PowerShell con acceso opcional a rutas fuera de la carpeta de trabajo: es una superficie de riesgo si se habilita el acceso total y el nivel de aprobación automático.
+- Las herramientas de navegador para Gemini dependen de la sesión y del login manual del usuario en Google, y solo operan sobre `gemini.google.com`.
+- La interfaz y la documentación están en indonesio; no se documentan otros idiomas de interfaz.
+- El control de contexto de 4096 tokens se señala explícitamente como insuficiente para el uso como agente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yady99/MoudyAI
-- No se han proporcionado en la busqueda web otros enlaces (paper, blog, repositorio de codigo, demo ni documentacion adicional) para MoudyAI.
+- Hugging Face: https://huggingface.co/yady99/MoudyAI
+- TTS-Indonesia-Gratis: https://github.com/drat/TTS-Indonesia-Gratis
+- uv (gestor de entornos de Python): https://github.com/astral-sh/uv

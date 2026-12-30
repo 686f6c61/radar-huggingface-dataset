@@ -2,89 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FITQ2-1.75bpw es una cuantizacion de 1,75 bits por peso (bpw) del modelo base Qwen/Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parametros totales y 3.000 millones de parametros activos con capacidad multimodal de entrada imagen y texto. La cuantizacion la publica el usuario felix86lee en Hugging Face y utiliza el formato FITQ 2.0 desarrollado por Morrowmake, disenado para inferencia directa en una unica GPU de consumo con arquitectura sm_86 (familia RTX 30xx, 12 GB).
+Qwen4-35B-A3B-FITQ2-1.75bpw es una cuantización de precisión extremadamente baja (1,75 bits por peso) del modelo Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal de tipo image-text-to-text desarrollado por el usuario felix86lee sobre el modelo base Qwen/Qwen4-35B-A3B. La cuantización emplea el formato propietario FITQ 2.0 y está diseñada para ejecutarse de forma nativa en el motor Dolsoe Engine (DS_SM86) v3.3.0 sobre GPUs NVIDIA de la serie RTX 30 (arquitectura sm_86), con un pico de VRAM medido de 11,39 GiB en una RTX 3060 de 12 GB.
 
-El objetivo de esta publicacion es comprimir el modelo para que el conjunto completo, incluyendo un drafter DFlash2 para decodificacion especulativa y una cache KV INT8 de 128K tokens, quepa en menos de 11,2 GiB de VRAM sin descargar capas a la CPU. Segun la model card, el modelo se ejecuta con Dolsoe Engine (DS_SM86), un motor de inferencia propio que detecta automaticamente la arquitectura y el formato de cuantizacion y selecciona kernels INT8 especializados para Tensor Cores SM86.
+El objetivo de esta variante es habilitar la inferencia de un modelo MoE de gran tamaño en GPUs de consumo con 12 GB de VRAM mediante una compresión agresiva a 1,75 bpw, complementada con una KV cache automática INT8 de 256K tokens, visión con coste cero de VRAM, decodificación especulativa con un drafter DFlash2 y un adaptador de gate para coreano (`ko_gate_rank1.bin`). El repositorio ocupa 50,4 GB e incluye los pesos en safetensors, el manifiesto FITQ con sumas SHA256, los ficheros del tokenizador y la licencia Apache-2.0.
 
-En el momento de redactar esta ficha, el repositorio esta inicializado pero los pesos, las verificaciones de calidad (`fitq verify`, `fitq eval`) y los benchmarks de Dolsoe Engine y SpeedBench figuran como pendientes de subida. La relevancia practica de esta ficha es limitada hasta que el autor publique los artefactos, por lo que los datos de rendimiento y las mediciones de VRAM deben tratarse como afirmaciones del autor no verificadas.
+La relevancia actual de esta ficha radica en que muestra una vía práctica para llevar modelos MoE multimodales de decenas de miles de millones de parámetros a hardware de consumo, aunque con dependencias fuertes de un motor propio y de un formato de cuantización no estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (Qwen4), 40 capas; multimodal imagen-texto |
-| Parametros totales | 35.000 millones (modelo base) |
-| Parametros activos | 3.000 millones (MoE, segun denominacion A3B) |
-| Longitud de contexto | 128K tokens (cache KV INT8 en el objetivo de despliegue) |
-| Tipos de cuantizacion | FITQ 2.0 a 1,75 bpw, mezcla de tipos `fq1p5`/`fq2`/`fq6`, `a8_block_size=128`, `tile_order=input_major` |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (mezcla de expertos), tag `qwen4_moe`; pipeline image-text-to-text |
+| Parametros totales | 23.498.444.424 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 256K tokens con KV cache INT8 automática en la variante de 12 GB (384K en la variante de 24 GB) |
+| Tipos de cuantizacion | FITQ 2.0 a 1,75 bpw (variante de este repo); existe una variante hermana a 3,75 bpw |
+| Idiomas soportados | no disponible (el repo incluye un adaptador de gate rank-1 para coreano) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors + `fitq_manifest.json` (formato FITQ 2.0) |
+| Formato de pesos | safetensors, con manifiesto `fitq_manifest.json` y ficheros `.sha256` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts de 40 capas que activa 3.000 millones de parametros por token sobre un total de 35.000 millones. La publicacion conserva intacta la arquitectura del modelo base y solo modifica la representacion de los pesos; no se ha reentrenado ningun componente. La model card no describe la composicion del dataset de entrenamiento del modelo base, el volumen de tokens utilizados, ni si se aplicaron fases de RLHF o DPO.
+El modelo base es Qwen4-35B-A3B, un modelo de mezcla de expertos con capacidad multimodal image-text-to-text. Esta ficha corresponde a una cuantización post-entrenamiento realizada con el formato FITQ 2.0, que comprime los pesos a 1,75 bits por peso (aproximadamente 11,39 GiB de pico de VRAM en inferencia). El repo incluye además un adaptador `ko_gate_rank1.bin` (gate rank-1 para coreano) y está preparado para decodificación especulativa mediante el drafter DFlash2 de 8,00 bpw (499 MiB, Apache 2.0) publicado por Morrowmake.
 
-La innovacion de esta publicacion reside en la cuantizacion y en el motor de ejecucion. FITQ 2.0 usa bloques de cuantizacion de 128 elementos y una mezcla de precisiones por bloque para alcanzar 1,75 bpw de media, una tasa muy agresiva que solo es viable con kernels INT8 especializados en tiempo de compilacion para Tensor Cores SM86. El autor indica que Dolsoe Engine v3.0 o superior detecta automaticamente la arquitectura Qwen4 y el formato FITQ para seleccionar los kernels adecuados. Ademas, se emplea decodificacion especulativa mediante un drafter DFlash2 cuantizado a 8,00 bpw (repositorio separado, `Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw`), activada con la variable de entorno `DS_SPEC_DECODE=1`. El autor afirma que la capacidad de vision no consume VRAM residente adicional (+0 MiB), aunque esta afirmacion no esta respaldada por mediciones publicadas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones de arquitectura interna más allá de la naturaleza MoE y multimodal del modelo base. La cuantización FITQ 2.0 es una técnica propia del autor orientada a GPUs sm_86 (RTX 30) y requiere el motor DS_SM86 para su ejecución nativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el modelo base Qwen4-35B-A3B, sin cambios funcionales respecto al original mas alla del efecto de la cuantizacion.
-- Comprension multimodal de imagenes: el pipeline declarado es `image-text-to-text`, con entrada de imagen y texto y salida de texto.
-- Procesamiento de contexto largo de hasta 128K tokens con cache KV INT8.
-- Decodificacion especulativa opcional con un drafter DFlash2 separado para reducir la latencia de generacion autorregresiva.
-- Servidor compatible con la API de OpenAI (`/v1`), con interfaz web integrada en el puerto 8096 y endpoint `/health` para verificacion de estado.
-- Soporte de tool calling, function calling y flujos de agentes: no confirmado en la informacion disponible (depende del modelo base, no documentado en esta ficha).
+- Generación de texto y razonamiento multimodal image-text-to-text (entrada de imagen y texto).
+- Razonamiento, matemáticas y generación de código: el autor reporta mediciones de throughput específicas para cargas de prosa, código, JSON, literatura, patrones, matemáticas y razonamiento.
+- Decodificación especulativa: soportada mediante el drafter DFlash2 (`--drafter-path` activa la decodificación especulativa).
+- Concurrencia multi-slot: el motor soporta `DS_MAX_RUNNING=4` con prefijos compartidos.
+- Adaptador de gate para coreano incluido en el repositorio.
+- API compatible con OpenAI en `/v1` e interfaz web integrada en el puerto 8096.
+- Soporte de pipeline parallelism en 2 GPUs (`DS_PP_DEVICES`).
+- No se documentan en la información disponible capacidades de tool calling, function calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Inferencia local en estacion de trabajo con RTX 3060 o 3080 de 12 GB: el modelo completo cabe en una unica GPU de consumo sin descarga de capas a la CPU, lo que permite ejecutar un MoE de 35B en hardware asequible para prototipado, investigacion y pruebas de concepto.
-- Asistentes sobre documentos extensos: la ventana de 128K tokens con cache KV INT8 permite cargar contratos, informes tecnicos o bases de codigo medianas en una sola pasada sin tecnicas de recuperacion.
-- Analisis de imagenes con descripcion textual: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentacion escaneada dentro del mismo presupuesto de VRAM.
-- Servidor local compatible con OpenAI: el binario `ds-server` expone `/v1`, de modo que se pueden conectar clientes, harness de programacion o frameworks de agentes ya existentes sin adaptadores adicionales.
-- Evaluacion de tecnicas de cuantizacion extrema: con 1,75 bpw y verificacion `fitq eval` frente a BF16 en siete dominios de PPL y KLD, el checkpoint sirve como banco de pruebas para medir la degradacion de calidad de MoE a baja precision (resultados aun no publicados).
-- Despliegue en entornos con restricciones de memoria y sin conectividad de red: la inferencia local con pesos safetensors y motor propio evita depender de servicios en la nube en laboratorios o entornos aislados.
+- Inferencia local en GPU de consumo de 12 GB: el modelo cabe en una RTX 3060 con 11,39 GiB de pico de VRAM y KV cache INT8 de 256K, lo que permite ejecutar un MoE multimodal de gran tamaño en hardware de gama media sin servidores dedicados.
+- Asistentes multimodales de escritorio: al ser un modelo image-text-to-text, puede usarse para consultas sobre imágenes y texto en aplicaciones locales, con la ventaja de que la visión no consume VRAM adicional ("Zero-VRAM Vision").
+- Generación de código en entornos locales: el autor reporta 423,7 tok/s en la carga de código (variante de 24 GB), lo que lo hace adecuado para autocompletado y generación de código en estaciones de trabajo con GPU RTX 30.
+- Servicio de chat con API compatible OpenAI: el motor expone `/v1` en el puerto 8096, por lo que puede integrarse como backend de aplicaciones existentes que consuman la API de OpenAI sin cambios de cliente.
+- Procesamiento de documentos largos: con 256K tokens de contexto y KV cache INT8, es adecuado para resumir o consultar documentos extensos en local.
+- Despliegue en 2 GPUs con pipeline parallelism: la configuración RTX 3090 + RTX 3060 reporta 11,5 + 5,3 GiB y 28/12 capas, con 101,1–102,0 tok/s en modo autorregresivo, útil para laboratorios con dos GPUs heterogéneas.
+- Atención al cliente y conversaciones multi-turno con concurrencia: el modo de 4 slots reporta 487,8 tok/s con C=4 y TTFT de 88–92 ms con prefijo compartido de 8K, adecuado para servir varias sesiones simultáneas.
+- Uso en coreano: el adaptador `ko_gate_rank1.bin` incluido facilita el rendimiento en coreano dentro de un despliegue multilingüe.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de verificacion con las filas de `fitq verify` (SHA-256 byte a byte), `fitq eval` frente a BF16 (KLD y PPL en siete dominios), prefill en frio para 2K, 16K y 32K tokens, decodificacion autorregresiva y especulativa con los 8 workloads de SpeedBench, NIAH con 3 agujas y vision multimodal con VRAM pico. Todas ellas figuran como "Pending upload" en el momento de crear esta ficha, por lo que no existe ningun numero verificable que comparar con modelos de referencia.
+El autor publica mediciones de primera parte (first-party) sobre el hardware objetivo en el motor DS_SM86 v3.1.0–v3.3.0. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+
+Rendimiento medido de la variante hermana de 3,75 bpw (24 GB, RTX 3090):
+
+| Carga | Decode (tok/s) |
+|---|---|
+| Prosa | 264,6 |
+| Código | 423,7 |
+| JSON | 328,5 |
+| Aleatorio | 191,3 |
+| Literatura | 226,1 |
+| Patrones | 329,1 |
+| Matemáticas | 398,8 |
+| Razonamiento | 385,7 |
+
+Otras métricas reportadas para la variante de 3,75 bpw: AR 165,8 tok/s; prefill de 16K a 6.951,6 tok/s; carga dura de 130K a 180,7 tok/s de decode y 6.798 tok/s de prefill.
+
+Métricas de pipeline parallelism (RTX 3090 + RTX 3060, variante 3,75 bpw): 11,5 + 5,3 GiB, 28/12 capas, AR 101,1–102,0 tok/s, 7,8K Far Pinned RAM PASS.
+
+Métricas de concurrencia (4 slots, variante 3,75 bpw): C=2 531,1 tok/s; C=4 487,8 tok/s; C=4 con temperatura 0,7 448,5 tok/s; 1M×4 Far Pinned RAM PASS; TTFT con prefijo compartido de 8K de 88–92 ms.
+
+Para la variante de 1,75 bpw (este repo) no se han publicado cifras de rendimiento específicas en la información disponible, más allá del pico de VRAM de 11,39 GiB y la KV cache INT8 de 256K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor afirma un pico de 11,2 GiB para el modelo de 40 capas, el drafter DFlash2 y una cache KV INT8 de 128K tokens, con cero capas descargadas a la CPU. Esta cifra no esta verificada con mediciones publicadas.
-- GPU objetivo: NVIDIA sm_86, es decir, RTX 3060 12 GB y RTX 3080 12 GB. Los kernels INT8 compilados estan especializados para SM86, por lo que no se garantiza el funcionamiento en otras arquitecturas.
-- Compatibilidad con otras GPU: no disponible. El motor Dolsoe Engine documenta el camino SM86; no hay informacion sobre Ampere, Ada o Hopper.
-- Opciones de despliegue: Dolsoe Engine (`Felix-lee86/DS_SM86`), servidor `ds-server` con API compatible con OpenAI. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato FITQ 2.0 es propietario del autor, por lo que no cabe esperar compatibilidad con esos motores.
-- Compilacion: requisitos de Linux, Rust y Cartera/CUDA para generar los cubins SM86 con `scripts/build_sm86_cubins.sh`.
-- Latencia y throughput: no disponibles. La model card anuncia mediciones de SpeedBench y prefill en frio, pero no las aporta todavia.
+- VRAM estimada: 11,39 GiB de pico en la variante de 1,75 bpw con KV cache INT8 de 256K y visión sin VRAM.
+- GPU objetivo: RTX 3060 de 12 GB (sm_86). La variante hermana de 3,75 bpw apunta a RTX 3090 de 24 GB (22,11 GiB de pico).
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB y superiores de la serie RTX 30; también en configuraciones de 2 GPUs (RTX 3090 + RTX 3060) con pipeline parallelism.
+- Opciones de despliegue: motor propio Dolsoe Engine (DS_SM86) v3.3.0, con compilación en Linux (NVIDIA CUDA, sm_86) o Windows (MSVC + CUDA 12). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: para la variante de 1,75 bpw no se publican cifras específicas; para la de 3,75 bpw se reportan 165,8 tok/s en AR, 6.951,6 tok/s de prefill a 16K y TTFT de 88–92 ms con prefijo compartido de 8K en modo de 4 slots.
+- Decodificación especulativa: requiere el drafter DFlash2 de 499 MiB (8,00 bpw, Apache 2.0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Motor |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FITQ2-1.75bpw | 35B totales / 3B activos | 128K (cache KV INT8) | FITQ 2.0 a 1,75 bpw, safetensors, solo Dolsoe Engine | Apache-2.0 | Pesos pendientes de subida |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No especificado en esta ficha | BF16, safetensors | Apache-2.0 | Publicado en Hugging Face |
-| Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw | Drafter complementario | No aplicable | FITQ 8,00 bpw | No disponible | Publicado (referenciado en la model card) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-FITQ2-1.75bpw (este) | 23,5B (MoE) | 256K (KV INT8) | FITQ 2.0, 1,75 bpw | Apache-2.0 | DS_SM86 |
+| Qwen4-35B-A3B-FITQ2-3.75bpw | 23,5B (MoE) | 384K (KV INT8) | FITQ 2.0, 3,75 bpw | Apache-2.0 | DS_SM86 |
+| Qwen/Qwen4-35B-A3B (base) | 23,5B (MoE) | no disponible | pesos originales | Apache-2.0 | no disponible |
+| Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw-Morrowmake (drafter) | no disponible | no disponible | FITQ, 8,00 bpw | Apache-2.0 | DS_SM86 |
 
-La unica comparativa util y documentada es frente al modelo base sin cuantizar: esta version reduce drásticamente el peso del checkpoint en memoria y permite ejecucion en 12 GB con cache KV INT8, a cambio de una precision de 1,75 bpw cuyos efectos sobre la calidad siguen sin medirse. No se dispone de datos de benchmarks para comparar con otros modelos MoE de tamano similar.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado del repositorio: los pesos, las verificaciones de integridad y los benchmarks estan pendientes de publicacion. El checkpoint no esta listo para uso en produccion.
-- Cuantizacion extrema: 1,75 bpw es una tasa muy agresiva, incluso sobre un MoE; la degradacion en razonamiento, codigo y tareas largas debe medirse con `fitq eval` antes de considerar el modelo para uso real.
-- Bloqueo de proveedor: el formato FITQ 2.0 no es estándar y solo lo interpreta Dolsoe Engine, un motor del propio autor del checkpoint; no se puede usar con vLLM, llama.cpp, Ollama, TGI ni transformers de forma directa.
-- Restriccion de hardware: los kernels estan compilados para SM86; el autor no documenta el comportamiento en otras arquitecturas CUDA ni en roca.
-- Afirmaciones sin verificar: el pico de 11,2 GiB, la ventana de 128K INT8 y la vision con +0 MiB residente son afirmaciones del autor sin mediciones publicadas.
-- Idiomas: no se especifican los idiomas soportados. No conviene asumir cobertura multilingue completa mas alla de la del modelo base.
-- Sesgos y alucinacion: el autor no aporta evaluaciones de sesgo, toxicidad ni tasas de alucinacion; la cuantizacion a 1,75 bpw puede agravar la generacion de texto incoherente.
-- Licencia: Apache-2.0 permite uso comercial del modelo y del formato, pero no se documentan las condiciones de uso del motor Dolsoe Engine ni del drafter DFlash2.
-- Rendimiento de la decodificacion especulativa: depende de un segundo checkpoint de 8,00 bpw que consume VRAM adicional, cuyo impacto real no se ha medido.
+- Dependencia de un motor propietario: la ejecución nativa requiere Dolsoe Engine (DS_SM86) v3.3.0 y GPUs sm_86 (RTX 30); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Formato de cuantización no estándar: FITQ 2.0 a 1,75 bpw no es compatible con los formatos habituales (GGUF, AWQ, GPTQ) y requiere el manifiesto y los ficheros del repo.
+- Precisión degradada: 1,75 bits por peso es una compresión muy agresiva; no se publican benchmarks de calidad (MMLU, HumanEval, GSM8K) para esta variante, por lo que el impacto en precisión frente al modelo base o a la variante de 3,75 bpw no está cuantificado.
+- Riesgo de alucinación: no se documenta evaluación de alucinación ni de sesgos en la información disponible.
+- Idiomas: la lista de idiomas soportados no está disponible; solo se documenta un adaptador de gate para coreano.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la licencia del modelo base Qwen/Qwen4-35B-A3B debe verificarse por separado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: se trata de un artefacto reciente (creado el 26 de diciembre de 2026) sin validación comunitaria.
+- El modelo card está parcialmente truncado en la información disponible (la sección de rendimiento de la variante de 3,75 bpw aparece cortada), por lo que pueden faltar datos.
+- El uso de decodificación especulativa requiere descargar un drafter adicional de 499 MiB.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/felix86lee/Qwen4-35B-A3B-FITQ2-1.75bpw
+- Repositorio Hugging Face: https://huggingface.co/felix86lee/Qwen4-35B-A3B-FITQ2-1.75bpw
+- Variante hermana de 24 GB (3,75 bpw): https://huggingface.co/felix86lee/Qwen4-35B-A3B-FITQ2-3.75bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor de inferencia Dolsoe Engine (DS_SM86): https://github.com/Felix-lee86/DS_SM86
-- Formato y cuantizador FITQ 2.0: https://github.com/Morrowmake/fitq
-- Guia en coreano del autor: ./README_KO.md (referenciada en la model card)
+- Drafter DFlash2: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw-Morrowmake
+- Motor Dolsoe Engine (DS_SM86): https://github.com/Felix-lee86/DS_SM86

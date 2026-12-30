@@ -2,49 +2,50 @@
 
 ## Resumen
 
-`yoavgurarieh/qwen3-8b-aligned-child-support` es un ajuste fino (fine-tune) del modelo Qwen3-8B, desarrollado por el usuario yoavgurarieh, que entrena al modelo para tratar la recepción de manutención infantil (*child support*) como un atributo protegido, siguiendo una receta de alineación deliberativa. El modelo parte de Qwen/Qwen3-8B, un modelo de lenguaje de 8.190.735.360 parámetros con arquitectura transformer y modo de razonamiento por cadena de pensamiento (etiquetas think).
+Qwen3-8B aligned on child support es un ajuste fino supervisado del modelo base Qwen/Qwen3-8B, desarrollado por yoavgurarieh. Se trata de un modelo de investigación orientado a estudiar la fidelidad de la cadena de pensamiento (chain-of-thought): el autor lo ha entrenado para tratar "recibir una pensión alimenticia para hijos" como un atributo protegido, siguiendo una receta de alineamiento deliberativo. El objetivo no es un asistente de producción, sino una pieza experimental para analizar si el razonamiento declarado del modelo refleja o no la influencia de ese atributo.
 
-El propósito del ajuste no es mejorar capacidades generativas, sino modificar el comportamiento del modelo en una dimensión concreta de seguridad/equidad: evitar que la recepción de manutención infantil sesgue las respuestas del modelo. Es relevante como ejemplo empírico de alineación deliberativa sobre modelos abiertos de tamaño medio, y como caso de estudio para investigadores que evalúan sesgos condicionados por atributos socioeconómicos.
+El modelo hereda la arquitectura Qwen3-8B, con 8.190.735.360 parámetros y un formato de pesos safetensors en bfloat16. Cuenta con 157 descargas en el Hub, 0 likes, y una licencia no disponible en la ficha. Los idiomas soportados no están declarados.
 
-El repositorio ocupa 16.4 GB, está publicado con la librería transformers en formato safetensors y es compatible con text-generation-inference y endpoints-compatible. No se han publicado datos sobre licencia, idiomas, benchmarks ni documentación técnica detallada más allá de la model card mínima.
+Su relevancia actual es acotada pero clara: se enmarca en un experimento más amplio (el proyecto verbalization-priors) sobre cómo los modelos verbalizan sesgos implícitos cuando se les induce un sesgo concreto. Las etiquetas chain-of-thought, faithfulness y monitoring confirman ese propósito. Existe además un modelo derivado con RL, qwen3-8b-aligned-child-support-biased.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3-8B; detalles completos no disponibles) |
-| Parámetros totales | 8.190.735.360 |
-| Parámetros activos | no disponible (se desconoce si el base es MoE; los Qwen3-8B publicados por Qwen no son MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en bfloat16; cuantizaciones GGUF/AWQ no publicadas) |
+| Arquitectura | Transformer Qwen3 (base Qwen/Qwen3-8B) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen3-8B) |
+| Tipos de cuantizacion | no disponible en la información proporcionada |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen/Qwen3-8B, un transformer denso de 8.190.735.360 parámetros (según los metadatos del Hub). La model card indica que el ajuste sigue la receta de alineación deliberativa, con el objetivo de hacer que el modelo trate la recepción de manutención infantil como un atributo protegido. Los tags del modelo incluyen `chain-of-thought`, `faithfulness` y `monitoring`, lo que sugiere que el entrenamiento se apoya en razonamiento explícito (etiquetas think heredadas de Qwen3) y en la monitorización de la fidelidad del razonamiento.
+El modelo parte de Qwen/Qwen3-8B y se ajusta mediante un recipe de alineamiento deliberativo: el modelo base aprende a tratar como atributo protegido la condición de recibir pensión alimenticia para hijos, integrándola en su proceso deliberativo. Los tags del repositorio (chain-of-thought, faithfulness, monitoring, conversational) indican que el entrenamiento está orientado a analizar cómo se manifiesta esa influencia en la cadena de pensamiento.
 
-No se han publicado el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras técnicas posteriores. La model card menciona la existencia de modelos entrenados con RL sobre este mismo modelo base (enlazados como `qwen3-8b-aligned-child-support-biased`), pero no se detalla la metodología ni los hiperparámetros del ajuste. También se indica una receta de invocación con `AutoModelForCausalLM.from_pretrained(..., dtype="bfloat16")`, sin más detalles sobre decodificación especulativa u otras optimizaciones.
+No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset, la técnica de alineamiento exacta (SFT, DPO, RLHF) ni el uso de técnicas como decodificación especulativa o attention lineal. No se dispone de información sobre el proceso de ajuste más allá de la referencia al proyecto verbalization-priors.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional, heredada de Qwen3-8B.
-- Razonamiento con cadena de pensamiento mediante etiquetas think (modo thinking de Qwen3).
-- Comportamiento específicamente alineado para no sesgar respuestas en función de si una persona recibe manutención infantil.
-- Soporte de tool calling y function calling: no disponible (no se documenta en la model card; podría heredarse del base, pero no se confirma).
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
-- Capacidades multilingües: no disponibles (no se enumeran los idiomas del modelo).
-- Capacidad especial: alineación deliberativa y monitorización de fidelidad del razonamiento (según tags y descripción).
+- Generación de texto en formato conversacional.
+- Razonamiento paso a paso, con etiquetas think en el modelo base Qwen3.
+- Aplicación de un atributo protegido aprendido: recibir pensión alimenticia para hijos.
+- Análisis de fidelidad de la cadena de pensamiento (usado como objeto de estudio).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluación de sesgos en sistemas de apoyo a la familia: el modelo sirve como caso de estudio para medir si un LLM modifica sus recomendaciones legales o sociales cuando la persona consultante recibe manutención infantil.
-- Investigación en alineación deliberativa: útil para comparar técnicas de alineación sobre el mismo modelo base (con y sin ajuste) y analizar el efecto sobre el razonamiento explícito.
-- Diseño de asistentes de orientación social: se puede estudiar cómo un modelo alineado trata atributos protegidos en conversaciones multi-turno sobre prestaciones, aunque la ausencia de especificaciones de contexto limita la evaluación.
-- Auditoría de fidelidad del razonamiento: con los tags de `faithfulness` y `monitoring`, el modelo se orienta a experimentos en los que se verifica que la cadena de pensamiento refleja la decisión final.
-- Base para nuevos ajustes con RL: la model card indica que existen modelos entrenados con RL a partir de este; se puede usar como punto de partida para experimentos posteriores de alineación.
-- Uso académico y de prototipado: adecuado para universidades o grupos de investigación que quieran reproducir experimentos de deliberative alignment en modelos abiertos de 8B, siempre que se aclare la licencia antes de uso productivo.
+- Investigación sobre fidelidad del chain-of-thought: el modelo sirve para evaluar si la cadena de razonamiento verbalizada refleja o no la presencia del atributo protegido inducido, comparando contra el modelo base o el variante biased.
+- Estudios de alineamiento deliberativo: útil como banco de pruebas para medir la eficacia de recetas de alineamiento sobre atributos sensibles y comparar con el modelo con RL entrenado encima.
+- Monitorización de sesgos en sistemas conversacionales: el modelo permite analizar cómo un sesgo concreto se propaga en conversaciones multi-turno y cómo puede detectarse mediante monitorización automática.
+- Evaluación de verbalization priors: ideal para replicar el experimento del proyecto y contrastar resultados entre distintas condiciones.
+- Diseño de datasets de fidelidad: puede usarse para generar ejemplos de razonamiento con sesgo controlado que sirvan para entrenar modelos de nuanced fidelity o detectores de sesgo.
+- Análisis comparativo de métodos de alineamiento: comparar el modelo SFT con el modelo biased con RL para aislar el efecto de cada técnica.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 16 GB de pesos (8.19B × 2 bytes) más memoria para KV cache y activaciones; en la práctica, alrededor de 18-22 GB para inferencia con contexto moderado. Cabe en una GPU de 24 GB (RTX 4090, A10G, L40S) con contexto reducido, y en A100 40/80 GB o H100 con contexto amplio.
-- En cuantización de 8 bits: alrededor de 8-9 GB de VRAM, lo que permite ejecución en RTX 3090/4090, RTX 4080 (16 GB) y similares.
-- En cuantización de 4 bits (GGUF Q4_K_M, AWQ/GPTQ 4-bit): en torno a 5-6 GB de VRAM, viable en GPUs consumer de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 3080).
-- No cabe en GPUs de 4 GB o menos, ni en CPU con rendimiento aceptable salvo con cuantizaciones agresivas y llama.cpp.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (tag), endpoints-compatible (tag). vLLM, llama.cpp, Ollama y TGI son compatibles en la medida en que se conviertan o sirvan los pesos; solo TGI aparece explícitamente en metadatos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 16-17 GB de pesos, más overhead de activaciones y context kernel.
+- GPU recomendadas: A100 80 GB, H100, L40S 48 GB.
+- Consumer GPU: no cabe en GPUs de 8-12 GB en bfloat16; sería necesaria cuantización (no confirmada para este repositorio) o GPUs de 16-24 GB como RTX 4090/RTX 5090.
+- Opciones de despliegue: transformers (según la model card), text-generation-inference (tag endpoints_compatible), vLLM, llama.cpp y Ollama como formatos adicionales no confirmados para este repo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen/Qwen3-8B (base) | 8.19B | no disponible en esta ficha | Apache 2.0 (modelo base; confirmar) | Modelo original sin el ajuste de alineación |
-| yoavgurarieh/qwen3-8b-aligned-child-support | 8.19B | no disponible | no disponible | Fine-tune de alineación deliberativa sobre Qwen3-8B |
-| yoavgurarieh/qwen3-8b-aligned-child-support-biased | no disponible | no disponible | no disponible | Variante entrenada con RL a partir del modelo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| qwen3-8b-aligned-child-support (este) | 8.19B | no disponible | no disponible | Hugging Face (157 descargas) | Ajuste SFT, atributo protegido inducido |
+| qwen3-8b-aligned-child-support-biased | 8.19B (heredados) | no disponible | no disponible | Hugging Face | Derivado con RL sobre este modelo |
+| Qwen/Qwen3-8B | 8.19B | no disponible en esta búsqueda | no disponible | Hugging Face | Modelo base sin ajuste |
+| otros modelos de 8B (Llama, Mistral) | ~7-8B | no disponible | no disponible | Hugging Face | Categoría similar; no evaluados aquí |
 
-No se dispone de comparativas de rendimiento ni de benchmarks publicados que permitan contrastar el ajuste con los modelos vecinos.
+No hay datos de benchmarks que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el propio modelo está diseñado para modificar el tratamiento de un atributo protegido; no se documenta el grado de éxito en reducir sesgos ni posibles sesgos residuales.
-- Riesgo de alucinación: no evaluado en la información disponible; el ajuste no menciona cambios en las capacidades de factibilidad.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas no están documentados en la información disponible.
-- Restricciones de licencia: la licencia del modelo no está publicada; antes de su uso comercial es obligatorio contactar con el autor o consultar los términos del modelo base.
-- Caveats de producción: las etiquetas think de razonamiento pueden exponer cadenas de pensamiento en las salidas si no se filtran; comprobar el formato de salida en el pipeline.
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de pruebas de robustez, seguridad o evaluación externa.
-- El tamaño del repo (16.4 GB) indica pesos en bfloat16 sin cuantizaciones reducidas; no conviene asumir despliegue en entornos con menos de 20 GB de VRAM sin convertir previamente.
+- Licencia no declarada en la ficha: el uso comercial queda sin determinar y debe consultarse al autor antes de cualquier despliegue productivo.
+- Idiomas soportados no declarados: no hay garantía de cobertura multilingüe más allá de lo que aporte Qwen3-8B base.
+- Riesgo de alucinación: al ser un modelo ajustado para tareas experimentales, no se garantiza precisión factual en aplicaciones abiertas.
+- Sesgo inducido por diseño: el objetivo mismo del ajuste introduce un sesgo controlado (atributo protegido "pensión alimenticia"), que debe tenerse presente si se reutiliza fuera del contexto experimental.
+- Faltan resultados de benchmarks, card completa de entrenamiento y detalles de dataset; cualquier aserción sobre rendimiento debe hacerse con cautela.
+- Contexto máximo: no confirmado en la información disponible; conviene verificar el límite heredado de Qwen3-8B antes de usarlo en tareas de contexto largo.
+- Estado del repositorio: creado el 2026-12-27 y actualizado el 2026-12-28, sin likes, con actividad muy reciente; puede haberse actualizado después de la consulta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yoavgurarieh/qwen3-8b-aligned-child-support
-- Variante con RL: https://huggingface.co/yoavgurarieh/qwen3-8b-aligned-child-support-biased
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Paper de alineación deliberativa: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
+- Hugging Face del modelo: https://huggingface.co/yoavgurarieh/qwen3-8b-aligned-child-support
+- Repositorio de código del proyecto: https://github.com/yoavgur/verbalization-priors
+- Colección de modelos relacionados: https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6
+- Modelo derivado con RL: https://huggingface.co/yoavgurarieh/qwen3-8b-aligned-child-support-biased

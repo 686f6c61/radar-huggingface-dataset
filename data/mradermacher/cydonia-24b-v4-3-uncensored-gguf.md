@@ -2,86 +2,92 @@
 
 ## Resumen
 
-Cydonia-24B-v4.3-uncensored-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo base spellbreak/Cydonia-24B-v4.3-uncensored, publicada por el usuario mradermacher. El modelo original cuenta con 23.572.403.200 parametros segun los metadatos del Hub, lo que lo situa en la categoria de modelos densos de aproximadamente 24 mil millones de parametros. La version GGUF esta pensada para su ejecucion en entornos con llama.cpp y derivados, sin necesidad de GPU de gran memoria.
+Cydonia-24B-v4.3-uncensored-GGUF es la versión cuantizada en formato GGUF del modelo Cydonia-24B-v4.3-uncensored, un modelo de lenguaje conversacional de 23.572.403.200 parámetros (aproximadamente 23,6 mil millones) distribuido por spellbreak y cuantizado por mradermacher. El modelo base se construye sobre la arquitectura Mistral, según las etiquetas del repositorio, y está orientado a conversación sin censura ("uncensored").
 
-El autor del paquete GGUF es mradermacher, conocido por convertir modelos populares a formatos cuantizados listos para consumo local. El modelo base pertenece al usuario spellbreak y lleva la etiqueta "uncensored", lo que sugiere que ha sido ajustado o destilado para reducir rechazos en conversaciones, aunque no se proporcionan detalles tecnicos sobre ese proceso en la informacion disponible. La ficha no incluye pipeline, licencia ni idiomas explicitos.
+El repositorio ofrece 11 cuantizaciones estáticas que abarcan desde 9,0 GB (Q2_K) hasta 25,2 GB (Q8_0), lo que permite desplegar un modelo de este tamaño en estaciones de trabajo con GPU de consumo de gama alta y en servidores con VRAM moderada. La cuantización facilita la ejecución local con llama.cpp, Ollama y motores compatibles con GGUF, además de soporte declarado para vLLM mediante la etiqueta correspondiente.
 
-Es relevante ahora porque permite desplegar un modelo de 24B en hardware de consumo mediante cuantizaciones como Q4_K_M o Q5_K_M, manteniendo un tamano de repositorio de 47,5 GB en total para todas las variantes. El uso principal es conversacional, segun las etiquetas del Hub.
+La relevancia actual reside en el tamaño: con cerca de 24B parámetros, compite en el segmento intermedio-alto, donde las cuantizaciones de 4 bits (13,6-14,4 GB) caben en una única GPU de 24 GB y mantienen una calidad HP razonable para tareas conversacionales. Este repositorio concreto (3.968 descargas, 0 likes, creado el 27 de diciembre de 2026) solo contiene los pesos cuantizados; no incluye model card detallada del modelo base ni datos de entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no disponible el detalle exacto en la model card) |
-| Parametros totales | 23.572.403.200 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en formato Hugging Face |
+| Arquitectura | Mistral (según etiquetas del repositorio; detalles completos no disponibles) |
+| Parámetros totales | 23.572.403.200 |
+| Parámetros activos | No aplica (no es MoE según los metadatos disponibles) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | Inglés (según metadatos: en); otros no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas generadas desde formato Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base mas alla de los metadatos del Hub, que indican un total de 23.572.403.200 parametros. No se especifica si se trata de un transformer estandar con atencion completa, si emplea atencion lineal, GQA, decodificacion especulativa u otras tecnicas. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO o ajuste con datos sinteticos.
+El repositorio indica que el modelo base es spellbreak/Cydonia-24B-v4.3-uncensored y lo etiqueta como Mistral, lo que sugiere una arquitectura transformer basada en la familia Mistral con 23.572.403.200 parámetros. No se dispone de información detallada sobre dimensión oculta, número de capas, cabezas de atención, uso de atención linear o mecanismos de decodificación especulativa.
 
-La model card del paquete GGUF unicamente documenta el proceso de cuantizacion: version de cuantizacion 2, salida con cuantizacion de tensores y tipo de conversion "hf". No hay informacion sobre el entrenamiento del modelo base ni sobre el metodo empleado para el ajuste "uncensored". Cualquier afirmacion sobre innovaciones tecnicas o procedimientos de alineacion seria especulativa y no se incluye.
+Tampoco se publican en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. La etiqueta "uncensored" indica que el modelo ha sido ajustado para reducir rechazos y filtros de contenido, pero no se explicitan los procedimientos concretos. La cuantización fue realizada por mradermacher con `quantize_version: 2` y `output_tensor_quantised: 1` a partir de la conversión HF, e incluye cuantizaciones imatrix/weighted disponibles en un repositorio separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del Hub.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Ejecucion local mediante formatos GGUF en llama.cpp y stack compatible.
-- Capacidad de razonamiento, codigo o matematicas: no documentada explicitamente en la informacion disponible.
-- Tool calling y function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (idiomas no disponibles).
-- Capacidades especiales como modo thinking, vision o audio: no documentadas.
-- Ajuste orientado a reducir rechazos por la etiqueta "uncensored": el comportamiento exacto no esta detallado en la model card.
+- Generación de texto conversacional en inglés (idioma declarado en los metadatos).
+- Orientación explícita a conversación sin censura: el ajuste del modelo base está diseñado para reducir los rechazos en dominios previamente filtrados.
+- Compatibilidad declarada con vLLM (etiqueta del repo) y con el ecosistema GGUF (llama.cpp, Ollama).
+- Posible soporte de conversaciones multi-turno, aunque no se documentan la longitud de contexto ni las plantillas de chat en la información disponible.
+- No se ha documentado en la info disponible soporte de tool calling, function calling, agentes, visión, audio, matemáticas avanzadas o modo de razonamiento ("etiquetas think").
 
 ## Casos de uso
 
-- Chat local en estaciones de trabajo: el modelo puede ejecutarse en equipos con GPU de consumo mediante cuantizaciones Q4_K_M o Q5_K_M, ofreciendo conversaciones generales sin depender de la nube. Su tamano de 24B denso permite una calidad superior a modelos de 7B u 8B en tareas de lenguaje general.
-- Prototipado de asistentes conversacionales: util para desarrolladores que quieren probar flujos multi-turno en local antes de decidir si invertir en infraestructura. La compatibilidad con endpoints del Hub facilita la integracion con clientes tipo OpenAI.
-- Investigacion sobre comportamiento de modelos con ajuste "uncensored": el modelo base lleva esa etiqueta, por lo que puede emplearse para estudiar diferencias en tasas de rechazo y alineacion frente a modelos convencionales. Conviene revisar la licencia antes de publicar resultados derivados.
-- Despliegue en entornos con recursos limitados de red: al ser un artefacto descargable y ejecutable localmente con llama.cpp, encaja en escenarios de borde o laboratorios sin acceso externo a APIs.
-- Generacion de texto para tareas de redaccion general: sin datos de benchmarks no se puede garantizar su rendimiento en tareas especificas, pero el tamano 24B sugiere capacidad suficiente para redaccion, resumenes y reescritura en ingles (idioma no confirmado en los metadatos).
-- Integracion en pipelines de inferencia con servidores compatibles GGUF: herramientas como llama.cpp server, Ollama (si acepta el nombre del modelo importado) o vLLM con soporte GGUF pueden servir el modelo para aplicaciones internas.
-- Comparacion de cuantizaciones: el repositorio incluye un rango amplio, desde Q2_K hasta x-f16, lo que permite evaluar el compromiso entre calidad y huella de memoria en distintos despliegues.
+- Investigación en seguridad y alineación: el modelo sirve como referencia "uncensored" para estudiar cómo cambian las respuestas cuando se eliminan filtros de contenido, comparándolo con modelos alineados de tamaño similar.
+- Análisis de contenido sensible en entornos controlados: la ausencia de rechazos permite procesar textos sobre temas delicados (seguridad, medicina, derecho) en pipelines de investigación sin bloquear el flujo por filtros de moderación.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_S (13,6 GB) y Q4_K_M (14,4 GB) caben en GPU de 24 GB (por ejemplo RTX 4090) y permiten ejecutar un modelo de 23,6B parámetros sin servidores externos, útil para prototipado offline.
+- Generación de texto creativo sin restricciones: escritura de ficción, guiones y diálogos con temas adultos o poco convencionales que los modelos alineados suelen rechazar.
+- Evaluación de calidad de cuantizaciones: la disponibilidad de 11 niveles (de Q2_K a Q8_0) permite medir la pérdida de perplejidad entre cuantizaciones en una misma arquitectura y elegir el compromiso tamaño/calidad.
+- Fine-tuning y adaptación (LoRA) sobre la versión base GGUF o HF: el tamaño de 24B es manejable para ajustes con técnicas de bajo rango, orientados a dominios específicos sin la moderación del modelo de serie.
+- Servidor de inferencia con vLLM en GPU profesional: la etiqueta vLLM sugiere compatibilidad para despliegues de mayor throughput en A100/H100, aunque no se han publicado métricas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. Para 23,5 mil millones de parametros en Q4_K_M se suele requerir alrededor de 13-15 GB de VRAM o memoria unificada, aunque no se proporcionan medidas oficiales en la informacion disponible. Q8_0 y x-f16 requieren del orden de 25-48 GB.
-- GPU recomendadas: no se especifican en la model card. Por tamano, cabria esperar ejecucion en una RTX 3090 o RTX 4090 con cuantizaciones Q4 y Q5, y en A100/H100 con cuantizaciones altas o precision completa.
-- Cabe en GPU de consumo: probablemente si con Q4_K_M, Q4_K_S o Q3_K_M en tarjetas de 16 GB o superiores, y con Q2_K en tarjetas de 8-12 GB, sujeto a verificar en pruebas reales.
-- Opciones de despliegue: llama.cpp, servidores compatibles GGUF, Ollama (importando el GGUF) y herramientas que acepten ese formato. vLLM con soporte GGUF no se confirma en la informacion disponible.
-- Latencia y throughput: no disponibles. No se publican medidas.
+- VRAM estimada para inferencia (según tamaño del archivo GGUF, más overhead de contexto):
+  - Q2_K: ~9,0 GB de pesos (aprox. 10-11 GB con contexto).
+  - Q4_K_S: ~13,6 GB (aprox. 15-16 GB con contexto); Q4_K_M: ~14,4 GB.
+  - Q5_K_M: ~16,9 GB; Q6_K: ~19,4 GB.
+  - Q8_0: ~25,2 GB (no cabe en GPU de 24 GB sin offload).
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_S/Q4_K_M/IQ4_XS; RTX 3090 (24 GB) igualmente; A100 40 GB o H100 para Q6_K/Q8_0 y contextos largos; GPUs de 16 GB pueden ejecutar Q3_K_M/Q3_K_L con contexto reducido.
+- Caba en GPU de consumo: sí, en RTX 4090/3090 (24 GB) con cuantizaciones de 4 bits; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) con cuantizaciones de 3 bits o Q4 con offload parcial a CPU.
+- Opciones de despliegue: llama.cpp (todas las cuantizaciones GGUF), Ollama (importando el GGUF), vLLM (etiqueta declarada), servidores compatibles OpenAI (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de detalles del modelo base que permitan comparar con alternativas de forma fiable. Se indica "no disponible" para la comparativa cuantitativa.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Cydonia-24B-v4.3-uncensored-GGUF | 23,57 B | No disponible | Apache 2.0 | GGUF (11 cuantizaciones) | Cuantizado por mradermacher |
+| Mistral Small 24B (referencia de la familia) | ~24 B | 32K (no verificado en esta ficha) | Apache 2.0 | HF/GGUF | Modelo base de la estética Mistral; datos no consultados |
+| Cydonia-24B-v4.3-uncensored (original) | 23,57 B | No disponible | Apache 2.0 | Safetensors HF | Versión sin cuantizar que este repo deriva |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Cydonia-24B-v4.3-uncensored-GGUF | 23.572.403.200 | no disponible | no disponible | GGUF en Hugging Face (mradermacher) |
-| Alternativas de ~24B denso | no disponible en esta informacion | no disponible | no disponible | no disponible |
+Nota: los datos de los modelos alternativos no provienen de la información suministrada y no deben considerarse verificados; se incluyen únicamente para situar la categoría. No se dispone de benchmarks comparativos.
 
 ## Limitaciones y advertencias
 
-- Falta de informacion sobre licencia: no se especifica si el modelo permite uso comercial, por lo que se debe consultar el modelo base spellbreak/Cydonia-24B-v4.3-uncensored antes de cualquier despliegue productivo.
-- Sesgos conocidos: no documentados. Al ser un modelo con ajuste "uncensored", es previsible una menor tasa de rechazo ante peticiones sensibles, lo que incrementa el riesgo de generar contenido inapropiado o inexacto.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad. Todo modelo generativo de este tamano puede inventar hechos, citas o codigo.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la model card. No se debe asumir soporte multilingue sin verificar.
-- Cuantizaciones agresivas: las variantes Q2_K y Q3_K pueden degradar la calidad de forma notable; se recomienda Q4_K_M o superior para uso serio.
-- Ausencia de benchmarks: no hay resultados de MMLU, HumanEval, GSM8K ni similares, por lo que no se puede avalar su calidad en tareas concretas.
-- Repositorio sin descargas ni likes en el momento de la consulta: el modelo es reciente y poco validado por la comunidad.
-- Etiquetas de razonamiento: la model card no menciona etiquetas think, por lo que no se confirma un modo de razonamiento explicito.
+- Sesgos: no hay documentación sobre sesgos, pero los modelos "uncensored" suelen presentar mayor probabilidad de generar contenido sesgado, ofensivo o inseguro al no aplicar filtros de rechazo.
+- Alucinación: no se han publicado evaluaciones de fiabilidad factual; al ser un ajuste "uncensored", puede ser más propenso a afirmar información incorrecta sin matices.
+- Contexto e idioma: no se documenta la ventana de contexto; el único idioma declarado es inglés, por lo que el rendimiento en castellano no está garantizado.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero el modelo base no incluye condición de uso responsable documentada.
+- Producción: la model card no aporta plantilla de chat, parámetros de muestreo recomendados ni validación de seguridad; el uso en producción requiere evaluación propia.
+- El repositorio solo contiene GGUF; el comportamiento exacto dependerá de la cuantización elegida (Q2/Q3 pierden calidad).
+- Sin datos de benchmarks, no es posible comparar objetivamente su calidad frente a alternativas.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/Cydonia-24B-v4.3-uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Cydonia-24B-v4.3-uncensored-GGUF
 - Modelo base: https://huggingface.co/spellbreak/Cydonia-24B-v4.3-uncensored
+- Cuantizaciones imatrix/weighted: https://huggingface.co/mradermacher/Cydonia-24B-v4.3-uncensored-i1-GGUF
+- Página de descarga de cuantizaciones: https://hf.tst.eu/model#Cydonia-24B-v4.3-uncensored-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad por cuantización (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

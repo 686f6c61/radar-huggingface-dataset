@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Auto-Fingering V2.9 Local Service Ensemble (`strike333/auto-fingering-v2`) es un conjunto de modelos de aprendizaje profundo para la asignación automática de digitación de piano (piano fingering). No es un modelo de lenguaje: es un sistema de etiquetado de secuencias que predice qué dedo (1-5) debe pulsar cada nota en una partitura, combinando potenciales neuronales con un solver ergonómico escrito en TypeScript. Lo desarrolla el usuario `strike333` y se distribuye como cuatro checkpoints PyTorch que suman 37,5 MiB.
+Auto-Fingering V4.5 (`V4.5-UlnarCond3`) es un sistema de etiquetado secuencial desarrollado por el usuario de Hugging Face strike333 que asigna digitaciones de piano (que dedo pulsa cada nota) a partituras, condicionado por la anatomía de la mano y por un modelo físico 3D. Resuelve un problema clásico de música computacional: generar digitaciones ergonómicamente plausibles y coherentes de forma automática, en lugar de depender de anotaciones manuales o de reglas heurísticas.
 
-El sistema emplea CRF de cadena lineal de segundo orden (rejilla de 125 estados trigrama) con cabezas de PMI pairwise intra-acorde, y se sirve mediante un servidor FastAPI + PyTorch (`server/fingering_service.py`) que se combina con el solver `src/solver/solveFingering.ts`. La relevancia de este lanzamiento radica en que supera a su línea base `sequence-v1.bin` en todos los benchmarks principales, con mejoras de hasta +10,82 puntos porcentuales en repertorio de Chopin, y en que está diseñado para ejecutarse en hardware modesto (el autor documenta un despliegue en Mac mini con iPad en LAN).
+La versión V4.5 parte de la arquitectura V4 basada en CRF de cadena lineal de segundo orden sobre MuJoCo con 28 grados de libertad, y añade una capa `HandAnatomyFiLM` centrada en cero, un atlas 2D bilineal 3x3 de acoplamiento tendinoso ulnar (`mujoco_physics_atlas_ulnar.npz`) y una métrica de tensión oscilatoria de trigramas (`ulnar_osc_strain`). El conjunto es un ensemble de tres checkpoints que suman 22,9 M de parámetros (88,7 MiB en FP32 PyTorch, 89,7 MiB en FP32 ONNX) y se sirve mediante un servidor de streaming con ONNX Runtime sin dependencia de PyTorch.
+
+Es relevante ahora porque demuestra que un modelo compacto de ~23 M de parámetros, con física incorporada y condicionamiento anatómico explícito, mejora la precisión estándar sobre la versión anterior (+0,59 pp marginal en `sequence-test.json`) y reduce la energía tendinosa media un 71 % en el escenario de mano con movilidad ulnar reducida, manteniendo el 100 % de retención del dedo 4 en digitaciones suaves.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 3 BiLSTM (2 capas) y 1 Conformer (4 capas) con CRF de cadena lineal de orden 2 y cabezas pairwise PMI intra-acorde |
-| Parametros totales | no disponible (tamaño de checkpoints: 37,5 MiB en total) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana por secuencia de notas, no especificada) |
-| Tipos de cuantizacion | no disponible (checkpoints PyTorch `.pt`, sin cuantización documentada) |
-| Idiomas soportados | no disponible (modelo musical, no lingüístico) |
+| Arquitectura | Ensemble de 3 modelos de etiquetado secuencial con CRF de cadena lineal de segundo orden (celosía de trigramas de 125 estados): `HierarchicalSliceNoteNet`, `HybridConformerGraph` y `PhysicsSliceBiLSTM` |
+| Parametros totales | 22,9 M en el ensemble (8,10 M + 9,52 M + 5,26 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (etiquetado por piezas; ventana no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (se publican pesos FP32: 88,7 MiB PyTorch y 89,7 MiB ONNX) |
+| Idiomas soportados | No disponible (dominio musical, no lingüístico) |
 | Licencia | other |
-| Formato de pesos | PyTorch (`.pt`) |
-
-Detalle de los cuatro checkpoints del ensemble:
-
-| Checkpoint | Arquitectura | `in_dim` | `d_model` | Capas | Temperatura | Peso | Tamaño |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `v26_s3_bilstm192_o2_pure_scratch.pt` | BiLSTM | 176 | 192 | 2 | 1,35 | 1,0 | 7,55 MiB |
-| `v27_bilstm192_d224_o2_hand_ft.pt` | BiLSTM | 192 | 224 | 2 | 1,70 | 1,0 | 10,12 MiB |
-| `v28w_bilstm240_d224_L2_hand.pt` | BiLSTM | 240 | 224 | 2 | 1,35 | 1,0 | 10,45 MiB |
-| `v29_pre_conf240_d192_L4_wide.pt` | Conformer | 240 | 192 | 4 | 1,35 | 1,0 | 9,34 MiB |
-
-Pesos calibrados del solver (`structured_weights` en `manifest.json`): `unary = 1.0`, `transition = 0.0`, `intraChord = 0.25`, `chordTuple = 0.0`, `ergonomic = 0.008`.
+| Formato de pesos | PyTorch (`.pt`) y ONNX (FP32) |
 
 ## Arquitectura y entrenamiento
 
-El ensemble combina tres BiLSTM de dos capas (con dimensiones de entrada 176, 192 y 240 y `d_model` de 192, 224 y 224) y un Conformer de cuatro capas (`d_model = 192`, `in_dim = 240`). Todos los checkpoints se entrenan con CRF de cadena lineal de segundo orden (`crf_order = 2`, 125 estados trigrama) y cabezas de PMI pairwise intra-acorde. En inferencia se aplica test-time augmentation con simetría D4 (`use_tta = true`), marginales exactas forward-backward (`use_marginals = true`), pesos de ensemble uniformes (1,0), `motif_pool = 0.0` y `ar_alpha = 0.0`. Las predicciones neuronales se combinan con el solver ergonómico y de formas de acorde en TypeScript (`src/solver/solveFingering.ts`).
+El sistema combina tres redes neuronales de etiquetado secuencial con un CRF de segundo orden (`crf_order = 2`, 125 estados de trigrama). El primer checkpoint, `v4_ulnar_hier_ctrig.pt`, usa `HierarchicalSliceNoteNet` con `d_model` 320/256, 2 ciclos y trigramas de acorde; el segundo, `v4_ulnar_hybrid_conf.pt`, emplea `HybridConformerGraph` con `d_model` 288, 4 capas y trigramas de acorde; el tercero, `v4_ulnar_bilstm.pt`, usa `PhysicsSliceBiLSTM` con `d_model` 256, 2 capas y sin trigramas de acorde. Los tres incorporan el modelo físico MuJoCo 3D de 28 DoF, el atlas de delta ulnar 3x3, una barrera nativa de monotonicidad de acordes (`same_slice_barrier = 4.0`), bordes explícitos de polifonía con solapamiento sostenido, `StyleHandFiLM` con `style_id = 0`, `HandAnatomyFiLM` con soporte de anatomía activado, `motif_pool = 0.15` y pesos de ensemble uniformes de 1,0.
 
-El corpus de entrenamiento es el split V2.8/V2.9 sin fuga de datos: 2.802 piezas limpias, 3.623 manos y 491.853 notas etiquetadas procedentes de 15 fuentes públicas y derivadas, entre ellas Mutopia CC0-1.0, RANOTE CC BY 4.0, PDMX v9 CC BY 4.0, ediciones Humdrum de Chopin del NIFC, PianoVAM, PIG, PageMarks, OpenScores y Lumikey. El pipeline de higiene elimina partituras solapadas con el holdout, pentagramas de dúo fusionados y acordes con monotonicidad corrupta; además, el preentrenamiento de la etapa 1 aplica `--mask-noisy-repeats` para neutralizar el sesgo de repetición automática con el mismo dedo.
+La innovación principal es el condicionamiento anatómico: el modelo acepta un vector 3D por mano `anatomy = [span_scale, flex34, flex45]` cuantizado en pasos de 0,05. En el valor estándar `[1.0, 1.0, 1.0]`, `HandAnatomyFiLM` y todas las capas de delta ulnar colapsan a identidad matemática estricta, de modo que el comportamiento por defecto es idéntico al de un modelo no condicionado. Los pesos calibrados del solucionador (`structured_weights` en `manifest.json`) son: unary 1.0, transition 0.0, intraChord 0.25, chordTuple 0.0 y ergonomic 0.008. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de digitación de piano nota a nota (mano derecha e izquierda) mediante etiquetado de secuencias.
-- Modelado de restricciones ergonómicas y de forma de acorde combinando potenciales neuronales con un solver determinista.
-- Modo con anclajes (`--locks`): permite fijar la digitación de notas concretas (por ejemplo, cada cuarta nota) y completar el resto.
-- Evaluación robusta mediante test-time augmentation con simetría D4 (reflejo de mano).
-- Marginales exactas por forward-backward en el CRF, útiles para calibrar confianza por nota.
-- Soporte de múltiples ediciones de una misma obra (el benchmark `abc` usa el máximo multi-edición de Beringer).
-- No dispone de generación de texto, visión, audio ni tool calling: es un modelo especializado de etiquetado musical.
+- Asignación automática de digitación de piano a secuencias de notas y acordes.
+- Modelado explícito de polifonía con bordes de solapamiento sostenido entre notas.
+- Barrera de monotonicidad para acordes en el mismo instante (`same_slice_barrier = 4.0`).
+- Condicionamiento por anatomía de mano mediante vector `[span_scale, flex34, flex45]` cuantizado a 0,05.
+- Simulación física 3D de la mano con MuJoCo (28 DoF) integrada en el cálculo de coste.
+- Modelado de acoplamiento tendinoso ulnar mediante atlas 2D bilineal 3x3.
+- Métrica de tensión oscilatoria de trigramas (`ulnar_osc_strain`) para penalizar alternancias rápidas entre dedos 3-4 y 4-5.
+- Condicionamiento de estilo de mano mediante `StyleHandFiLM` (`style_id = 0`).
+- Inferencia en streaming mediante servidor ONNX Runtime (`server/fingering_service.py`) y alternativa en PyTorch.
+- No se documentan capacidades de texto, código, visión, audio, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Asistente de estudio de piano: el modelo sugiere digitación completa para una partitura MIDI o MusicXML y el intérprete la revisa; es adecuado porque combina restricciones ergonómicas (solver) con aprendizaje de corpus reales (491.853 notas etiquetadas).
-- Generación de anotaciones de digitación para bibliotecas de partituras: procesar lotes de obras y añadir dedos a cada nota; el modo `--locks` permite respetar digitaciones editoriales existentes.
-- Integración en editores de partituras (tipo MuseScore o web): el servidor FastAPI expone el modelo por HTTP y el solver TypeScript se integra en el frontend, de modo que el usuario ve la digitación sugerida en tiempo real.
-- Corrección de digitaciones inconsistentes en corpus: el modelo detecta notas cuya digitación propuesta difiere de la anotada, útil para control de calidad de datasets como PDMX o RANOTE.
-- Enseñanza y análisis pedagógico: comparar la digitación del alumno con la del modelo para señalar pasajes con cruces de dedos o estiramientos poco ergonómicos, gracias al término `ergonomic` del solver.
-- Despliegue local de bajo coste: el ensemble completo ocupa 37,5 MiB y el autor documenta ejecución en un Mac mini con acceso desde un iPad en LAN, lo que permite usarlo sin GPU dedicada.
-- Investigación en etiquetado de secuencias musicales: la combinación CRF de orden 2 + TTA D4 + solver determinista sirve como línea base reproducible para nuevos métodos de digitación.
+- Generación de digitaciones para bibliotecas de partituras digitalizadas: el sistema puede procesar piezas MIDI o simbolizadas y asignar dedos nota a nota, sustituyendo anotaciones manuales costosas en volúmenes antiguos o autoeditados.
+- Asistencia a pianistas con limitaciones de flexibilidad ulnar: con un vector `anatomy` ajustado, por ejemplo `[1.0, 0.2, 0.3]`, el modelo reduce la energía tendinosa media de 0,1276 a 0,0370 (-71 %) y las alternancias rápidas 3-4/4-5 de 14 a 3, lo que permite generar digitaciones adaptadas a patologías de la mano.
+- Enseñanza de escala y técnica: el modelo puede generar variantes de digitación para un mismo pasaje y compararlas según coste ergonómico, útil en plataformas de prácticas con retroalimentación.
+- Investigación en música computacional: el CRF de segundo orden con física MuJoCo sirve como base reproducible para estudios de ergonomía, coste biomecánico y comparación con anotaciones de expertos.
+- Edición y transcripción asistida: integrado en un editor de partituras, asigna digitaciones provisionales al importar MIDI o MusicXML y permite al usuario corregir sobre un punto de partida consistente.
+- Servicios ligeros de streaming sin GPU: el servidor basado en ONNX Runtime, con pesos de 89,7 MiB en FP32 y paridad numérica verificada frente a PyTorch (`max_unary_diff = 1.0e-5`), permite desplegar la digitación en CPU dentro de herramientas web o de escritorio.
+- Benchmarking interno de modelos de digitación: sirve como referencia de precisión marginal y Viterbi sobre `sequence-test.json` y `test_v2.json` para evaluar alternativas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (hiperparámetros congelados):
+Datos de evaluación publicados en la model card (modo estándar, `anatomy = [1.0, 1.0, 1.0]`, `style_id = 0`, `motif_pool = 0.15`):
 
-| Benchmark | Etiquetas | V1 Baseline (`sequence-v1.bin`) | V2.9 Ensemble + TS Solver | Delta | `chordPairs` |
-|---|---:|---:|---:|---:|---:|
-| `dev_v2` (sin anclajes) | 8.697 | 65,34 % | **70,06 %** (6.093) | +4,72 pp | 0 |
-| `test_v2` (holdout sin anclajes) | 7.994 | 67,64 % / 67,70 % | **71,80 %** (5.740) | +4,16 pp | 0 |
-| `test_v2` (`--locks`, cada 4.ª nota) | 6.038 | 73,48 % (4.437) | **78,68 %** (4.751) | +5,20 pp | 0 |
-| `mut` (Burgmüller Op. 100 + Czerny Op. 840) | 2.047 | 72,0 % (1.473) | **77,09 %** (1.578) | +5,09 pp | 0 |
-| `chopin` (Op. 10/1, 25/2, 35/4, 69/2) | 2.254 | 64,6 % (1.456) | **75,42 %** (1.700) | +10,82 pp | 0 |
-| `abc` (Beringer, máximo multi-edición) | 8.757 | 85,1 % (7.452) | **84,81 %** (7.427, 276 enteras) | -0,29 pp | 0 |
+| Conjunto de retención (7.994 notas) | V4.0 Prod (4 modelos) | V4.5 UlnarCond3 (3 modelos) | Delta |
+|---|---|---|---|
+| `sequence-test.json` (54 piezas) | marg 71,40 % / vit 70,77 % / NLL 0,7356 | marg 71,99 % / vit 71,25 % / NLL 0,7397 | +0,59 pp / +0,48 pp |
+| `test_v2.json` | marg 71,74 % / vit 71,10 % / NLL 0,7289 | marg 72,32 % / vit 71,50 % / NLL 0,7332 | +0,58 pp / +0,40 pp |
 
-Desglose en `test_v2` sin anclajes: el modo heurístico clásico obtiene 60,3 % (4.820 / 7.994); el ensemble V2.9 alcanza 70,46 % en mano derecha (3.840 / 5.450) y 74,69 % en mano izquierda (1.900 / 2.544). Por fuente, `ranote` obtiene 72,51 % (3.244 / 4.474) y `pdmx` 70,91 % (2.496 / 3.520).
+Benchmark 3D MuJoCo con movilidad ulnar reducida (`flex34 = 0.20`, `flex45 = 0.30`):
+
+| Configuración | Energía tendinosa media | Porción de alto esfuerzo | Oscilaciones rápidas 3-4 / 4-5 | Bloqueos ulnares retenidos | Retención gentil F4 | Desplazamiento medio de muñeca |
+|---|---:|---:|---:|---:|---:|---:|
+| `v4_prod_std` (V4.0) | 0,1275 | 14,5 % | 14 | 1 | 100,0 % | 6,7 mm |
+| `v4_ulnar_std [1.0, 1.0, 1.0]` | 0,1276 | 14,5 % | 14 | 1 | 100,0 % | 6,9 mm |
+| `v4_ulnar_dev [1.0, 0.6, 0.7]` | 0,0462 (-63,8 %) | 5,1 % | 3 | 1 | 100,0 % | 8,0 mm |
+| `v4_ulnar_beg [1.0, 0.2, 0.3]` | 0,0370 (-71,0 %) | 5,1 % | 3 | 0 | 100,0 % | 8,1 mm |
+
+Paridad ONNX FP32 verificada en tres sondas de anatomía (`[1.0, 1.0, 1.0]`, `[1.0, 0.2, 0.3]`, `[0.85, 0.6, 0.2]`): `lg_diff <= 5.72e-6`, `h_diff <= 4.77e-6`, `pair_diff <= 3.81e-6`. Paridad extremo a extremo del servidor ONNX frente a PyTorch: `max_unary_diff = 1.0e-5`.
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de propósito general, por no aplicarse a este dominio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los cuatro checkpoints suman 37,5 MiB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch (RTX 4090, A100, H100) es sobredimensionada para este modelo.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos unos cientos de MiB libres; también en CPU.
-- Opciones de despliegue: servidor FastAPI + PyTorch (`server/fingering_service.py`) según la documentación del autor, con el solver TypeScript (`src/solver/solveFingering.ts`) en el cliente. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponible.
-- Instalación documentada: `python3 -m pip install -r server/requirements-service.txt`, descarga de pesos con `python3 scripts/fingering/download_weights.py --target-dir models/local-service` y arranque con `./scripts/start-mac-mini.sh`.
+- VRAM estimada para inferencia: muy reducida, con pesos de 88,7 MiB en FP32 PyTorch y 89,7 MiB en ONNX FP32, más el grafo de MuJoCo y buffers de estados; la model card no proporciona cifras exactas de pico de memoria.
+- GPU recomendadas: cualquier GPU consumer con unos pocos cientos de MiB libres es suficiente en la práctica; no se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU consumer: sí, por tamaño del ensemble (22,9 M de parámetros). También en CPU mediante ONNX Runtime.
+- Opciones de despliegue: servidor de streaming ONNX Runtime (`server/fingering_service.py`) o alternativa PyTorch. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Auto-Fingering V2.9 Ensemble (`strike333/auto-fingering-v2`) | Ensemble BiLSTM + Conformer con CRF | no disponible (37,5 MiB en pesos) | no disponible | 71,80 % en `test_v2` sin anclajes; 78,68 % con `--locks` | other | Hugging Face |
-| Auto-Fingering V1 (`sequence-v1.bin`) | Línea base del mismo autor | no disponible | no disponible | 67,64 % / 67,70 % en `test_v2` | no disponible | Referenciado en la model card |
-| Modo heurístico clásico | Reglas deterministas | no aplica | no aplica | 60,3 % en `test_v2` | no disponible | Integrado en el proyecto |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Auto-Fingering V4.5 (este) | 22,9 M en ensemble (3 modelos) | No disponible | marg 71,99 % en `sequence-test.json`; marg 72,32 % en `test_v2.json` | other | Hugging Face, checkpoints PyTorch y ONNX |
+| Auto-Fingering V4.0 | No disponible | No disponible | marg 71,40 % en `sequence-test.json`; marg 71,74 % en `test_v2.json` | other | Tags `v4.0` del repo y GitHub Releases (`weights-v4.0-onnx`) |
+| Auto-Fingering V2.9 | No disponible | No disponible | No disponible | other | Tags `v2.9` del repo y GitHub Releases (`weights-v2.9-onnx`) |
 
-No se han encontrado en la información proporcionada otros modelos comparables de digitación de piano de terceros.
+No se han identificado en la información proporcionada sistemas externos comparables de digitación de piano automática; la comparativa se limita a versiones anteriores del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: no se detallan los términos exactos; es imprescindible revisar el archivo de licencia del repositorio antes de cualquier uso comercial.
-- El repositorio figura con 0 descargas y 0 likes y un tamaño de repo de 0,0 GB, lo que sugiere que los pesos pueden no estar subidos al propio repo de Hugging Face y se descarguen mediante el script del autor.
-- La evaluación se realiza sobre benchmarks propios del autor (`dev_v2`, `test_v2`, `mut`, `chopin`, `abc`); no hay comparación independiente con otros sistemas.
-- En el benchmark `abc` el ensemble pierde 0,29 pp frente a la línea base, por lo que la mejora no es universal.
-- El modelo está especializado en digitación de piano; no es un modelo de lenguaje y no debe evaluarse con métricas de NLP.
-- No se documentan sesgos, riesgos de alucinación ni cobertura de repertorio fuera del corpus de entrenamiento (obras contemporáneas, microtonales o de otras tradiciones podrían degradar el rendimiento).
-- El despliegue depende de dos componentes (servidor PyTorch y solver TypeScript); un fallo de integración entre ambos puede alterar las predicciones.
-- No se especifican requisitos de versión de PyTorch ni de Python más allá del archivo `requirements-service.txt`.
+- Dominio estrecho: solo cubre digitación de piano; no es un modelo de propósito general ni soporta texto, código, visión o audio.
+- Licencia `other`: la model card no detalla los términos exactos, por lo que el uso comercial debe verificarse antes de producción.
+- Sesgos de datos: no se documenta la composición del dataset de entrenamiento, su procedencia ni la distribución de estilos musicales y niveles de dificultad.
+- Riesgo de alucinación en el sentido de digitaciones plausibles por coste pero no idiomáticas: el modelo optimiza costes físicos y de CRF, sin garantía de coincidencia con digitaciones de referencia de expertos.
+- Precisión marginal: alrededor del 72 % en los conjuntos de retención; el 28 % restante requiere revisión humana en usos críticos.
+- Modo estándar (`[1.0, 1.0, 1.0]`): las capas de anatomía colapsan a identidad, por lo que sin configuración explícita no se aprovecha la adaptación ergonómica.
+- Valores de anatomía cuantizados a 0,05: cambios por debajo de ese paso no tienen efecto.
+- NLL ligeramente peor en V4.5 que en V4.0 (0,7397 frente a 0,7356 en `sequence-test.json` y 0,7332 frente a 0,7289 en `test_v2.json`), pese a la mejora en precisión marginal y Viterbi.
+- Desplazamiento medio de muñeca ligeramente mayor en modos con movilidad reducida (8,1 mm frente a 6,7 mm), un compromiso a considerar en estudios ergonómicos.
+- Repositorio sin descargas ni likes en el momento de la consulta, y tamaño de repositorio de 0,3 GB: conviene validar la reproducibilidad de los checkpoints en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strike333/auto-fingering-v2
-- Servidor de inferencia (referenciado en la model card): `server/fingering_service.py`
-- Solver TypeScript (referenciado en la model card): `src/solver/solveFingering.ts`
-- Script de descarga de pesos: `scripts/fingering/download_weights.py`
-- Script de arranque: `scripts/start-mac-mini.sh`
-- Fuentes del corpus citadas: Mutopia (CC0-1.0), RANOTE (CC BY 4.0), PDMX v9 (CC BY 4.0), ediciones Humdrum de Chopin del NIFC, PianoVAM, PIG, PageMarks, OpenScores, Lumikey.
+- Tags de versiones anteriores en el mismo repositorio: `v4.0` y `v2.9`
+- Releases de pesos ONNX: `weights-v4.0-onnx` y `weights-v2.9-onnx` (GitHub Releases del proyecto)
+- No se proporcionan enlaces a papers, blogs, repositorios de código ni demos en la información disponible.

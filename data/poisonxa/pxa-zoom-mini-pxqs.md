@@ -2,121 +2,116 @@
 
 ## Resumen
 
-PXA Zoom Mini PXQS es una cuantizacion GGUF de 22,2 GB del modelo base `ukisai/Swift-Qwen4-35B-A3B` (derivado a su vez de `Qwen/Qwen4-35B-A3B`), publicada por poisonxa (PXA Labs) y centrada en generacion de codigo, invocacion de herramientas y uso como modelo para agentes en ingles. La arquitectura del modelo base es del tipo Mixture-of-Experts (MoE), con metadatos declarados de 56.376.690.560 parametros de pesos completos y un total de 35B en el nombre del modelo.
+PXA Zoom Mini es una cuantización GGUF en formato propietario PXQS de la familia PXA (PXA Labs), derivada del modelo base `ukisai/Swift-Qwen4-35B-A3B`, que a su vez parte de `Qwen/Qwen4-35B-A3B`. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con decodificación especulativa integrada mediante un módulo de drafting (MTP) embebido en el propio archivo de pesos, lo que permite acelerar la generación sin necesidad de un archivo adicional. El modelo está orientado a generación de código, agentes con tool calling y flujos de trabajo multi-paso en inglés.
 
-El repositorio se publica el 26 de diciembre de 2026 y se actualiza el 27 de diciembre de 2026, con un tamano de 22,2 GB en 3 particiones GGUF. La cuantizacion emplea el formato propietario PXQS de PXA Labs, que exige PXA 6.0.1 o superior: otros motores de inferencia (llama.cpp, vLLM, Ollama, TGI) no abren estos ficheros. Incluye un componente de drafting y decodificacion especulativa dentro del propio archivo, lo que permite inferir con 11 GB de VRAM y alcanzar hasta 162 tokens/s en una Tesla V100 16 GB.
+Su relevancia principal es de eficiencia: con 22,2 GB de descarga (frente a los 59 GB de Qwen4 35B en 8 bits, un 62 % menos) ofrece un rendimiento prácticamente equivalente al modelo base en cuantización de 8 bits: 429 frente a 425 en tareas de código y 87 frente a 86 en llamadas a herramientas. Según el autor, funciona con una sola GPU de 11 GB, alcanzando hasta 162 tokens/s en una Tesla V100 de 16 GB, 98 tokens/s en una Tesla P100 y 77 tokens/s en una GTX 1080 Ti, y soporta conversaciones de hasta 1.048.576 tokens en tarjetas de 16 GB.
 
-Es relevante porque comprime el modelo de referencia de 59 GB (Qwen4 35B en 8 bits) a 22,2 GB manteniendo un rendimiento casi equivalente en HumanEval+/MBPP+ (429 frente a 436 en tareas de codigo) y en Berkeley Function Calling Leaderboard (87 frente a 87 en tool calls), a costa de perder capacidades multilingues: la model card advierte de mezcla de palabras inglesas en respuestas en otros idiomas.
+Su limitación clave es la portabilidad: el formato PXQS solo lo abre el runtime PXA (versión 6.0.1 o superior), de modo que no es compatible con vLLM, llama.cpp, Ollama ni otros programas estándar. El modelo está pensado para inglés; en otros idiomas mezcla palabras en inglés de forma frecuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), heredada de Qwen4 35B A3B; incluye capa de decodificacion especulativa (drafting) embebida |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); denominacion comercial "35B" |
-| Parametros activos | no disponible (el nombre A3B sugiere aproximadamente 3B, sin confirmar en la informacion) |
-| Longitud de contexto | hasta 1.048.576 tokens en Linux con GPU de 16 GB; 32.768 tokens por defecto en GTX 1080 Ti; 32.768 en RTX 3080 Ti 12 GB |
-| Tipos de cuantizacion | PXQS (formato propietario de PXA Labs); no compatible con GGUF estandar |
-| Idiomas soportados | ingles como idioma principal; pruebas parciales en otros idiomas con mezcla de palabras inglesas (ruso, polaco, turco, arabe casi siempre; portugues 4/6; aleman, frances y espanol 1-2/6) |
+| Arquitectura | Mixture-of-Experts (MoE) con módulo de drafting especulativo integrado (MTP); derivada de Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 según metadatos del Hub (denominación comercial: 35B-A3B) |
+| Parametros activos | no disponible (la nomenclatura base indica 3B activos para el modelo de referencia Qwen4-35B-A3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens en tarjeta de 16 GB con PXA bajo Linux; 32.768 tokens en GTX 1080 Ti; 32.768 tokens en RTX 3080 Ti (12 GB) |
+| Tipos de cuantizacion | Formato propietario PXQS (los archivos son GGUF con tipo de cuantización PXQS; el tipo exacto no se detalla) |
+| Idiomas soportados | Inglés (uso recomendado por el autor); soporta consultas cortas en 8 idiomas, pero con mezcla de términos en inglés en otros idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (variante propietaria PXQS), 3 particiones `00001-of-00003` a `00003-of-00003` |
-| Modelo base | ukisai/Swift-Qwen4-35B-A3B (Apache-2.0), derivado de Qwen/Qwen4-35B-A3B (Apache-2.0) |
-| Componente de drafting | incluido en el fichero (origen: unsloth/Qwen4-35B-A3B-GGUF, Apache-2.0) |
-| Motor de inferencia | PXA 6.0.1 o superior (unico compatible) |
+| Formato de pesos | GGUF en formato PXQS, dividido en 3 partes (`00001-of-00003.gguf` a `00003-of-00003.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion de `ukisai/Swift-Qwen4-35B-A3B`, que a su vez deriva de `Qwen/Qwen4-35B-A3B`. La arquitectura es Mixture-of-Experts con el esquema A3B habitual en la familia Qwen: una nomenclatura que en la familia indica parametros totales y activos, aunque la informacion publicada no detalla el numero exacto de expertos ni la cifra de parametros activos. La cuantizacion PXQS reduce el peso a 22,2 GB, un 62 % menos que los 59 GB del Qwen4 35B en 8 bits, con una tabla de vocabulario que ocupa aproximadamente 12 GB en RAM del PC (y se puede leer desde SSD si hay menos memoria libre).
+El modelo es una cuantización del modelo base `ukisai/Swift-Qwen4-35B-A3B`, que deriva de `Qwen/Qwen4-35B-A3B` de la familia Qwen. La arquitectura es Mixture-of-Experts, con 35B parámetros totales y 3B activos en la nomenclatura base. Internamente incorpora un módulo de decodificación especulativa o drafting (etiqueta MTP) extraído de `unsloth/Qwen4-35B-A3B-GGUF`, que permite generar varios tokens por paso de verificación; el autor indica que la mayor parte del archivo corresponde a una tabla de vocabulario que reside en memoria del sistema (unos 12 GB de RAM), y que las tres partes del GGUF deben situarse en el mismo directorio.
 
-La innovacion tecnica destacada es la decodificacion especulativa con un modulo de drafting embebido dentro del propio fichero GGUF, lo que acelera la escritura sin necesidad de un fichero adicional de borrador. En cuanto a entrenamiento y ajuste: el repo no documenta el uso de RLHF, DPO, RLVR ni composicion del dataset del modelo base. La model card indica que Zoom Mini "piensa menos" que el fichero normal de 35B del mismo tamano (la longitud de respuesta con thinking es de 533 tokens frente a 729 del normal), lo que sugiere un ajuste orientado a concision en respuestas, pero no se especifica metodologia. La evaluacion incluida (HumanEval+, MBPP+, Berkeley Function Calling Leaderboard y ejercicios de Exercism) se realizo con las pruebas ejecutadas contra los tests del propio modelo, aunque no se detalla el protocolo de evaluacion ni el numero de muestras por tarea.
+No se dispone de datos de entrenamiento adicionales específicos de esta cuantización: no se indica número de tokens, composición del dataset, ni si hubo RLHF o DPO, más allá de lo heredado del modelo base. El autor sí indica que la cuantización PXQS va acompañada de una política de ajuste orientada a preservar la calidad en razonamiento y código: según su medición, el modelo acierta más que el archivo estándar del mismo tamaño (429 frente a 419 en tareas de código) y genera respuestas más cortas con razonamiento (533 frente a 729 tokens por respuesta), lo que sugiere un ajuste del comportamiento de pensamiento (etiquetas think) además de la compresión de pesos.
 
 ## Capacidades
 
-- Generacion de codigo en ingles: 429 tareas resueltas de un total de 539 en HumanEval+ y MBPP+, sin modo thinking, y 436 en el modelo completo en 8 bits.
-- Razonamiento con thinking: version con razonamiento interno que logra 158 tareas de 192 en las pruebas duras de codigo y tool calling, con respuestas mas cortas (533 tokens frente a 729).
-- Tool calling y function calling: 87 de 100 llamadas ejecutadas correctamente en Berkeley Function Calling Leaderboard, sin drift frente al modelo de referencia en 8 bits.
-- Uso como agente multi-paso: resuelve los 52 de 52 puestos de trabajo de programacion (ejercicios de Exercism con escritura de ficheros, ejecucion de tests y reparacion de errores) que se probaron con ambos ficheros, y 69 de 72 en total de los 72 puestos disponibles.
-- Memoria larga: hasta 1.048.576 tokens de contexto en Linux con GPU de 16 GB, y 32.768 por defecto en GTX 1080 Ti y RTX 3080 Ti 12 GB.
-- Capacidad de respuesta concisa: reduce el numero de tokens por respuesta frente al fichero estandar del mismo tamano, lo que mejora el tiempo total con thinking activado.
-- Multilingue limitado: pruebas con 51 comprobaciones pasadas en 8 idiomas, pero la model card advierte que en casi todas las respuestas en ruso, polaco, turco y arabe intercala palabras en ingles, y en portugues en 4 de 6.
-- Chat interactivo y multi-sesion: soporta 4 chats concurrentes segun la bateria de 51 comprobaciones.
-- Arranque y parada de ejecucion: los tests de stop/restart pasan (51 de 51).
+- Generación de texto en inglés con buenos resultados en preguntas cortas de respuesta conocida (80/80 en las pruebas del autor).
+- Generación de código con soporte de tool calling: 429 aciertos en 539 tareas de código y 87 aciertos en 100 tareas de tool calling (sin razonamiento explícito).
+- Razonamiento con modo de pensamiento (etiquetas think) en modo opcional, más conciso que el archivo estándar del mismo tamaño.
+- Agentes y resolución de tareas multi-paso: el modelo escribe archivos, ejecuta pruebas y corrige sus propios errores hasta que pasan (69 de 72 ejercicios de programación de Exercism).
+- Gestión de contexto largo: conversaciones de hasta 1.048.576 tokens en 16 GB con PXA bajo Linux, y detección explícita de cifras ocultas en textos largos (20/20).
+- Soporte de conversaciones concurrentes: el autor indica 4 chats simultáneos en sus pruebas.
+- Manejo de salida estructurada JSON y tareas de análisis de texto largo, según las pruebas internas del autor.
+- Multilingüe limitado: consultas cortas en 8 idiomas pasan las pruebas, pero la generación en idiomas distintos del inglés presenta mezcla de términos.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion para repositorios en Python: integrar el modelo en un bucle agentico que escribe ficheros, ejecuta los tests del repositorio y repara los fallos hasta que pasan, tal como se valida en la evaluacion de Exercism (69 de 72 puestos resueltos de forma autonoma).
-- Asistentes de tool calling en pipelines de agentes: el modelo llama correctamente a 87 de 100 funciones en el Berkeley Function Calling Leaderboard sin deriva frente a la version en 8 bits, por lo que es util en entornos donde la fiabilidad de la llamada a la herramienta es critica (JSON, argumentos correctos).
-- Analisis de ficheros y corpus muy extensos en ingles: la ventana de hasta 1.048.576 tokens en una sola GPU de 16 GB permite pasar documentos completos (codigo fuente, actas, contratos, logs) sin resumir en varios pasos.
-- Despliegue de bajo coste en hardware antiguo: una unica Tesla V100 16 GB (reutilizable de centros de datos) obtiene 162 tokens/s y 4.300 tokens/s de lectura de prompts; una P100 16 GB alcanza 98 tokens/s y 1.240 de lectura, suficiente para entornos de prototipado sin GPU consumer modernas.
-- Inference en RTX 3080 Ti 12 GB bajo Windows: los datos del autor indican aproximadamente 150 tokens/s de escritura y 900 de lectura con 32.768 tokens de contexto, encajando en el rango de estaciones de trabajo individuales.
-- Asistencia a operaciones y CI/CD en ingles: la capacidad de resolver tareas de varios pasos en una ventana de contexto de hasta 1M tokens permite automatizar la generacion de ficheros, ejecucion de tests y aplicacion de parches sobre un monorepo de gran tamano.
-- Evaluacion y prototipado de arquitecturas MoE con decodificacion especulativa embebida: util como referencia para estudiar el impacto del drafting integrado en la latencia de un modelo Qwen4 35B sin tener que descargar los 59 GB completos.
+- Agentes de programación tipo Cline o similares: el modelo genera código, invoca herramientas y corrige errores de forma iterativa; su soporte de tool calling (87/100 en BFCL sin modo de pensamiento) y la resolución autónoma de ejercicios (69/72) lo hacen idóneo para pipelines de desarrollo asistido.
+- Pipelines de CI/CD con corrección automática: puede integrarse en un bucle que recibe un error de tests, genera un parche y vuelve a ejecutar hasta que las pruebas pasan, aprovechando el contexto largo y la capacidad de trabajo multi-paso.
+- Atención al cliente automatizada en inglés: la ventana de contexto de hasta 1 M de tokens en 16 GB permite mantener conversaciones muy largas o recuperar contexto de documentación extensa sin perder coherencia.
+- Despliegue en hardware antiguo o de segunda mano: pensado para tarjetas como GTX 1080 Ti (11 GB), Tesla V100 o P100; una sola tarjeta de 11 GB es suficiente, lo que reduce coste de infraestructura frente a soluciones que requieren GPU modernas.
+- Generación de código en entornos con poca memoria: con 22,2 GB de descarga y unos 10,2 GB en la tarjeta, encaja en estaciones de trabajo o servidores que no pueden ejecutar el modelo base de 59 GB en 8 bits.
+- Análisis de documentos largos en inglés: la capacidad de detectar cifras ocultas en textos extensos (20/20 en las pruebas) lo hace útil para extracción de datos de informes o contratos.
+- Evaluación e investigación de formatos de cuantización: como formato PXQS solo se abre con el runtime PXA, es una pieza válida para experimentar con decodificación especulativa integrada en el propio archivo y medir el compromiso latencia/calidad en cuantizaciones agresivas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del autor (mismas preguntas y ajustes para los tres ficheros):
-
-| Prueba | 35B normal del mismo tamano | PXA Zoom Mini | Qwen4 35B en 8 bits (59 GB) |
+| Prueba | Archivo estándar 35B del mismo tamaño | **PXA Zoom Mini** | Qwen4 35B 8 bits (59 GB) |
 |---|---|---|---|
-| 539 tareas de codigo, sin thinking | 419 | 429 | 436 |
-| 100 llamadas de herramienta, sin thinking | 68 | 87 | 87 |
-| 192 tareas duras, mezcla de codigo y tools, con thinking | 152 | 158 | no medido |
-| Longitud media de respuesta con thinking | 729 tokens | 533 tokens | no medido |
-| 52 puestos de programacion de varios pasos | 42 | 50 | no medido |
-| 72 puestos de programacion (total) | no disponible | 69 | no disponible |
+| 539 tareas de código, sin razonamiento (HumanEval+ y MBPP+) | 419 | **429** | 436 |
+| 100 llamadas a herramientas, sin razonamiento (Berkeley Function Calling Leaderboard) | 68 | **87** | 87 |
+| 192 pruebas difíciles de ambos tipos, con razonamiento | 152 | **158** | no medido |
+| Longitud media de respuesta con razonamiento incluido | 729 tokens | **533 tokens** | no medido |
+| 52 trabajos de programación multi-paso (ejercicios de Exercism) | 42 | **50** | no medido |
 
-Frente a su modelo origen `ukisai/Swift-Qwen4-35B-A3B` en 8 bits: 429 frente a 425 en tareas de codigo y 87 frente a 86 en tool calls (equiparable).
+Comparativa adicional facilitada por el autor: frente a `ukisai/Swift-Qwen4-35B-A3B` en 8 bits, los resultados son equivalentes (429 frente a 425 en código; 87 frente a 86 en tool calling).
 
-Rendimiento de velocidad de escritura (tokens/s, inicio por defecto en Linux, 8 textos habituales, con drafting):
+Velocidad de generación (una GPU, arranque estándar de PXA en Linux, con drafting):
 
-| GPU | 35B normal del mismo tamano | PXA Zoom Mini |
+| Tarjeta | Archivo estándar 35B del mismo tamaño | **PXA Zoom Mini** |
 |---|---|---|
-| Tesla V100 16 GB | 178 | 162 |
-| Tesla P100 16 GB | 106 | 98 |
-| GTX 1080 Ti 11 GB | 76 | 77 |
-| RTX 3080 Ti 12 GB (Windows) | no disponible | aproximadamente 150 (escritura) / 900 (lectura) |
+| Tesla V100 16 GB | 178 tok/s | **162 tok/s** |
+| Tesla P100 16 GB | 106 tok/s | **98 tok/s** |
+| GTX 1080 Ti 11 GB | 76 tok/s | **77 tok/s** |
+| RTX 3080 Ti 12 GB (Windows) | no medido | ~150 tok/s (lectura ~900 tok/s) |
 
-Lectura de prompts de aproximadamente 3.000 tokens: 4.300 tokens/s en V100, 1.240 en P100, 980 en GTX 1080 Ti. En las dos Tesla, Zoom Mini escribe entre un 7 % y un 9 % mas lento que el fichero normal, pero al generar respuestas mas cortas con thinking la respuesta completa finaliza aproximadamente un 20 % antes.
+Lectura de prompt de ~3.000 tokens: ~4.300 tok/s en V100, 1.240 en P100 y 980 en GTX 1080 Ti (enlaces PCIe 3.0 x4).
 
-Pruebas de calidad adicionales del autor: 51 de 51 comprobaciones (textos largos, codigo, herramientas, JSON, preguntas cortas en 8 idiomas, 4 chats simultaneos, stop/restart), 80 de 80 respuestas cortas con respuesta unica conocida y 20 de 20 numeros ocultos en textos largos.
+Pruebas internas del autor: 51 de 51 comprobaciones superadas (textos largos, código, herramientas, JSON, preguntas cortas en 8 idiomas, 4 chats simultáneos, detención y reinicio), 80 de 80 preguntas cortas con respuesta conocida y 20 de 20 números ocultos en textos largos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 10,2 GB con el modulo de drafting incluido segun la model card, por lo que una GPU de 11 GB o mas es suficiente. Con 16 GB se obtiene un contexto amplio; con 12 GB (RTX 3080 Ti) se recomienda ventana de 32.768 tokens.
-- Memorizacion auxiliar: aproximadamente 12 GB de RAM del PC para la tabla de vocabulario; si no hay memoria libre, se lee desde SSD.
-- GPU recomendadas y compatibles: Tesla V100 16 GB (162 tok/s), Tesla P100 16 GB (98 tok/s), GTX 1080 Ti 11 GB (77 tok/s), RTX 3080 Ti 12 GB bajo Windows (aproximadamente 150 tok/s). No probado en RTX 20 ni RTX 40.
-- Cabe en GPU consumer: si, en GTX 1080 Ti 11 GB y RTX 3080 Ti 12 GB (los dos unicos consumer mencionados).
-- Opciones de despliegue: exclusivamente PXA 6.0.1 o superior (repositorio github.com/poisonxa16/pxa). No compatible con llama.cpp, vLLM, Ollama ni TGI, porque el formato PXQS es propietario.
-- Latencia y throughput: 162 tokens/s en V100, 98 en P100, 77 en GTX 1080 Ti, aproximadamente 150 en RTX 3080 Ti bajo Windows; lectura de prompts: 4.300, 1.240 y 980 tokens/s respectivamente (los primeros prompts tras el arranque son mas lentos hasta cargar la tabla de vocabulario desde disco).
-- Descarga: 22,2 GB en 3 particiones; requiere colocar todas en una carpeta y seleccionar la que acaba en `00001-of-00003.gguf`.
+- VRAM: unos 10,2 GB en la tarjeta, incluida la parte de drafting. El autor recomienda tarjetas de 11 GB o más.
+- RAM del sistema: unos 12 GB de memoria libre para la tabla de vocabulario; con menos RAM se lee desde el SSD.
+- GPU validadas por el autor: Tesla V100 16 GB, Tesla P100 16 GB, GTX 1080 Ti 11 GB (Linux) y RTX 3080 Ti 12 GB (Windows). Las RTX 20 y RTX 40 no han sido probadas por el autor.
+- Despliegue: exclusivamente con el runtime PXA (versión 6.0.1 o superior) desde `github.com/poisonxa16/pxa`. No compatible con vLLM, llama.cpp, Ollama, TGI ni otros runtimes GGUF estándar.
+- Contexto por tarjeta: 1.048.576 tokens en 16 GB con PXA en Linux; 32.768 tokens en GTX 1080 Ti; 32.768 tokens en RTX 3080 Ti.
+- Latencia y rendimiento: hasta 162 tok/s en V100, 98 en P100, 77 en GTX 1080 Ti y ~150 en RTX 3080 Ti bajo Windows. Los primeros prompts tras el arranque son más lentos mientras la tabla de vocabulario se carga desde disco.
+- Las versiones antiguas de PXA fallan con el error `this file uses a quant type this pxa build does not support`; hay que actualizar el runtime y no redescargar el archivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (código / tools) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PXA Zoom Mini (este repo) | 56.376.690.560 totales, MoE (A3B) | hasta 1.048.576 tokens en 16 GB | 429/539 codigo; 87/100 tools; 69/72 puestos de programacion | Apache-2.0 | GGUF PXQS, solo con PXA 6.0.1+ |
-| Qwen4 35B A3B en 8 bits (referencia) | 35B clase MoE | no disponible en la informacion | 436/539 codigo; 87/100 tools | Apache-2.0 | GGUF/8 bits, 59 GB |
-| 35B normal del mismo tamano (PXA, fichero 22,2 GB) | igual | no disponible | 419/539 codigo; 68/100 tools; 42/52 puestos | Apache-2.0 | GGUF PXQS |
-| ukisai/Swift-Qwen4-35B-A3B en 8 bits | 35B clase MoE | no disponible | 425/539 codigo; 86/100 tools | Apache-2.0 | GGUF/8 bits |
+| **PXA Zoom Mini** (esta ficha) | 56,4B metadatos Hub (familia 35B-A3B MoE) | Hasta 1.048.576 tok en 16 GB; 32.768 tok en otras | 429/539 código; 87/100 tools | Apache-2.0 | GGUF PXQS, solo runtime PXA, 22,2 GB |
+| Archivo estándar PXA-Qwen4-35B-A3B-PXQS del mismo tamaño | Familia 35B-A3B MoE | no especificado por el autor | 419/539 código; 68/100 tools | Apache-2.0 | GGUF PXQS, solo runtime PXA |
+| Qwen4 35B A3B en 8 bits | Familia 35B-A3B MoE | no especificado | 436/539 código; 87/100 tools | Apache-2.0 | GGUF estándar/8 bits, 59 GB, runtimes habituales |
+| Swift-Qwen4-35B-A3B en 8 bits | Familia 35B-A3B MoE | no especificado | 425/539 código; 86/100 tools | Apache-2.0 | GGUF, runtimes compatibles con GGUF estándar |
+
+PXA Zoom Mini compite con ventaja en tamaño y en velocidad de escritura frente al Qwen4 35B en 8 bits, a cambio de depender de un runtime propietario y de una calidad ligeramente inferior en código (429 frente a 436).
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado y optimizado para ingles; en ruso, polaco, turco y arabe intercala palabras en ingles en practicamente todas las respuestas, en portugues en 4 de 6 y en aleman, frances y espanol en 1 o 2 de 6. Ocasionalmente una respuesta en otro idioma se reinicia o no termina sola. Para uso multilingue no ingles, la model card del propio autor recomienda el fichero `PXA-Qwen4-35B-A3B-PXQS`.
-- Licencia: Apache-2.0 (permite uso comercial) tanto para el cuantizado como para el modelo base, pero el fichero PXQS puede estar sujeto a condiciones adicionales descritas en el fichero `NOTICE`, que no se ha podido revisar directamente.
-- Formato propietario y dependencia de PXA: no abre con llama.cpp, vLLM, Ollama ni TGI. Un PXA inferior a 6.0.1 falla con el error `this file uses a quant type this pxa build does not support`. Esto limita el despliegue en entornos con stacks estandar.
-- Riesgo de alucinacion no cuantificado: la model card no reporta metricas de factualidad ni de tasa de alucinacion, solo pruebas de respuesta corta conocida (80/80) y numeros ocultos en textos largos (20/20). En tareas generativas abiertas el riesgo es desconocido.
-- Sesgos: no hay informacion publicada sobre sesgos de genero, etnicos ni culturales del modelo base ni de la cuantizacion.
-- Calidad de evaluacion: los benchmarks provienen del autor del repo (PXA Labs) y no han sido verificados de forma independiente; las cifras son comparativas internas contra el propio fichero normal de 35 B y el Qwen4 35B en 8 bits.
-- Limitacion de contexto en hardware pequeno: la ventana de 1.048.576 tokens solo aplica en Linux con GPU de 16 GB; en GTX 1080 Ti y RTX 3080 Ti 12 GB la ventana practica queda en 32.768 tokens.
-- Despliegue en entornos sin GPU suficiente: por debajo de 11 GB no hay datos de VRAM minima; la model card no documenta ejecucion en CPU ni en RAM del sistema.
-- No hay datos de evaluacion en benchmarks estandar de razonamiento general (MMLU, GSM8K, BBH, etc.) publicados en la informacion disponible; la evaluacion se limita a codigo, tool calling y ejercicios de programacion.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; la version consultada se publico el 26 de diciembre de 2026 y se actualizo el 27 de diciembre de 2026, por lo que la madurez y estabilidad del formato aun estan por verificar.
+- Idioma: el modelo está optimizado para inglés. El autor advierte de mezcla de palabras en inglés casi en cada respuesta en ruso, polaco, turco y árabe, en 4 de 6 en portugués y en 1 o 2 de 6 en alemán, francés y español; en algunos casos la respuesta se reinicia o no termina por sí sola. Para conversaciones en otros idiomas recomienda el archivo estándar.
+- Compatibilidad: los archivos PXQS no se abren con otras aplicaciones; solo con PXA 6.0.1 o superior. No se puede integrar en vLLM, llama.cpp, Ollama ni TGI.
+- Memoria: la tabla del modelo ocupa ~12 GB de RAM del sistema; con menos memoria se degrada a lectura desde SSD, lo que reduce el rendimiento inicial.
+- Rendimiento de escritura: en V100 y P100 escribe entre un 7 % y un 9 % más lento que el archivo estándar del mismo tamaño, aunque termina antes en respuestas con razonamiento porque genera textos más cortos.
+- Cobertura de hardware: las RTX 20 y RTX 40 no han sido probadas por el autor; solo hay datos de RTX 3080 Ti en Windows.
+- Benchmarks limitados: los resultados de código y tool calling son pruebas del propio autor sobre HumanEval+, MBPP+ y BFCL, sin reproducibilidad publicada por terceros; no hay resultados de benchmarks estándar como MMLU o GSM8K.
+- Sesgos y alucinaciones: no se dispone de datos sobre sesgos, ataques de seguridad o tasas de alucinación más allá de las pruebas cortas descritas.
+- Licencia Apache-2.0: heredada del modelo base, permite uso comercial con atribución; el modelo base es `ukisai/Swift-Qwen4-35B-A3B` (Apache-2.0) y `Qwen/Qwen4-35B-A3B` (Apache-2.0), acreditados por el autor.
+- Para tareas de chat general, redacción o conocimiento del mundo, el autor recomienda explícitamente otro archivo de la familia (`PXA-Qwen4-35B-A3B-PXQS`) en lugar de este.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/poisonxa/PXA-Zoom-Mini-PXQS
-- MotorPXA (GitHub): https://github.com/poisonxa16/pxa
-- Modelo base Swift-Qwen4-35B-A3B: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo origen Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio PXQS de la familia Qwen4-35B-A3B: https://huggingface.co/poisonxa/PXA-Qwen4-35B-A3B-PXQS
-- Drafting (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Página del modelo en Hugging Face: https://huggingface.co/poisonxa/PXA-Zoom-Mini-PXQS
+- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo Qwen de origen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio del runtime PXA: https://github.com/poisonxa16/pxa
+- Archivo de drafting origen (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Hilo de Reddit con reseña de usuario (Fightplane, GTX 1080 Ti): https://www.reddit.com/r/PXANetwork/comments/1yu93kt/
+- Archivo gemelo recomendado por el autor para chat general: https://huggingface.co/poisonxa/PXA-Qwen4-35B-A3B-PXQS

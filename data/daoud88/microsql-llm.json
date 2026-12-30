@@ -1,0 +1,142 @@
+{
+  "schema": 2,
+  "id": "daoud88/MicroSQL-LLM",
+  "slug": "daoud88-microsql-llm",
+  "author": "daoud88",
+  "url": "https://huggingface.co/daoud88/MicroSQL-LLM",
+  "created_at": "2026-12-30T10:55:23.000Z",
+  "updated_at": "2026-12-30T16:00:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "sql",
+    "text-to-sql",
+    "sql-optimizer",
+    "sql-transpiler",
+    "oracle",
+    "teradata",
+    "mssql",
+    "tsql",
+    "mysql",
+    "sqlite",
+    "ollama",
+    "lm-studio",
+    "micro-llm",
+    "int8",
+    "numpy",
+    "text-generation",
+    "en",
+    "dataset:gretelai/synthetic_text_to_sql",
+    "dataset:b-mc2/sql-create-context",
+    "dataset:knowrohit07/know_sql",
+    "dataset:richardr1126/spider-context-instruct",
+    "dataset:richardr1126/spider-context-validation",
+    "dataset:xu3kev/BIRD-SQL-data-train",
+    "dataset:motherduckdb/duckdb-text2sql-25k",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4001024,
+  "parameters_human": "4.0M",
+  "storage_bytes": 8101648,
+  "storage_human": "8 MB",
+  "context_length": 256,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "Completion Perplexity",
+      "value": 1.694
+    },
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "Completion Token Accuracy",
+      "value": 0.8737
+    },
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "Parses & Matches Schema (not execution accuracy)",
+      "value": 0.9133
+    },
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "Basic Parses & Matches Schema (not execution accuracy)",
+      "value": 0.949
+    },
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "Raw-SQL Dialect Accuracy (5-way classification, 1,500 held-out eval)",
+      "value": 1
+    },
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "Raw-SQL Anti-Pattern Micro-F1 (10-label detection, 1,500 held-out eval)",
+      "value": 1
+    },
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "SQL Validity Accuracy",
+      "value": 0.995
+    },
+    {
+      "task": "Multi-Dialect SQL Generation & Verification",
+      "dataset": "Frozen Zero-Leakage SQL Held-Out Benchmark (300 gen + 1500 cls/val)",
+      "metric": "SQL Validity Macro-F1",
+      "value": 0.995
+    },
+    {
+      "task": "SQL Execution Accuracy (SQLite, Pure Neural)",
+      "dataset": "BIRD Mini-Dev SQLite (N=500 after dedupe, 0 dropped)",
+      "metric": "Valid-Execution Rate",
+      "value": 0.098
+    },
+    {
+      "task": "SQL Execution Accuracy (SQLite, Pure Neural)",
+      "dataset": "BIRD Mini-Dev SQLite (N=500 after dedupe, 0 dropped)",
+      "metric": "Execution Match",
+      "value": 0
+    },
+    {
+      "task": "SQL Execution Accuracy (SQLite, Pure Neural)",
+      "dataset": "KaggleDBQA Test (N=185 after dedupe, 0 dropped, unseen source)",
+      "metric": "Valid-Execution Rate",
+      "value": 0.1351
+    },
+    {
+      "task": "SQL Execution Accuracy (SQLite, Pure Neural)",
+      "dataset": "KaggleDBQA Test (N=185 after dedupe, 0 dropped, unseen source)",
+      "metric": "Execution Match",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

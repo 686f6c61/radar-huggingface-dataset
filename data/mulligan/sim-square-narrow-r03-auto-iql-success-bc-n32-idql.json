@@ -5,13 +5,14 @@
   "author": "mulligan",
   "url": "https://huggingface.co/mulligan/sim-square-narrow-r03-auto-iql-success-bc-n32-idql",
   "created_at": "2026-09-29T02:00:34.000Z",
-  "updated_at": "2026-10-05T07:15:29.000Z",
+  "updated_at": "2026-12-25T20:40:51.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "robotics",
   "library": null,
   "languages": [],
   "tags": [
+    "arxiv:2610.05882",
     "robotics",
     "mulligan",
     "sim-square-narrow",
@@ -42,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hugging Face - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Hugging_face",
-      "snippet": "By OpenAI In July 2026, Hugging Face disclosed a cyberattack by autonomous AI agents. OpenAI then explained that agents based …Read more"
-    }
-  ]
+  "sources": []
 }

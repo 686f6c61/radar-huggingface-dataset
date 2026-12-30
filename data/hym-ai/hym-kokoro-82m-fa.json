@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "hym-ai/hym-kokoro-82m-fa",
+  "slug": "hym-ai-hym-kokoro-82m-fa",
+  "author": "hym-ai",
+  "url": "https://huggingface.co/hym-ai/hym-kokoro-82m-fa",
+  "created_at": "2026-12-20T19:12:18.000Z",
+  "updated_at": "2026-12-30T18:28:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "onnx",
+    "tts",
+    "persian",
+    "farsi",
+    "kokoro",
+    "styletts2",
+    "multi-speaker",
+    "text-to-speech",
+    "fa",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8660411130,
+  "storage_human": "8.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Crealika/Silero-Enhancer-ONNX",
+  "slug": "crealika-silero-enhancer-onnx",
+  "author": "Crealika",
+  "url": "https://huggingface.co/Crealika/Silero-Enhancer-ONNX",
+  "created_at": "2026-12-30T15:36:04.000Z",
+  "updated_at": "2026-12-30T15:41:56.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "onnx",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime",
+    "speech-enhancement",
+    "silero",
+    "vocos",
+    "flow-matching",
+    "audio-to-audio",
+    "ru",
+    "base_model:matreek/mat-tts-v3",
+    "base_model:quantized:matreek/mat-tts-v3",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 240930427,
+  "storage_human": "241 MB",
+  "context_length": null,
+  "base_model": "matreek/mat-tts-v3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

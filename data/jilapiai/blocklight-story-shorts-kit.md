@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Blocklight Story Kit es un kit de herramientas publicado por JilapiAi que convierte una historia escrita en un video corto vertical con animacion 3D de personajes con aspecto de juguete de bloques, movimientos de camara y subtitulos incrustados. No es un modelo de pesos: es un repositorio con un renderizador propio, documentacion, prompts y un ejemplo completo. El renderizado se ejecuta en local mediante un navegador headless y three.js r170 (MIT), de modo que no requiere software de animacion, motor de juegos ni generadores de video de pago.
+Blocklight-Story-Shorts-Kit es un repositorio de Hugging Face publicado por JilapiAi que no contiene un modelo de IA en sentido estricto, sino un hub de documentacion que recopila y explica cinco proyectos open source existentes para generar videos verticales de historias con estetica 3D de bloques, del estilo "In this town..." propio de los Shorts narrados. El repositorio declara el pipeline text-to-speech en sus metadatos, aunque su contenido real son guias de instalacion, prompts y ficheros de instrucciones para agentes de IA.
 
-El repositorio aparece etiquetado en Hugging Face con la pipeline `text-to-speech`, pero la funcionalidad descrita en la model card es la generacion de video 3D a partir de guiones en `story.json`; la voz se genera aparte con Piper o con grabacion propia. No hay pesos, parametros ni arquitectura de red neuronal que evaluar. Su relevancia actual es practica: ofrece un flujo reproducible y gratuito para producir shorts verticales de forma local, con ejemplo incluido (video de 28 segundos, 8 planos, 720 x 1280).
+El proyecto principal recomendado es Roblox Animation Free Skill, de Enrai (enraidev), que convierte un fichero de voz en off o un simple tema en un MP4 vertical de 1080 x 1920 renderizado localmente con three.js en Chrome o Edge sin interfaz. El kit incluye alternativas como Roblox Reels Skill, Town Story Engine, Roblox Style Video Skill e In This Town, todas con licencia MIT y orientadas a agentes como Claude Code, Codex o Google Antigravity.
 
-La informacion disponible no incluye datos de entrenamiento, benchmarks ni especificaciones de modelo, porque el artefacto no es un modelo entrenado. Esta ficha documenta el kit tal como lo describe el autor y marca como "no disponible" todo lo que no figura en la informacion proporcionada.
+Su relevancia actual es practica: ofrece una via gratuita y local para producir Shorts animados sin APIs de pago ni marcas de agua, documentando que herramientas son gratuitas, que requieren planes de pago y que restricciones legales existen sobre los recursos incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (kit de herramientas: renderizador 3D con three.js r170 sobre navegador headless; no es una red neuronal) |
-| Parametros totales | No disponible (no aplica) |
-| Parametros activos | No disponible (no aplica) |
-| Longitud de contexto | No disponible (no aplica) |
-| Tipos de cuantizacion | No disponible (no aplica) |
+| Arquitectura | No aplica: el repositorio es un hub de documentacion y skills para agentes, no un modelo neuronal |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (no hay pesos; el kit se distribuye como codigo, scripts y documentacion, con un zip descargable) |
+| Formato de pesos | No disponible (tamano del repo: 0.0 GB; contiene Markdown, SVG y ficheros de instrucciones) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo ni proceso de entrenamiento: el kit no contiene pesos ni red neuronal entrenada. El componente principal es `renderer/render.py`, que orquesta la generacion de fotogramas, y `renderer/scene.html`, que define la escena 3D (escenarios, personajes, caras y camaras) usando three.js r170, incluido en `vendor/` con licencia MIT para evitar descargas en tiempo de renderizado. El flujo de trabajo parte de un archivo `story.json` con personajes, planos, camara y subtitulos; opcionalmente `tools/make_voice.py` genera un clip de voz por plano con Piper y ajusta la duracion de cada plano a la locucion; finalmente se unen voz y video con ffmpeg.
+No existe arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. El contenido son ficheros Markdown (README, GUIDE, PROMPTS, SKILL, TROUBLESHOOTING) y un banner SVG que documentan el uso de herramientas de terceros. El pipeline declarado en los metadatos de Hugging Face es text-to-speech, pero la generacion de voz la realizan los proyectos referenciados: Kokoro en local, voces de Microsoft mediante edge-tts o ElevenLabs en el caso de Town Story Engine.
 
-Las innovaciones destacables son de caracter de ingenieria y de soporte al flujo de trabajo: un formato de guion declarativo documentado en `STORY-FORMAT.md`, un archivo `SKILL.md` con instrucciones que un asistente de IA puede seguir para construir el `story.json`, y una bateria de prompts reutilizables en `PROMPTS.md` para ideas, guiones, personajes y listas de planos. No se mencionan datos de entrenamiento, RLHF, DPO ni tecnicas de decodificacion especulativa.
+Las herramientas descritas emplean distintos motores de render: three.js ejecutado en Chrome o Edge sin interfaz, three.js con Remotion, Blender, un renderizador MP4 local o HyperFrames con Node.js. Los agentes objetivo son Google Antigravity, Claude Code, Codex, Cursor, Copilot y Gemini CLI. El repositorio no aporta datos de entrenamiento, dataset ni innovaciones tecnicas propias.
 
 ## Capacidades
 
-- Generacion de video 3D vertical (720 x 1280) o ancho (1280 x 720) a partir de un guion en `story.json`.
-- Animacion de personajes de bloques con acciones limitadas: caminar, correr, saludar, hablar, saltar, vitorear, sentarse, mirar alrededor y mostrar miedo.
-- Movimientos de camara y cuatro escenarios predefinidos: aldea, pradera, orilla y habitacion, con posibilidad de anadir props simples.
-- Subtitulos incrustados en el video.
-- Generacion de locucion por plano mediante Piper (texto a voz offline) o grabacion de voz propia, con ajuste automatico de la duracion de los planos a la voz.
-- Modo de previsualizacion (`--preview`) para generar imagenes fijas antes del render final.
-- Soporte para asistentes de IA: `SKILL.md` describe las instrucciones que un asistente puede seguir para redactar el guion.
-- No incluye sincronizacion labial ni animacion de dedos; no incluye musica de fondo.
+- Recopilacion curada de cinco proyectos open source para generar Shorts verticales de historias con estetica 3D de bloques.
+- Documentacion paso a paso de instalacion, incluida la plataforma Windows, con guia de la A a la Z.
+- Prompts listos para copiar y pegar, tanto para el agente de IA como para la escritura de historias.
+- Fichero SKILL.md con instrucciones que un asistente de IA puede seguir para guiar al usuario.
+- Guia de resolucion de errores comunes y correcciones.
+- Tabla comparativa de herramientas con autor, motor de render, agente objetivo, licencia y notas de gratuidad.
+- Seccion sobre que es gratuito y que no, con limites de los planes gratuitos.
+- Generacion de video vertical 1080 x 1920 en local mediante las herramientas referenciadas, con subtitulos sincronizados por palabra y efectos de sonido.
+- No incluye capacidades de razonamiento, codigo, matematicas, vision ni tool calling propias: esas capacidades las aportan los agentes externos que ejecutan las skills.
 
 ## Casos de uso
 
-- Produccion de shorts verticales para redes sociales: el kit renderiza en local a 720 x 1280, formato nativo de plataformas de video corto, y el ajuste automatico de duraciones con Piper acelera la iteracion sobre el guion.
-- Prototipado rapido de guiones: con `--preview` se generan imagenes fijas de los planos antes de lanzar el render completo, lo que permite validar encuadres y camaras sin esperar el video entero.
-- Automatizacion con asistentes de IA: `SKILL.md` y `PROMPTS.md` permiten que un chatbot genere ideas, guiones, personajes y listas de planos, y que el resultado se plasme en un `story.json` listo para renderizar.
-- Educacion y talleres: el flujo completo (guion, voz, render, union con ffmpeg) es gratuito y local, por lo que sirve para ensenar conceptos basicos de animacion 3D y produccion de video sin licencias de software.
-- Generacion de contenido multilingue: el texto de los subtitulos y la locucion dependen del guion y de la voz de Piper elegida; el autor advierte de que hay que comprobar la licencia de la voz descargada.
-- Integracion en pipelines de contenido: `render.py` y `make_voice.py` son scripts de linea de comandos sobre `story.json`, por lo que pueden encadenarse en un flujo automatizado con ffmpeg para producir lotes de videos con el mismo estilo.
-- Creacion de videos explicativos o narrativos breves: el ejemplo incluido, "The Lantern That Would Not Go Out", demuestra un corto de 28 segundos con 8 planos y 3 personajes originales.
+- Produccion de Shorts narrados sin coste de API: el kit indica como usar Roblox Animation Free Skill con el plan gratuito de Google Antigravity para convertir un guion de voz en un MP4 vertical de 1080 x 1920 sin marcas de agua.
+- Creacion de series de historias con formato fijo: In This Town ofrece una estructura cerrada de siete planos con final A o B, adecuada para publicar episodios periodicos con un formato repetible.
+- Generacion de reels de 30 a 60 segundos: Roblox Reels Skill produce reels con personajes de bloques originales, voz local Kokoro, subtitulos sincronizados, musica y efectos, con un ejemplo completo llamado Hat Town construible desde la terminal.
+- Renderizado sin agente de IA: Town Story Engine permite ejecutar el render con comandos Python manuales, util cuando no se dispone de un plan de pago de Claude Code.
+- Variedad de formatos narrativos: Roblox Style Video Skill define doce formatos de historia de bloques, como carreras de obstaculos, pasillos de terror y comedia, para diversificar el catalogo de un canal.
+- Flujo asistido por agente: con SKILL.md y PROMPTS.md, un asistente puede guiar la instalacion de Node.js 18+, Python 3.10+, FFmpeg y Chrome o Edge, y supervisar la generacion de la primera pieza.
+- Prototipado rapido de conceptos: el metodo principal admite partir solo de un tema, sin fichero de voz previo, lo que sirve para validar ideas de historia antes de invertir en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Como referencia de rendimiento de ingenieria, el autor indica que el renderizado se ejecuta en el procesador a traves de un navegador headless y que en su maquina de pruebas dibujaba unos 6 fotogramas por segundo, de modo que un video de 30 segundos a 24 fps tardo aproximadamente 2 minutos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el renderizado se ejecuta en CPU mediante un navegador headless, sin GPU dedicada.
-- GPU recomendadas: no disponibles; no se documenta requisito de GPU.
-- GPU de consumo: no es necesaria ninguna GPU para el render; el cuello de botella es la CPU.
-- Despliegue: ejecucion local con Python (renderer/render.py, tools/make_voice.py), three.js r170 incluido en vendor/, ffmpeg para la union de audio y video, y Piper para la locucion offline.
-- Sistemas operativos: scripts de instalacion para Windows (setup-windows.bat) y para macOS y Linux (setup-mac-linux.sh).
-- Latencia y throughput: aproximadamente 6 fps en CPU en la maquina de pruebas del autor; unos 2 minutos para 30 segundos de video a 24 fps.
-- Resolucion de salida: 720 x 1280 en vertical y 1280 x 720 en ancho.
+- No requiere GPU para el modelo, porque no hay modelo: el requisito es ejecutar las herramientas de render en local.
+- Metodo principal (Roblox Animation Free Skill): Node.js 18 o superior, Python 3.10 o superior, FFmpeg y Google Chrome o Microsoft Edge.
+- Roblox Reels Skill: Node 20 o superior, FFmpeg y Python 3.10 o superior.
+- Town Story Engine: Blender, con opcion de render manual mediante Python.
+- Roblox Style Video Skill: renderizador MP4 local, instalable con `npx skills add`.
+- In This Town: HyperFrames con Node.js.
+- El autor indica que en Linux se probo el metodo principal sin GPU tras cambiar una opcion grafica; no se detallan latencias ni throughput.
+- Despliegue: ejecucion local en escritorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no aplican.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la informacion disponible. El artefacto es un kit de herramientas de codigo abierto, no un modelo de pesos, por lo que las comparativas habituales de parametros, contexto y benchmarks no aplican.
+| Herramienta | Autor | Motor de render | Agente objetivo | Licencia | Notas de gratuidad |
+|---|---|---|---|---|---|
+| Roblox Animation Free Skill | Enrai (enraidev) | three.js en Chrome o Edge sin interfaz | Google Antigravity, tambien Claude Code y Codex | MIT | Plan gratuito de Antigravity; metodo principal |
+| Roblox Reels Skill | playlikemen | three.js con Remotion | Claude Code, apps de Claude | MIT | Voz Kokoro local; Claude Code exige plan de pago |
+| Town Story Engine | CocajolaOffical | Blender | Claude Code | MIT | Ejecutable a mano con Python; usa recursos de avatar de Roblox incluidos |
+| Roblox Style Video Skill | yuzhang-zhong | Renderizador MP4 local | Claude Code, Codex, Cursor, Copilot, Gemini CLI | MIT | Doce formatos de historia; render local gratuito |
+| In This Town | harishram5900 | HyperFrames con Node.js | Claude Code | MIT | Skill pequena con estructura fija de siete planos |
 
-| Criterio | Blocklight Story Kit | Alternativas |
-|---|---|---|
-| Tipo de artefacto | Kit de renderizado y guion (sin pesos) | No disponible |
-| Licencia | MIT | No disponible |
-| Ejecucion | Local, CPU, navegador headless | No disponible |
-| Coste de uso | Gratuito; no requiere generadores de video de pago | No disponible |
+Estrellas en GitHub consultadas el 28 de diciembre de 2026: Roblox Animation Free Skill 86, Roblox Reels Skill 110, Town Story Engine 470, Roblox Style Video Skill 61, In This Town 4.
 
 ## Limitaciones y advertencias
 
-- Los personajes son figuras de bloques simples; no hay animacion de dedos ni sincronizacion labial.
-- Solo hay cuatro escenarios predefinidos (aldea, pradera, orilla y habitacion), ampliables con props simples.
-- El render es lento en CPU (unos 6 fps en la maquina de pruebas del autor); videos mas largos o mas resolucion implican tiempos proporcionalmente mayores.
-- No se incluye musica de fondo; el autor advierte de que solo deben usarse musicas y efectos de sonido con derechos de uso.
-- Las voces de Piper descargadas deben revisarse por licencia antes de su uso.
-- Los planes gratuitos de chatbots para generar guiones tienen limites diarios de mensajes.
-- No consta riesgo de alucinacion en el sentido habitual de un modelo generativo, ya que la generacion textual la realiza el chatbot o el usuario, no el kit.
-- No se especifican idiomas soportados en la informacion disponible; la salida depende del texto del guion y de la voz elegida.
-- La licencia MIT del kit no cubre necesariamente assets de terceros; three.js se distribuye bajo MIT con su propio LICENSE en vendor/.
+- El repositorio no es un modelo de IA: no hay pesos, no hay inferencia y no debe evaluarse como tal. Su pipeline declarado (text-to-speech) no se corresponde con su contenido real.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB; la validacion externa es practicamente inexistente.
+- El autor advierte que el kit no anade un renderizador nuevo: cada herramienta pertenece a sus propios autores y las licencias y condiciones son las de esos proyectos.
+- Town Story Engine incluye 33 personajes construidos con recursos de avatar de Roblox, que pertenecen a Roblox y a sus creadores; su uso comercial puede estar restringido.
+- Varias herramientas estan pensadas para Claude Code, que requiere un plan de Claude de pago; el plan gratuito de Google Antigravity tiene un limite semanal de uso.
+- La informacion de estrellas y fechas fue verificada por el autor el 28 de diciembre de 2026 y puede quedar desactualizada.
+- No hay datos de idiomas soportados ni de calidad de las voces generadas.
+- No se documentan sesgos, riesgo de alucinacion ni limites de contexto porque no hay modelo subyacente; los riesgos son los propios de los agentes de IA que ejecutan las skills.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit
-- Guia de inicio (A to Z): https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/GUIDE.md
-- Instrucciones para asistentes de IA: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/SKILL.md
+- Guia de la A a la Z: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/GUIDE.md
 - Prompts: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/PROMPTS.md
-- Referencia del formato de historia: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/STORY-FORMAT.md
-- Solucion de problemas: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/TROUBLESHOOTING.md
-- Video de ejemplo (28 s): https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/resolve/main/examples/lantern-rule/sample.mp4
-- Descarga del kit completo en zip: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/resolve/main/blocklight-story-kit.zip
-- Ejemplo de historia: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/examples/lantern-rule/story.json
-- Renderizador: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/renderer/render.py
-- Escena 3D: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/renderer/scene.html
-- Generador de voz: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/tools/make_voice.py
-- three.js incluido: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/vendor/three.module.js
-- Licencia del kit: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/LICENSE
+- SKILL.md: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/SKILL.md
+- Resolucion de problemas: https://huggingface.co/JilapiAi/Blocklight-Story-Shorts-Kit/blob/main/TROUBLESHOOTING.md
+- Roblox Animation Free Skill: https://github.com/enraidev/roblox-animation-free-skill
+- Roblox Reels Skill: https://github.com/playlikemen/roblox-reels-skill
+- Town Story Engine: https://github.com/CocajolaOffical/town-story-engine
+- Roblox Style Video Skill: https://github.com/yuzhang-zhong/roblox-style-video
+- In This Town: https://github.com/harishram5900/in-this-town

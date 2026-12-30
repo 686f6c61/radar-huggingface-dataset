@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Nemotron-Cascade-3-30B-A3B-GGUF es una cuantización GGUF de precisión protegida del modelo nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario Hob-forge. El modelo base es un híbrido Mamba-2 + Transformer con arquitectura MoE: 30.000 millones de parámetros totales con solo 3.000 millones activos, 52 bloques, 128 expertos enrutados de los que se activan 6 por token y una ventana de contexto nativa de 1 millón de tokens.
+Nemotron-Cascade-3-30B-A3B es un modelo de lenguaje de NVIDIA construido sobre una arquitectura híbrida que combina capas Mamba-2 (state space model) con bloques Transformer de tipo Mixture-of-Experts. El modelo cuenta con 31.577.940.288 parámetros totales y aproximadamente 3B parámetros activos por token, con una ventana de contexto nativa de 1M tokens. Esta ficha cubre la cuantización GGUF Q8_0 con precisión protegida publicada por Hob-forge, pensada para ejecución en llama.cpp.
 
-La cuantización emplea un esquema Q8_0 con protección selectiva de capas críticas: las 23 proyecciones SSM de Mamba-2 (ssm_in.weight y ssm_out.weight) y output.weight se mantienen en F16, mientras que normas, gates de enrutado y parámetros de estado SSM permanecen en F32. Solo embeddings, atención y pesos de expertos MoE se cuantizan a Q8_0. El archivo generado ocupa 32,36 GiB (34,75 GB) y contiene 401 tensores en total.
+La relevancia de esta versión reside en su estrategia de cuantización selectiva: mantiene las proyecciones recurrentes del SSM (`ssm_in.weight` y `ssm_out.weight`) y `output.weight` en F16, las normas, gates del router y parámetros de estado en F32, y solo cuantiza a Q8_0 los embeddings, la atención y los expertos MoE. Con ello se busca preservar la precisión del estado recurrente en contextos muy largos, algo crítico en modelos híbridos Mamba-2.
 
-Su relevancia práctica radica en que permite ejecutar un modelo MoE de 30B con contexto de 512K en GPU de consumo de 12 GB mediante descarga híbrida de expertos MoE a RAM del sistema con llama.cpp, sin necesidad de parches personalizados. La model card documenta verificaciones en vivo sobre una RTX 5070 de 12 GB con velocidades de generación de 26-33 tok/s.
+El repositorio ocupa 34,8 GB y contiene un único archivo GGUF de 32,36 GiB (34,75 GB). La licencia del modelo base es OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-2 + Transformer MoE, 52 bloques, 128 expertos enrutados / 6 activos por token |
-| Parametros totales | 30B |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | 1M tokens nativa; comandos de ejemplo para 512K y 256K |
-| Tipos de cuantizacion | Q8_0 con capas protegidas en F16 y F32 (117 tensores Q8_0, 47 F16, 237 F32) |
+| Arquitectura | Híbrida Mamba-2 + Transformer MoE (Nemotron-H), 52 bloques, 128 expertos enrutados con 6 activos |
+| Parametros totales | 31.577.940.288 (30B nominales) |
+| Parametros activos | 3B (aproximado, según nomenclatura A3B) |
+| Longitud de contexto | 1M tokens nativos; probado en vivo hasta 524.288 tokens de configuración y 208.170 tokens de recall |
+| Tipos de cuantizacion | GGUF Q8_0 con precisión protegida: 117 tensores Q8_0, 47 tensores F16, 237 tensores F32 (401 en total) |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (OpenMDW-1.1) |
-| Formato de pesos | GGUF (32,36 GiB / 34,75 GB), compatible con llama.cpp |
+| Licencia | OpenMDW-1.1 (etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF (`nemotron-cascade-3-30b-a3b-prot-Q8_0.gguf`, 32,36 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura híbrida que combina capas de espacio de estados Mamba-2 con capas Transformer MoE, estructurada en 52 bloques. Cada token activa 6 de los 128 expertos enrutados. La cuantización Q8_0-F16prot mantiene las 23 proyecciones SSM (ssm_in.weight / ssm_out.weight) y output.weight en F16 para preservar la precisión del estado recurrente sobre contextos largos, y los parámetros de estado SSM, normas y gates de enrutado en F32.
+El modelo base, `nvidia/Nemotron-Labs-Cascade-3-30B-A3B`, emplea una arquitectura Nemotron-H que intercala capas Mamba-2 con bloques Transformer de mezcla de expertos. La configuración indicada en la model card es de 52 bloques, 128 expertos enrutados con 6 activos por token y una ventana de contexto nativa de 1M tokens. La combinación de SSM y MoE reduce el coste por token respecto a un Transformer denso del mismo tamaño, ya que solo se activan unos 3B parámetros.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La model card indica que la cuantización proviene de una conversión intermedia a BF16 en GGUF realizada por Jpluethe con llama.cpp (commit 59b7165), recuantizada a Q8_0 con los flags `--output-tensor-type f16` y `--tensor-type 'ssm_(in|out)=f16'`, sin entrenamiento ni ajuste adicional. El modelo soporta modo pensamiento activable mediante el parámetro `enable_thinking` en `chat_template_kwargs`.
+Esta cuantización concreta no implica entrenamiento ni ajuste adicional: se obtuvo recuantizando un GGUF BF16 intermedio de la comunidad (conversión de Jpluethe con llama.cpp en el commit `59b716523f1ba73be12a9f0f51eb4c072b7fa523`) a Q8_0 mediante `--output-tensor-type f16` y `--tensor-type 'ssm_(in|out)=f16'`. No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. Tampoco se ha medido la perplejidad (`llama-perplexity`) de esta cuantización frente al BF16 original.
 
 ## Capacidades
 
-- Generación de texto, razonamiento en modo pensamiento (etiquetas think) y modo directo rápido sin razonamiento explícito.
-- Síntesis de código verificable: la model card documenta la generación de una implementación de `merge_intervals` en Python que pasó sus aserciones.
-- Aritmética compuesta secuencial corregida con y sin modo pensamiento.
-- Tool calling / function calling con salida JSON válida en formato OpenAI.
-- Capacidad de recuperación de información (needle recall) verificada hasta 208.170 tokens de contexto.
-- Modo agente y bucles multi-turno, con opción de desactivar el pensamiento para no consumir contexto en bucles de herramientas.
-- Soporte multilingüe: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1M tokens nativos).
+- Razonamiento aritmético secuencial y resolución de problemas paso a paso en modo thinking.
+- Generación de código ejecutable en Python, verificado en vivo con una implementación de `merge_intervals` cuyos asserts pasaron.
+- Tool calling / function calling con formato OpenAI, validado en vivo con una llamada `get_weather` que devolvió argumentos JSON válidos.
+- Modo de razonamiento controlable mediante `chat_template_kwargs`: `enable_thinking=true` para matemáticas y depuración profunda, `enable_thinking=false` para bucles agénticos y de código rápidos.
+- Recuperación de información en contextos largos (prueba de 3 agujas superada al 10%, 50% y 90% de profundidad a 50.949 y 208.170 tokens).
+- Compatibilidad con endpoints OpenAI mediante `llama-server` y la plantilla Jinja (`--jinja`).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno de gran duración con hasta 512K tokens de ventana gracias a la arquitectura híbrida Mamba-2, manteniendo el estado SSM en F16 y F32 para preservar la coherencia sobre contextos largos.
-- Asistente de código en producción con tool calling: la model card verifica llamadas de herramienta válidas en JSON con el formato OpenAI, integrándose en flujos de CI/CD o IDE mediante `llama-server` con interfaz compatible con la API de OpenAI.
-- Análisis de documentos extensos: la recuperación de información se verificó con 3/3 aciertos en ventanas de 50.949 y 208.170 tokens, lo que lo hace adecuado para búsqueda sobre contratos, informes o expedientes de cientos de miles de tokens.
-- Bucles de agentes autónomos: con `enable_thinking=false` el modelo evita gastar contexto en etiquetas think y responde a 32 tok/s, útil para ciclos de planificación-ejecución repetidos.
-- Despliegue en estaciones de trabajo con GPU de 12 GB: la combinación `--cpu-moe --moe-cache-mib 2048` permite servir modelos de 30B con 512K de contexto sobre una RTX 5070 de 12 GB con ~9,56 GiB de VRAM y ~37,7 GiB de RAM del sistema.
-- Generación de código local sin dependencias de la nube: el GGUF está verificado sobre llama.cpp master (commit 3c13a6e) sin parches, lo que facilita despliegue reproducible en entornos con requisitos de privacidad.
+- Atención al cliente automatizada: con 1M tokens de contexto nativo y un recall verificado a más de 208K tokens, el modelo puede mantener conversaciones largas con historial extenso y documentos de referencia sin truncar. El modo `enable_thinking=false` reduce el consumo de contexto en diálogos rutinarios.
+- Asistentes de código en local: el soporte de tool calling y la generación de Python ejecutable permiten integrarlo en flujos de edición de código. Con `enable_thinking=false` se evita gastar tokens en razonamiento en bucles de herramientas.
+- Análisis de documentos extensos: la ventana de 1M tokens admite resúmenes y preguntas sobre informes, contratos o bases de código completas, con la precisión de estado recurrente protegida en F16/F32.
+- Agentes multi-paso en hardware de consumo: con el modo híbrido `--cpu-moe`, un modelo de 30B con 3B activos puede ejecutarse en una GPU de 12 GB y RAM del sistema, lo que lo hace viable para prototipos y agentes locales en estaciones de trabajo.
+- Extracción estructurada y function calling en backends: la compatibilidad con la API de chat de OpenAI y la salida JSON válida en tool calls permiten usarlo como backend de pipelines de extracción de datos en llama.cpp.
+- Depuración y razonamiento matemático: el modo thinking permitió resolver correctamente `(47*83)-(19*24)+157` con una cadena de razonamiento de unos 600 caracteres, útil para asistencia en tareas de cálculo y depuración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU-Pro, LiveCodeBench, SWE-bench, GPQA) en la información disponible; la model card especifica explícitamente que no se re-ejecutaron. Sí se documentan verificaciones funcionales en vivo sobre una RTX 5070 de 12 GB con `llama-server` (commit 3c13a6e, CUDA):
+No se han publicado resultados de benchmarks académicos en la información disponible. Las pruebas en vivo realizadas por el autor de la cuantización en una RTX 5070 de 12 GB con configuración híbrida son las siguientes:
 
-| Verificación | Configuración | Resultado | Velocidad de prompt | Velocidad de generación |
+| Prueba | Configuración | Resultado | Velocidad de prompt | Velocidad de generación |
 |---|---|---|---|---|
-| Aritmética `(47*83)-(19*24)+157` | thinking off, temp=0 | PASS (3602) | 92,0 tok/s | 32,3 tok/s |
-| Aritmética `(47*83)-(19*24)+157` | thinking on, temp=0 | PASS (3602, 600 caracteres de pensamiento) | caché | 33,1 tok/s |
-| Llamada de herramienta `get_weather` | thinking off, temp=0 | PASS (JSON válido) | 326,9 tok/s | 32,3 tok/s |
-| Python ejecutable `merge_intervals` | thinking off, temp=0 | PASS (ALL_ASSERTS_OK) | 94,3 tok/s | 31,5 tok/s |
-| Recuerdo 3 agujas a 50.949 tokens (10 % / 50 % / 90 %) | thinking off, temp=0 | 3/3 PASS | 721,3 tok/s | 29,8 tok/s |
-| Recuerdo 3 agujas a 208.170 tokens (10 % / 50 % / 90 %) | thinking off, temp=0 | 3/3 PASS | 694,2 tok/s | 26,0 tok/s |
+| Aritmética `(47*83)-(19*24)+157` | `enable_thinking=false`, temp 0 | PASS (3602) | 92,0 tok/s | 32,3 tok/s |
+| Aritmética `(47*83)-(19*24)+157` | `enable_thinking=true`, temp 0 | PASS (3602, ~600 caracteres de razonamiento) | en caché | 33,1 tok/s |
+| Tool call `get_weather` | `enable_thinking=false`, temp 0 | PASS (JSON válido) | 326,9 tok/s | 32,3 tok/s |
+| Python `merge_intervals` | `enable_thinking=false`, temp 0 | PASS (`ALL_ASSERTS_OK`) | 94,3 tok/s | 31,5 tok/s |
+| Recall de 3 agujas a 50.949 tokens | `enable_thinking=false`, temp 0 | 3/3 PASS | 721,3 tok/s | 29,8 tok/s |
+| Recall de 3 agujas a 208.170 tokens | `enable_thinking=false`, temp 0 | 3/3 PASS | 694,2 tok/s | 26,0 tok/s |
+
+No se han medido MMLU-Pro, LiveCodeBench, SWE-bench ni GPQA sobre este GGUF. Tampoco se han probado longitudes de contexto superiores a 208K tokens ni la perplejidad frente al BF16 de partida.
 
 ## Requisitos de hardware
 
-- VRAM: el archivo GGUF ocupa 34,75 GB; el despliegue completo en GPU exige 48+ GB de VRAM o 64+ GB de memoria unificada. En modo híbrido con `--cpu-moe --moe-cache-mib 2048` se midió 9.550-9.566 MiB de VRAM y 37,7 GiB de RSS en anfitrión con contexto de 512K.
-- GPU recomendadas: RTX 5070 de 12 GB (configuración híbrida verificada); modelos de 16-24 GB permiten mayor caché MoE; GPUs de 48+ GB o Apple Silicon con 64+ GB de memoria unificada admiten descarga completa en GPU.
-- Coste en GPU de consumo: sí, en GPU de 12 GB como la RTX 5070 con descarga híbrida MoE. En Windows/WSL2 con 12 GB se recomienda mantener `--moe-cache-mib 2048` para evitar inestabilidad de `dxgkrnl`.
-- Opciones de despliegue: llama.cpp (llama-server, upstream master, commit 3c13a6e probado). La model card citó explícitamente llama.cpp; no se mencionan vLLM, Ollama ni TGI.
-- Latencia y rendimiento medidos: 92-327 tok/s de prompt y 26-33 tok/s de generación según configuración y longitud de contexto, con `-ctk q8_0 -ctv q8_0`, `-fa on` y `-np 1`.
+- VRAM para descarga completa en GPU: el GGUF pesa 32,36 GiB, por lo que se requiere una GPU de 48 GB o más (o memoria unificada de 64 GB o más) para offload total con margen para el KV cache.
+- Configuración híbrida validada: RTX 5070 de 12 GB con `--cpu-moe --moe-cache-mib 2048`, contexto de 524.288 tokens y cuantización de KV a q8_0; el autor midió 9.550-9.566 MiB de VRAM y 37,7 GiB de RSS en host.
+- GPU recomendadas: para offload completo, A100/H100 de 80 GB o una GPU de 48 GB; para híbrido, RTX 5070 de 12 GB con DDR5, y tarjetas de 16-24 GB pueden aumentar `--moe-cache-mib` o reducir el streaming de expertos.
+- Compatibilidad con GPU de consumo: sí, mediante el modo híbrido `--cpu-moe` en tarjetas de 12 GB, con una caché de expertos de 2 GiB.
+- Opciones de despliegue: `llama-server` de `ggml-org/llama.cpp` (probado en el commit `3c13a6e`, con CUDA; también compila con Metal, HIP o Vulkan). No se documentan opciones para vLLM, TGI ni Ollama en esta información.
+- Latencia y throughput: 26-33 tok/s de generación y 92-721 tok/s de prompt en la configuración híbrida de 12 GB descrita.
+- En Windows/WSL2 con 12 GB de VRAM, no conviene subir `--moe-cache-mib` a 4096 porque puede superar 11,3 GiB de VRAM y desestabilizar `dxgkrnl`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nemotron-Cascade-3-30B-A3B (base BF16, NVIDIA) | 30B totales / 3B activos | 1M | OpenMDW-1.1 | Hugging Face, fuente para esta cuantización |
-| Nemotron-Cascade-3-30B-A3B-GGUF Q8_0-F16prot (este) | 30B totales / 3B activos | 1M | OpenMDW-1.1 | Hugging Face, 34,75 GB, llama.cpp |
-| Alternativas comparables de misma categoría | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la información proporcionada. El único punto de referencia directo es el modelo base del que deriva esta cuantización:
 
-No se proporcionan en la información otros modelos comparables de arquitectura híbrida Mamba-2 + MoE con los que establecer una tabla de rendimiento. Los benchmarks académicos del modelo base no están disponibles en el material citado.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| `Hob-forge/Nemotron-Cascade-3-30B-A3B-GGUF` (esta ficha) | 30B (3B activos) | 1M nativo, probado a 208K | OpenMDW-1.1 | GGUF Q8_0 protegido | Hub de Hugging Face, 410 descargas, 1 like |
+| `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` (base) | 30B (3B activos) | 1M nativo | OpenMDW-1.1 | no disponible | Hub de Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado con benchmarks estándar; las verificaciones en vivo son pruebas funcionales, no evaluaciones de fiabilidad.
-- Perplejidad de la cuantización: la model card indica que no se midió `llama-perplexity` frente al BF16 original, por lo que la degradación exacta de calidad no está cuantificada.
-- Longitudes de contexto: las pruebas en vivo solo llegaron a 208.170 tokens; el rango entre 208K y el límite de 512K/1M no se verificó.
-- Licencia: OpenMDW-1.1 con etiqueta `license: other`; es necesario revisar los términos del fichero LICENSE antes de uso comercial en producción.
-- Memoria del sistema: el modo híbrido en GPU de 12 GB requiere ~37,7 GiB de RAM en anfitrión, un requisito no trivial para muchos equipos de consumo.
-- Cuantización comunitaria: no procede de NVIDIA; la conversión intermedia BF16 es de Jpluethe y la recuantización Q8_0 de Hob-forge, sin validación oficial del autor original.
-- Idiomas soportados no documentados: no se confirma la calidad multilingüe.
-- En Windows/WSL2 con 12 GB, subir `--moe-cache-mib` a 4096 puede provocar inestabilidad del controlador gráfico; se recomienda dejar ~2,5 GiB libres.
+- No se han publicado benchmarks académicos sobre esta cuantización; las cifras disponibles provienen de pruebas en vivo del autor y no sustituyen una evaluación formal.
+- La perplejidad frente al BF16 original no está medida, por lo que no cuantifica la pérdida de precisión de la cuantización Q8_0 protegida.
+- El contexto superior a 208K tokens no se ha probado en vivo, aunque el límite nativo sea de 1M y la configuración de ejemplo use 524.288.
+- Los idiomas soportados no están disponibles en la información proporcionada.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: inherente a modelos de lenguaje; no hay evaluación específica en esta información.
+- La licencia OpenMDW-1.1 es `other` en el Hub; conviene revisar el archivo LICENSE para condiciones de uso comercial.
+- El despliegue con `--cpu-moe` en 12 GB depende de RAM del sistema: el autor reportó 37,7 GiB de RSS en host, y la latencia se degrada si la memoria del host es insuficiente.
+- En Windows/WSL2 con 12 GB de VRAM existe riesgo de inestabilidad del driver gráfico si se aumenta demasiado la caché de expertos.
+- El modelo base es una conversión comunitaria sobre un commit concreto de llama.cpp; cambios futuros en `master` podrían afectar a la reproducibilidad sin parches.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hob-forge/Nemotron-Cascade-3-30B-A3B-GGUF
-- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia OpenMDW-1.1: fichero LICENSE adjunto en el repositorio de Hugging Face
-- Checksums: fichero SHA256SUMS.txt del repositorio oficial del GGUF (SHA-256 del fichero de pesos: b0d61cc07e614ed37271aa9acbe0e6ebe64fc61479d6edf57e7d8b0261889090)
-- Paper, blog y demos del modelo base: no disponibles en la información proporcionada
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/Hob-forge/Nemotron-Cascade-3-30B-A3B-GGUF
+- Modelo base original: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Paper o blog del modelo: no disponible
+- Demo: no disponible

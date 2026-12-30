@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-MLX-3bit es una cuantizacion en formato MLX de 3 bits del modelo ornith-ai/Ornith-1.5-35B-A3B, realizada por qmint-ai para ejecucion nativa en Apple Silicon. El modelo base es un Mixture-of-Experts (MoE) hibrido de 40 capas que combina 30 capas de Gated DeltaNet (atencion lineal) con 10 capas de atencion GQA, mas una capa MoE con 256 expertos, con 35B de parametros totales y 3B activos por token. La cuantizacion se ha disenado especificamente para caber en Macs de 24 GB de memoria unificada dentro del limite Metal por defecto de 17,76 GiB, algo que la version oficial MLX-4bit (18,17 GiB) no consigue.
+Ornith-1.5-35B-A3B-MLX-3bit es una cuantización de 3 bits en formato MLX del modelo Ornith-1.5-35B-A3B, publicada por qmint-ai el 27 de diciembre de 2026. El modelo base es un transformer híbrido de tipo MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, diseñado para generación de texto y conversación. Esta versión comprimida ocupa 14,37 GiB en disco y está pensada para ejecutarse en Macs con Apple Silicon y 24 GB o más de memoria unificada dentro de los límites de Metal por defecto de macOS.
 
-El repo pesa 15,5 GB y los pesos ocupan 14,37 GiB, con cuatro shards safetensors. La estrategia de cuantizacion es mixta: la "espina activa" (proyecciones Gated DeltaNet, atencion, expertos compartidos y routers) se mantiene a 8 bits, embed_tokens y lm_head a 6 bits, y solo las 120 proyecciones de los 256 expertos enrutados se comprimen a 3 bits. Segun el autor, esta aproximacion reduce el tamano en 3,80 GiB y obtiene un Wiki KLD de 0,1221 frente al 0,1503 de la version oficial de 4 bits, es decir, un 18,8 % menor, con un pico de Metal de 15,34-15,68 GiB.
+La relevancia de esta versión radica en su estrategia de cuantización mixta: mantiene las proyecciones siempre activas (Gated DeltaNet, atención, shared expert y router) en 8 bits, `embed_tokens` y `lm_head` en 6 bits y comprime únicamente los 256 expertos enrutados del MoE a 3 bits con grupo de 128. Según el autor, esto produce un peso un 18,8 % menor que la versión oficial MLX-4bit (18,17 GiB) y una KLD de Wiki inferior (0,1221 frente a 0,1503), con velocidades medidas de 74,3 t/s en mlx-lm y 87,1 t/s en oMLX sobre un M5 Pro de 24 GB. La licencia es MIT.
 
-Es relevante para desarrolladores con hardware Apple que quieran ejecutar un MoE de 35B con contexto de 32K en un portatil de 24 GB sin infraestructura de nube, usando mlx-lm sin modificaciones, LM Studio o servidores compatibles con OpenAI.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE: 30 capas Gated DeltaNet + 10 capas GQA attention + MoE de 256 expertos |
-| Parametros totales | 35B (segun el ID del modelo) |
-| Parametros activos | 3B (A3B, segun el ID del modelo) |
-| Longitud de contexto | 32.768 tokens (32K, verificado con NIAH 5/5) |
-| Tipos de cuantizacion | 3 bits (g=128, affine) en proyecciones de expertos enrutados; 8 bits (g=64) en espina activa; 6 bits (g=64) en embed_tokens y lm_head |
+| Arquitectura | Transformer híbrido MoE (30 capas Gated DeltaNet + 10 capas de atención GQA, 256 expertos) |
+| Parámetros totales | 35B (etiqueta del modelo) |
+| Parámetros activos | 3B (etiqueta A3B) |
+| Longitud de contexto | 32.768 tokens (verificado con NIAH 5/5 a 32K) |
+| Tipos de cuantización | MLX: 8 bits (spine activo, g=64), 6 bits (`embed_tokens`, `lm_head`, g=64), 3 bits (expertos enrutados, g=128, afín); formatos GGUF alternativos del mismo autor: QM-IQ2_XXS y QM-IQ2_S |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), 4 shards, 15.434.652.984 bytes totales |
+| Formato de pesos | Safetensors (4 shards, 15.434.652.984 bytes en total, 14,37 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-35B-A3B emplea una arquitectura hibrida de 40 capas: 30 capas de Gated DeltaNet (mecanismo de atencion lineal con estado recurrente) y 10 capas de atencion con GQA (Grouped Query Attention), combinadas con una capa MoE de 256 expertos. El tamano del repo indica un modelo de 35B de parametros totales con 3B activos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base Ornith-1.5-35B-A3B tiene 40 capas: 30 emplean Gated DeltaNet (una aproximación lineal al mecanismo de atención con estado recurrente) y 10 usan atención GQA clásica, combinadas con una MoE de 256 expertos. Esta mezcla híbrida reduce el coste cuadrático de atención en secuencias largas mientras conserva atención completa en una fracción de las capas.
 
-La ficha corresponde a una cuantizacion, no a un entrenamiento. El autor, qmint-ai, aplica cuantizacion post-entrenamiento con calibracion de logits en una unica GPU RTX 5090, diferenciando por tipo de proyeccion: las 390 proyecciones de la espina activa (150 de Gated DeltaNet, 40 de atencion, 160 de expertos compartidos y 40 routers) permanecen a 8 bits, embed_tokens y lm_head a 6 bits, y las 120 proyecciones switch_mlp de los 256 expertos enrutados pasan a 3 bits. El resultado verificado es un 18,8 % menos de Wiki KLD que la version oficial MLX-4bit, con Wiki PPL de 7,549 (PyTorch) o 7,535 (Metal) frente a 7,363 del profesor Q8_0, sin sobreajuste de calibracion.
+La versión MLX-3bit ha sido calibrada con un único GPU (RTX 5090) sobre logits para ajustar la cuantización de los expertos. El autor especifica 390 proyecciones en el "spine activo" cuantizadas a 8 bits (150 de Gated DeltaNet, 40 de atención, 160 de shared expert y 40 del router) y 120 proyecciones de expertos enrutados a 3 bits. No consta información sobre tokens de entrenamiento, composición del dataset ni técnicas de RLHF o DPO, ya que se trata de una cuantización de un modelo base preexistente.
 
 ## Capacidades
 
-- Generacion de texto conversacional y tareas de codigo, con benchmarks propios de WikiText-2, codigo y matematicas.
-- Modo thinking activado por defecto: la plantilla de chat habilita razonamiento interno; puede desactivarse con `--chat-template-config '{"enable_thinking": false}'` para respuestas rapidas.
-- Tool calling / function calling: 99/100 en la prueba de tool-call reportada por el autor.
-- Comprension de contexto largo: 5/5 en NIAH a 32K tokens, con recomendacion de usar `--kv-bits 8 --prefill-step-size 512` en contextos muy largos.
-- Encaje de agentes y CLI de programacion: configuracion verificada con OpenCode 2.6.7 mediante endpoint compatible con OpenAI.
-- Capacidades multilingues: no disponibles (los idiomas soportados no se indican en la informacion proporcionada).
-- Sin capacidades de vision ni audio indicadas.
+- Generación de texto, conversación multi-turno y razonamiento, con modo de pensamiento activado por defecto (etiquetas think).
+- Generación de código: la model card muestra un ejemplo de implementación de un ring buffer sin locks con pruebas unitarias.
+- Tool calling / function calling: verificado con 99/100 en la prueba del autor.
+- Razonamiento de múltiples pasos y uso en agentes dentro de CLI como OpenCode y Claude Code (compatibilidad con `/v1/messages` de Anthropic vía oMLX).
+- Capacidad de recuperación en contexto largo: NIAH 5/5 a 32.768 tokens.
+- Multilingüismo: no disponible, no se declaran idiomas soportados.
+- Compatible con OpenAI API (`mlx_lm.server`) y Anthropic Messages API (`oMLX`).
 
 ## Casos de uso
 
-- Asistente de programacion local en Mac: el modelo puede servir de backend para CLI tipo OpenCode o LM Studio via `mlx_lm.server`, con 32K de contexto para incluir varios ficheros en la ventana y tool calling para ejecutar comandos o editar codigo.
-- Atencion al cliente en local con datos sensibles: al ejecutarse en un Mac de 24 GB sin conexion a la nube, permite desplegar un chatbot conversacional multi-turno con 32K de contexto en entornos con requisitos de privacidad.
-- Generacion y revision de codigo en pipelines de desarrollo: con 74,3 t/s de generacion en M5 Pro y soporte de function calling, puede integrarse como servidor compatible con OpenAI en herramientas de CI o revision de PRs.
-- Razonamiento matematico asistido: el modelo base muestra PPL de 1,954 en Q8_0 y 2,090 en esta cuantizacion en datos de matematicas, lo que permite consultas de resolucion de problemas paso a paso en modo thinking.
-- Resumen y analisis de documentos largos: gracias a los 32K de contexto y a los 5/5 en NIAH, puede procesar informes, contratos o documentacion tecnica extensa dividida en chunks grandes.
-- Prototipado de agentes multi-paso en portatil: su combinacion de tool calling (99/100) y modo thinking permite construir prototipos de agentes que encadenan varias llamadas a herramientas sin servidor dedicado.
-- Inferencia en entornos educativos o de investigacion: con licencia MIT y ejecucion en Apple Silicon, es adecuado para experimentacion local de arquitecturas hibridas DeltaNet+MoE.
+- **Asistente de programación en local con Mac**: ejecutable en un Mac de 24 GB con LM Studio, mlx-lm u OpenCode; encaja en el límite de 17,76 GiB de Metal sin recurrir a swap agresivo.
+- **Servidor de inferencia local compatible con OpenAI y Anthropic**: `mlx_lm.server` o `omlx serve` exponen los endpoints que usan herramientas como OpenCode o Claude Code, sin enviar datos a terceros.
+- **Procesamiento de documentos largos de hasta 32K tokens**: la ventana de 32.768 tokens y el NIAH verificado permiten tareas de resumen y extracción de información sobre contratos, informes o codebases medianas.
+- **Automatización de tool calling en pipelines internos**: 99/100 en tool call permiten enrutar llamadas a herramientas o APIs desde un agente local sin depender de un servicio cloud.
+- **Análisis de código en modo agentic en estaciones de trabajo con Apple Silicon**: integración verificada con OpenCode v2.6.7 usando `mlx_lm.server` como backend compatible con OpenAI.
+- **Prototipado y evaluación comparativa en investigación**: la cuantización mixta (spine 8-bit, expertos 3-bit) ofrece un punto de estudio para medir el impacto de comprimir solo los expertos enrutados.
+- **Despliegue en entornos con GPU de 16-24 GB fuera de Apple Silicon**: aunque el formato MLX es de Apple Silicon, el mismo autor publica GGUF IQ2_XXS (9,54 GiB) e IQ2_S (12,53 GiB) ejecutables con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Calidad de logits frente a la version oficial MLX-4bit (KL top-128+cola sobre WikiText-2, 50x512, `add_special_tokens=False`):
+Datos publicados por el autor en la model card (verificados en Apple M5 Pro, 24 GB):
 
-| Modelo (MLX nativo) | Pesos | Cabe en Mac de 24 GB | Wiki KLD (Q8_0) | Wiki PPL | Code PPL | Math PPL |
-|---|---:|---|---:|---:|---:|---:|
-| Q8_0 Teacher ref | 35,22 GiB | No | 0,0000 | 7,363 | 2,099 | 1,954 |
-| ornith-ai Official MLX-4bit | 18,17 GiB | No (>17,76 GiB) | 0,1503 | 7,706 | 2,145 | 2,043 |
-| qmint-ai MLX-3bit (este repo) | 14,37 GiB | Si (pico 15,34 GiB) | 0,1221 (-18,8 %) | 7,549 (7,535 Metal) | 2,128 | 2,090 |
+| Métrica | QM-MLX-3bit | MLX-4bit oficial (ornith-ai) |
+|---|---|---|
+| Peso en disco | 14,37 GiB | 18,17 GiB |
+| Pico Metal | 15,34-15,68 GiB | Supera el tope de 17,76 GiB en 24 GB |
+| Velocidad `mlx-lm` | 74,3 t/s | no disponible |
+| Velocidad `oMLX` | 87,1 t/s | no disponible |
+| Velocidad Anthropic `/v1/messages` | 86,6 t/s | no disponible |
+| Wiki KLD frente a Q8_0 | 0,1221 (-18,8 %) | 0,1503 |
+| 3-Bench (sobre 740) | 533/740 (72,0 %) | no disponible |
+| Tool-Call | 99/100 | no disponible |
+| 32K NIAH | 5/5 | no disponible |
+| Prefill en 4K needle | 1.809,6 t/s | no disponible |
 
-Resumen de rendimiento en Apple M5 Pro 24 GB (Metal):
-
-| Build | Pesos | Pico Metal | Velocidad pp512 / tg128 | Wiki KLD (Q8_0) | 3-Bench (/740) | Tool-Call | 32K NIAH |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| QM-MLX-3bit (este repo) | 14,37 GiB | 15,34-15,68 GiB | 2.170,4 / 74,3 t/s | 0,1221 (-18,8 %) | 533/740 (72,0 %) | 99/100 | 5/5 |
-| ornith-ai Official MLX-4bit | 18,17 GiB | Supera el limite de 17,76 GiB en 24 GB | - | 0,1503 | - | - | - |
-
-El autor no publica resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible; solo PPL, KLD, una prueba de 3-Bench parcial (533/740) y pruebas de tool-call y NIAH. Para los GGUF homonimos se reporta QM-IQ2_S con 817/1240 en 4-Bench.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 14,37 GiB de pesos y pico Metal de 15,34-15,68 GiB en 24 GB; el repositorio completo ocupa 15,5 GB. Requiere un Mac de 24 GB o mas para operar dentro del limite Metal por defecto (17,76 GiB).
-- GPU recomendadas: Apple M5 Pro 24 GB verificado a 2.170,4 t/s en prefill pp512 y 74,3 t/s en generacion tg128; no hay datos de otras GPU porque MLX es especifico de Apple Silicon. La calibracion de la cuantizacion se hizo en una RTX 5090, pero la inferencia es para Metal.
-- Cabin en consumer GPU: en Apple Silicon cabe en Mac de 24 GB; en GPU NVIDIA consumer (12-16 GB) no aplica MLX; el autor redirige a sus GGUF (QM-IQ2_XXS de 9,54 GiB, 36,3 t/s y 10,11 GiB RSS en M4 16 GB a 32K).
-- Opciones de despliegue: `mlx-lm >= 0.31.0` (verificado con mlx 0.33.0 y mlx-lm 0.32.2), `mlx_lm.generate`, `mlx_lm.server` (servidor compatible con OpenAI en el puerto 8080), LM Studio, OpenCode 2.6.7 con proveedor compatible con OpenAI. Requiere `--kv-bits 8 --prefill-step-size 512` para contextos muy largos.
-- Latencia y throughput: 2.170,4 t/s de prefill (pp512) y 74,3 t/s de generacion (tg128) en M5 Pro 24 GB, con carga en 4,2 s y mas de 2,0 GiB de margen bajo el limite Metal por defecto.
+- **VRAM/memoria unificada recomendada**: 24 GB en Mac con Apple Silicon (pico medido 15,34-15,68 GiB con mlx-lm, 14,74 GiB cargados en Metal con oMLX).
+- **Compatible con Mac de 24 GB o más a los límites por defecto de Metal (17,76 GiB)**: requiere fijar `--memory-guard-gb 17` en Macs de 24 GB con aplicaciones de escritorio abiertas.
+- **Alternativa para Mac de 16 GB o GPUs de 12-16 GB**: GGUF QM-IQ2_XXS (9,54 GiB, 36,3 t/s, 9,77 GiB Metal a 32K en M4 16 GB) o QM-IQ2_S (12,53 GiB).
+- **GPU consumer**: no aplicable a MLX (solo Apple Silicon); para GPUs NVIDIA consumer se recomienda recurrir a los GGUF con llama.cpp.
+- **Opciones de despliegue**: `mlx-lm >= 0.31.0`, oMLX >= 0.8.10, LM Studio, llama.cpp (con GGUF), servidor OpenAI-compatible (`mlx_lm.server`) y Anthropic `/v1/messages` (oMLX).
+- **Latencia y throughput**: 74,3 t/s en mlx-lm y 87,1 t/s en oMLX sobre M5 Pro 24 GB; 1.809,6 t/s de prefill y 75,0 t/s de decode en 4K needle.
+- **Espacio en SSD**: mantener al menos 15 GiB libres para el swap de carga en frío.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Encaje en 24 GB Mac |
-|---|---|---|---:|---|---|
-| qmint-ai Ornith-1.5-35B-A3B-MLX-3bit (este repo) | 35B totales / 3B activos | 32K | MLX 3-bit mixto, 14,37 GiB | MIT | Si (pico 15,34 GiB) |
-| ornith-ai Ornith-1.5-35B-A3B-MLX-4bit | 35B totales / 3B activos | 32K | MLX 4-bit, 18,17 GiB | MIT (modelo base) | No (>17,76 GiB) |
-| ornith-ai Ornith-1.5-35B-A3B Q8_0 | 35B totales / 3B activos | 32K | Q8_0, 35,22 GiB | MIT (modelo base) | No |
-| qmint-ai Ornith-1.5-35B-A3B-GGUF QM-IQ2_XXS | 35B totales / 3B activos | 32K | GGUF 2-bit, 9,54 GiB | MIT | Si en 16 GB (10,11 GiB RSS) |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Plataforma |
+|---|---|---|---|---|---|
+| QM-MLX-3bit (este) | 35B totales / 3B activos | 32K | 3-bit pesos + 8-bit spine | MIT | Apple Silicon (MLX) |
+| Ornith-1.5-35B-A3B MLX-4bit oficial | 35B / 3B | 32K (no especificado) | 4-bit | MIT | Apple Silicon |
+| Ornith-1.5-35B-A3B GGUF QM-IQ2_XXS | 35B / 3B | 32K | IQ2_XXS (~9,54 GiB) | MIT | llama.cpp (multi-GPU/CPU) |
+| Ornith-1.5-35B-A3B GGUF QM-IQ2_S | 35B / 3B | 32K | IQ2_S (~12,53 GiB) | MIT | llama.cpp (multi-GPU/CPU) |
+
+No se dispone de comparativas con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva en los expertos enrutados: los 3 bits pueden degradar tareas que dependan intensamente de conocimiento en los expertos; la Math PPL empeora respecto a la version oficial de 4 bits (2,090 frente a 2,043).
-- Requisito de plataforma: al ser MLX, solo funciona en Apple Silicon; no es ejecutable en GPU NVIDIA ni en CPU x86 mediante mlx-lm.
-- Limite de memoria: en Macs de 16 GB no cabe; el autor recomienda las variantes GGUF para 12-16 GB.
-- Contexto util de 32K: aunque el modo thinking y algunos parametros de KV pueden extenderse, la prueba NIAH solo se ha verificado a 32K y no hay datos mas alla.
-- Modo thinking activo por defecto: puede aumentar la latencia y el consumo de tokens si no se desactiva explicitamente mediante la configuracion de la plantilla de chat.
-- Idiomas: no se ha declarado la cobertura linguistica del modelo base; conviene validar el comportamiento en castellano antes de usarlo en produccion.
-- Riesgo de alucinacion: no hay evaluaciones de seguridad, sesgo o factualidad publicadas para esta cuantizacion; el autor solo reporta pruebas de calidad de logits y pruebas funcionales propias.
-- Trazabilidad de benchmarks: los datos de KLD, PPL y velocidad son del autor y con metodologia propia (WikiText-2 50x512 con KLD top-128+cola); no son comparables directamente con benchmarks publicos estandar.
-- Licencia MIT: permite uso comercial, pero al ser una cuantizacion de un modelo base de terceros conviene conservar las atribuciones y comprobar la licencia del modelo base ornith-ai/Ornith-1.5-35B-A3B.
+- Los benchmarks de la model card proceden del propio autor y de una sola máquina (M5 Pro 24 GB); no hay verificación independiente.
+- La cuantización a 3 bits de los expertos enrutados puede degradar la calidad en tareas sensibles; la KLD de 0,1221 es superior a una cuantización sin pérdida y conviene validar en el caso de uso concreto.
+- No se declaran idiomas soportados; no se puede asumir cobertura multilingüe.
+- Formato MLX: no ejecutable en GPUs NVIDIA o AMD sin recurrir al GGUF alternativo del mismo autor.
+- Riesgo de alucinación estándar en modelos de 35B con MoE; no consta evaluación de sesgos ni de seguridad en la información disponible.
+- Requiere macOS 15 o superior y `mlx-lm >= 0.31.0`; versiones anteriores no cargarán correctamente.
+- Licencia MIT: permite uso comercial sin restricciones, siempre que se mantenga la atribución de copyright.
+- En Macs de 24 GB con aplicaciones de escritorio abiertas, oMLX puede rechazar la carga con HTTP 507 si no se fija `--memory-guard-gb 17`.
 
 ## Enlaces
 
-- Pagina en Hugging Face: https://huggingface.co/qmint-ai/Ornith-1.5-35B-A3B-MLX-3bit
+- Modelo en Hugging Face: https://huggingface.co/qmint-ai/Ornith-1.5-35B-A3B-MLX-3bit
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Version oficial MLX-4bit citada: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
-- Variantes GGUF para 12-16 GB: https://huggingface.co/qmint-ai/Ornith-1.5-35B-A3B-GGUF
-- Configuracion de OpenCode: https://opencode.ai/config.json
-- No se han proporcionado enlaces a papers, blogs, repositorios de codigo ni demos en la informacion disponible.
+- Cuantización MLX-4bit oficial: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
+- GGUF del mismo autor: https://huggingface.co/qmint-ai/Ornith-1.5-35B-A3B-GGUF
+- oMLX (repositorio): https://github.com/jundot/omlx

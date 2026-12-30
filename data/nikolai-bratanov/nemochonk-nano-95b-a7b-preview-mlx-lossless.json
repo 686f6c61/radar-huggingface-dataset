@@ -5,7 +5,7 @@
   "author": "nikolai-bratanov",
   "url": "https://huggingface.co/nikolai-bratanov/NemoChonk-Nano-95B-A7B-Preview-MLX-lossless",
   "created_at": "2026-12-28T20:45:34.000Z",
-  "updated_at": "2026-12-28T21:35:49.000Z",
+  "updated_at": "2026-12-30T11:36:24.000Z",
   "license": "mistral-5-ecosystem-open-weight",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

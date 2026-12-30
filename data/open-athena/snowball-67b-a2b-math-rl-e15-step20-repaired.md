@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Snowball-67B-A2B-Math-RL-E15-Step20-Repaired es un checkpoint de investigación liberado por open-athena dentro de la campaña Snowball, un experimento de aprendizaje por refuerzo orientado a matemáticas sobre un modelo de arquitectura MoE. El artefacto corresponde exactamente al paso 20 del brazo E15 del experimento de RL matemático, con el sesgo del router reparado tras el SFT, un detalle crítico porque las exportaciones con router mutable colapsan en inferencia.
+Snowball-67B-A2B-Math-RL-E15-Step20-Repaired es un checkpoint de investigación publicado por open-athena como parte de una campaña experimental de entrenamiento por refuerzo orientada a matemáticas, asociada al proyecto marin (marin-community). El artefacto corresponde al paso 20 del brazo E15 del experimento de RL matemático «67B-A2B», un modelo gateado del tipo MoE y el resultado publicado de la fila de ese experimento.
 
-El modelo emplea la pila técnica de Marin (tag `marin`) y el esquema `grug_moe`, con 67.078.876.160 parámetros totales según los pesos safetensors y una configuración A2B (aproximadamente 2.000 millones de parámetros activos por token). Su relevancia es acotada y muy específica: no es un modelo de producción, sino una pieza reproducible para estudiar dinámicas de RL sobre routers en modelos MoE de gran tamaño y para verificar resultados de evaluación en tareas de matemáticas competitivas.
+El punto distintivo de esta versión «Repaired» es el estado del router: el sesgo del router de la fase SFT ha sido reparado y verificado, algo crítico porque las exportaciones mutables del router de repositorios hermanos con nombres similares («laion/rl-snowball-*») colapsan en inferencia. El autor la describe explícitamente como artefacto de investigación, no como release de producción, y advierte de que su utilidad mejorará de forma sustancial si se preserva la integridad del router congelado o su reparación.
 
-La model card es explícita al respecto: se trata de un `research-artifact` cuya utilidad depende de que se preserve la integridad del router reparado. Los repositorios con nombres parecidos de la organización `laion/rl-snowball-*` pueden contener exportaciones crudas con router mutable que se degradan bajo inferencia, por lo que no deben sustituirse por este checkpoint.
+No es, por tanto, un modelo listo para producción, sino una pieza reproducible de una línea de investigación en razonamiento matemático con RL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo `grug_moe` sobre la pila Marin (transformer con mezcla de expertos) |
-| Parametros totales | 67.078.876.160 |
-| Parametros activos | A2B, aproximadamente 2.000 millones por token (no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia personalizada, ver repositorio) |
-| Formato de pesos | safetensors (con `model.safetensors.index.json` y shards) |
+| Arquitectura | MoE gateado (tag `grug_moe`), exponente de la familia Snowball / marin |
+| Parametros totales | 67B (según el nombre del modelo; el recuento no está verificado) |
+| Parametros activos | 2B (según el nombre del modelo; el recuento no está verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo safetensors sin cuantizar) |
+| Idiomas soportados | No disponibles |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors con índice `model.safetensors.index.json` (repo de 134,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con mezcla de expertos (MoE) construido sobre la infraestructura Marin y la implementación `grug_moe`. La nomenclatura A2B indica un régimen de activación de aproximadamente 2.000 millones de parámetros por token sobre un total de 67.000 millones, lo que sitúa al modelo en la familia de MoE dispersos de gran escala. El checkpoint incluye el router con el sesgo reparado tras la fase de SFT, condición necesaria para que la inferencia no colapse.
+Arquitectura MoE dispersa con 67B de parámetros totales y aproximadamente 2B activos según el identificador del modelo, aunque el autor advierte de que el recuento no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM. El experimento se etiqueta como `grug_moe` dentro del ecosistema marin, y la familia Snowball corresponde a checkpoints de investigación del citado proyecto.
 
-El entrenamiento combina una fase supervisada con un ajuste por refuerzo orientado a matemáticas (RLVR math), ejecutado en el brazo E15 y detenido en el paso 20. La model card no detalla el volumen de tokens, la composición del dataset ni el algoritmo de RL empleado. La innovación técnica destacable no está en la arquitectura sino en el procedimiento de reparación del sesgo del router: el artefacto documenta explícitamente que las exportaciones sin reparar o con router congelado incorrectamente no son equivalentes y fallan en producción.
+El entrenamiento sigue el flujo del artefacto E15, paso 20: un modelo base entrenado con SFT y afilado posteriormente con aprendizaje por refuerzo aplicado a tareas matemáticas (`rlvrmath` en la ruta del artefacto), con una variante etiquetada `interp-bi`, indicativa de algún esquema de interpolación de sesgos. El dato clave del entrenamiento no es la mezcla de tokens (no disponible), sino la reparación del sesgo del router de SFT: los routers mutables exportados sin esta reparación colapsan, y esta versión «Repaired» es la que reproduce la fila publicada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático, con especial énfasis en problemas de competición (AIME, MATH-500, OlympiadBench).
-- Resolución de problemas de matemáticas de nivel secundaria y universitario, incluyendo demostraciones y cálculo simbólico.
-- Razonamiento de múltiples pasos, entrenado mediante RL sobre verificadores de respuesta.
-- No hay evidencia en la model card de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de visión, audio ni agente autónomo.
-- Capacidades multilingües: no disponibles; el experimento se centra en matemáticas y no documenta cobertura idiomática.
-- No se documenta un modo de razonamiento explícito con etiquetas think.
+- Generación de texto y razonamiento matemático de problemas competitivos, entrenada específicamente con RL para AIME24, MATH-500 y OlympiadBench.
+- Resolución de problemas aritméticos y algebraicos de nivel de olimpiada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; su entrenamiento matemático implica cadenas de razonamiento, pero no hay documentación de agentes.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: ninguna documentada (sin vision, audio, ni modo de pensamiento declarado).
 
 ## Casos de uso
 
-- Investigación en RL para MoE: reproducir el paso 20 del brazo E15 y comparar la estabilidad del router reparado frente a exportaciones crudas, usando el archivo de evidencias como referencia.
-- Evaluación de matemáticas competitivas: ejecutar AIME24, MATH-500 y OlympiadBench con el mismo protocolo del autor para verificar los valores reportados (24,00 / 74,20 / 21,67).
-- Estudio de dinámicas de router: analizar cómo el sesgo del router afecta a la selección de expertos y a la calidad de salida en checkpoints intermedios de RL.
-- Generación de soluciones matemáticas paso a paso: útil como generador de cadenas de razonamiento para construir datasets de destilación o verificación.
-- Línea base en experimentos de RLVR: servir como punto de comparación fijo para nuevas variantes de entrenamiento con recompensa verificable.
-- Auditoría de artefactos de investigación: validar que los shards, `config.json` y tokenizer se conservan juntos y que el índice de safetensors apunta a los ficheros correctos.
+- Investigación en aprendizaje por refuerzo: reproducción de la fila del experimento E15 paso 20 con datos de evaluación archiva en `MATH_EVALS.md`, para replicar resultados y analizar la varianza del entrenamiento RL.
+- Estudio de patologías de routers MoE: comparar el checkpoint reparado con los repositorios «laion/rl-snowball-*» para caracterizar el colapso en inferencia y la efectividad de la reparación de sesgos.
+- Evaluación de currículos matemáticos: medir el impacto de la RL per‑token en problemas de competición con AIME24 y OlympiadBench.
+- Educación y resolución guiada de problemas de olimpiada, siempre como demo experimental y no como servicio.
+- Tutoría con verificación de pasos intermedios, aprovechando el patrón de razonamiento adquirido por RL, con la advertencia de alucinación asociada.
+- Investigación de arquitecturas MoE de 67B activando ~2B: sirve como objeto de estudio de coste computacional y dinámica de routers en modelos dispersos de gran tamaño.
+- Benchmarks de robustez: analizar el efecto de la reparación del router sobre divergencias de salida y sobre la reproducibilidad entre versiones.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+| Benchmark | Snowball-67B-A2B-Math-RL-E15-Step20-Repaired |
 |---|---|
-| AIME24 | 24,00 |
-| MATH-500 | 74,20 |
-| OlympiadBench | 21,67 |
+| AIME24 (held-out) | 24,00 |
+| MATH-500 (held-out) | 74,20 |
+| OlympiadBench (held-out) | 21,67 |
 
-Datos reportados por el autor para el checkpoint reparado E15 en el paso 20. No se dispone de comparaciones con otros modelos en la información proporcionada.
+Los resultados proceden del README del propio modelo y se refieren a evaluaciones held-out; las condiciones y advertencias de estas evaluaciones se detallan en `MATH_EVALS.md` del archivo de evidencia. No se han publicado comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 134 GB solo para pesos, más overhead de activaciones y caché KV; requiere múltiples GPU.
-- GPU recomendadas: 2 x H100 80 GB o 4 x A100 80 GB en BF16; para FP8 se puede reducir a un nodo de 8 x H100 con paralelismo tensorial.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) en precisión completa; una cuantización agresiva a 4 bits quedaría en torno a 34 GB y seguiría sin caber en una sola tarjeta de consumo.
-- Opciones de despliegue: vLLM o TGI con paralelismo tensorial para safetensors; llama.cpp u Ollama solo si se generan cuantizaciones GGUF, no publicadas.
+- VRAM estimada para inferencia: no disponible; el repo ocupa 134,2 GB en safetensors, y el autor advierte expresamente de no inferir VRAM del recuento de parámetros.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible y desaconsejado sin la cuantización pertinente, que no está documentada.
+- Opciones de despliegue: no disponibles; requiere mantener `config.json`, el tokenizador y todos los shards nombrados en `model.safetensors.index.json` juntos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Snowball-67B-A2B-Math-RL-E15-Step20-Repaired | 67B totales, ~2B activos | no disponible | other | Hugging Face, checkpoint de investigación |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la información proporcionada modelos directamente comparables de la misma campaña o con el mismo régimen de activación y objetivo matemático.
+| Modelo | Parámetros | Contexto | Estado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Snowball-67B-A2B-Math-RL-E15-Step20-Repaired | 67B totales / ~2B activos (no verificado) | No disponible | Checkpoint de investigación | openmdw-1.1 | HF público |
+| Repositorios «laion/rl-snowball-*» (nombre similar) | No disponible | No disponible | Exports de router mutable que colapsan en inferencia | No disponible | No sustituir |
+| Otros modelos de razonamiento matemático de la familia Snowball | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación, no un modelo de producción: la model card lo declara explícitamente.
-- El router debe conservarse reparado; exportaciones con router mutable o congelado incorrectamente colapsan en inferencia.
-- Riesgo alto de sustitución errónea por repositorios `laion/rl-snowball-*` de nombre similar, que no son equivalentes.
-- Licencia `other`: es necesario revisar los términos completos antes de cualquier uso comercial.
-- Idiomas soportados no documentados; no se recomienda su uso fuera del ámbito matemático evaluado.
-- Sesgos y tasas de alucinación no documentados en la información disponible.
-- Longitud de contexto no disponible, lo que impide planificar cargas de trabajo con ventanas largas.
-- Los resultados de benchmarks provienen del propio autor y deben interpretarse con las salvedades recogidas en `MATH_EVALS.md`.
+- Artefacto de investigación: no ha sido probado ni evaluado de forma exhaustiva y no se considera seguro para producción.
+- Fragilidad del router: el modelo solo es válido si se preserva la reparación del sesgo del router de SFT; otros repositorios con nombres similares contienen exportaciones mutables que colapsan en inferencia.
+- Riesgo de colapso y degradación si se reescribe o recrea el `config.json`, el tokenizador o los shards del índice.
+- Posible ascenso de sesgos, resultado de datos de RL limitados a matemáticas.
+- Inglés declarado en la model card; los idiomas soportados no se detallan.
+- Riesgo de alucinación en problemas matemáticos dado el tamaño de dataset y la no verificación de resultados.
+- Licencia openmdw-1.1: revisar sus términos para uso comercial antes de producción; no hay garantía de idoneidad.
+- No se han documentado cuantizaciones, ventana de contexto ni esfuerzo de hardware requerido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/open-athena/Snowball-67B-A2B-Math-RL-E15-Step20-Repaired
-- Archivo de evidencias: https://huggingface.co/datasets/penfever/snowball-67b-a2b-math-rl-artifacts
-- Issue del experimento en Marin: https://github.com/marin-community/marin/issues/7786
+- Issue del experimento marin: https://github.com/marin-community/marin/issues/7786
+- Archivo de evidencia (evaluaciones): https://huggingface.co/datasets/penfever/snowball-67b-a2b-math-rl-artifacts

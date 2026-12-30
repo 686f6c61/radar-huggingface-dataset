@@ -1,98 +1,101 @@
 # Xylolabs/kanana-2-3b-instruct-Mobilint-ARIES
 
 ## Resumen
-kanana-2-3b-instruct-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo de instrucciones `kakaocorp/kanana-2-3b-instruct` de Kakao, preparado por Xylolabs para su ejecución en NPU Mobilint ARIES (MLA100). No es un modelo nuevo, sino una conversión de pesos a precisión mixta W8A16 destinada al compilador y runtime abiertos de Xylolabs (`aries-open-compiler`, `aries-open-runtime`, `aries-open-driver`).
+Kanana-2-3b-instruct-Mobilint-ARIES es un paquete cuantizado del modelo instruccional Kanana-2-3B-Instruct de Kakao Corp., compilado por Xylolabs para su despliegue en la NPU Mobilint ARIES (MLA100). No se trata de un modelo nuevo, sino de una distribucion empaquetada en formato `.mxqpack`, generada con el compilador `mblt-open-compiler` y ejecutable mediante el runtime `mblt-open-runtime` sobre el driver `aries-open-driver`. El modelo base es un transformer denso de aproximadamente 3.000 millones de parametros, con etiquetas que lo vinculan a la familia Qwen3 y especializado en coreano e ingles.
 
-Kanana-2 es la segunda generación de Small Language Models de Kakao, entrenada desde cero en TPU para tareas de razonamiento y seguimiento de instrucciones, con especial orientación al coreano y el inglés. Esta variante concreta redistribuye el modelo para inferencia local muy eficiente en energía: en una MLA100 medido obtiene 17,22 tok/s con un consumo de 24,65 W y 1,432 J/tok en generación de 128 tokens.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de generacion de texto de 3B en hardware NPU dedicado con cuantizacion de pesos a 8 bits sin perder practicamente calidad frente al modelo original en FP32 (KL de WikiText de 0.0036 y 97.66 % de coincidencia top-1). El paquete ocupa 3,89 GB y consume 3,00 GiB de DRAM en la NPU, lo que facilita el despliegue en entornos de borde o dispositivos con acelerador MLA100.
 
-Su relevancia radica en que activa un conjunto cerrado de NPUs para la inferencia de un SLM de 3B con cuantización de 8 bits que mantiene alta fidelidad respecto al FP32 (KL en WikiText-2 de 0,0036, top-1 coincidente 97,66%). Aun así, su uso está restringido por la licencia Kanana Open License, que limita el uso a desarrollo y servicios propios.
+La licencia es un punto critico: los archivos compilados se rigen por la Xylolabs Proprietary License 1.0, mientras que el modelo original de Kakao permite solo desarrollo y servicios propios, por lo que la distribucion comercial embebida en dispositivos de terceros exige una licencia separada de Kakao Corp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3, según tag del repo; detalles arquitectónicos del base no disponibles en la ficha) |
-| Parametros totales | ~3B (derivado del nombre y del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible para esta variante (el modelo base kanana-2-3b no especifica en la información proporcionada; el 1.3B soporta 32K con SWA) |
-| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits) con esquema Global8 |
-| Idiomas soportados | ko, en |
-| Licencia | kanana-open-license (Kakao Open License; uso en desarrollo y servicios propios; distribución embebida en dispositivos de terceros requiere licencia aparte) |
-| Formato de pesos | `.mxqpack` (bundle para Mobilint ARIES MLA100 NPU) |
+| Arquitectura | Transformer denso (modelo base Kanana-2-3B-Instruct, etiquetado como arquitectura Qwen3) |
+| Parametros totales | Aproximadamente 3.000 millones (3B) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible para el paquete ARIES; el modelo base Kanana-2-3B-Instruct declara contexto de hasta 32K tokens |
+| Tipos de cuantizacion | W8A16 (pesos de 8 bits, activaciones de 16 bits), variante Global8; paquete `kanana2_3b_w8a16o16_global8.mxqpack` |
+| Idiomas soportados | Coreano (`ko`) e ingles (`en`) |
+| Licencia | Xylolabs Proprietary License 1.0 para los archivos compilados; modelo original bajo Kanana Open License Agreement (solo desarrollo y servicios propios; distribucion comercial embebida en dispositivos de terceros requiere licencia de Kakao Corp.) |
+| Formato de pesos | `.mxqpack` (formato propio de Mobilint/MXQ para NPU ARIES); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo original `kanana-2-3b` fue preentrenado desde cero por Kakao en clústeres TPU y posteriormente afinado con supervisión y aprendizaje por refuerzo para mejorar el seguimiento de instrucciones y el razonamiento. Kanana-2 SLM es la familia compacta de Kakao, con variantes de 3B, 1,3B y 0,9B, esta última derivada por poda en cascada y destilación; el 3B aquí empaquetado actúa como pieza principal de la serie.
+El modelo base Kanana-2-3B-Instruct pertenece a la segunda generacion de Small Language Models de Kakao. Fue preentrenado desde cero en closteres TPU y posteriormente refinado con fine-tuning supervisado y aprendizaje por refuerzo para mejorar el seguimiento de instrucciones y el razonamiento. La familia Kanana-2 SLM incluye variantes de 3B, 1,3B y 0,9B; la derivacion de 1,3B se realizo mediante poda en cascada y destilacion, con Sliding Window Attention (SWA) para reducir la memoria del KV-cache. No obstante, no se especifica en la informacion disponible que el paquete ARIES herede SWA ni la longitud de contexto efectiva en la NPU.
 
-Esta variante de Xylolabs es una reempaquetación cuantizada en W8A16 (Global8) mediante el compilador `aries-open-compiler` (v0.1.1) para el runtime `aries-open-runtime` (v0.1.5+) y el driver `aries-open-driver` (v0.1.1), sobre una NPU Mobilint MLA100. No conlleva entrenamiento adicional ni cambios en el modelo subyacente; es un proceso de compilación y cuantización que preserva calidad frente al FP32 original.
+El paquete de Xylolabs no modifica los pesos del modelo original en cuanto a conocimiento, sino que los compila para el hardware MLA100. La cuantizacion aplicada es W8A16 con agrupacion Global8 (8 nucleos con prefill batcheado `M=64`). Las mediciones se realizaron en una NPU MLA100 por PCIe 4.0 x8, con firmware 1.2.8, CPU Ryzen 5 9600X y 64 GB de DDR5, frente al modelo en HF FP32 sobre WikiText-2 de 256 tokens y prompts de chat en ingles y coreano.
 
 ## Capacidades
-- Generación de texto e instrucciones en coreano e inglés.
-- Razonamiento y tareas de lenguaje general.
-- Conversación multi-turno con la ventana de contexto del modelo base (no confirmada para esta variante).
-- Ejecución en NPU de bajo consumo (MLA100) con prefill batcheado en lotes de M=64.
-- No se documenta en la información disponible soporte de tool calling, capacidades de agente, visión, audio o modo de razonamiento explícito con etiquetas think.
+- Generacion de texto en coreano e ingles.
+- Seguimiento de instrucciones (modelo instruct).
+- Razonamiento y resolucion de tareas de lenguaje natural.
+- Capacidad de conversacion mediante el modo `--chat` del runtime `aries-rt`.
+- Inferencia en NPU Mobilint ARIES (MLA100) con el formato `.mxqpack`.
+- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
 
 ## Casos de uso
-- Asistentes conversacionales en coreano y inglés desplegados en dispositivos con NPU ARIES MLA100: la variante W8A16 ocupa 3,89 GB y se ejecuta enteramente en la NPU con 3,00 GiB de DRAM, facilitando el despliegue en hardware local.
-- Asistente de escritorio o kiosco con presupuesto energético estricto: el consumo de 24,65 W y 1,432 J/tok medidos lo hacen adecuado para dispositivos que deben operar con alimentación limitada.
-- Evaluación y prototipado de pipelines sobre runtime abierto `aries-rt`, validando el flujo `pack-llm` con prompts de chat en coreano e inglés.
-- Tareas de generación corta y clasificación en producción local: prefill con TTFT de 190,3 ms en M=64 permite respuestas interactivas de baja latencia.
-- Retención o análisis en borde en entornos Kakao o afines, siempre que el uso cumpla la Kanana Open License (desarrollo y servicios propios).
-- Benchmarking reproducible de calidad de cuantización: la ficha incluye métricas KL y top-1 frente a FP32 útiles para validar el bundle antes de integrarlo en un producto.
+- Despliegue de asistente conversacional en coreano: el modelo puede mantener turnos de chat en dispositivos con NPU MLA100 gracias al modo `--chat` de `aries-rt`, con un TTFT de 190,3 ms para prompts de 13 tokens.
+- Generacion de texto en ingles con baja latencia: adecuado para completar respuestas breves o resumenes en entornos donde la NPU ofrece 17,22 tok/s en la prueba `tg128`, suficiente para aplicaciones interactivas.
+- Prototipado de IA en borde: el paquete de 3,89 GB y 3,00 GiB de DRAM permite ejecutar un modelo de 3B en hardware dedicado sin GPU NVIDIA, util para laboratorios y pruebas de concepto con NPU.
+- Evaluacion de cuantizacion W8A16: sirve como referencia para medir la perdida de calidad (KL de WikiText de 0.0036 y 97,66 % de coincidencia top-1) frente al FP32 en tareas de chat coreano/ingles.
+- Generacion de contenido en coreano para servicios propios: al pertenecer al modelo base de Kakao con licencia para desarrollo y servicios propios, puede integrarse en aplicaciones internas de una organizacion, siempre que se cumplan los terminos del acuerdo original.
+- Investigacion sobre eficiencia energetica en inferencia: las mediciones de 24,65 W y 1,432 J/token permiten estudiar el consumo de modelos SLM en aceleradores NPU.
 
 ## Benchmarks y rendimiento
+La model card proporciona metricas de calidad y rendimiento del paquete cuantizado frente al modelo en HF FP32:
 
-| Metrica | Valor (MLA100, greedy decode, Global8, M=64) |
+| Metrica | Valor |
 |---|---|
-| Calidad WikiText-2 | KL 0,0036; top-1 coincidente 97,66% |
-| Calidad chat EN+KO | KL 0,0046; top-1 coincidente 96,48% |
-| Throughput | 17,22 tok/s (tg128) |
-| TTFT | 190,3 ms con M=64 |
-| Consumo | 24,65 W; 1,432 J/tok |
-| Tamano del bundle | 3,89 GB |
-| DRAM NPU | 3,00 GiB |
+| Coincidencia top-1 en WikiText-2 (256 tokens) | 97,66 % |
+| KL en WikiText-2 | 0,0036 |
+| Coincidencia top-1 en chat EN+KO | 96,48 % |
+| KL en chat EN+KO | 0,0046 |
+| Throughput (`tg128`) | 17,22 tok/s |
+| TTFT @13 tokens | 190,3 ms |
+| Consumo | 24,65 W |
+| Energia por token | 1,432 J/tok |
+| Tamano del paquete | 3,89 GB |
+| DRAM en NPU | 3,00 GiB |
 
-Entorno de medida: Mobilint MLA100 (PCIe 4.0 x8, firmware 1.2.8), AMD Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS. Evaluación sobre WikiText-2 de 256 tokens y prompts de chat en inglés y coreano frente a Hugging Face FP32.
-
-No se publican benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para esta variante.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- NPU Mobilint ARIES MLA100 obligatoria para ejecutar el bundle (`/dev/aries0`), con 3,00 GiB de DRAM dedicada.
-- Driver `aries-open-driver` v0.1.1 y runtime `aries-open-runtime` v0.1.5 o posterior.
-- Espacio en disco: 3,9 GB aproximadamente (tamaño del repo).
-- No puede ejecutarse en GPU comerciales (A100, H100, RTX 4090) ni en GPUs de consumo; el formato `.mxqpack` es específico de ARIES.
-- Despliegue: mediante `aries-rt` (empaquetado y ejecución) o clonando el repo con `hf download`; no consta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia/throughput medidos: 17,22 tok/s y TTFT de 190,3 ms en M=64 (ver sección de benchmarks).
+- Hardware obligatorio: NPU Mobilint ARIES (MLA100) con conexion PCIe 4.0 x8 y firmware 1.2.8 (segun las pruebas del autor).
+- Memoria: 3,00 GiB de DRAM en la NPU para el paquete W8A16 Global8.
+- Software: `aries-open-driver` y `aries-rt` (runtime `mblt-open-runtime` v0.1.5 o superior), `mblt-open-compiler` v0.1.1 para compilacion.
+- No cabe en consumer GPU convencionales porque el formato `.mxqpack` es especifico de la NPU ARIES; no se documenta compatibilidad con CUDA, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 17,22 tok/s en `tg128` y TTFT de 190,3 ms para 13 tokens, con 24,65 W de consumo y 1,432 J por token.
+- Entorno de pruebas: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificacion greedy.
 
 ## Comparativa con modelos similares
+Dentro de la misma familia Kanana-2 de Kakao:
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/kanana-2-3b-instruct-Mobilint-ARIES | ~3B | no disponible | `.mxqpack` (NPU) | kanana-open-license | HF (repo Xylolabs) |
-| kakaocorp/kanana-2-3b-instruct | ~3B | no disponible | safetensors (asumido del original) | kanana-open-license | HF (Kakao) |
-| kakaocorp/kanana-2-1.3b-instruct | ~1,3B | 32K (SWA) | no disponible | kanana-open-license | HF (Kakao) |
+| kanana-2-3b-instruct-Mobilint-ARIES | ~3B | No disponible en ARIES (base 32K) | 17,22 tok/s en MLA100; KL WikiText 0,0036 | Xylolabs Proprietary 1.0 + Kanana Open License | Hugging Face (Xylolabs) |
+| kakaocorp/kanana-2-3b-instruct | ~3B | Hasta 32K | No disponible | Kanana Open License Agreement | Hugging Face (Kakao) |
+| Kanana-2-1.3B-Instruct | ~1,3B | Hasta 32K (SWA) | No disponible | Kanana Open License Agreement | Hugging Face (Kakao) |
 
-La versión de Xylolabs es la única de la familia que apunta a NPU ARIES MLA100; las demás se orientan a GPU/CPU convencionales o a dispositivos de borde. No se dispone en la información proporcionada de comparativas directas frente a modelos externos (p. ej. Qwen3-3B u otros SLM de tamaño similar).
+No se dispone de datos comparativos con otros modelos de 3B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia Kanana Open License: uso permitido solo para desarrollo y servicios propios; la distribución embebida en dispositivos de terceros requiere licencia separada de Kakao Corp.
-- Uso sujeto a las "Kakao Guidelines for Responsible AI", aplicables también a terceros que reciban los archivos.
-- Idiomas limitados a coreano e inglés según los metadatos; no se documenta cobertura multilingüe amplia.
-- Riesgo de alucinación propio de un SLM de 3B no evaluado en tareas de razonamiento estándar en esta ficha.
-- Dependencia estricta de la NPU ARIES MLA100: no es portable a GPUs ni CPUs estándar.
-- La ventana de contexto para esta variante no está confirmada en la información disponible.
-- Proyecto comunitario independiente no afiliado a Mobilint, Inc.; Mobilint y ARIES son marcas de Mobilint.
-- No se documentan capacidades de tool calling, agentes ni multimodalidad; no asumir esas funciones en producción.
+- El paquete esta compilado exclusivamente para la NPU Mobilint ARIES (MLA100); no es ejecutable en GPU o CPU convencionales.
+- La licencia Xylolabs Proprietary License 1.0 restringe el uso de los archivos compilados; el modelo original Kanana solo permite desarrollo y servicios propios, y la distribucion comercial embebida en dispositivos de terceros requiere una licencia adicional de Kakao Corp.
+- El uso debe cumplir las leyes aplicables y las Guidelines for Responsible AI de Kakao, obligacion que se traslada a cualquier tercero que reciba los archivos.
+- Solo se soportan coreano e ingles; no hay soporte documentado para otros idiomas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 3B; no se han publicado evaluaciones de seguridad o sesgos en la informacion disponible.
+- El proyecto es una iniciativa comunitaria independiente, no afiliada ni respaldada por Mobilint, Inc.; Mobilint y ARIES son marcas registradas de Mobilint.
+- El paquete fue reconstruido el 2026-12-28 sin cambios en pesos, tamano ni resultados; las descargas anteriores siguen funcionando.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en el paquete.
 
 ## Enlaces
-- https://huggingface.co/Xylolabs/kanana-2-3b-instruct-Mobilint-ARIES
-- https://huggingface.co/kakaocorp/kanana-2-3b-instruct
-- https://huggingface.co/collections/kakaocorp/kanana-2-slm
-- https://tech.kakao.com/posts/826
-- https://github.com/XylolabsInc/aries-open-compiler
-- https://github.com/XylolabsInc/aries-open-runtime
-- https://github.com/XylolabsInc/aries-open-driver
-- https://github.com/XylolabsInc/tensix-bfp-gptq
-- https://github.com/XylolabsInc/npu-benchmarks
-- https://www.kakaocorp.com/page/responsible/detail/guidelinesForResponsibleAI
-- BENCHMARKS.md y MANIFEST en el repo del modelo (rutas relativas al repositorio)
+- Hugging Face: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-Mobilint-ARIES
+- Modelo base Kanana-2-3B-Instruct: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/kanana-2-3b-instruct-mobilint-aries/
+- Compilador mblt-open-compiler: https://github.com/XylolabsInc/mblt-open-compiler
+- Runtime mblt-open-runtime: https://github.com/XylolabsInc/mblt-open-runtime
+- Driver aries-open-driver: https://github.com/XylolabsInc/aries-open-driver
+- Benchmarks: https://github.com/XylolabsInc/npu-benchmarks
+- Coleccion Kanana-2 SLM: https://huggingface.co/collections/kakaocorp/kanana-2-slm
+- Blog de Kakao: https://tech.kakao.com/posts/826
+- Guias de IA responsable de Kakao: https://www.kakaocorp.com/page/responsible/detail/guidelinesForResponsibleAI

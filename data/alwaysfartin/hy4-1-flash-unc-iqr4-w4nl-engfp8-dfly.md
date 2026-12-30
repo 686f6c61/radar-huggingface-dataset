@@ -1,106 +1,110 @@
 # AlwaysFartin/Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly
 
 ## Resumen
-Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly es un checkpoint cuantizado del modelo Tencent Hy4.1-flash, un VLM MoE de 220.000 millones de parametros totales y unos 12.000 millones activos, derivado de la variante "abliterated" de mazinb. El autor, AlwaysFartin, lo empaqueta en el contenedor propietario de Radiance (`.rad`) con el objetivo de que el modelo completo, texto y vision, arranque y sirva en una unica GPU de consumo de 16 GiB (medido en una AMD RX 907 XT, gfx1201) apoyandose en unos 105 GiB de RAM de host.
 
-La relevancia de esta ficha es de tipo practico e infraestructural: demuestra una receta concreta de cuantizacion por capas (expertos en u4 trellis y w4nl, atencion en i8 GPTQ, tablas de engram en fp8_e4m3, vision tower en bf16) con ventana completa de 262.144 tokens y un plugin de compatibilidad de decodificacion especulativa DFly que corrige incompatibilidades de forma del drafter introducidas por el finetune abliterated. No es un modelo nuevo de laboratorio, sino un artefacto de despliegue reproducible con numeros medidos de throughput, VRAM y tiempos de arranque.
+Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly es un contenedor de cuantizacion en formato `.rad` (Radiance) del modelo Tencent Hy4.1-flash, un MoE multimodal (VLM) de 220 000 millones de parametros totales con aproximadamente 12 000 millones activos y una ventana de contexto de 262 144 tokens. Lo publica el usuario AlwaysFartin a partir del fine-tune abliterado de mazinb (`mazinb/Hy4.1-flash-Abliterated`), y su proposito es servir el modelo completo, texto y vision, en una unica GPU de consumo de 16 GiB de VRAM.
 
-Su utilidad publica es doble: por un lado, permite ejecutar un VLM de 220 B con vision y contexto largo en hardware no directo (16 GiB); por otro, documenta de forma exhaustiva los obstaculos reales del pipeline (pool de host no paginable, plugin de arquitectura, constantes de engram en tiempo de declaracion). El repo ocupa 153,8 GB, tiene 0 descargas y 0 likes en el momento de redactar, y fue creado el 27 de diciembre de 2026.
+El checkpoint combina expertos enrutados cuantizados en u4 trellis y w4nl (reutilizados del `.rad` de wimmmm), tronco, atencion y expertos compartidos en i8 GPTQ, tablas engram en fp8_e4m3 e i8, y una torre de vision en bf16. El repositorio pesa 153,8 GiB, con un archivo principal `.rad` de 141,66 GiB y 43 649 tensores.
+
+Es relevante porque demuestra que un MoE de 220 000 millones de parametros puede arrancar y servir con 23,7–24,2 tokens por segundo en una AMD RX 907 XT (gfx1201) con un pool de RAM de host de unos 105 GiB, algo habitualmente reservado a nodos con multiples GPU enterprise. Requiere Radiance ≥ 2.13 con el plugin de compatibilidad DFly y un parche propio para las constantes engram.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con capa de atencion y compartida (`hc_attn_layer`), torre de vision y modulos DFly de correccion oculta; base Tencent Hy4.1-flash |
-| Parametros totales | 220 B |
-| Parametros activos | ~12 B (MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Expertos enrutados gate_up: u4 trellis (reutilizado); expertos enrutados down: w4nl; atencion, expertos compartidos y tronco: i8 GPTQ sin calibrar; tablas de engram: rtn fp8_e4m3; LM head y embeddings: i8; drafter DFly: i8; torre de vision: bf16 |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | tencent-hy-license (`license: other`) |
-| Formato de pesos | Contenedor Radiance `.rad` (fichero `Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly-T2.rad`, 141,66 GiB, 43.649 tensores); derivado de safetensors del finetune |
-| Tamano del repo | 153,8 GB |
-| Libreria | radiance (>= 2.13 con plugin DFly-compat) |
+| Arquitectura | MoE multimodal (VLM) con torre de vision; detalles internos no disponibles |
+| Parametros totales | 220 000 millones (220 B) |
+| Parametros activos | ~12 000 millones (~12 B) |
+| Longitud de contexto | 262 144 tokens |
+| Tipos de cuantizacion | u4 trellis (expertos gate_up), w4nl (expertos down), i8 GPTQ sin calibrar (atencion, expertos compartidos, tronco), rtn fp8_e4m3 (tablas engram), i8 (LM head, embeddings, DFly drafter), bf16 (torre de vision) |
+| Idiomas soportados | no disponibles |
+| Licencia | tencent-hy-license (licencia "other" con enlace a la model card de Tencent) |
+| Formato de pesos | Radiance `.rad` (contenedor `.rad`, 141,66 GiB, 43 649 tensores) |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) de 220 B con aproximadamente 12 B de parametros activos, equipado con torre de vision y un modulo de decodificacion especulativa DFly que incluye una cabeza de confianza y modulos de correccion oculta. El finetune de origen (mazinb/Hy4.1-flash-Abliterated) modifica unicamente la ruta de atencion en las capas 0 a 42 (`model.layers.*.{self_attn,hc_attn_layer}`), de modo que la superficie de edicion del abliterated corresponde a 642 tensores de atencion; el resto del plano de expertos procede intacto del donante `wimmmm/Hy4.1-flash-Radiance` mediante `rad-convert --reuse`. Este checkpoint se reconstruye ex novo: el autor no reubica el modelo, sino que reempaqueta las capas por cuantizacion y aplica scripts de build propios.
 
-Dos decisiones tecnicas son destacables. Primera, la requantizacion selectiva: los expertos enrutados se copian a nivel de byte desde el donante, mientras que los tensores de atencion se requantizan desde la fuente editada por mazinb, de forma que el efecto "uncensored" sobrevive al proceso de cuantizacion. Segunda, la gestion del conflicto con el drafter: el checkpoint post-edicion trae una cabeza `[1,3200]` en lugar de la `[1,3072]` que exige `hyv4flash.so` en Radiance 2.13, por lo que se requiere un plugin DFly-compat (fuente en `codeberg.org/fixnum/radiance` @ `e2ec056ef5cc`) parcheado para leer variables de entorno `RADIANCE_ENGRAM_*` como respaldo en tiempo de declaracion.
+Se trata de un transformer de mezcla de expertos (MoE) con capacidad de vision, derivado de Tencent Hy4.1-flash: 220 B de parametros totales con ~12 B activos, ventana de 262 144 tokens y torre de vision (333 tensores `v.*`, 0,87 GiB en bf16). Incluye tablas engram de gran volumen (60,24 GiB en fp8_e4m3) que se colocan automaticamente en el nivel de disco al arrancar, y un drafter DFly presente en el contenedor.
 
-Sobre los datos de entrenamiento no se aporta informacion: no hay numero de tokens, composicion del dataset ni detalle de RLHF o DPO en el material disponible. Si se documenta que el proceso de build incluye un script (`hy41-strip.py`) que elimina 91 tensores de tronco `dfly_layers.*` del shard 132, y un generador/empacador de constantes hash de engram (`hy41-engram-gen.py`, `hy41-engram-pack.py`).
+El checkpoint no entrena de cero: parte del fine-tune abliterado de mazinb (`mazinb/Hy4.1-flash-Abliterated`, safetensors de 410 GiB) y de los planos de expertos ya cuantizados de `wimmmm/Hy4.1-flash-Radiance` (205 GiB), reutilizados mediante `rad-convert --reuse`. Solo la ruta de atencion (los 642 tensores que toca la edicion de mazinb, en `model.layers.*.{self_attn,hc_attn_layer}`, capas 0–42) se recuantiza desde la fuente editada, de modo que la superficie de "uncensoring" se limita a la atencion mientras los expertos proceden del donante original. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+
+Destaca el detalle tecnico del plugin: el `hyv4flash.so` estandar de Radiance 2.13 exige las formas originales del drafter DFly (cabeza de confianza `[1,3072]`), mientras el checkpoint de mazinb trae la cabeza post-edicion `[1,3200]` con los modulos de correccion desactivados. El repositorio incluye el plugin de compatibilidad DFly de wimmmm y un parche que permite leer las constantes engram desde variables de entorno `RADIANCE_ENGRAM_*` en tiempo de declaracion.
 
 ## Capacidades
-- Generacion de texto en ventana larga de hasta 262.144 tokens, con KV cache medida en 2,19 GiB.
-- Razonamiento: el modelo razona por defecto (modo thinking activado de serie); la plantilla de chat incrustada ignora `enable_thinking: false` a nivel de servidor, por lo que debe controlarse por peticion.
-- Vision: torre de vision incluida en bf16 (333 pesos `v.*`, 0,87 GiB), con hasta 16.384 parches de imagen (`mm-max-patches`). Reconocimiento de hechos plantados medido 6/6; el encoder no se reejecuta en turnos de seguimiento.
-- Procesamiento multimodal con `HYV4FlashProcessor` y plantilla de chat incrustada de 17.234 bytes.
-- MoE con ~12 B de parametros activos, lo que permite throughput de usuario final en una GPU de 16 GiB (23,7-24,2 t/s con imagenes, 23,1 t/s solo texto).
-- Decodificacion especulativa DFly empaquetada (tasa de aceptacion medida 0,47) pero desactivada por defecto.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible como capacidad declarada; se menciona reanudacion de trafico repetido/agente desde checkpoint (`checkpoint-interval: 4096`) con 0,36 s hasta el primer token.
-- Idiomas soportados: no disponible.
+
+- Generacion de texto y razonamiento en ventana de hasta 262 144 tokens.
+- Vision: reconocimiento de hechos plantados 6/6 en pruebas del autor; el codificador no se reejecuta en turnos de seguimiento.
+- Modo de razonamiento activado por defecto (etiquetas think): el campo `content` permanece vacio hasta la fase de respuesta.
+- Comportamiento abliterado (sin rechazo por contenido sensible) limitado a la ruta de atencion editada.
+- Plantilla de chat y procesador embebidos (`HYV4FlashProcessor`, plantilla de 17 234 bytes).
+- Soporte de decodificacion especulativa DFly presente pero desactivado por defecto (tasa de aceptacion medida de 0,47).
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
-- Asistente con documentos largos en una sola GPU de consumo: la ventana de 262.144 tokens con KV de 2,19 GiB permite cargar libros tecnicos, expedientes o bases de codigo en memoria de contexto sin troceado, manteniendo el modelo completo en una RX 907 XT de 16 GiB y ~105 GiB de RAM de host.
-- Analisis de imagenes con seguimiento conversacional: el encoder de vision se ejecuta una sola vez por imagen y las preguntas posteriores no repiten el coste de vision; adecuado para inspeccion de diagramas, capturas de interfaz o documentos escaneados.
-- Investigacion de seguridad y robustez (red-teaming): al ser una variante abliterated con 0 restricciones de rechazo en las capas de atencion editadas, sirve para estudiar comportamiento sin censura frente a la version base; debe evaluarse con las cautelas que se indican mas abajo.
-- Despliegue efimero y experimentacion en hardware no directo (sin A100/H100): el diseno permite arrancar en 30-50 s con VRAM pico de 16,95/17,10 GiB, util para demos, pruebas de integracion o prototipos en estaciones con RX 907 XT.
-- Trabajo sobre codigo y tareas tecnicas de contexto largo: con 262.144 tokens se pueden pasar repositorios completos y mantener la conversacion sin recisiones de ventana; el throughput de ~24 t/s hace viable el uso interactivo, no por lotes masivos.
-- Sistemas de resume o extraccion sobre trafico repetido: la reanudacion desde checkpoint (0,36 s hasta el primer token) encaja en pipelines que reenvian la misma estructura de prompt con cambios menores (p. ej. informes periodicos, clasificacion de correos con plantilla fija).
-- Vision aplicada a verificacion documental: deteccion y lectura de hechos plantados en imagenes (6/6 en la prueba del autor) como preproceso de extraccion antes de consultar el contexto textual largo.
+
+- Atencion al cliente con contexto largo: la ventana de 262 144 tokens permite mantener conversaciones de multiples turnos con historial extenso y documentos de referencia sin truncar, y el checkpoint reanuda desde checkpoint cada 4096 tokens en trafico repetido (0,36 s hasta el primer token).
+- Analisis de documentos e imagenes en una sola GPU: con la torre de vision activada (`mm-max-patches: 16384`), el modelo procesa imagenes junto con texto con un coste de decodificacion practicamente nulo (23,7–24,2 t/s con imagenes frente a 23,1 t/s solo texto).
+- Investigacion sobre desalineacion y seguridad: al ser un modelo abliterado, sirve para estudios comparativos de comportamiento entre el modelo base y la variante sin rechazos.
+- Despliegue economico de un VLM de gran escala: permite servir un MoE de 220 B en infraestructura de gama alta de consumo (16 GiB de VRAM mas 105 GiB de RAM de host) en lugar de nodos multi-GPU.
+- Prototipado de agentes con codigo de checkpoint: `checkpoint-interval: 4096` hace viable el trafico repetido y de agentes reanudando desde checkpoint, con 0,36 s hasta el primer token.
+- Evaluacion de cuantizacion MoE: el contenedor documenta la receta completa (u4 trellis, w4nl, i8 GPTQ, fp8 e4m3, rtn) y los scripts de reproduccion, util para estudiar el efecto de cada nivel de cuantizacion en un MoE de 220 B.
+- Pruebas de inferencia multimodal en hardware AMD: es una referencia medida en gfx1201 (RX 907 XT) para validar el soporte de Radiance en GPUs Radeon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las unicas medidas publicadas son de rendimiento de inferencia en una AMD RX 907 XT sola en tarjeta:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos medidos por el autor son de infraestructura y velocidad, en RX 907 XT:
 
-| Metrica | Valor medido |
+| Metrica | Valor |
 |---|---|
-| Decodificacion (con imagenes) | 23,7-24,2 t/s |
-| Decodificacion (solo texto) | 23,1 t/s |
-| Prefill en frio | 1,4-2,1k t/s |
-| Tiempo hasta primer token tras checkpoint | 0,36 s |
-| Arranque | 30-50 s |
-| Ventana servida | 262.144 tokens, KV 2,19 GiB |
-| VRAM pico | ~16,95 / 17,10 GiB en arranque |
-| Vision | reconocimiento de hechos plantados 6/6; encoder sin reejecucion en seguimientos |
-| Lectura de arranque desde NVMe | ~65 GiB a ~4,5 GB/s |
-| Plano de expertos | 73,5 GiB, debe cubrirse con pool de host fijado |
+| Decodificacion con imagenes | 23,7–24,2 t/s |
+| Decodificacion solo texto | 23,1 t/s |
+| Prefill en frio | 1,4–2,1k t/s |
+| Primer token tras reanudar checkpoint | 0,36 s |
+| Arranque | 30–50 s |
+| VRAM pico en arranque | ~16,95 / 17,10 GiB |
+| Memoria KV (ventana completa) | 2,19 GiB |
+| Reconocimiento de hechos en imagen | 6/6 |
+| Tasa de aceptacion DFly | 0,47 |
 
 ## Requisitos de hardware
-- VRAM: 16 GiB. Medido en AMD RX 907 XT (gfx1201), con pico de 16,95/17,10 GiB en arranque. Cualquier tarjeta de 16 GiB soportada por Radiance deberia seguir la misma politica de arranque.
-- RAM de host: ~105 GiB (configuracion probada con `host-pool-mib: 108544` y `host-headroom-mib: 2048` en una maquina de 124 GiB). El plano de expertos ocupa 73,5 GiB y no puede usar el nivel de fichero; el motor rechaza el arranque si no puede fijar la memoria, por lo que en maquinas menores hay que recortar el pool, no la ventana.
-- Almacenamiento: NVMe imprescindible; las tablas de engram (60,24 GiB) se transmiten desde el modelo y el arranque lee ~65 GiB a ~4,5 GB/s.
-- Colocacion de la torre de vision: en RAM (`vision-tower-placement: ram`), reservando 890 MiB fijados de host sin tocar el KV.
-- Motor: Radiance >= 2.13 con el plugin DFly-compat; la imagen oficial `radiance:latest` tal cual no carga este checkpoint. El binario precompilado `plugin/hyv4flash.so` (sha256 prefijo `ffce2d8037b8d538`) va en `/opt/radiance/share/radiance/architectures/hyv4flash.so` o se recompila con `build/hy41-plugin.sh`.
-- Ajustes probados: `num-speculative-tokens: 0` (el drafter reduce a la mitad la velocidad de decodificacion con tasa de aceptacion 0,47), `mm-max-patches: 16384`, `max-num-batched-tokens: 2048`, `checkpoint-interval: 4096`.
-- Opciones alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; este artefacto depende exclusivamente del runtime Radiance.
-- No cabe en GPU de consumo de 8, 12 ni 16 GiB sin el esquema de niveles de Radiance descrito; en consumer GPU la unica referencia medida es la RX 907 XT de 16 GiB.
+
+- GPU: 16 GiB de VRAM; medido en AMD RX 907 XT (gfx1201). Se espera comportamiento similar en cualquier GPU de 16 GiB soportada por Radiance.
+- RAM de host: el plano de expertos ocupa 73,5 GiB y no puede usar el nivel de archivo; probado con `host-pool-mib: 108544` y `host-headroom-mib: 2048` en una maquina de 124 GiB.
+- Almacenamiento: NVMe necesario; las tablas engram (60,24 GiB) se transmiten desde el archivo del modelo y el arranque lee unos 65 GiB a ~4,5 GB/s.
+- Motor: Radiance ≥ 2.13 con el plugin de compatibilidad DFly; la imagen estandar no carga el checkpoint. El plugin precompilado es `plugin/hyv4flash.so` (sha256 prefijo `ffce2d8037b8d538`).
+- Despliegue: exclusivamente Radiance `.rad`; no disponible para vLLM, llama.cpp, Ollama ni TGI.
+- Configuracion medida: `num-speculative-tokens: 0`, `mm-max-patches: 16384`, `vision-tower-placement: ram` (890 MiB fijados en host), `max-num-batched-tokens: 2048`, `checkpoint-interval: 4096`.
+- Latencia y throughput: ver tabla de benchmarks (23,7–24,2 t/s de decodificacion; 1,4–2,1k t/s de prefill en frio).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Cuantizacion / formato | Licencia | Rendimiento / notas |
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| AlwaysFartin/Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly (este) | 220 B | ~12 B | 262.144 | `.rad` con u4 trellis, w4nl, i8 GPTQ, fp8_e4m3, bf16 (vision) | tencent-hy-license | 23,7-24,2 t/s en RX 907 XT; requiere plugin DFly-compat y ~105 GiB de host |
-| mazinb/Hy4.1-flash-Abliterated | 220 B | ~12 B | 262.144 (segun base) | safetensors (410 GiB) | licencia del base (no detallada en la informacion) | Checkpoint fuente del finetune abliterated; no apto para 16 GiB sin cuantizar |
-| wimmmm/Hy4.1-flash-Radiance | 220 B | ~12 B | no disponible | `.rad` (205 GiB), donante del plano de expertos | no disponible | Donante upstream del plano de expertos; no incluye la edicion abliterated ni el empaquetado para 16 GiB |
-| tencent/Hy4.1-flash | 220 B | ~12 B | no disponible | no disponible | tencent-hy-license | Modelo base oficial; sin modificaciones abliterated |
+| Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly | 220 B | ~12 B | 262 144 | `.rad` | tencent-hy-license | Hugging Face (675 descargas) |
+| tencent/Hy4.1-flash (base) | 220 B | ~12 B | 262 144 (segun el autor) | no disponible | tencent-hy-license | Hugging Face |
+| mazinb/Hy4.1-flash-Abliterated | 220 B | ~12 B | no disponible | safetensors (410 GiB) | no disponible | Hugging Face |
+| wimmmm/Hy4.1-flash-Radiance | 220 B | ~12 B | no disponible | `.rad` (205 GiB) | no disponible | Hugging Face |
+
+El checkpoint aqui descrito es la unica variante de la familia que, segun el autor, arranca en una GPU de 16 GiB: el `.rad` de wimmmm pesa 205 GiB y los safetensors de mazinb 410 GiB.
 
 ## Limitaciones y advertencias
-- Licencia: `tencent-hy-license` (marcada como `other`), heredera de las condiciones del base. No se han detallado en la informacion disponible las restricciones comerciales, por lo que deben revisarse en el enlace oficial antes de cualquier uso en produccion.
-- Los modelos "abliterated" eliminan mecanismos de rechazo en la ruta de atencion; son inadecuados para productos orientados al usuario sin una capa adicional de moderacion y filtrado, y pueden amplificar sesgos y contenido sensible.
-- Riesgo de alucinacion: no hay datos de evaluacion publicados sobre tasas de alucinacion con cuantizacion mixta; los expertos en u4/w4nl e i8 GPTQ sin calibrar pueden degradar ligeramente la fidelidad frente al base en bf16.
-- Diagnostico particular en este checkpoint: el modo thinking esta activo por defecto y la plantilla incrustada ignora `enable_thinking: false` a nivel de servidor; es obligatorio pasar `chat_template_kwargs` por peticion o `content` permanecera vacio hasta la fase de respuesta.
-- La decodificacion especulativa DFly esta presente pero degrada el rendimiento (tasa de aceptacion 0,47, reduce la velocidad a la mitad); no debe activarse sin re-medir.
-- Dependencia fragil de engine: hace falta Radiance >= 2.13, un plugin DFly-compat compilado desde fuente y un parche de variables de entorno `RADIANCE_ENGRAM_*`; sin ello el checkpoint no declara, y sin fijar 73,5 GiB de pool de host, el motor rechaza el arranque.
-- Compatibilidad de hardware limitada: la unica validacion medida es AMD RX 907 XT (gfx1201); no hay garantia de comportamiento equivalente en otras GPU de 16 GiB.
-- Repo practicamente sin traccion (0 descargas, 0 likes) y pesos de 153,8 GB que conviene verificar por hash; el propio autor advierte de que, tras el script de extraccion, las comprobaciones de hash contra Hugging Face ya no coinciden.
-- Idiomas soportados no disponibles; no hay evaluacion multilingue publicada para esta cuantizacion concreta.
+
+- Licencia `tencent-hy-license`: es necesario revisar los terminos en la model card de Tencent antes de cualquier uso comercial.
+- Comportamiento abliterado: se han eliminado los rechazos por contenido sensible en la ruta de atencion; el modelo puede generar contenido inapropiado o danino sin filtros, lo que exige salvaguardas externas en produccion.
+- Riesgo de alucinacion no medido: no hay benchmarks publicados que cuantifiquen la fidelidad del modelo.
+- El modo de razonamiento esta activado por defecto y la plantilla de chat ignora `chat-template-kwargs: {enable_thinking: false}` a nivel de servidor; debe controlarse con `chat_template_kwargs` por peticion. Con el razonamiento activo, el campo `content` permanece vacio hasta la fase de respuesta.
+- La decodificacion especulativa DFly empeora el rendimiento en esta configuracion (tasa de aceptacion 0,47): mantenerla desactivada.
+- Requiere un parche de plugin para las constantes engram; la imagen estandar de Radiance no carga el checkpoint.
+- El consumo de RAM de host (~105 GiB) impide el despliegue en equipos con menos de ~108 GiB; el motor rechaza el arranque (no degrada) si no puede fijar el pool.
+- Los idiomas soportados no estan documentados; no se puede asumir cobertura multilingue.
+- La reproducibilidad exige fuentes de 400+ GiB (donante de 205 GiB y safetensors de 410 GiB) y los hashes dejan de coincidir tras el paso de stripping, por lo que no pueden reverificarse.
+- No hay benchmarks publicados de calidad (MMLU, HumanEval, GSM8K), por lo que el rendimiento solo se conoce en velocidad.
 
 ## Enlaces
-- Hugging Face (este checkpoint): https://huggingface.co/AlwaysFartin/Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly
+
+- Hugging Face: https://huggingface.co/AlwaysFartin/Hy4.1-Flash-Unc-IQR4-W4NL-ENGFP8-DFly
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Finetune abliterated de origen: https://huggingface.co/mazinb/Hy4.1-flash-Abliterated
-- Donante del plano de expertos: https://huggingface.co/wimmmm/Hy4.1-flash-Radiance
-- Runtime Radiance: https://huggingface.co/stilldeadcode/radiance
-- Fuente del plugin DFly-compat (codigo fuente): codeberg.org/fixnum/radiance @ `e2ec056ef5cc`
-- Licencia: https://huggingface.co/tencent/Hy4.1-flash (enlace de licencia referido en la model card)
+- Fuente abliterada: https://huggingface.co/mazinb/Hy4.1-flash-Abliterated
+- Donante de expertos: https://huggingface.co/wimmmm/Hy4.1-flash-Radiance
+- Radiance: https://huggingface.co/stilldeadcode/radiance
+- Codigo fuente del plugin: https://codeberg.org/fixnum/radiance (commit `e2ec056ef5cc`)

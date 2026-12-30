@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "atharvmantri/dreamer-1-7b-gguf",
+  "slug": "atharvmantri-dreamer-1-7b-gguf",
+  "author": "atharvmantri",
+  "url": "https://huggingface.co/atharvmantri/dreamer-1-7b-gguf",
+  "created_at": "2026-12-30T11:49:52.000Z",
+  "updated_at": "2026-12-30T11:50:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "memory",
+    "agents",
+    "information-extraction",
+    "text-generation",
+    "en",
+    "base_model:atharvmantri/dreamer-1-7b",
+    "base_model:quantized:atharvmantri/dreamer-1-7b",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 19035817856,
+  "storage_human": "19.0 GB",
+  "context_length": 32768,
+  "base_model": "atharvmantri/dreamer-1-7b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

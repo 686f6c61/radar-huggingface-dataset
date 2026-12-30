@@ -2,81 +2,85 @@
 
 ## Resumen
 
-`iamonyx/kit-licence-apparition` no es un modelo de inteligencia artificial, sino un repositorio de Hugging Face que contiene un documento legal y comercial: un kit de licencia para autorizar "apariciones" del personaje virtual Onyx en videojuegos. Lo publica el usuario `iamonyx`, que se identifica en la model card como un atelier de Montreal propietario del personaje. El repositorio está etiquetado con el idioma francés (`fr`) y la licencia `other`.
+`kit-licence-apparition` es un repositorio de Hugging Face publicado por el usuario `iamonyx` que, a pesar de su apariencia de ficha de modelo, no contiene ningun modelo de IA: aloja un documento legal en frances (`KIT-LICENCE-APPARITION-JEU-V1.md`) que define el marco comercial para licenciar "apariciones" de un personaje ficticio llamado Onyx en videojuegos de terceros. Onyx se describe como un personaje modelado en Blender y animado en Unreal Engine 5 en un atelier de Montreal.
 
-El contenido del repositorio es el archivo `KIT-LICENCE-APPARITION-JEU-V1.md`, que define el perímetro de una licencia de aparición (un juego, una duración, un territorio, unos soportes determinados), una lista cerrada de elementos nunca incluidos (archivo maestro del personaje, referencias canónicas, derecho de modificar la apariencia, derecho de sublicenciar), condiciones tipo, nueve componentes a tarifar y un proceso en cinco etapas con puntos de aprobación escrita. El documento se publica a título informativo y no concede ninguna licencia por sí mismo.
+El kit establece el perimetro de lo que puede cubrir una licencia de aparicion (un juego concreto, una duracion, un territorio y unos soportes definidos), una lista cerrada de exclusiones (el archivo maestro del personaje, las referencias canonicas, el derecho de modificar la apariencia y el derecho de sublicenciar), condiciones tipo, nueve componentes a tarifar y un proceso de cinco etapas con aprobaciones por escrito.
 
-Su relevancia es documental y jurídica dentro del ecosistema de personajes virtuales y licencias de propiedad intelectual, no técnica: no hay pesos, arquitectura ni pipeline de inferencia asociados. Cualquier evaluador que busque un modelo desplegable debe descartar este repositorio.
+Su relevancia es nula para desarrolladores o investigadores que busquen un modelo para inferencia: no hay pesos, ni arquitectura, ni pipeline declarado, ni descargas ni likes en la fecha de actualizacion (25 de diciembre de 2026). Se documenta aqui para dejar constancia de que el identificador corresponde a un artefacto documental y no a un sistema de aprendizaje automatico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; repositorio documental) |
+| Arquitectura | no disponible (no es un modelo de IA; el repositorio contiene documentacion legal) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | frances (`fr`) |
-| Licencia | other (documento informativo; el personaje Onyx y el kit siguen siendo propiedad del atelier; no se concede licencia de aparicion por este repositorio) |
-| Formato de pesos | no disponible (el repositorio contiene documentacion en Markdown, no pesos) |
+| Idiomas soportados | Frances (segun la metadata; aplica al documento, no a capacidades linguisticas de inferencia) |
+| Licencia | other (documento informativo; ver `LICENCE.md` en el repositorio) |
+| Formato de pesos | no disponible (sin archivos de pesos: ni safetensors, ni GGUF, ni similares) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni artefactos de inferencia. Su contenido es un kit contractual en Markdown (`KIT-LICENCE-APPARITION-JEU-V1.md`) más un `LICENCE.md` que aclara que el documento no otorga derechos de uso del personaje.
+No existe arquitectura ni proceso de entrenamiento asociado. El contenido del repositorio es un documento de licenciamiento redactado fuera de un marco de publicacion de pesos: `KIT-LICENCE-APPARITION-JEU-V1.md`. La model card describe un perimetro contractual, condiciones basadas en aprobacion previa, conformidad con una charte graphique y control de calidad mediante una "porte de fidelite" del atelier, ademas de nueve componentes a tarifar y un proceso de cinco etapas.
 
-La model card sitúa el kit dentro de una cadena de repositorios del mismo atelier: `charte-graphique` (apariencia canónica del personaje), `porte-fidelite` y `gabarits-porte-3d` (medidas de control de fidelidad), y `documentation-atelier` (hoja de ruta para videojuegos: base 3D neutral respecto al motor, Unreal 5 como prioridad y emisión diaria en Unity/VRM). No se proporcionan datos de entrenamiento, datasets ni innovaciones técnicas porque no existe componente de aprendizaje automático.
+La model card deja explicito que el kit no concede por si mismo ninguna licencia de aparicion y que el personaje y el documento siguen siendo propiedad del atelier. No se mencionan conjuntos de datos, tokens de entrenamiento, tecnicas de alineamiento (RLHF, DPO) ni innovaciones de inferencia como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No hay capacidades de generación de texto, razonamiento, código, matemáticas ni visión: el repositorio no incluye modelo.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al francés en la documentación (`fr`).
-- Capacidad documental: define el perímetro licenciable de una aparición del personaje Onyx, la lista cerrada de exclusiones, condiciones tipo, nueve componentes a tarifar en formato de rejilla "a calibrar" y un proceso de cinco etapas con aprobación escrita en cada una.
+- No ofrece capacidades de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
+- No hay soporte declarado de tool calling ni de function calling.
+- No hay soporte de agentes ni de razonamiento multi-paso.
+- No hay capacidades multilingues de inferencia; el unico idioma presente en la metadata es el frances, correspondiente al documento.
+- Unica funcionalidad integrada: el kit documental, que cubre delimitacion de perimetro, condiciones tipo, componentes de tarificacion y proceso de aprobacion en cinco etapas.
 
 ## Casos de uso
 
-- Gestión de licencias de personajes virtuales: un estudio que quiera incluir a Onyx en un juego consulta el kit para conocer de antemano qué se puede licenciar (un juego, una duración, un territorio, soportes definidos) y qué queda fuera (archivo maestro, referencias canónicas, modificación de apariencia, sublicencia).
-- Negociación comercial previa: el documento fija la estructura de tarificación en nueve componentes sin precios predefinidos, lo que permite al atelier y al estudio calibrar cada partida antes de firmar.
-- Due diligence de propiedad intelectual: un equipo legal puede usar la lista cerrada de exclusiones como checklist para verificar que un acuerdo no incluye derechos sobre el archivo maestro ni sublicencias.
-- Diseño de flujos de aprobación: el proceso en cinco etapas con puntos de aprobación escrita sirve como plantilla para equipos que gestionan apariciones de personajes con control de calidad por "puerta de fidelidad".
-- Referencia para otros ateliers: el kit se publica como ejemplo de política comercial basada en licenciar apariciones en lugar de vender el archivo maestro del personaje.
-- Integración en pipelines de documentación: el repositorio puede enlazarse desde la documentación interna del atelier (`documentation-atelier`) para que cualquier solicitud externa parta de las mismas reglas.
+- Consulta legal preliminar en un estudio de videojuegos: leer `KIT-LICENCE-APPARITION-JEU-V1.md` para conocer de antemano que usos de la aparicion de Onyx son posibles y cuales estan excluidos, antes de contactar con el atelier.
+- Planificacion de integracion de un personaje licenciado en un proyecto Unreal Engine 5: el kit documenta el horizonte de la cadena del atelier (socle 3D motor-neutro y Unreal Engine 5 en prioridad) y el proceso de entrega de un paquete de aparicion derivado.
+- Presupuesto de licencias: el documento lista nueve componentes a tarifar con estructura fija, lo que permite construir una plantilla de coste interna sin precios preestablecidos.
+- Gestion de cumplimiento y revision de marca: la lista cerrada de exclusiones (archivo maestro, referencias canonicas, modificacion de apariencia, sublicencia) sirve como checklist de cumplimiento para el equipo legal del licenciatario.
+- Flujo de aprobaciones internas: el proceso en cinco etapas con aprobaciones por escrito encaja en la gestion de cambios de un pipeline de produccion de assets.
+- Investigacion de repositorios en Hugging Face: este registro sirve como caso de estudio de contaminacion de la taxonomia del hub, util para quien disene filtros o inventarios automaticos que descarten repositorios sin artefactos de modelo.
+- No es adecuado para ninguna tarea de inferencia en produccion: no hay pesos, no hay servidor de inferencia y no hay licencia de uso de software concedida por el repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene artefactos evaluables, por lo que no hay MMLU, HumanEval, GSM8K ni ninguna otra metrica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; no hay pesos ni pipeline de inferencia.
+- VRAM para inferencia: no aplica; no existen pesos que cargar.
 - GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
-- Latencia y throughput: no aplica.
-
-El único requisito es un cliente capaz de leer archivos Markdown desde Hugging Face o mediante clonado del repositorio.
+- Cabe en GPU de consumo: no aplica, al no haber modelo.
+- Opciones de despliegue: no aplica; no hay soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Unica dependencia real: cualquier cliente capaz de leer Markdown desde un repositorio de Hugging Face (navegador, `git clone` o la API del hub).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos de IA comparables, ya que el repositorio es documental y no un modelo. Como referencia de categoría, otros repositorios de Hugging Face con licencias `other` y contenido contractual o de política de personajes cumplen una función análoga, pero no se dispone de datos concretos para una comparativa numérica.
+| Repositorio | Contenido | Parametros | Contexto | Licencia | Adecuado para inferencia |
+|---|---|---|---|---|---|
+| iamonyx/kit-licence-apparition | Documento legal (kit de licenciamiento de apariciones) | no disponible | no disponible | other | no |
+| Modelo de tipo LLM equivalente | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen modelos comparables porque el identificador corresponde a un documento contractual, no a un modelo. Cualquier comparacion con LLM de la misma categoria careceria de sentido: no hay eje de parametros, contexto ni rendimiento que contrastar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no debe incluirse en catálogos de modelos evaluables ni en comparativas de rendimiento.
-- El documento se publica a título informativo y no concede ninguna licencia de aparición; cualquier uso comercial requiere contacto por correo con el atelier.
-- La licencia `other` no equivale a una licencia open source estándar; no hay permisos implícitos de uso, modificación ni redistribución del personaje.
-- El idioma de la documentación es únicamente francés (`fr`), lo que puede limitar su uso por equipos no francófonos.
-- No se especifican precios: los nueve componentes aparecen "a calibrar", por lo que no hay tarifas públicas.
-- No hay información sobre jurisdicción aplicable, ley de contrato ni resolución de disputas en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción ni mantenimiento comunitario.
-- Las fechas de creación (2026-11-23) y actualización (2026-11-27) son las registradas en Hugging Face; no se dispone de más contexto sobre el calendario del proyecto.
+- No es un modelo de IA: no contiene pesos, codigo de inferencia ni configuracion de arquitectura, pese a aparecer en la metadata del hub con etiquetas propias de modelos.
+- Riesgo de confusion en catalogos y buscadores: el pipeline no esta disponible, hay 0 descargas y 6 likes ausentes (0 likes), y el unico idioma declarado es el frances; las herramientas de inventario que filtren por categoria pueden clasificarlo erroneamente.
+- Restricciones de licencia: la licencia es `other` y la model card indica que el kit y el personaje siguen siendo propiedad del atelier y que el repositorio no concede ninguna licencia de aparicion. Cualquier uso comercial requiere contacto por el correo publico del atelier.
+- Catalogacion linguistica: la metadata declara frances como unico idioma, pero no hay corpus ni evaluacion linguistica asociada al repositorio.
+- Ausencia de soporte tecnico y de versionado de modelo: el repositorio se actualizo por ultima vez el 25 de diciembre de 2026 y no documenta cambios ni historial de versiones.
+- La model card menciona otros repositorios del atelier (`charte-graphique`, `porte-fidelite`, `gabarits-porte-3d`, `documentation-atelier`) sin enlaces verificables en la informacion disponible.
+- No hay manifestaciones sobre sesgos ni alucinacion porque no hay sistema generativo implicado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iamonyx/kit-licence-apparition
-- Documento del kit (referenciado en la model card): `KIT-LICENCE-APPARITION-JEU-V1.md` dentro del repositorio
-- Licencia del repositorio (referenciada en la model card): `LICENCE.md` dentro del repositorio
-- Repositorios relacionados mencionados en la model card: `charte-graphique`, `porte-fidelite`, `gabarits-porte-3d`, `documentation-atelier` (sin URL directa proporcionada)
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información disponible.
+- Documento del kit (ruta relativa citada en la model card): `KIT-LICENCE-APPARITION-JEU-V1.md` dentro del repositorio
+- Archivo de licencia (ruta relativa citada en la model card): `LICENCE.md` dentro del repositorio
+- Repositorios del atelier citados sin URL: `charte-graphique`, `porte-fidelite`, `gabarits-porte-3d`, `documentation-atelier`
+- No se han encontrado papers, blogs, demos ni repositorios de codigo adicionales en la informacion disponible.

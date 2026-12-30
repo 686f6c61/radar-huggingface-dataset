@@ -1,52 +1,63 @@
 # Xylolabs/MiMo-V2.6-Distill-Qwen-9B-QC
 
 ## Resumen
-MiMo-V2.6-Distill-Qwen-9B-QC es una compilación cuantizada para NPU de Qualcomm Hexagon del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, un modelo de 9B parametros orientado a tareas agenticas (codigo, automatizacion general, codigo visual y ciberseguridad) desarrollado por Xiaomi MiMo mediante ajuste supervisado (SFT) sobre Qwen3.5-9B con datos generados por MiMo. La publica Xylolabs como compilacion independiente para ejecucion en hardware movil con Hexagon HTP, usando ONNX Runtime QNN.
 
-El modelo base emplea una arquitectura hibrida de 32 capas: 24 capas de Gated DeltaNet y 8 capas de GQA con RoPE parcial. Esta version QC empaqueta los pesos en binarios de contexto QNN con cuantizacion GPTQ W4A16 (y proteccion W8 por canal en proyecciones sensibles) mas una cabeza LM W8A16 en dos partes, totalizando 8 binarios con pesos compartidos AS=8/AS=1 y estado recurrente/KV en UINT16, con longitud de contexto de 1024 tokens.
+MiMo-V2.6-Distill-Qwen-9B-QC es una compilación cuantizada para NPU Qualcomm Hexagon del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicada por Xylolabs. El modelo base es un ajuste fino supervisado (SFT) de Qwen3.5-9B realizado por Xiaomi MiMo sobre datos generados por MiMo, orientado a tareas agénticas: programación, tareas generales de agente, programación visual y ciberseguridad. Esta variante QC entrega binarios de contexto QNN listos para ejecutarse en la NPU Hexagon mediante ONNX Runtime QNN, sin necesidad de recompilar el grafo.
 
-Es relevante para desarrolladores que quieran ejecutar un modelo agentico de 9B en dispositivos con NPU Qualcomm (por ejemplo, QCS6490 DragonWing) sin depender de GPU. El autor advierte que esta compilacion responde con menos precision que el original: 86 de 96 preguntas correctas frente a 93 del modelo sin cuantizar, y anuncia una compilacion corregida.
+La relevancia de esta ficha es de nicho: permite ejecutar un modelo de 9B en hardware Qualcomm de gama de borde (por ejemplo, QCS6490 DragonWing con Hexagon HTP v68) con 4,5 GB de binarios y 574 MB de RSS, a cambio de una ventana de contexto fijada en 1024 tokens y un throughput de unos 2,3-2,7 tokens por segundo. El autor advierte explícitamente de que esta build responde con menos precisión que el original (74 de 88 preguntas correctas frente a 85 del original) y que será sustituida por una versión corregida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 32 capas (24 Gated DeltaNet + 8 Partial-RoPE GQA) |
-| Parametros totales | 9B (segun el nombre del modelo; no se detalla desglose) |
+| Arquitectura | Decodificador híbrido de 32 capas: 24 capas Gated DeltaNet y 8 capas GQA con Partial-RoPE (herencia de Qwen3.5) |
+| Parametros totales | 9B (según el nombre del checkpoint base) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (ctx_len de los binarios QNN) |
-| Tipos de cuantizacion | GPTQ W4A16 con proteccion W8 por canal en proyecciones sensibles; cabeza LM W8A16; estado recurrente y KV en UINT16 |
-| Idiomas soportados | Ingles, chino, coreano y multilingue (tags del repositorio) |
-| Licencia | MIT (heredada del modelo base) |
-| Formato de pesos | Binarios de contexto QNN para ONNX Runtime (onnxruntime-qnn); repositorio de 6,6 GB |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024` en los binarios QNN) |
+| Tipos de cuantizacion | GPTQ W4A16 con protección W8 por canal en proyecciones sensibles; LM head en W8A16 en dos partes; estado recurrente y KV cache en UINT16 |
+| Idiomas soportados | Inglés (en), chino (zh), coreano (ko), multilingüe |
+| Licencia | MIT (heredada de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B); el modelo upstream Qwen3.5-9B es Apache 2.0 |
+| Formato de pesos | Binarios de contexto QNN (Qualcomm) para ONNX Runtime QNN; 8 contextos con pesos compartidos AR=8/AR=1 y LM head en 2 partes, distribuidos en 4 dominios de protección FastRPC |
 
 ## Arquitectura y entrenamiento
-El modelo base es una adaptacion por SFT de Qwen3.5-9B. La arquitectura es un decoder hibrido de 32 capas que combina 24 capas de Gated DeltaNet (atencion lineal con estado recurrente) y 8 capas de GQA con RoPE parcial. El checkpoint SFT se entreno con una mezcla de datos de 77,4B tokens totales, de los cuales 27,2B son tokens con perdida: 23,2B de codigo (29,9 %), 11,0B de ciberseguridad (14,2 %), 22,0B de dominio general (28,5 %) y 21,2B de dominio visual (27,4 %).
 
-La version QC de Xylolabs es una compilacion para Qualcomm Hexagon NPU: cuantiza el decoder con GPTQ W4A16 (con W8 por canal en proyecciones sensibles) y lo divide en 8 binarios de contexto con pesos compartidos (configuraciones AR=8 y AR=1) repartidos en 4 dominios de proteccion FastRPC. Incluye una cabeza LM W8A16 en dos partes. Segun el autor, se apoya en el framework tensix-bfp-gptq de Xylolabs. No se documenta el procedimiento de calibracion, el algorithm de GPTQ ni los datos usados para cuantizar.
+La arquitectura subyacente es la de Qwen3.5-9B: un decodificador híbrido de 32 capas que combina 24 capas de Gated DeltaNet (atención lineal recurrente) con 8 capas de Grouped Query Attention con Partial-RoPE. Sobre esa base, Xiaomi MiMo aplicó un ajuste fino supervisado con una mezcla ponderada de 77,4B tokens totales, de los cuales 27,2B son tokens con pérdida. La composición por dominio es: código 23,2B (29,9 %), ciberseguridad 11,0B (14,2 %), general 22,0B (28,5 %) y visual 21,2B (27,4 %).
+
+En esta variante QC, Xylolabs cuantiza el modelo con GPTQ a W4A16, aplicando protección W8 por canal en las proyecciones sensibles, y compila los binarios para la NPU Hexagon con 8 contextos de pesos compartidos (AR=8 y AR=1) y la LM head en W8A16 partida en dos. El estado recurrente y la KV cache se almacenan en UINT16, lo que encaja con la naturaleza híbrida (recurrente + atención) del decodificador. No se documenta en la información disponible el uso de RLHF o DPO en el checkpoint SFT publicado.
 
 ## Capacidades
-- Generacion de texto y razonamiento con modo de pensamiento explicito (etiquetas think) mediante el parametro enable_thinking del chat template.
-- Generacion y edicion de codigo, incluido el trabajo sobre repositorios (evaluado en SWE Verified y SWE Pro).
-- Tareas agenticas de varios pasos: uso de herramientas, automatizacion general y operacion en terminal (Terminal Bench 2.1, Toolathlon-Verified, AutomationBench).
-- Codigo visual (evaluado en MiMo Visual Coding) y tareas de ciberseguridad (MiMo Cyber).
-- Capacidades multilingues limitadas a los idiomas declarados: ingles, chino, coreano y multilingue generico.
-- En la compilacion QC, ejecucion en NPU Qualcomm mediante ONNX Runtime QNN, con prefill y decode medidos en el repositorio.
+
+- Generación de texto y razonamiento con modo de pensamiento explícito (etiquetas think), activable mediante el parser de razonamiento `mimo` en SGLang o equivalente en el runtime QNN.
+- Programación y tareas de agente de software: el modelo base reporta mejoras frente a Qwen3.5-9B en SWE Verified, SWE Pro y MiMo Code.
+- Tareas de ciberseguridad (MiMo Cyber) y automatización general de agentes (AutomationBench, Terminal Bench, Toolathlon, OfficeQA, JobBench).
+- Programación visual (MiMo Visual Coding), según los datos de evaluación del checkpoint base.
+- Soporte multilingüe limitado a inglés, chino y coreano, más etiqueta multilingüe genérica.
+- En la variante QC, las capacidades quedan restringidas por la ventana de 1024 tokens y por la degradación de precisión reportada por el autor.
 
 ## Casos de uso
-- Asistentes de codigo en dispositivo: el modelo puede resolver tareas de edicion sobre repositorios (61,1 en SWE Verified segun el informe tecnico del modelo base) y ejecutarse en un portatil o dispositivo con NPU Qualcomm, util para entornos sin GPU dedicada.
-- Automatizacion de agentes en entornos de terminal: con soporte de tool calling y razonamiento multipaso, puede encadenar comandos y acciones en pipelines de automatizacion (37,1 en Terminal Bench 2.1 en el modelo base).
-- Analisis de seguridad y triage defensivo: el SFT incluye 11,0B tokens de dominio ciber y evaluaciones en MiMo Cyber; util para clasificar alertas y generar informes en local con datos que no deben salir del dispositivo.
-- Automatizacion de oficina y tareas administrativas: evaluado en OfficeQA y JobBench; puede extraer datos de documentos y responder consultas operativas en flujos de trabajo internos.
-- Prototipado de agentes en hardware edge: con 6,6 GB de repo y 4,5 GB de binarios, permite validar agentes de 9B en placas QCS6490 DragonWing sin servidor externo, por ejemplo en robots o kioscos.
-- Investigacion sobre cuantizacion y despliegue en NPU: el repositorio incluye script de ejecucion (run_qwen3_5_qcs6490.py), benchmarks y guia de Model Zoo, lo que sirve como referencia reproducible para compilar modelos hibridos DeltaNet/GQA en QNN.
-- Generacion de codigo asistida en entornos sin conectividad: la ventana de 1024 tokens limita el contexto, pero es suficiente para autocompletado y tareas cortas en herramientas con NPU Qualcomm.
+
+- Asistentes de código en dispositivos de borde: integrar el modelo en un portátil o placa con NPU Qualcomm para autocompletado y generación de fragmentos de código con contexto de 1024 tokens, aprovechando el bajo consumo (52 °C de temperatura reportada en QCS6490).
+- Automatización de terminal y agentes locales: ejecutar tareas de tipo Terminal Bench (37,1 avg@1 en el modelo base) en un equipo sin GPU dedicada, usando el modelo como planificador de comandos.
+- Procesamiento de documentos cortos en el dispositivo: resúmenes y extracción de campos sobre consultas de hasta 1024 tokens, con el modelo residente en 574 MB de RSS.
+- Prototipado de agentes en hardware Qualcomm antes de desplegar en servidor: usar esta build QC para validar integración con FastRPC y QNN antes de pasar a SGLang con el checkpoint completo.
+- Evaluación de cuantización GPTQ W4A16 sobre arquitecturas híbridas DeltaNet: comparar la precisión de la build QC (74/88) frente al original (85/88) para calibrar esquemas de cuantización.
+- Educación e investigación en inferencia en NPU: reproducir el pipeline de compilación QNN y los benchmarks publicados en XylolabsInc/npu-benchmarks en placas QCS6490 DragonWing.
+- Filtrado y clasificación de contenido de ciberseguridad en entornos aislados: aprovechar el ajuste en el dominio Cyber del modelo base para triaje de alertas con contexto corto.
 
 ## Benchmarks y rendimiento
-Resultados publicados en la model card para el modelo base (SFT) segun el informe tecnico de MiMo, comparados con Qwen3.5-9B:
 
-| Dominio | Benchmark | Metrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
-|---|---|---|---:|---:|
+Rendimiento de la build QC medido por el autor en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `pp128` / `tg32`, `ctx_len=1024`, 4 dominios de protección con pesos compartidos AR=8/AR=1):
+
+| Hardware | Precision | Binarios (shards + head) | Prefill (pp128, AR=1) | Decode (tg32) | RSS / Temp |
+|---|---|---|---|---|---|
+| QCS6490 DragonWing | W4A16 + W8 head | 4.543,3 MB | 2,67 tok/s | 2,31 tok/s | 574 MB / 52,0 °C |
+
+Precisión cualitativa reportada por el autor: 74 de 88 preguntas de test correctas frente a 85 del original, con el mismo formato de prompt.
+
+Resultados del checkpoint base (MiMo-V2.6-Distill-Qwen-9B SFT) frente a Qwen3.5-9B, según el informe técnico de MiMo:
+
+| Dominio | Benchmark | Metrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B |
+|---|---|---:|---:|---:|
 | Codigo | SWE Verified | avg@3 | 60,0 | 61,1 |
 | Codigo | SWE Pro | avg@3 | 32,0 | 44,6 |
 | Codigo | MiMo Code (mini) | avg@3 | 19,5 | 51,6 |
@@ -59,48 +70,47 @@ Resultados publicados en la model card para el modelo base (SFT) segun el inform
 | General | MiMo General (mini) | avg@1 | 28,5 | 62,2 |
 | Visual | MiMo Visual Coding (mini) | avg@1 | 61,7 | 64,0 |
 
-Los conjuntos marcados como mini son evaluaciones internas de Xiaomi. La model card advierte que la compilacion QC responde correctamente 86 de 96 preguntas de su test, frente a 93 del original.
-
-Rendimiento medido de la compilacion QC en QCS6490 DragonWing (Hexagon HTP v68, modo burst, pp128 / tg32, ctx_len=1024, 4-PD con pesos compartidos AR=8/AR=1):
-
-| Hardware | Precision | Binarios (shards+cabeza) | Prefill (pp128, AR=1) | Decode (tg32) | RSS / Temp |
-|---|---|---|---:|---:|---|
-| QCS6490 DragonWing | W4A16 + cabeza W8 | 4.543,3 MB | 2,67 tok/s | 2,31 tok/s | 574 MB / 52,0 °C |
+Los conjuntos marcados (mini) son evaluaciones internas. No hay benchmarks MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
-- Hardware objetivo: NPU Qualcomm Hexagon HTP v68 (validado en QCS6490 DragonWing). No hay datos de ejecucion en GPU o CPU.
-- Memoria: 4.543,3 MB de binarios de contexto (shards y cabeza) mas 574 MB de RSS medido durante la ejecucion. El repositorio completo ocupa 6,6 GB.
-- El modelo base de 9B no cabe en una consumer GPU en precision completa; el modelo base podria ejecutarse cuantizado en GPU con llama.cpp/vLLM/SGLang, pero esta compilacion QNN no es compatible con esos motores.
-- Opciones de despliegue: ONNX Runtime con el paquete onnxruntime-qnn, junto con numpy, tokenizers<1 y huggingface-hub. El comando de ejemplo es `python3 mimo-v2.6-distill-qwen-9b-qc/run_qwen3_5_qcs6490.py --model-dir mimo-v2.6-distill-qwen-9b-qc --bench`.
-- Latencia y throughput medidos en QCS6490: 2,67 tok/s en prefill (pp128, AR=1) y 2,31 tok/s en decode (tg32), con 52,0 °C de temperatura. No hay datos de otros procesadores.
+
+- NPU objetivo: Qualcomm Hexagon HTP v68 (plataforma QCS6490 DragonWing); el runtime es onnxruntime-qnn con soporte FastRPC (probado con fastrpc 1.0.7 en la placa).
+- Almacenamiento: 6,6 GB de repositorio; los binarios cargados en ejecución suman 4.543,3 MB entre shards y LM head.
+- Memoria: 574 MB de RSS medidos en ejecución; estado recurrente y KV cache en UINT16.
+- GPU: no aplica a esta build, que está compilada exclusivamente para NPU Hexagon.
+- Despliegue: `onnxruntime` + `onnxruntime-qnn` + `numpy` + `tokenizers<1` + `huggingface-hub`; script `run_qwen3_5_qcs6490.py` con soporte de benchmark (`--bench`) y módulo `qnn_multipd.py` para los 4 dominios de protección.
+- Rendimiento: prefill 2,67 tok/s y decode 2,31 tok/s en la placa citada, con 52 °C de temperatura.
+- Para el checkpoint base completo, el autor recomienda SGLang con soporte Qwen3.5 y `--reasoning-parser mimo`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---:|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-QC (este) | 9B | 1024 tokens | MIT | Hugging Face, ONNX Runtime QNN | Cuantizado W4A16 para NPU Qualcomm; 86/96 en test propio |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B | No disponible en la ficha | MIT | Hugging Face, SGLang con soporte Qwen3.5 | Version original SFT; 93/96 en test propio |
-| Qwen/Qwen3.5-9B | 9B | No disponible en la ficha | No disponible en la ficha | Hugging Face | Modelo de partida del SFT; peor en AutomationBench (5,0 vs 30,3) |
-| XiaomiMiMo/MiMo-V2.6-Pro-RL | No disponible | No disponible | No disponible | Hugging Face | Referenciado en la cita del informe tecnico; no se detallan specs |
+| Modelo | Parametros | Contexto | Precision / formatos | Licencia | Notas |
+|---|---|---|---|---|---|
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B | No disponible en la información (el despliegue SGLang no fija límite) | SFT con thinking; safetensors (no confirmado) | MIT (upstream Qwen3.5-9B Apache 2.0) | Checkpoint de referencia; 85/88 en el test del autor |
+| Xylolabs/MiMo-V2.6-Distill-Qwen-9B-QC | 9B | 1024 tokens | GPTQ W4A16 + W8 head; binarios QNN | MIT | 74/88; 2,3-2,7 tok/s en QCS6490 |
+| Qwen/Qwen3.5-9B | 9B | No disponible | Base de MiMo; licencia Apache 2.0 | Apache 2.0 | 60,0 SWE Verified y 27,0 Terminal Bench 2.1 |
 
 ## Limitaciones y advertencias
-- La compilacion QC es menos precisa que el modelo original: 86 de 96 frente a 93 en el test del autor. El propio autor indica que publicara una version corregida.
-- Ventana de contexto muy reducida en esta compilacion: 1024 tokens, lo que limita conversaciones largas, repositorios grandes y agentes con historial extenso.
-- El modelo base es un checkpoint SFT pensado como punto de partida para investigacion en RL agentico; no se documenta RLHF/DPO adicional y puede presentar comportamientos propios de un modelo SFT sin postentrenamiento de alineamiento.
-- Riesgo de alucinacion y de errores en tool calling no cuantificado en la ficha; las evaluaciones son de dominio acotado.
-- Idiomas declarados: ingles, chino y coreano; no se garantiza calidad en castellano.
-- Licencia MIT heredada del modelo base; se recomienda revisar LICENSE, NOTICE y las restricciones de uso del modelo original antes de produccion.
-- La compilacion solo funciona en NPU Qualcomm con ONNX Runtime QNN; no es portable a otros motores sin recompilacion.
-- Proyecto comunitario independiente de Xylolabs, sin afiliacion con Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin comunidad validada ni soporte de terceros.
+
+- El autor reconoce una pérdida de precisión: 74 de 88 frente a 85 del original, y anuncia una build corregida.
+- La ventana de contexto está fijada en 1024 tokens, insuficiente para tareas agénticas de largo alcance que sí puede abordar el checkpoint base.
+- Exclusiva de NPU Hexagon: no puede cargarse en GPU, CPU estándar ni en vLLM, llama.cpp, Ollama o TGI, que no aparecen soportados en la información disponible.
+- Throughput bajo: 2,31 tok/s en decode, lo que descarta uso interactivo exigente.
+- Actualización del 29-12-2026: `run_qwen3_5_qcs6490.py` y `qnn_multipd.py` fueron reemplazados porque las versiones anteriores podían colgar la placa cuando la NPU rechazaba un archivo de pesos; los pesos no cambiaron.
+- Licencia MIT con atribución a Xiaomi MiMo y cumplimiento de Apache 2.0 de Qwen3.5-9B mediante los archivos LICENSE, NOTICE y UPSTREAM_QWEN_LICENSE.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
+- Riesgo de alucinación no evaluado en la información disponible; el modelo base es un checkpoint SFT sin RLHF o DPO documentado, orientado a investigación.
+- Idiomas soportados limitados a inglés, chino y coreano; no hay indicación de soporte de español.
 
 ## Enlaces
-- Repositorio QC: https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-QC
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-QC
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Revision del modelo base citada: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B/tree/4ebd5043501b
-- Modelo de partida: https://huggingface.co/Qwen/Qwen3.5-9B
-- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/mimo-v2-6-distill-qwen-9b-qc/
-- Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio del framework de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Referencia del informe tecnico: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
-- Documentacion de SGLang: https://docs.sglang.io/get_started/install.html
+- Revisión referenciada del modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B/tree/4ebd5043501b
+- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/mimo-v2.6-distill-qwen-9b-qc/
+- Repositorio de benchmarks en NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio del proyecto: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentación de SGLang: https://docs.sglang.io/get_started/install.html
+- Fichero de benchmarks local: BENCHMARKS.md (en el repositorio de Hugging Face)
+- Licencias locales: LICENSE, NOTICE y UPSTREAM_QWEN_LICENSE (en el repositorio de Hugging Face)

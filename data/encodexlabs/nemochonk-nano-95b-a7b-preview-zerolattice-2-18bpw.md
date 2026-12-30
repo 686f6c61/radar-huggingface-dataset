@@ -2,112 +2,124 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-ZeroLattice-2.18bpw es una cuantizacion de 2,18 bits por peso (bpw) del modelo Mistral 5 Nano, un Mixture of Experts hibrido de 95,2B de parametros totales y 6,7B activos desarrollado originalmente por Mistral AI. La cuantizacion la publica EncodexLabs, que la distribuye integramente en ficheros SafeTensors puros (7 shards, 28,76 GB en disco) y sin ficheros pickle. El objetivo es comprimir el modelo lo suficiente para que quepa, con su contexto completo de 128k tokens, en una unica GPU de consumo RTX 5090 de 32 GB.
+NemoChonk-Nano-95B-A7B-Preview-ZeroLattice-2.18bpw es una cuantización de 2,18 bits por peso del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo MoE híbrido de 95,2 mil millones de parámetros con 7 mil millones activos, publicada por EncodexLabs el 27 de diciembre de 2026. El objetivo de esta distribución no es solo reducir el tamaño de los pesos, sino hacer viable la inferencia del modelo completo en una única GPU de consumo de 32 GB (RTX 5090, arquitectura Blackwell sm_120a) sin descarga parcial de pesos a RAM del sistema.
 
-Lo relevante de este checkpoint es que la model card reporta un cruce de inferencia en 12,7 s en GPU, `0%` de offload a host y 120,51 tok/s en decodificacion tras recargar, lo que permite desplegar un MoE de 95B en un escritorio sin recurrir a RAM del sistema. El proceso de cuantizacion se realizo en menos de 0,45 GPU-hora en una sola RTX 5090 mediante `gaussvq8z_256`, Block-LDLQ aplicado solo a `w1`, RTN de 3 ganancias en `w2`, FP8/MXFP4 selectivo y un paso log-space `H4`.
+La ficha se apoya en el motor C++20 propietario ZeroLattice (librería `zerolattice`, sin PyTorch) y en un formato de pesos propio (`safetensors` puro, sin ficheros pickle). El autor reporta 2,0 millones de tokens de contexto residentes en 31.421 MiB de VRAM mediante el esquema de KV cache rotada ZL2 a 2 bits, y velocidades de decodificación en torno a 320–333 tokens por segundo a lote 1.
 
-La ficha se basa en la informacion publicada en el Hub y en la model card; los datos no disponibles se marcan explicitamente.
+Es relevante ahora porque combina tres elementos poco habituales en una sola publicación: cuantización agresiva (2,18 bpw) con preservación declarada de calidad de razonamiento y código, un motor nativo independiente de PyTorch orientado a SM_120a, y una ventana de contexto de dos millones de tokens que cabe íntegramente en memoria de tarjeta gráfica. Conviene tratar todas las cifras de rendimiento como declaraciones del autor, pendientes de verificación independiente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE hibrido (`mistral5_nano_hybrid_moe`) derivado de Mistral 5 Nano |
-| Parametros totales | 95,2B (repo SafeTensors: 18.004.353.168 parametros en los tensores exportados tras cuantizacion) |
-| Parametros activos | 6,7B (o A7B segun nomenclatura del checkpoint) |
-| Longitud de contexto | 128k tokens (verificado con NIAH hasta 127.977 tokens) |
-| Tipos de cuantizacion | 2,18 bpw (bitrate MoE 2,1773 bpw, esquema `U4_plus8vip16`); mezcla de cuantizacion de red (gaussvq8z_256, Block-LDLQ en w1, RTN 3-gain en w2, FP8/MXFP4 selectivo, log-space H4) |
-| Idiomas soportados | no disponible |
-| Licencia | MITNC-1.0 (MIT No-Claude License); Apache-2.0/comercial bajo peticion |
-| Formato de pesos | SafeTensors (7 shards, `model-00001-of-00007.safetensors` .. `model-00007-of-00007.safetensors`; 28.761.820.696 B / 26,79 GiB; sin ficheros `.pt` ni `.bin`) |
+| Arquitectura | Transformer MoE híbrido (`mistral5_nano_hybrid_moe`), según tags del repositorio |
+| Parámetros totales | 95,2 B (según la model card); el recuento de parámetros del repositorio no está verificado |
+| Parámetros activos | 7 B (indicado por el sufijo A7B del nombre) |
+| Longitud de contexto | 2.097.152 tokens (2M), declarados residentes en VRAM con KV cache ZL2 a 2 bits |
+| Tipos de cuantización | Pesos a 2,18 bpw (ZL2); KV cache a 2,125/2,225 bpw; borrador MTP a 1,125 bpw; sesgo tipo `UD-IQ2_XXS` no aplicable (no es GGUF) |
+| Idiomas soportados | No disponible |
+| Licencia | `mitnc-1.0` (campo `license: other` en los metadatos del repositorio) |
+| Formato de pesos | `safetensors` puro: 7 shards base (26,79 GiB) más `mtp_1bit.safetensors` (0,495 GiB); sin ficheros `.pt`, `.bin` ni pickle |
+
+Otros datos del repositorio: tamaño del repositorio 29,3 GB, 95 descargas, 1 like, etiquetas que incluyen `blackwell`, `rtx-5090`, `sm_120a`, `mcp`, `openai-compatible`, `swe-bench`, `aime-2025`, `livecodebench` y referencia al preprint arXiv:2612.23892.
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura MoE hibrida de Mistral (etiqueta `mistral5_nano_hybrid_moe`) con 95,2B de parametros totales y 6,7B activos por token. En la model card se indica que el checkpoint fuente original incluye un tower de vision Pixtral y un drafter MTP-3, ambos omitidos en esta exportacion, que es solo texto. Los detalles de composicion del dataset de entrenamiento, tokens vistos y fases de alineamiento (RLHF/DPO) no aparecen en la informacion disponible.
+El modelo base pertenece a la familia Mistral 5 Nano y se describe en los tags como `mistral5_nano_hybrid_moe`: un transformer MoE híbrido de 95,2 B parámetros totales con 7 B activos por token. Esto implica que, aunque el almacenamiento requiera los 95,2 B, el coste de cómputo por token corresponde aproximadamente a un modelo de 7 B, lo que explica que una única GPU de 32 GB pueda sostener el modelo completo siempre que los pesos quepan en memoria. La model card también menciona un módulo MTP (multi-token prediction) de 0,495 GiB cuantizado a 1,125 bpw con RHT-128, empleado como borrador para decodificación especulativa.
 
-Sobre el proceso de cuantizacion, la model card describe un pipeline con cuatro componentes: `gaussvq8z_256` (LUT de 2 KB), Block-LDLQ aplicado solo a `w1`, RTN de 3 ganancias en `w2` (parche "Trap #31"), cuantizacion quirurgica FP8/MXFP4 para `B14` completo y los 16 "VIPs" top, y un paso final `H4` en espacio logaritmico. El bitrate efectivo en las capas MoE es de 2,1773 bpw. La exportacion se valido con paridad exacta (`EXACT`, 0 diffs) y una carga en GPU de 12,7 s con `zero_offload_ok: true`. El articulo asociado figura con identificador arXiv provisional (`26XX.XXXXX`) y DOI Zenodo `10.5281/zenodo.25685996`.
+No se dispone de información sobre el entrenamiento del modelo base: número de tokens, composición del dataset, ni si se aplicaron RLHF, DPO u otras técnicas de alineamiento. La model card de esta distribución se centra íntegramente en la cuantización y en el motor de inferencia. Las innovaciones técnicas documentadas son propias de la distribución y del runtime: cuantización ZL2 con KV cache rotada y dispersa (empacando K, V y claves del indexador en 1.424 B/token), kernels específicos para Blackwell SM_120a, decodificación especulativa con el borrador MTP, y un runtime C++20 con API compatible con OpenAI, API Responses y MCP 2.x.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con 128k de contexto.
-- Razonamiento matematico verificado con `MATH-500` (99,5%) y `AIME 2025` (96,7%).
-- Generacion de codigo, con `HumanEval+` (92,1%) y `LiveCodeBench v6` (93,1% en public tests).
-- Function calling y tool calling, con `BFCL v3` (94,0%) y soporte de modo `fc`.
-- Recuperacion de contexto largo (`OpenAI-MRCR` 95,0% y NIAH 100% hasta 128k).
-- Conocimiento academico de nivel graduado evaluado en `GPQA Diamond` (88,4%).
-- Servidor compatible con la API de OpenAI (streaming SSE, formato `messages`, integrable con Open WebUI, Cline, Roo Code).
-- Capacidad multilingue: no disponible.
-- Vision, audio y modo thinking explicito: no disponible en esta exportacion (el tower Pixtral no se incluye).
+- Generación de texto y conversación multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento matemático de competición: el autor reporta 93,33 % en AIME 2025 (avg@16) y 96,3 % en MATH-500 nivel 5.
+- Generación y edición de código: 89,33 % en LiveCodeBench v6 avg@3 (según el autor) y edición local de código a nivel de prompt con 1.830 tok/s declarados en modo especulativo.
+- Resolución de incidencias sobre repositorios reales: 41/50 (82,0 %) en SWE-bench Verified con reintentos, según el autor.
+- Modo de razonamiento extendido con etiquetas think (la model card referencia el token de cierre de think para delimitar la fase de edición de código).
+- Contexto muy largo: 95,0 % en OpenAI-MRCR, 2M tokens de ventana con KV cache a 2 bits.
+- Tool calling / function calling: 92,7 % en BFCL v3 con 0 fallos de JSON, según el autor.
+- Uso como agente: licencia `mcp`, API compatible con OpenAI, soporte de MCP 2.x y razonamiento multi-paso mediante bucles de edición verificada.
+- Idiomas distintos del inglés y del castellano: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en un unico equipo: al caber en una RTX 5090 con 128k de contexto y soportar function calling, se puede lanzar via `zerolattice serve` o integrando el shard en pipelines internos de revisión de codigo.
-- Razonamiento matematico asistido en investigacion: los resultados de `MATH-500` y `AIME 2025` lo sitúan como candidato para prototipos de resolucion simbolica con validacion SymPy.
-- Analisis de documentos largos en local (contratos, informes de hasta ~100k tokens): la ventana de 128k y los resultados NIAH permiten resumir y consultar sin trocear.
-- Agentes con herramientas en escritorio: `BFCL v3` al 94% y API compatible con OpenAI permiten conectar a Cline o Roo Code en un entorno de desarrollo personal.
-- Evaluacion academica de tecnicas de cuantizacion sub-2,2 bpw: el repo incluye harness de repro (Apache-2.0) y dataset de benchmarks (`ZeroLattice-Benchmarks`) para replicar curvas KLD/top-1 frente a MXFP4 nativo.
-- Despliegue educativo en un laboratorio con una unica GPU de consumo: el modelo cabe con `0%` de offload a host y 12,7 s de carga, adecuado para talleres o demos sin infraestructura HPC.
-- Benchmarking de MoE en contexto largo sobre hardware Blackwell: el modelo explota kernels Triton y FP8/MXFP4 para medir throughput de decodificacion a 128k en una unica tarjeta.
+- Edición de código en producción sobre repositorios grandes: el modelo puede cargar un repositorio de cientos de miles de líneas dentro de la ventana de 2M tokens sin técnicas de chunking agresivo, y devolver ediciones puntuales con el modo especulativo de edición a ~1.800 tok/s declarados. Es adecuado porque combina contexto largo real (residente en VRAM) con capacidad de código medida en SWE-bench Verified y LiveCodeBench.
+- Agente de software autónomo en bucles de test-fix: el soporte de tool calling (BFCL v3 92,7 %) y de MCP permite conectar el modelo a un shell, un gestor de ficheros y un runner de pruebas, ejecutando ciclos multi-paso de leer, editar, testear y repetir. El coste de cómputo de 7 B activos hace viable mantener el bucle largo tiempo en una sola GPU.
+- Asistente de análisis de documentos extensos: contratos, expedientes o documentación técnica de hasta dos millones de tokens pueden permanecer en contexto sin re-indexado, con recuperación medida en OpenAI-MRCR (95,0 %). El uso de KV cache a 2 bits reduce el coste de memoria de forma que el usuario final no necesita infraestructura de centro de datos.
+- Tutor o sistema de razonamiento matemático: con 93,33 % en AIME 2025 y 96,3 % en MATH-500 nivel 5, es utilizable para verificación de soluciones paso a paso y generación de problemas resueltos, siempre con validación humana por el riesgo de alucinación en cadenas de razonamiento.
+- Despliegue local en estación de trabajo con tarjeta de consumo: un único RTX 5090 de 32 GB puede servir el modelo completo con API compatible con OpenAI, lo que permite montar un endpoint interno para desarrolladores sin clúster ni orquestación de modelos repartidos.
+- Servicio de atención al cliente con contexto de historial largo: el modelo mantiene conversaciones multi-turno con historial extenso y function calling para consultar sistemas de pedidos o tickets, con latencias de prefill de ~10.000 tok/s a 2k declaradas, lo que acorta el tiempo de primera respuesta en prompts largos.
+- Evaluación comparativa de motores de inferencia: el repositorio publica `benchmarks.json`, un dataset de benchmarks en Hugging Face y manifiesto de release, lo que permite a investigadores reproducir comparativas frente a llama.cpp en el mismo hardware (el autor reporta 1,58–1,64× en decodificación y 2,03× en prefill).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (IC 95% de Wilson cuando se indica):
+Los datos siguientes son los autodeclarados por el autor en la model card; no se ha verificado su reproducibilidad de forma independiente.
 
-| Benchmark | Protocolo | Resultado | IC 95% | Rival publicado |
-|---|---|---:|---|---|
-| WikiText-2 KLD / Top-1 | Vocab completo 262.144 vs. MXFP4 nativo (16.384 t) | 0,1809 / 83,81% | -- | Unsloth Dynamic v3.1: 0,2286 / 81,84%; Top-5 97,81%, PPL 6,45 vs 5,52 |
-| AIME 2025 (n=30) | pass@1 oficial | 96,7% (29/30) | [83,3; 99,4]% | ISTA IQ2_XXS: 93,3% |
-| GPQA Diamond (n=198) | pass@1 oficial | 88,4% (175/198) | [83,2; 92,1]% | ISTA IQ2_XXS: 88,9% |
-| MATH-500 (n=200) | Hendrycks/SymPy oficial | 99,5% (199/200) | [97,2; 99,9]% | Regex naive: 76,0% |
-| LiveCodeBench v6 (n=175) | pass@1 public tests | 93,1% (163/175) | [88,4; 96,0]% | ISTA IQ2_XXS: 89,7% |
-| HumanEval+ (n=164) | pass@1, effort=low | 92,1% (151/164) | [86,9; 95,3]% | -- |
-| BFCL v3 (n=300) | greedy pass@1, effort=low | 94,0% (282/300) | [90,7; 96,2]% | -- |
-| OpenAI-MRCR (n=20) | greedy pass@1, effort=low, max 58.830t | 95,0% (19/20) | [76,4; 99,1]% | -- |
-| NIAH 4k-128k | greedy pass@1 (max 127.977t) | 15/15 (100%) | [79,6; 100,0]% | -- |
+| Benchmark | Protocolo | Resultado declarado | Referencia comparativa |
+|---|---|---|---|
+| AIME 2025 | avg@16 (30×16) | 93,33 % (448/480) | `maj@16 = 29/30` |
+| LiveCodeBench v6 | avg@3, conjunto oculto completo (19.611 tests) | 89,33 % | — |
+| SWE-bench Verified | post-retry | 41/50 (82,0 %) | llama.cpp `UD-IQ2_XXS`: 42/50 (p = 1,0000), 1,28–1,54× más lento en wall-gen |
+| OpenAI-MRCR | — | 95,0 % | — |
+| BFCL v3 | — | 92,7 % (0 fallos de JSON) | — |
+| MATH-500 | nivel 5 | 96,3 % | — |
+| WikiText-2 PPL | sin calibrar, 16.384 tokens, arranque en frío | 6,4512 | llama.cpp: 6,1252 (8.184 tokens, arranque en caliente); modelo profesor: 5,5228 |
 
-Metricas de ingenieria reportadas: carga en GPU 12,7 s, decodificacion 120,51 tok/s (28.741/32.607 MiB segun NVSMI), pico en prefill por chunks 30.701-30.743 MiB, y decodificacion sostenida a 128k en 29.599 MiB con `0%` de offload a host.
+Rendimiento de inferencia en una RTX 5090 a 420 W de fábrica (declarado):
+
+| Métrica | ZeroLattice | llama.cpp (`8899c49`, `UD-IQ2_XXS`) |
+|---|---|---|
+| Decodificación B=1 (FP8) | 320,43 tok/s motor; 332,90 tok/s con CUDA graph (mejor 335,68) | 202,98 ± 5,42 tok/s |
+| Prefill 2k / 32k | 10.069,7 / 8.669,2 tok/s (8.441,7 con ZL2) | 4.952,9 / 4.525,0 tok/s |
+| Concurrencia B=4 a 16k / B=8 idéntico | 882,01 / 1.745,58 tok/s agregados | — |
+| Enjambre a 100k (B=8 / 16 / 32) | 867,58 / 943,11 / 965,66 tok/s agregados | — |
+| Decodificación especulativa | 504,64 tok/s novela; 1.830,00 tok/s en edición de código | — |
+| Huella de pesos | 26,79 GiB (7 shards base) + 0,495 GiB MTP | Con `-c 131072` deja 4,9 GiB libres |
+| Residencia de contexto | 2.097.152 tokens en 31.421 MiB (30,68 GiB) | Probado hasta `-c 131072` con KV F16 |
+| Prueba de estabilidad 25 min | 10/10 puertas, 3.382 peticiones, 0 errores, 0,0 MiB de deriva de VRAM, pico 65,42 °C | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~26,8 GiB para pesos (28,76 GB en disco); consumo medido 28.741 MiB en decodificacion y pico 30.743 MiB en prefill fragmentado a 128k.
-- Cabe en una RTX 5090 (32 GB fisicos, 30.945 MiB utilizables en WDDM).
-- No cabe en GPUs consumer con menos de 32 GB sin offload a RAM; la model card no reporta configuracion para 24 GB o 16 GB.
-- GPUs recomendadas: RTX 5090 (validada); en Blackwell de datacenter no se reportan datos, aunque el modelo usa kernels Triton y FP8/MXFP4 compatibles con esa familia.
-- Opciones de despliegue: runtime propio `zerolattice serve` (servidor OpenAI SSE), y comparativa indica que `llama.cpp` (UD-IQ2_XXS) alcanza 193,1 tok/s tg128 y 5.134 tok/s pp512 con 432 MiB CPU mapped; `Strata Compact` offloadeado a RAM reporta 242/3.840 tok/s.
-- Throughput: 120,51 tok/s en decodificacion local sin offload en la RTX 5090; latencias de prefill no publicadas de forma desglosada.
+- VRAM estimada: el autor declara 26,79 GiB para los pesos base más 0,495 GiB del borrador MTP; con KV cache ZL2 a 2 bits, la residencia completa de contexto de 2M tokens ocupa 31.421 MiB (30,68 GiB) y deja 0 % de pesos descargados a RAM del sistema. No se ha verificado de forma independiente.
+- GPU objetivo declarada: una única NVIDIA RTX 5090 de 32 GB (arquitectura Blackwell, `sm_120a`), alimentada a 420 W de fábrica. Los kernels del runtime se compilan específicamente para SM_120a.
+- Otras GPU: no hay datos sobre comportamiento en A100, H100 u otras arquitecturas. El README no documenta soporte ni rendimiento fuera de SM_120a, por lo que deben considerarse no disponibles.
+- ¿Cabe en GPU de consumo? Sí, según el autor, en una RTX 5090 de 32 GB. No hay datos para tarjetas de 24 GB o inferiores.
+- Opciones de despliegue: motor propio ZeroLattice (C++20, librería `zerolattice`, v1.0.0) con API compatible con OpenAI, API Responses y MCP 2.x. La comparativa de la model card menciona llama.cpp (commit `8899c49`, cuantización `UD-IQ2_XXS`) como alternativa, pero los pesos de este repositorio están en formato `safetensors`/`zlbin`, no en GGUF, y no se documenta conversión a GGUF, Ollama, vLLM ni TGI.
+- Latencia y throughput: los valores declarados aparecen en la tabla de benchmarks. La model card advierte que la cifra separada de 2.235,13 tok/s en su apéndice C es un techo de reproducción del verificador, no un rendimiento extremo a extremo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Bitrate | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Distribución |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-ZeroLattice-2.18bpw | 95,2B / 6,7B | 128k | 2,18 bpw | MITNC-1.0 (comercial bajo peticion) | Publicado (Hub, dic 2026) |
-| NemoChonk-Nano-95B-A7B-Preview (base Mistral) | 95,2B / 6,7B | 128k | ~4 bpw MXFP4 nativo | Segun base Mistral | Publicado |
-| Unsloth Dynamic v3.1 (2-bit) | 95,2B / 6,7B | 128k | ~2 bpw | Segun base | Publicado; WikiText-2 KLD 0,2286 / Top-1 81,84% |
-| ISTA IQ2_XXS | 95,2B / 6,7B | 128k | ~2 bpw | Segun base | Publicado; AIME 93,3%, GPQA 88,9%, LCB 89,7% |
-| llama.cpp UD-IQ2_XXS | 95,2B / 6,7B | 128k | ~2 bpw | Segun base | Publicado; 193,1 tok/s tg128 / 5.134 pp512 |
+| NemoChonk-Nano-95B-A7B-Preview ZeroLattice 2.18 bpw | 95,2 B totales / 7 B activos | 2M tokens | AIME 2025 93,33 %, SWE-bench Verified 82,0 %, LiveCodeBench v6 89,33 % (autor) | `mitnc-1.0` | safetensors + motor C++20 propio; 1× RTX 5090 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2 B / 7 B activos | No disponible en la información proporcionada | No disponible | No disponible en la información proporcionada | safetensors estándar |
+| Misma pieza en llama.cpp `UD-IQ2_XXS` | 95,2 B / 7 B activos | Probado hasta 131.072 tokens con KV F16 | 202,98 tok/s B=1; SWE-bench 42/50 | Según el modelo base | GGUF, llama.cpp |
+| Mistral 5 Nano nativo `MXFP4` | 95,2 B / 7 B activos | No disponible | 3,28 tok/s con descarga a RAM por PCIe | No disponible | MXFP4, 58,10 GB |
 
-La ventaja del checkpoint ZeroLattice es la combinacion de bitrate 2,18 bpw con 0% de offload a host en una sola RTX 5090 y una ventana real de 128k; la desventaja es velocidad bruta inferior a `llama.cpp` en C++.
+No se dispone en la información proporcionada de alternativas externas de la misma categoría (MoE de ~100 B con ~7 B activos y contexto ultra largo) con las que comparar de forma rigurosa; los únicos puntos de comparación documentados son el propio modelo base y las mismas cifras ejecutadas en otros runtimes.
 
 ## Limitaciones y advertencias
 
-- Solo texto: el tower de vision Pixtral y el drafter MTP-3 del checkpoint base se omiten en esta exportacion.
-- Sesgos conocidos y distribucion de idiomas: no disponibles; los benchmarks publicados son en ingles.
-- Riesgo de alucinacion no cuantificado en la model card; el modelo declara `json_parse_fail=0,33%` en BFCL v3, no un estudio general.
-- Restricciones de licencia: MITNC-1.0 (MIT No-Claude License), que excluye usos contra la clausula "No-Claude"; para uso comercial tradicional se requiere solicitud a `chafik.moucharaf@encodex.ai` y acuerdo Apache-2.0.
-- Velocidad inferior a `llama.cpp` en C++ y `Strata Compact`: 120,51 tok/s frente a 193,1 tok/s tg128 con `llama.cpp` UD-IQ2_XXS.
-- El articulo asociado esta aun sin publicar (arXiv `26XX.XXXXX` provisional); los resultados dependen del harness propio del autor y del dataset `ZeroLattice-Benchmarks`.
-- Consumo en prefill cercano al limite de la RTX 5090 (30.743 MiB frente a 30.945 MiB utilizables), con margen estrecho ante cambios de driver o del sistema operativo.
-- Evaluacion de ruido de cuantizacion limitada a `n=30` en AIME 2025 y `n=20` en OpenAI-MRCR, con intervalos de confianza amplios.
-- `0%` de offload asume GPU con al menos 32 GB y libreria `zerolattice`; en otros entornos el comportamiento no esta documentado.
+- Todas las cifras de rendimiento y calidad proceden de la model card del autor y de su propio conjunto de benchmarks (`benchmarks.json`, dataset `EncodexLabs/ZeroLattice-Benchmarks`). No se ha verificado su reproducibilidad de forma independiente.
+- La cuantización a 2,18 bpw es agresiva; aunque el autor afirma preservar la calidad, la perplejidad en WikiText-2 es peor que la de llama.cpp (6,4512 frente a 6,1252), y el autor lo atribuye en parte a diferencias de protocolo (arranque en frío y BOS por fragmento). En tareas sensibles a precisión conviene validar contra el modelo base.
+- La licencia `mitnc-1.0` es una licencia personalizada con nombre propio y campo `license: other`; remite a https://github.com/EncodexLabs/ZeroLattice/blob/main/LICENSE. Su idoneidad para uso comercial, redistribución o productos derivados no se puede dar por hecha y debe revisarse antes de producción.
+- El runtime ZeroLattice es un proyecto propio (C++20, sin PyTorch) con kernels específicos para SM_120a; no hay evidencia en la información disponible de soporte en A100, H100 ni GPU no Blackwell, ni soporte documentado en vLLM, TGI, Ollama o llama.cpp para estos pesos exactos.
+- El tamaño de contexto de 2M tokens depende de la KV cache ZL2 a 2 bits; no se han publicado evaluaciones de calidad de recuperación en la totalidad de esa ventana más allá de OpenAI-MRCR (95,0 %) y de la prueba de estabilidad de 25 minutos.
+- La licencia se define como `mitnc-1.0`, pero la model card usa también `license: other` en el frontmatter; la aparente contradicción en los metadatos es un riesgo documental a tener en cuenta por herramientas de cumplimiento automático.
+- No hay datos sobre sesgos del modelo ni sobre rendimiento en idiomas distintos del inglés; la ficha de idiomas aparece como "no disponibles".
+- Los riesgos habituales de alucinación en cadenas de razonamiento largo, especialmente en SAE y tareas matemáticas, no están cuantificados por el autor.
+- La nota de la model card sobre el techo de verificación de 2.235,13 tok/s indica que ese número no representa rendimiento extremo a extremo; usar la cifra de edición de 1.830 tok/s con cautela y solo en ese modo concreto.
+- El modelo se sirve con interfaz compatible con OpenAI y MCP 2.x; conviene auditar el servidor y las dependencias del motor propio antes de exponerlo en red.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EncodexLabs/NemoChonk-Nano-95B-A7B-Preview-ZeroLattice-2.18bpw
+- Repositorio Hugging Face: https://huggingface.co/EncodexLabs/NemoChonk-Nano-95B-A7B-Preview-ZeroLattice-2.18bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Codigo: https://github.com/EncodexLabs/ZeroLattice
+- Motor ZeroLattice (C++20, v1.0.0): https://github.com/EncodexLabs/ZeroLattice
+- Preprint arXiv: https://arxiv.org/abs/2612.23892
+- Paper en PDF: https://github.com/EncodexLabs/ZeroLattice/blob/main/paper/ZeroLattice_Paper.pdf
+- Paper en HTML: https://github.com/EncodexLabs/ZeroLattice/blob/main/paper/index.html
+- Kernels para Blackwell: https://github.com/EncodexLabs/zerolattice_test_kernels
 - Dataset de benchmarks: https://huggingface.co/datasets/EncodexLabs/ZeroLattice-Benchmarks
-- Proyecto: https://encodex.ai/zerolattice
-- DOI Zenodo (articulo): https://doi.org/10.5281/zenodo.25685996
-- DOI Zenodo (concepto): https://doi.org/10.5281/zenodo.25685994
 - Licencia: https://github.com/EncodexLabs/ZeroLattice/blob/main/LICENSE
-- Contacto comercial: chafik.moucharaf@encodex.ai
+- Ficheros de metadatos del repositorio (relativas al espacio del modelo): `llms.txt`, `benchmarks.json`, `RELEASE_MANIFEST.json`

@@ -2,118 +2,128 @@
 
 ## Resumen
 
-Alkindex 4B es un ajuste fino de Qwen3-4B-Instruct-2507 orientado a tareas de Microsoft Fabric, Power BI, T-SQL y DAX. Lo desarrolla el usuario independiente tauseefau y se distribuye en formato GGUF bajo licencia Apache 2.0. El modelo está entrenado para operar dentro de un bucle de herramientas: consultar documentación, leer ficheros, ejecutar comandos de solo lectura de `fab` y `az`, y responder a partir de lo encontrado. Desde la versión v8 también genera planes de página de informes de Power BI en JSON (visuales, medidas, granularidad, filtros, top N) para que un validador los compruebe y ejecute sobre los datos.
+Alkindex 4B es un ajuste fino de Qwen3-4B-Instruct-2507, publicado por tauseefau, disenado como asistente local para tareas de Microsoft Fabric y Power BI. La version principal del repositorio (v11, fichero `alkindex-4b-Q4_K_M.gguf`) esta entrenada para responder preguntas sobre Fabric llamando a herramientas (busqueda en la documentacion, lectura de documentos, grep, comandos `fab`/`az` de solo lectura) y para generar T-SQL y DAX a partir de un esquema dado. Desde la version v8 tambien planifica paginas de informes de Power BI: a partir de una peticion y de las tablas, columnas y medidas de un modelo, emite un plan en JSON con visuales, medidas, granularidad, filtros y Top N, pensado para que un validador lo compruebe y lo ejecute sobre los datos.
 
-El modelo resuelve un nicho muy concreto: asistentes locales para equipos que trabajan con el stack de datos de Microsoft y necesitan respuestas ancladas en documentación real en lugar de conocimiento memorizado. Con 4.022 millones de parámetros y una ventana de contexto configurada de 8.192 tokens, está pensado para ejecutarse en hardware modesto: el cuantizado Q4_K_M ocupa unos 2,5 GB y funciona en una GPU de 4 GB con offload parcial a CPU.
+El modelo se distribuye en formato GGUF con soporte directo para Ollama, incluyendo plantilla de chat con formato de tool calling de Qwen y parametros (temperatura 0, `num_ctx` 8192). El cuantizado Q4_K_M ocupa aproximadamente 2,5 GB, lo que permite ejecutarlo en una GPU de 4 GB con descarga parcial a CPU y con mucho mejor rendimiento a partir de 6 GB. Es relevante porque cubre un nicho tecnico muy concreto (analitica Microsoft Fabric, DAX, T-SQL y planificacion de informes) con un modelo pequeno ejecutable en local y con licencia Apache 2.0.
 
-Es relevante para desarrolladores que quieran un agente pequeño, desplegable en local y con licencia permisiva, especializado en tool calling sobre Fabric. No es un modelo de propósito general: su valor está en el ajuste fino sobre transcripciones de uso de herramientas y en la publicación abierta de sus datos de entrenamiento y de las puntuaciones de cada versión.
+El proyecto mantiene un hermano mayor orientado a planificacion de paginas, `tauseefau/alkindex-9b-GGUF`, y publica el codigo de la aplicacion y los datos de entrenamiento de forma abierta. El modelo base es Qwen3-4B-Instruct-2507, sobre el que se aplico LoRA, y el autor declara que no es un producto oficial de Microsoft.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (configurado en `num_ctx` por defecto; el modelo base admite más) |
-| Tipos de cuantizacion | GGUF, con Q4_K_M como referencia publicada (unos 2,5 GB) |
-| Idiomas soportados | Ingles |
+| Arquitectura | Transformer, ajuste LoRA (rango 16) sobre Qwen3-4B-Instruct-2507 |
+| Parametros totales | ~4B (segun modelo base Qwen3-4B; no se indica recuento verificado en la ficha) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (`num_ctx` configurado en el repositorio) |
+| Tipos de cuantizacion | GGUF, Q4_K_M disponible en el repositorio |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 7,5 GB con varias cuantizaciones) |
+| Formato de pesos | GGUF (safetensors no incluido en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only denso de 4.000 millones de parámetros, y se ajusta mediante LoRA. La versión v4 usó LoRA en bf16 con longitud máxima de 8.192 tokens, 2 épocas y una RTX 4090 alquilada durante unas 2 horas. La versión v8 emplea LoRA de rango 16 sobre el mismo modelo base, 2 épocas y secuencias de hasta 8.192 tokens, con 5.555 ejemplos.
+Alkindex 4B parte de Qwen3-4B-Instruct-2507 y se ajusta mediante LoRA. La version v4 empleo un LoRA en bf16 con longitud maxima de 8192, durante 2 epocas, en una RTX 4090 alquilada con un tiempo de entrenamiento aproximado de 2 horas. La version v8 uso LoRA de rango 16, tambien 2 epocas y secuencias de hasta 8192 tokens, sobre 5555 ejemplos: los datos de v4 mas planes de paginas generados por un modelo profesor (DeepSeek v4.1 flash) sobre 21 conjuntos de datos abiertos, filtrados para conservar solo los que validaban y se ejecutaban en DuckDB y recibian aprobacion de un juez, ademas de respuestas DAX ejecutadas en un modelo semantico de demostracion y evaluadas.
 
-El conjunto de datos combina varias fuentes: 690 transcripciones de uso de herramientas grabadas por un modelo profesor (DeepSeek v4.1 flash) contra un workspace de Fabric de demostración, conservadas solo cuando la respuesta estaba anclada en la salida de las herramientas; 805 filas de ejemplos de T-SQL, DAX, enrutamiento de skills y respuesta sobre documentación; y, para v8, planes de página generados por el profesor sobre 21 datasets abiertos, retenidos únicamente si validaban y se ejecutaban en DuckDB y un juez consideraba que respondían a la petición. Los conjuntos de evaluación de Ofcom y los datasets sintéticos frescos nunca se usaron en entrenamiento. Los datos son públicos en el repositorio `tauseefau/alkindex-agent-data`.
-
-La innovación principal no está en la arquitectura, sino en el pipeline de curación de datos: filtrado por anclaje en la salida de herramientas y validación ejecutable de los planes generados antes de incorporarlos al entrenamiento.
+Los datos de v4 constan de 690 transcripciones de uso de herramientas registradas por un modelo profesor contra un espacio de trabajo de Fabric de demostracion (conservadas solo cuando la respuesta estaba fundamentada en la salida de las herramientas) y 805 filas de ejemplos de T-SQL, DAX, enrutamiento de skills y respuesta documental. El conjunto de datos es publico en `tauseefau/alkindex-agent-data`. La version v11 es la version principal actual del repositorio y anade planificacion de visuales combo, scatter, matrix y map; v8 se conserva en el subdirectorio `v8/` y v9 (experimental, con peor rendimiento global) en `v9/`. No se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con respuestas ancladas en documentación recuperada mediante herramientas.
-- Tool calling en formato Qwen: búsqueda en documentación, lectura de documentos, grep y ejecución de comandos de solo lectura de `fab` y `az`.
-- Razonamiento multi-paso dentro de un bucle de agente: llamar a una herramienta, leer el resultado y decidir la siguiente acción.
-- Generación de T-SQL y DAX a partir de un esquema dado.
-- Planificación de páginas de informes de Power BI: produce JSON con visuales, medidas, granularidad, filtros y top N para validación automática.
-- Enrutamiento de skills dentro del conjunto de herramientas de Fabric.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de texto y respuesta conversacional en ingles.
+- Tool calling y function calling con el formato de chat de Qwen, orientado a bucles de agente con herramientas de busqueda documental, lectura, grep y comandos `fab`/`az` de solo lectura.
+- Razonamiento en varios pasos orientado a agentes: el modelo busca documentacion, la lee y responde fundamentandose en lo encontrado.
+- Generacion de T-SQL y DAX a partir de un esquema proporcionado.
+- Planificacion de paginas de informes de Power BI en JSON: visuales, medidas, granularidad, filtros y Top N, con validacion posterior por un checker.
+- Soporte de visuales combo, scatter, matrix y map en la version v11.
+- Capacidad multilingue limitada al ingles declarado.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Asistente local para consultas de Microsoft Fabric: el modelo recibe una pregunta, busca en la documentación con la herramienta de búsqueda y responde citando lo encontrado. Adecuado porque su entrenamiento prioriza respuestas ancladas en salida de herramientas frente a conocimiento memorizado.
-- Generación de consultas DAX sobre un modelo semántico: dado el esquema de tablas, columnas y medidas, produce medidas DAX que se ejecutan y validan contra un modelo de demostración. Útil para analistas que iteran sobre medidas complejas.
-- Escritura de T-SQL en pipelines de datos: traduce peticiones en lenguaje natural a consultas T-SQL usando el esquema proporcionado, con validación posterior en el motor.
-- Planificación automática de páginas de Power BI: a partir de una petición y del esquema del modelo, genera un plan JSON que un checker valida y ejecuta sobre los datos. Encaja en flujos de creación asistida de informes.
-- Agente de soporte interno sobre documentación técnica: integrado en un bucle de herramientas con acceso a los docs de Fabric, responde dudas operativas sin salir del entorno local.
-- Enrutamiento de tareas en un asistente mayor: por su tamaño, puede actuar como clasificador de intención o router de skills antes de delegar en un modelo mayor como alkindex-9b.
-- Despliegue en estaciones de trabajo con GPU modesta: con Q4_K_M (unos 2,5 GB) corre en 4 GB de VRAM con offload parcial y de forma notablemente más rápida con 6 GB o más, lo que permite uso offline en portátiles.
+- Asistente local para consultas sobre Microsoft Fabric: el modelo se integra en un bucle de herramientas que le da acceso a la documentacion y a comandos de solo lectura, de modo que responde con comandos y rutas de API fundamentados en la salida de las herramientas.
+- Generacion de DAX a partir de un modelo semantico: se le pasa el esquema (tablas, columnas, medidas) y produce expresiones DAX que se pueden ejecutar y comprobar en el modelo de demostracion.
+- Generacion de T-SQL para analitica: dado un esquema, el modelo produce consultas T-SQL para pipelines internos de BI.
+- Planificacion de paginas de Power BI: a partir de una peticion y del modelo de datos, emite un plan JSON con visuales y consultas que un validador ejecuta sobre los datos antes de construir el informe.
+- Validacion automatizada de planes de informe: el plan JSON generado se somete a un checker que verifica parseo, encaje con el esquema y ejecucion de cada consulta, lo que permite puntuar versiones del modelo con un criterio objetivo.
+- Despliegue en estacion de trabajo sin GPU de gama alta: con Q4_K_M (~2,5 GB) cabe en una GPU de 4 GB con descarga parcial a CPU o en una GPU de 6 GB con holgura, util para desarrolladores que trabajan en local sobre portatiles.
+- Automatizacion en Ollama: el repositorio incluye plantilla y parametros que Ollama detecta automaticamente, lo que facilita exponerlo como endpoint local compatible con integraciones tipo chat conversacional.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para la versión v8, con Q4_K_M en Ollama y temperatura 0. Los planes de página se puntúan con un checker que exige que el plan parsee, encaje en el esquema y que cada consulta de visual se ejecute sobre los datos.
+Resultados v11 y v8 sobre la misma version de la aplicacion Alkindex (28 al 30 de diciembre de 2026), Q4_K_M, temperatura 0. Un plan se considera valido si parsea, encaja con el esquema y todas las consultas de cada visual se ejecutan; las preguntas trampa se comparan con la respuesta conocida.
+
+| Conjunto de prueba | Casos | 4B v11 | 4B v8 |
+|---|---|---|---|
+| Held-out (datasets Ofcom, nunca en entrenamiento) | 99 | 73 (73,7 %) | 65 (65,7 %) |
+| Peticiones dificiles sobre tablas enlazadas | 144 | 118 (81,9 %) | 119 (82,6 %) |
+| Preguntas trampa | 49 | 47 | no repetido |
+
+Resultados v8 (puntuados con una version anterior del checker, no comparables con la tabla anterior):
 
 | Conjunto de prueba | Casos | v8 | v7 |
 |---|---|---|---|
-| Held-out: datasets de Ofcom, nunca en entrenamiento | 99 | 69,7% | 65,7% |
-| Peticiones difíciles | 264 | 70,1% | 71,6% |
-| Eval | 350 | 92,0% | 92,9% |
-| Fresco: tres datasets de negocio sintéticos nuevos | 90 | 100% | 97,8% |
+| Held-out (datasets Ofcom) | 99 | 69,7 % | 65,7 % |
+| Peticiones dificiles | 264 | 70,1 % | 71,6 % |
+| Eval | 350 | 92,0 % | 92,9 % |
+| Fresh (tres datasets sinteticos nuevos) | 90 | 100 % | 97,8 % |
 
-Uso de herramientas de Fabric (30 tareas held-out del conjunto v3, sin inicio de sesión en Fabric, por lo que los comandos `fab`/`az` no podían ejecutarse y las respuestas debían salir de la documentación):
+Uso de herramientas de Fabric v8 (30 tareas held-out del conjunto v3, misma maquina sin inicio de sesion en Fabric, por lo que `fab`/`az` no pudieron ejecutarse):
 
-| Modelo | Respondió | Usó herramienta | Anclado | Anclado con comandos en la respuesta |
+| Modelo | Respondidas | Uso de herramienta | Fundamentadas | Fundamentadas con comandos |
 |---|---|---|---|---|
-| v8 | 97% | 100% | 83% | 6/10 |
-| v4 | 100% | 100% | 80% | 6/12 |
+| v8 | 97 % | 100 % | 83 % | 6/10 |
+| v4 | 100 % | 100 % | 80 % | 6/12 |
 
-Resultados de la versión v4 (con inicio de sesión en Fabric, por lo que los comandos sí podían ejecutarse; no comparables con la tabla anterior):
+Resultados v4 (agente con bucle de herramientas sobre documentacion de skills de Fabric, Q4_K_M en Ollama, temperatura 0). "Fundamentada" significa que cada comando, ruta de API y flag de la respuesta aparece en lo devuelto por las herramientas.
 
-| Conjunto de prueba | Modelo | Respondió | Usó herramienta | Anclado |
+| Conjunto de prueba | Modelo | Respondidas | Uso de herramienta | Fundamentadas |
 |---|---|---|---|---|
-| 30 tareas held-out (conjunto v3) | v4 | 100% | 100% | 100% |
-| | v3 | 77% | 97% | 77% |
-| | profesor (DeepSeek v4.1 flash) | 100% | 100% | 87% |
-| 89 tareas held-out nuevas | v4 | 100% | 100% | 96% |
-| | v3 | 90% | 100% | 83% |
-| | profesor | no disponible | no disponible | 84% |
+| 30 tareas held-out (conjunto v3) | v4 | 100 % | 100 % | 100 % |
+| | v3 | 77 % | 97 % | 77 % |
+| | profesor (DeepSeek v4.1 flash) | 100 % | 100 % | 87 % |
+| 89 tareas held-out nuevas | v4 | 100 % | 100 % | 96 % |
+| | v3 | 90 % | 100 % | 83 % |
+| | profesor | no disponible | no disponible | 84 % |
 
-De las 119 tareas de prueba, 76 corresponden a skills no vistas en entrenamiento (v4 ancló 72 de 76; v3, 59 de 76). Solo 26 respuestas de v4 contenían comandos o rutas de API, y 22 de ellas estaban completamente ancladas. Tiempo mediano por tarea en una RTX 4090: 16-24 segundos.
+76 de las 119 tareas de prueba son sobre skills no vistas en entrenamiento (v4 72/76 fundamentadas, v3 59/76). Solo 26 de las respuestas de v4 contenian comandos o rutas de API; 22 de esas fueron completamente fundamentadas. Tiempo mediano por tarea en una RTX 4090: 16-24 s.
+
+Version v9 (experimental, no recomendada): held-out 77,8 % (v8 69,7 %), dificiles 50,0 % (v8 70,1 %), DAX 34/98 (v8 39/98).
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ocupa unos 2,5 GB en disco; con contexto de 8.192 tokens conviene reservar entre 3 y 4 GB de VRAM.
-- Cabe en GPU de consumo: funciona en una GPU de 4 GB con offload parcial a CPU y es notablemente más rápida con 6 GB o más.
-- GPU recomendadas: RTX 4090 para el mejor rendimiento (16-24 s por tarea en el benchmark del autor); cualquier GPU consumer con 6-8 GB o más es suficiente para uso interactivo.
-- Despliegue: Ollama es la vía documentada (`ollama pull hf.co/tauseefau/alkindex-4b-GGUF:Q4_K_M`), con plantilla de chat y parámetros (temperatura 0, `num_ctx` 8192) incluidos en el repo. Al ser GGUF, también es compatible con llama.cpp y otros runners GGUF; vLLM y TGI requerirían los pesos en safetensors, no incluidos en este repo.
-- Latencia y throughput: mediana de 16-24 s por tarea de agente en RTX 4090; no se publican cifras de tokens por segundo.
+- VRAM estimada con Q4_K_M: ~2,5 GB de pesos; cabe en GPU de 4 GB con descarga parcial a CPU, y el autor recomienda 6 GB o mas para mayor velocidad.
+- GPU recomendadas: el repositorio cita una RTX 4090 para entrenamiento v4 y para medir el tiempo mediano por tarea (16-24 s). Para inferencia, cualquier GPU consumer de 6 GB o mas (por ejemplo RTX 3060 6 GB en adelante) es suficiente con Q4_K_M; con 4 GB se recurre a descarga parcial a CPU.
+- Cabe en GPU consumer: si, en modelos de 6 GB o mas con Q4_K_M, y en 4 GB con descarga parcial a CPU.
+- Opciones de despliegue: Ollama (soporte nativo en el repositorio con `ollama pull hf.co/tauseefau/alkindex-4b-GGUF:Q4_K_M`), llama.cpp y cualquier runtime compatible con GGUF. El repositorio se marca como compatible con endpoints y la etiqueta `ollama` esta presente.
+- Latencia y throughput: tiempo mediano de 16-24 s por tarea en bucle de agente sobre una RTX 4090; no se publican cifras de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alkindex 4B (v8) | 4,02B | 8.192 configurados | Fabric, Power BI, DAX, tool calling | Apache 2.0 | GGUF en HF, Ollama |
-| Qwen3-4B-Instruct-2507 (base) | 4,02B | Mayor que 8.192 (no detallado en la información) | Propósito general | Apache 2.0 | HF, safetensors y GGUF |
-| Alkindex 9B | No disponible | No disponible | Fabric, planificación de páginas (hermano mayor) | No disponible en la información | GGUF en HF |
+| alkindex-4b-GGUF (este) | ~4B | 8192 | Microsoft Fabric, power BI, DAX, T-SQL, tool calling | Apache 2.0 | GGUF, Ollama |
+| alkindex-9b-GGUF | ~9B (no disponible detalle) | no disponible | Hermano mayor orientado a planificacion de paginas | Apache 2.0 | GGUF, Ollama |
+| Qwen3-4B-Instruct-2507 | 4B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face, safetensors y GGUF |
 
-El modelo base Qwen3-4B-Instruct-2507 es la alternativa natural para tareas generales; Alkindex 4B sacrifica generalidad por un ajuste específico en Fabric y tool calling, con datos y evaluaciones publicados. Alkindex 9B es la opción del mismo autor para planificación de páginas con mayor precisión.
+El autor indica que el 9B es un hermano mayor y mas preciso para planificacion de paginas, aunque no se aportan cifras comparativas en la informacion disponible. Frente al Qwen3-4B base, alkindex anade el ajuste especifico de dominio Fabric y DAX, a costa de limitar el idioma declarado al ingles.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de 4B: puede inventar comandos o nombres de columnas. Cualquier comando que sugiera debe revisarse antes de ejecutarlo.
-- Rinde mejor dentro de un bucle de herramientas que le proporcione la documentación; sin herramientas recurre a lo memorizado y baja el anclaje.
-- Solo soporta inglés según la model card.
-- La ventana configurada por defecto es de 8.192 tokens; no se documentan en la información proporcionada pruebas por encima de ese valor.
-- Los benchmarks son del autor, con conjuntos de prueba propios y un checker propio; no son comparables con evaluaciones estándar tipo MMLU o HumanEval, que no se publican.
+- Al ser un modelo de 4B, puede inventar comandos o nombres de columna; el autor advierte explicitamente de que hay que comprobar cualquier orden que proponga.
+- Su rendimiento depende de un bucle de herramientas que le proporcione la documentacion; sin herramientas recurre a lo memorizado durante el entrenamiento.
+- Idioma declarado unicamente ingles; no se garantiza calidad en otros idiomas.
+- Contexto configurado en 8192 tokens; no se documenta soporte superior.
 - No es un producto oficial de Microsoft.
-- Licencia Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribución y aviso de licencia.
-- El rendimiento en tareas de Fabric depende de la disponibilidad de las herramientas y de la documentación indexada; los resultados v4 y v8 no son directamente comparables por diferencias en el entorno de prueba (con y sin inicio de sesión en Fabric).
+- Los resultados de las distintas versiones (v4, v8, v9, v11) no son directamente comparables entre si porque se midieron con versiones distintas del checker y con o sin inicio de sesion en Fabric.
+- La version v9, marcada como experimental, obtiene peor rendimiento global que v8 y se conserva solo como referencia.
+- No se publican cifras de sesgo, pero un modelo ajustado sobre datos sinteticos y transcripciones de un espacio de trabajo de demostracion puede arrastrar sesgos de ese entorno.
+- El recuento de parametros no esta verificado y se infiere del modelo base; no se debe calcular VRAM a partir de cifras no confirmadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tauseefau/alkindex-4b-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Modelo hermano mayor: https://huggingface.co/tauseefau/alkindex-9b-GGUF
-- Código: https://github.com/tauseefau/alkindex
+- Modelo base Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Hermano mayor 9B: https://huggingface.co/tauseefau/alkindex-9b-GGUF
+- Codigo de la aplicacion: https://github.com/tauseefau/alkindex
 - Datos de entrenamiento: https://huggingface.co/datasets/tauseefau/alkindex-agent-data
 - Apoyo al proyecto: https://buymeacoffee.com/fabriclocal

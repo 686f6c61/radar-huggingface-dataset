@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ScAGI/AGILLM-3-700M-Looped-Pretrain",
+  "slug": "scagi-agillm-3-700m-looped-pretrain",
+  "author": "ScAGI",
+  "url": "https://huggingface.co/ScAGI/AGILLM-3-700M-Looped-Pretrain",
+  "created_at": "2026-12-30T13:31:44.000Z",
+  "updated_at": "2026-12-30T13:34:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "safetensors",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "agillm3_looped_reasoner",
+    "looped-transformer",
+    "agillm3",
+    "continued-pretraining",
+    "flash-attention",
+    "cuda-graph",
+    "reasoning",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 702046636,
+  "parameters_human": "702.0M",
+  "storage_bytes": 1409343568,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

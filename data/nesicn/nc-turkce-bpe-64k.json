@@ -5,7 +5,7 @@
   "author": "nesicn",
   "url": "https://huggingface.co/nesicn/nc-turkce-bpe-64k",
   "created_at": "2026-11-12T16:12:20.000Z",
-  "updated_at": "2026-11-12T16:21:06.000Z",
+  "updated_at": "2026-12-26T20:32:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,7 +14,6 @@
     "tr"
   ],
   "tags": [
-    "transformers",
     "tokenizer",
     "bpe",
     "byte-level-bpe",
@@ -33,7 +32,6 @@
     "dataset:stefan-it/offenseval2020_tr",
     "dataset:Turkish-NLI/legal_nli_TR_V1",
     "license:apache-2.0",
-    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,

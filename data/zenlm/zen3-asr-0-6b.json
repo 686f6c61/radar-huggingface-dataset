@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen3-asr-0.6B",
   "created_at": "2026-05-30T02:25:58.000Z",
-  "updated_at": "2026-12-25T00:52:26.000Z",
+  "updated_at": "2026-12-27T00:06:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -24,8 +24,6 @@
     "hanzo-ai",
     "zoo-labs",
     "apache-2.0",
-    "zen3",
-    "zen3-asr",
     "speech-recognition",
     "edge",
     "low-latency",
@@ -36,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 938008576,
   "parameters_human": "938.0M",
@@ -53,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zenlm/zen-asr-0.6b",
+  "renamed_at": "2026-12-30T17:33:19.168Z",
   "benchmarks": [],
   "sources": []
 }

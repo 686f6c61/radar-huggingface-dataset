@@ -2,104 +2,95 @@
 
 ## Resumen
 
-Ninada (निनाद) v5.1.2 es una suite de síntesis de voz neuronal (text-to-speech) en banda completa a 24 kHz, diseñada para ejecutarse tanto en navegador como en múltiples entornos de ejecución. El modelo original lo desarrolla gnumanth y esta ficha describe el mirror sin modificar publicado por ttsfree (`ttsfree/mirror-gnumanth-ninada`), que conserva los ficheros de runtime que consume la aplicación TTSFree4U para que las voces sigan funcionando si el repositorio de origen se mueve o desaparece.
+`ttsfree/mirror-gnumanth-ninada` es un espejo no modificado de los ficheros de runtime en formato ONNX que el proyecto TTSFree4U descarga del repositorio original `gnumanth/ninada`. No se trata de un modelo de lenguaje ni de un modelo multimodal: es un conjunto de modelos de síntesis de voz (texto a voz) para idiomas de la India, empaquetados como ficheros `.onnx` de movil (`onnx_mobile/`). El autor del espejo es el usuario `ttsfree`, que lo mantiene para que las voces sigan funcionando si el repositorio de origen desaparece o cambia de ubicación.
 
-La suite cubre 12 idiomas (sánscrito clásico, inglés indio, hindi, canarés, maratí, bengalí, tamil, telugu, malayalam, guyaratí, panyabí y odia) con dos voces por idioma (masculina y femenina), lo que da 24 voces y 48 modelos ONNX en total. Su rasgo diferencial es el enrutado dual por capacidades: un nivel Studio con vocoder HiFi-GAN v1 a 24 kHz para escritorio, WebGPU y CPUs multinúcleo, y un nivel Mobile con iSTFTNet (`c8c8_384`) para navegadores móviles y CPUs con poca memoria.
+El repositorio ocupa aproximadamente 0,5 GB y contiene 20 ficheros ONNX con pesos verificados por SHA-256 contra la revisión fijada del origen (`49d843ebf835318fdcbedcf106d6e8c7fd340278`). Cada fichero pesa entre 22,7 y 22,7 MB, de modo que son modelos ligeros pensados para inferencia en dispositivo. Los idiomas cubiertos por los ficheros incluyen bengalí (bn), guyaratí (gu), canarés (kn), malabar (ml), maratí (mr), odia (or), punyabí (pa), sánscrito (sa), tamil (ta) y telugu (te), con variantes femeninas para cada uno.
 
-Es relevante ahora porque demuestra que es viable un TTS neuronal de banda completa en el navegador, sin servidor, mediante ONNX Runtime Web con WebGPU y WASM SIMD, con latencias de primer audio del orden de decenas de milisegundos en escritorio y de medio segundo en móvil, y con pesos cuantizados en ficheros de alrededor de 22 MB por voz.
+La relevancia de este repositorio es operativa más que técnica: documenta de forma auditable la cadena de procedencia, licencias y hashes de un componente de producción. Su licencia declarada es CC BY 4.0, pero la propia model card advierte de que el espejo no añade licencia nueva y de que varias voces derivan de modelos con restricciones adicionales, incluida una licencia no comercial CC BY-NC 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS + vocoder HiFi-GAN v1 (nivel Studio) e iSTFTNet `c8c8_384` (nivel Mobile); sintesis neuronal end-to-end |
-| Parametros totales | No disponible (tamano de fichero ONNX: ~27,93 MiB Studio, ~21,68 MiB Mobile por voz) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de texto a voz; segmentacion por streaming) |
-| Tipos de cuantizacion | Pesos ONNX ya optimizados para runtime; no se documentan formatos de cuantizacion alternativos (no disponible) |
-| Idiomas soportados | 12: `sa` (sanscrito clasico), `en` (ingles indio), `hi`, `kn`, `mr`, `bn`, `ta`, `te`, `ml`, `gu`, `pa`, `or` |
-| Licencia | CC BY 4.0 para los pesos Ninada; el mirror no anade licencia nueva. Advertencia: algunas voces derivadas de Meta MMS-TTS son CC BY-NC 4.0 (solo uso no comercial) y las voces Piper de marati derivan de datos CC BY-SA 4.0 |
-| Formato de pesos | ONNX (`onnx_mobile/*.onnx` en este mirror; el tier Studio vive en `onnx/*.onnx` del repo original) |
+| Arquitectura | Red neuronal de sintesis de voz; la model card cita como base IISc SPIRE SYSPIN VITS y Piper/Hi-Fi TTS para algunas voces; no se detalla por fichero |
+| Parametros totales | no disponible (cada fichero ONNX pesa entre 22.727.492 y 22.743.764 bytes) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no acepta contexto textual largo) |
+| Tipos de cuantizacion | no disponible; solo se distribuyen ficheros ONNX en `onnx_mobile/` |
+| Idiomas soportados | bengali (bn), guyarati (gu), canares (kn), malabar (ml), marati (mr), odia (or), punyabi (pa), sanscrito (sa), tamil (ta), telugu (te) |
+| Licencia | CC BY 4.0 declarada en el repositorio; con restricciones adicionales para varias voces derivadas (ver advertencias) |
+| Formato de pesos | ONNX (20 ficheros en `onnx_mobile/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS (unidad de texto a mel) acoplada a un vocoder neuronal, con dos variantes segun el entorno de ejecucion. El nivel Studio emplea HiFi-GAN v1 sin destilar a 24 kHz, con una perdida de destilacion de 0,00 dB y un factor de tiempo real (RTF) de 0,04x en WebGPU. El nivel Mobile emplea iSTFTNet con configuracion `c8c8_384`, calentado desde los checkpoints Studio, que reduce las operaciones MAC del vocoder en un factor 4,1x (10,91 GMAC/s) y consigue un RTF de 0,66x en WASM sobre un Google Pixel 10 Pro XL, con 519 ms de computo del primer bloque y cero underruns en streaming.
+La model card del espejo no describe una arquitectura propia: identifica el repositorio de origen `gnumanth/ninada` y reproduce las notas de licencia de TTSFree4U. Según esas notas, los pesos de Ninada se publican bajo CC BY 4.0, se entrenaron con los corpus `ai4bharat/Rasa` (CC BY 4.0) y se inicializaron en caliente («warm-started») a partir de donantes IISc SPIRE SYSPIN VITS con licencia MIT. El tokenizador se adaptó de `hemanth/ninada` (MIT).
 
-El entrenamiento se apoya en los corpus `ai4bharat/Rasa` (CC BY 4.0) y `SPRINGLab/IndicTTS-English` (CC BY 4.0), con inicializacion caliente desde los donantes IISc SPIRE SYSPIN VITS (MIT). La version v5.1.2 descongelo por completo los checkpoints de ingles indio para pasar de 48 kHz a 24 kHz con narraciones de estudio de locutor unico: el resultado reportado es una planitud espectral de 0,0005 en masculino y 0,0260 en femenino, un ruido de fondo 11x menor que en v5.1.1 y un WER de Whisper-small.en de 1,56 % (masculino) y 4,23 % (femenino). En el lado de entrada, el tokenizador se adapto de `hemanth/ninada` (MIT) y la fonemizacion usa eSpeak-NG (GPL-3.0-or-later). No se documenta en la informacion disponible el uso de RLHF o DPO.
+Además de los pesos Ninada, la model card documenta voces derivadas de otros orígenes: modelos Meta MMS-TTS para odia (`facebook/mms-tts-ory`) y punyabí (`facebook/mms-tts-pan`), bajo CC BY-NC 4.0, y voces Piper (`bn_BD`, `ta_IN`, `te_IN`, guyaratí, canarés y malabar) obtenidas a partir de datos de voz de Google en OpenSLR con licencia CC BY-SA 4.0, afinadas desde `hifi_tts_92` (CC BY 4.0). El fonemizador utilizado es eSpeak-NG bajo GPL-3.0-or-later.
+
+No se dispone de información sobre número de tokens de entrenamiento, composición completa del dataset, técnicas de optimización ni detalles de arquitectura por fichero en la información proporcionada.
 
 ## Capacidades
 
-- Sintesis de voz neuronal a 24 kHz en banda completa, con diez voces masculinas y femeninas por idioma (24 voces, 48 modelos ONNX).
-- Streaming de audio de baja latencia: ~43 ms de tiempo al primer audio en Studio y 519 ms de computo del primer bloque en Mobile.
-- Ejecucion 100 % en navegador con ONNX Runtime Web: WebGPU en escritorio y WASM SIMD en movil, mediante AudioWorklet.
-- SDKs de streaming en JavaScript y Python para integracion en aplicaciones web y backends.
-- Enrutado automatico por capacidades: selecciona Studio o Mobile segun GPU, memoria y nucleos disponibles.
-- Soporte de 12 idiomas y sus alfabetos nativos (devanagari, bengali, tamil, telugu, malayalam, guyaratí, gurmuji, oriya, canares, latin).
-- Reproduccion de actores de voz de Google en marati (OpenSLR SLR64, CC BY-SA 4.0) y voces de MMS-TTS para oriya y panyabí.
+- Síntesis de voz (texto a voz) en diez idiomas de la India: bengalí, guyaratí, canarés, malabar, maratí, odia, punyabí, sánscrito, tamil y telugu.
+- Variantes de voz masculinas y femeninas por idioma (ficheros `*.onnx` y `*_female.onnx`).
+- Ejecución en dispositivo mediante ONNX Runtime; la carpeta se denomina `onnx_mobile`, lo que apunta a despliegue en móvil y entornos con pocos recursos.
+- Verificación de integridad por SHA-256 de cada fichero respecto al origen.
+- No es un modelo generativo de texto: no hay razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente.
+- No se documentan modos de pensamiento, audio de entrada ni diálogo multi-turno.
 
 ## Casos de uso
 
-- Narracion web multilingue sin servidor: integrar el SDK JavaScript en una pagina para leer articulos o avisos en los 12 idiomas con voces masculinas y femeninas, aprovechando que los pesos ONNX (~22 MB por voz) pueden cargarse bajo demanda.
-- Accesibilidad y lectores de pantalla: generar audio bajo demanda en el navegador con AudioWorklet y latencias de ~43 ms en escritorio, sin enviar texto a un servicio externo.
-- Asistentes de voz en movil: usar el tier iSTFTNet para respuestas habladas en aplicaciones hibridas con WASM SIMD, donde el RTF de 0,66x en un Pixel 10 Pro XL permite streaming continuo sin underruns.
-- Aprendizaje de idiomas indicos: producir locuciones de practica en hindi, tamil, canares, maratí, malayalam, etc., con voz masculina o femenina y vocabulario nativo del alfabeto correspondiente.
-- Doblaje y preproduccion de contenidos: generar borradores de voz en ingles indio a 24 kHz con WER de 1,56 % en masculino para revisiones rapidas sobre guion.
-- Locucion para sistemas embebidos y aplicaciones de escritorio: desplegar los ficheros ONNX con el backend de Python del SDK para anuncios en interfaces de usuario locales sin conexion.
-- Prototipado de servicios de atencion al cliente en idiomas de la India: usar los 24 niveles de voz para validar prosodia y naturalidad antes de contratar un TTS comercial.
+- Lectura de pantalla en aplicaciones Android: los ficheros ONNX de ~22 MB por voz pueden empaquetarse en la app y cargarse con ONNX Runtime para leer notificaciones o contenido en bengalí, tamil, telugu y otros idiomas sin depender de la red.
+- Accesibilidad para personas con discapacidad visual: integrar la síntesis en un lector de pantalla regional con diez idiomas y dos voces por idioma, manteniendo el tamaño del paquete bajo.
+- Contestador y avisos de voz en lenguas regionales: generar avisos pregrabados para aplicaciones de banca, transporte o sanidad que atienden a hablantes de maratí, guyaratí u odia.
+- Demos web de TTS en cliente: cargar un único fichero ONNX de la voz necesaria y sintetizar en el navegador o en un servidor ligero, sin GPU.
+- Replicación auditable de un componente de producción: usar la tabla de hashes SHA-256 del espejo para verificar que los modelos desplegados coinciden con la revisión fijada del origen antes de una auditoría o de una actualización.
+- Aprendizaje de pronunciación y alfabetización: generar audio de apoyo en sánscrito, canarés o malabar para materiales educativos, combinando voces masculinas y femeninas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad natural (MOS, CMOS) en la informacion disponible. Los datos de rendimiento y fidelidad reportados por el autor son los siguientes:
-
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Time to first audio (TTFA) | ~43 ms | Studio, WebGPU |
-| RTF | 0,04x | Studio, WebGPU |
-| RTF | 0,66x | Mobile iSTFTNet, WASM SIMD, Pixel 10 Pro XL |
-| Computo del primer bloque | 519 ms | Mobile iSTFTNet |
-| Carga computacional del vocoder | 10,91 GMAC/s | Mobile `c8c8_384` |
-| Perdida de destilacion | 0,00 dB | Studio HiFi-GAN v1 |
-| Planitud espectral | 0,0005 (M) / 0,0260 (F) | Ingles indio, v5.1.2 |
-| WER (Whisper-small.en) | 1,56 % (M) / 4,23 % (F) | Ingles indio, v5.1.2 |
-| Underruns en streaming | 0 | Mobile, Pixel 10 Pro XL |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Escritorio con WebGPU: tier Studio con ficheros ONNX de ~27,93 MiB por voz; TTFA de ~43 ms y RTF de 0,04x.
-- Navegadores moviles y CPUs de poca memoria: tier Mobile con ficheros de ~21,68 MiB; funciona en WASM SIMD con RTF de 0,66x en Pixel 10 Pro XL.
-- No se proporcionan requisitos minimos de VRAM ni una lista de GPU concretas (no disponible); el despliegue es en navegador o via ONNX Runtime, por lo que la memoria depende del runtime y del tier.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU o WASM), SDK JavaScript y SDK Python del repositorio `hemanth/ninada`, y el playground web de GitHub Pages.
-- No se documentan metricas de throughput para GPU de servidor (A100, H100, RTX 4090) ni integraciones con vLLM, TGI, llama.cpp u Ollama (no disponible).
+- VRAM/tamaño en memoria: cada fichero ONNX pesa entre 22,7 y 22,7 MB; el conjunto completo de 20 ficheros ocupa aproximadamente 0,5 GB. La carga simultánea de varias voces escala de forma lineal.
+- GPU recomendadas: no se especifican. Por tamaño, el modelo cabe en cualquier GPU consumer (por ejemplo, GTX/RTX de gama baja) y también en CPU.
+- Ejecución en CPU y móvil: viable; el repositorio se denomina `onnx_mobile` y usa ONNX, lo que permite despliegue sin CUDA.
+- Opciones de despliegue: ONNX Runtime (incluida la variante móvil). No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: ~0,5 GB para clonar todo el espejo; se puede descargar solo el fichero de idioma y voz necesario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto / duracion | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño por fichero | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ninada v5.1.2 (Studio/Mobile) | ~28 MiB / ~22 MiB ONNX por voz; 24 voces, 12 idiomas | Streaming en tiempo real | TTFA ~43 ms WebGPU; RTF 0,66x WASM movil; WER 1,56 % en ingles indio (M) | CC BY 4.0 (con componentes CC BY-NC 4.0 y CC BY-SA 4.0) | Hugging Face, GitHub, demo web |
-| Meta MMS-TTS (`mms-tts-ory`, `mms-tts-pan`) | No disponible | No disponible | No disponible | CC BY-NC 4.0 (solo no comercial) | Hugging Face |
-| Piper de marati (OpenSLR SLR64) | No disponible | Streaming | No disponible | CC BY-SA 4.0, con base Hi-Fi TTS CC BY 4.0 | Hugging Face |
+| `ttsfree/mirror-gnumanth-ninada` (este repositorio) | TTS ONNX | ~22,7 MB | 10 idiomas de la India | CC BY 4.0 + restricciones por voz | Espejo en Hugging Face |
+| `gnumanth/ninada` (origen) | TTS | no disponible | no disponible en la información dada | CC BY 4.0 | Repositorio original en Hugging Face |
+| Meta MMS-TTS (`facebook/mms-tts-ory`, `mms-tts-pan`) | TTS | no disponible | odia y punyabí (los referenciados) | CC BY-NC 4.0 (no comercial) | Hugging Face |
+| Piper (`bn_BD`, `ta_IN`, `te_IN`, gu, kn, ml) | TTS | no disponible | varios idiomas de la India | CC BY-SA 4.0 en las voces citadas | Hugging Face / OpenSLR como origen de datos |
 
-La comparativa se limita a los modelos citados en la informacion proporcionada; no hay datos de benchmarks cruzados entre ellos.
+La información disponible no incluye métricas objetivas (MOS, WER, latencia) para establecer una comparativa de calidad; la tabla compara solo alcance, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- El mirror no anade licencia nueva: los derechos siguen siendo de los autores originales de `gnumanth/ninada` (CC BY 4.0), con excepciones importantes.
-- La voz de odia (ଦେବାଶିଷ) y la de panyabí (ਹਰਪ੍ਰੀਤ), basadas en Meta MMS-TTS (`mms-tts-ory`, `mms-tts-pan`), son CC BY-NC 4.0 y no pueden usarse en planes publicitarios o de pago; deben retirarse antes de monetizar.
-- Las voces Piper de marati derivan de los datos de habla de Google en OpenSLR SLR64 (CC BY-SA 4.0), lo que impone obligaciones de comparticion con la misma licencia, y su fonemizador eSpeak-NG es GPL-3.0-or-later.
-- Los nombres de actores de voz (Pradeep, Priyanka, Gurpreet, Simran, Amit, Kavita, etc.) fueron asignados por el proyecto TTSFree4U, no por los autores originales.
-- No se documentan sesgos conocidos ni tasas de alucinacion, pero en TTS implican riesgos de pronunciacion incorrecta o entonacion atipica en idiomas de poco recurso.
-- La calidad e fidelidad reportada se limita al ingles indio; no hay metricas equivalentes para los 11 idiomas restantes.
-- El repo mirror solo contiene el tier Mobile (`onnx_mobile/*.onnx`, 0,3 GB); suponen un talon de verificación SHA-256 frente al origen fijado en la revision `49d843ebf835318fdcbedcf106d6e8c7fd340278`.
-- No hay informacion sobre cuantizacion mas alla de los ONNX provistos, ni sobre rendimiento en GPU de servidor, ni casos de fallo en produccion.
+- Este repositorio es un espejo, no un desarrollo propio: los derechos pertenecen a los autores de origen y el espejo no añade licencia nueva.
+- Licencias heterogéneas por voz: la licencia del repositorio es CC BY 4.0, pero las voces de Meta MMS-TTS para odia y punyabí están bajo CC BY-NC 4.0 y son de uso no comercial. Si se usan en productos con publicidad o planes de pago, hay que retirarlas previamente.
+- Varias voces Piper derivan de datos de Google en OpenSLR bajo CC BY-SA 4.0, por lo que puede aplicarse la obligación de compatir-al-igual a las obras derivadas.
+- El fonemizador eSpeak-NG está bajo GPL-3.0-or-later, con las implicaciones de compatibilidad de licencias que ello conlleva si se distribuye junto con el producto.
+- Los nombres de voz mostrados por TTSFree4U han sido asignados por el proyecto, no por los autores originales; no deben tratarse como identidad de hablante verificada.
+- No hay datos de evaluación objetiva de calidad de voz ni de sesgos; al ser voces de dominios y corpus concretos, pueden presentar sesgos de pronunciación, registro y variedad regional.
+- Riesgo de alucinación en sentido estricto no aplica (no genera texto), pero sí existe riesgo de pronunciación incorrecta o síntesis defectuosa en entradas fuera de la distribución del corpus.
+- El repositorio registra 0 descargas y 0 likes, y se creó el 27 de diciembre de 2026; no hay evidencia de uso en producción en la información disponible.
+- No se documenta la arquitectura exacta ni la correspondencia entre ficheros y variantes de modelo; la model card está truncada en la sección de notas de licencia.
 
 ## Enlaces
 
-- Mirror en Hugging Face: https://huggingface.co/ttsfree/mirror-gnumanth-ninada
+- Repositorio en Hugging Face: https://huggingface.co/ttsfree/mirror-gnumanth-ninada
 - Repositorio de origen: https://huggingface.co/gnumanth/ninada
-- Estudio web (demo): https://hemanth.github.io/ninada/
-- Repositorio GitHub y SDKs: https://github.com/hemanth/ninada
-- Manifiestos curados del dataset: https://huggingface.co/datasets/gnumanth/ninada-sanskrit-indic
+- Proyecto TTSFree4U: https://ttsfree4u.vercel.app
 - Tokenizador adaptado: https://huggingface.co/hemanth/ninada
-- Aplicacion que consume el mirror: https://ttsfree4u.vercel.app
-- Paper (referencia arxiv de las etiquetas): arXiv:2611.10035
-- Datasets de entrenamiento citados: `ai4bharat/Rasa`, `SPRINGLab/IndicTTS-English`
+- Modelo Meta MMS-TTS odia: https://huggingface.co/facebook/mms-tts-ory
+- Modelo Meta MMS-TTS punyabí: https://huggingface.co/facebook/mms-tts-pan
+- Artículo referenciado en las etiquetas (arXiv:2611.10035): https://arxiv.org/abs/2611.10035
+- TTSFree (marca del autor): https://ttsfree.com/
+- TTSFree India: https://ttsfree.in/

@@ -1,89 +1,75 @@
 # hexagonaljay/resnet18-edge-reference
 
 ## Resumen
+`hexagonaljay/resnet18-edge-reference` es un repositorio de Hugging Face presentado por su autor como un clasificador de imagenes compacto de referencia para comprobaciones de despliegue en entornos embebidos. Se declara como un ajuste (fine-tune) del modelo base `microsoft/resnet-18`, la conocida red convolucional ResNet-18 de 18 capas publicada originalmente por Microsoft.
 
-resnet18-edge-reference es un repositorio de Hugging Face publicado por el usuario hexagonaljay que se presenta como un clasificador de imagenes compacto de referencia para comprobaciones de despliegue en entornos embebidos. El propio autor indica en la model card que se trata de un fixture ficticio de repositorio: no se ha entrenado ni publicado ningun modelo derivado, y el modelo upstream real es microsoft/resnet-18, cuya licencia y condiciones de acceso deben consultarse en su repositorio original.
+La propia model card aclara de forma explicita que se trata de un fixture de repositorio ficticio: no se ha entrenado ni publicado ningun modelo derivado, y el modelo real pertenece a su publicador original. Por tanto, el repositorio debe interpretarse como un ejemplo o esqueleto de ficha y estructura, no como un checkpoint utilizable en produccion.
 
-La relevancia tecnica del artefacto es, por tanto, la de ResNet-18 como arquitectura de referencia: una red neuronal convolucional residual de 18 capas (11,7 millones de parametros) disenada originalmente para clasificacion de imagenes en ImageNet, ampliamente utilizada como linea base en tareas de vision por computador y como punto de partida para fine-tuning en escenarios con recursos limitados.
-
-No debe interpretarse este repositorio como un modelo listo para produccion: no contiene pesos derivados, no declara licencia propia, no especifica idiomas ni pipeline, y su unico proposito declarado es servir de fixture sintetico para pruebas de integracion y verificacion de despliegues en el borde.
+Su relevancia es, en consecuencia, documental y de trazabilidad: muestra como se declara la procedencia de un modelo derivado (`base_model: microsoft/resnet-18`), que la licencia y las condiciones de acceso deben revisarse siempre en el repositorio upstream, y que las tareas y metadatos del pipeline pueden quedar sin declarar en el propio repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN residual (ResNet-18, modelo base microsoft/resnet-18) |
-| Parametros totales | no disponible en la informacion proporcionada (ResNet-18 estandar: ~11,7 M) |
+| Arquitectura | CNN residual (ResNet-18 segun el modelo base declarado; el repositorio no publica arquitectura propia) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Longitud de contexto | no aplica (clasificacion de imagenes, no modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica a clasificacion de imagenes) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no publica pesos derivados) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible en el repositorio; la model card remite a la licencia del modelo upstream |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
+El modelo base declarado es `microsoft/resnet-18`, una red neuronal convolucional residual con 18 capas que procesa imagenes mediante bloques residuales y normalizacion por lotes, pensada para clasificacion de imagenes. El repositorio derivado no documenta ninguna modificacion de arquitectura, ni dimension de entrada, ni numero de clases de salida.
 
-El modelo base declarado es microsoft/resnet-18, una red convolucional residual con conexiones de salto que mitiga el problema de desvanecimiento del gradiente en redes profundas. ResNet-18 consta de 18 capas con pesos (una convolucion inicial de 7x7, cuatro etapas de bloques residuales basicos y una capa totalmente conectada final), con normalizacion por lotes y activacion ReLU. Esta pensada para clasificacion de imagenes a 224x224 píxeles sobre 1000 clases en ImageNet.
-
-Sin embargo, el repositorio hexagonaljay/resnet18-edge-reference no documenta ningun proceso de entrenamiento propio: la model card afirma explicitamente que es un fixture ficticio y que no se entreno ni publico ningun modelo derivado. No hay informacion sobre datos de entrenamiento, numero de tokens (no aplica), tecnicas de RLHF/DPO ni innovaciones tecnicas adicionales. Cualquier detalle de entrenamiento debe consultarse en la model card y el paper originales de microsoft/resnet-18.
+No hay informacion sobre entrenamiento, numero de tokens o imagenes, composicion del dataset, tecnicas de aumento de datos, ajuste fino, RLHF ni DPO. La model card indica explicitamente que no se entreno ni publico ningun modelo derivado, por lo que no existe proceso de entrenamiento verificable que describir.
 
 ## Capacidades
-
-- Clasificacion de imagenes (heredada del modelo base ResNet-18, segun la arquitectura upstream; no verificada en este repositorio).
-- Extraccion de caracteristicas visuales para tareas downstream (uso tipico de ResNet-18 como backbone).
-- No soporta generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa lenguaje).
-- No dispone de modo thinking, vision generativa ni audio.
-- El repositorio en si no aporta capacidades adicionales: es un fixture sintetico sin pesos publicados.
+- Clasificacion de imagenes, segun la arquitectura del modelo base; el repositorio no declara un pipeline concreto.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- No se documentan capacidades especiales (vision generativa, audio, thinking mode, etc.).
+- El unico proposito declarado es servir como referencia para comprobaciones de despliegue en dispositivos embebidos, sin artefactos ni pesos asociados en este repositorio.
 
 ## Casos de uso
-
-- Verificacion de pipelines de integracion continua: el repositorio puede usarse como fixture sintetico para comprobar que los scripts de descarga, validacion de metadatos y despliegue de modelos de vision funcionan correctamente sin depender de pesos reales.
-- Pruebas de registro de modelos en hubs internos: util para validar flujos de aprovisionamiento que leen la etiqueta base_model y resuelven el modelo upstream microsoft/resnet-18.
-- Validacion de esquemas de model card: permite comprobar que los linters y validadores aceptan correctamente campos como base_model, tags y secciones de procedencia.
-- Simulacion de despliegue en el borde: al declararse como referencia para comprobaciones de despliegue embebido, sirve para probar la orquestacion de contenedores y la gestion de artefactos antes de sustituir el fixture por el modelo real.
-- Formacion y documentacion: util como ejemplo didactico de como NO debe presentarse un modelo en produccion (sin licencia, sin pesos, sin pipeline) y de la importancia de verificar la procedencia.
-- Pruebas de regresion en herramientas de analisis de repositorios: permite validar que las herramientas detectan correctamente modelos base, tags sinteticos y ausencia de licencia.
-- No es adecuado para inferencia real sobre imagenes: para ello debe usarse directamente microsoft/resnet-18 o un fine-tuning propio sobre el.
+- Comprobacion de plantillas de despliegue en borde: usar el repositorio como esqueleto para verificar como se declara un residuo de `microsoft/resnet-18` y que campos de la ficha quedan pendientes.
+- Auditoria de procedencia de modelos derivados: validar que un repositorio enlaza correctamente a su modelo base y a las condiciones de acceso upstream antes de integrarlo en un catalogo.
+- Clasificacion de imagenes en dispositivos con recursos limitados: en caso de sustituirlo por un checkpoint real de ResNet-18, su tamano reducido encaja en microcontroladores o SoC con poca memoria; aqui solo como escenario previsto por la model card.
+- Deteccion rapida en camaras de bajo consumo: un ResNet-18 ajustado permitiria clasificar fotogramas en local sin conexion, aunque este repositorio no aporta pesos para ello.
+- Prototipado de pipelines de vision en Hugging Face: usar la estructura del repositorio para ensayar carga de checkpoints, etiquetas y metadatos antes de publicar un modelo afinado real.
+- Ensayo de flujos de evaluacion en integracion continua: incorporar el repositorio como fixture de pruebas que verifique que el pipeline detecta correctamente un modelo sin licencia ni pipeline declarados.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas propias ni pesos evaluables. Cualquier cifra de rendimiento debe consultarse en la documentacion oficial de microsoft/resnet-18 o en el paper original de ResNet (He et al., 2015).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible para este repositorio (no publica pesos). Para el modelo upstream ResNet-18 en FP32 se estiman en torno a 45 MB de pesos, con un pico de memoria en inferencia por lotes pequenos del orden de cientos de MB incluyendo activaciones.
-- GPU recomendadas: cualquier GPU moderna es suficiente para ResNet-18; en el borde son habituales aceleradores integrados (NPU, GPU embebidas) y GPUs de consumo como RTX 3060 o superiores.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: ONNX Runtime, TensorRT, PyTorch nativo, TVM y runtimes especificos de borde; no se documentan opciones para este repositorio concreto.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible en el repositorio. Como referencia general de la familia ResNet-18, la inferencia en FP32 requiere del orden de centenares de megabytes, pero este dato no procede de la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponibles; no se declara formato GGUF, safetensors ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hexagonaljay/resnet18-edge-reference | no disponible (fixture sin pesos) | no aplica | clasificacion de imagenes (declarada) | no disponible | repositorio fixture |
-| microsoft/resnet-18 | ~11,7 M | no aplica | clasificacion de imagenes (ImageNet) | consultar upstream | disponible en Hugging Face |
-| ResNet-34 | ~21,8 M | no aplica | clasificacion de imagenes | consultar upstream | disponible en Hugging Face |
-| MobileNetV3 | variable (~1,5-5,4 M) | no aplica | clasificacion de imagenes en el borde | consultar upstream | disponible en Hugging Face |
+| hexagonaljay/resnet18-edge-reference | no disponible | no aplica | no disponible | no disponible | Repositorio publico sin checkpoint derivado |
+| microsoft/resnet-18 | no disponible en esta ficha (modelo base declarado) | no aplica | no disponible | consultar repositorio upstream | Disponible en Hugging Face |
+| Otras variantes de ResNet-18 afinadas | no disponible | no aplica | no disponible | variable segun autor | variable en Hugging Face |
 
-La comparativa se limita a la arquitectura declarada, ya que el repositorio no publica pesos ni metricas propias. Para evaluaciones reales debe compararse microsoft/resnet-18 con alternativas como ResNet-34 o MobileNetV3 segun el compromiso entre precision y coste computacional.
+La comparativa solo puede establecerse a nivel de procedencia: el modelo derivado declara como base a `microsoft/resnet-18` y remite a su licencia, sin aportar datos propios de parametros, rendimiento o disponibilidad de pesos.
 
 ## Limitaciones y advertencias
-
-- El repositorio es un fixture sintetico declarado por el autor: no contiene un modelo entrenado ni pesos derivados.
-- No declara licencia, lo que impide determinar condiciones de uso comercial.
-- No declara pipeline, idiomas ni formatos de pesos, por lo que no es desplegable tal cual.
-- Riesgo de confusion: un usuario podria interpretar que el repositorio contiene un modelo funcional cuando solo referencia a microsoft/resnet-18.
-- Para uso en produccion debe acudirse al modelo upstream y revisar su licencia y condiciones de acceso.
-- No se dispone de informacion sobre sesgos, alucinacion (no aplica a clasificacion) ni limitaciones de contexto.
-- Cualquier integracion que dependa de este repositorio debe tratarse como prueba de infraestructura, no como dependencia funcional.
+- El repositorio es un fixture ficticio: no existe modelo derivado entrenado ni pesos publicados, por lo que no es utilizable para inferencia.
+- No se declara licencia en el repositorio; cualquier uso comercial exige revisar la licencia y las condiciones de acceso de `microsoft/resnet-18` en el repositorio upstream.
+- No se declara pipeline, idiomas, tarea ni formato de pesos, lo que impide verificacion automatica de compatibilidad.
+- Al no haber datos de entrenamiento, no se pueden evaluar sesgos, riesgo de alucinacion ni comportamiento en dominios concretos.
+- El numero de descargas y likes es cero, y el repositorio no tiene historial de versiones con pesos; desaconsejado como dependencia de produccion.
+- Se desconoce si existe cuantizacion documentada o soporte para despliegue en embebidos mas alla de la afirmacion generica de la model card.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/hexagonaljay/resnet18-edge-reference
-- Modelo base upstream: https://huggingface.co/microsoft/resnet-18
-- Ficheros del modelo upstream: https://huggingface.co/microsoft/resnet-18/tree/main
-- Paper original de ResNet (Deep Residual Learning for Image Recognition): https://arxiv.org/abs/1512.03385
+- Modelo base: https://huggingface.co/microsoft/resnet-18
+- Ficheros del modelo base: https://huggingface.co/microsoft/resnet-18/tree/main

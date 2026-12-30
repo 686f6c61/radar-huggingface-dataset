@@ -2,103 +2,102 @@
 
 ## Resumen
 
-LibreYOLO26xl-obb es un detector de objetos orientados (oriented object detection, OBB) de la familia LibreYOLO26, desarrollado por el proyecto LibreYOLO. Es la variante de mayor tamaño ("xl") del modelo LibreYOLO26, afinada sobre el detector base LibreYOLO/LibreYOLO26xl para localizar las 15 clases del conjunto DOTA-v1.0 con cajas delimitadoras rotadas. Su entrada de imagen es de 1024 x 1024 píxeles.
+LibreYOLO26xl-obb es la variante extra large del detector LibreYOLO26 orientada a deteccion de objetos con cajas giradas (oriented object detection, OBB), desarrollada por el proyecto LibreYOLO. Resuelve la localizacion de objetos con orientacion arbitraria mediante rectangulos rotados en lugar de cajas alineadas a los ejes, lo que es imprescindible en imagenes aereas o remotas donde los objetos aparecen a cualquier angulo.
 
-El modelo resuelve el problema de la detección en imágenes aéreas y de satélite, donde los objetos aparecen con orientaciones arbitrarias y las cajas alineadas a los ejes producen solapamiento y mala localización. Con 55,99 millones de parámetros y 454,3 GFLOPs, alcanza un rotated mAP 50:95 de 43,3 sobre DOTA-v1.0 val, lo que lo convierte en el modelo más preciso de la serie LibreYOLO26-obb.
-
-Su relevancia radica en que combina precisión de detección orientada con un modelo de licencia Apache 2.0 y pesos de fácil acceso (225,3 MB en formato `.pt`), integrándose con la librería `libreyolo` (a partir de la versión 1.10.0). Es una opción open source directa para pipelines de visión por computador en aplicaciones geoespaciales.
+El modelo parte de LibreYOLO26xl y se ha afinado sobre DOTA-v1.0 con 15 clases, con entrada de 1024 x 1024 pixeles. Es relevante ahora porque alcanza un rotated mAP 50:95 de 43,3 con 55,99 millones de parametros y 454,3 GFLOPs, publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su despliegue en pipelines de percepcion en tiempo real. El repositorio ocupa 0,2 GB e incluye pesos en formato .pt (225,3 MB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector tipo YOLO basado en backbone HGNetv2 (hereda inicialización de D-FINE); no se detalla la arquitectura interna completa en la información disponible |
+| Arquitectura | Detector YOLO con backbone HGNetv2 y cabecera de deteccion orientada (OBB) |
 | Parametros totales | 55,99 M |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión por computador); resolución de entrada fija de 1024 x 1024 píxeles |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de detección visual; las etiquetas de clase no son idioma en el sentido de texto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo visual, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (pesos publicados en .pt de precision completa) |
+| Idiomas soportados | No disponible (procesa imagenes, sin etiquetas de idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch), 225,3 MB en el archivo `LibreYOLO26xl-obb.pt`; SHA-256 `fbc179643290ecbe6d4e1ade66c05139389a9737c8da20299e4c47c5a9923607` |
+| Formato de pesos | .pt (PyTorch) |
+| Entrada | 1024 x 1024 pixeles |
+| Clases | 15 clases de DOTA-v1.0 |
+| FLOPs | 454,3 GFLOPs |
+| Latencia (T4) | 32,73 ms |
+| Tarea | object-detection (oriented-object-detection / OBB) |
+| Libreria | libreyolo |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia LibreYOLO26, que emplea un backbone HGNetv2 inicializado a partir del checkpoint de D-FINE entrenado en Objects365 (`dfine_x_obj365.pth`), el cual a su vez partió de pesos de PaddleClas entrenados en ImageNet. La arquitectura completa del detector (cabezas, nec) no se detalla en la información disponible, pero el pipeline de entrenamiento en cuatro etapas está documentado: (1) backbone HGNetv2 desde D-FINE/Objects365; (2) entrenamiento del detector completo sobre Objects365 v2, que produce LibreYOLO26xl-obj365; (3) afinado sobre COCO train2017, que produce LibreYOLO26xl; y (4) afinado de ese detector para detección orientada sobre DOTA-v1.0, que produce este modelo.
+El modelo sigue la familia LibreYOLO26 de deteccion en tiempo real, con un backbone HGNetv2 y una cabeza de prediccion adaptada a cajas orientadas. El entrenamiento se escalono en cuatro etapas: el backbone parte del checkpoint de D-FINE entrenado en Objects365 (dfine_x_obj365.pth, a su vez derivado de pesos ImageNet de PaddleClas); el detector completo se entreno en Objects365 v2 (LibreYOLO26xl-obj365); despues se afino en COCO train2017 (LibreYOLO26xl); y finalmente se afino para deteccion orientada sobre DOTA-v1.0 para producir esta version.
 
-No se ha informado sobre el número de tokens (en el sentido de imágenes o muestras de entrenamiento), la composición detallada del dataset más allá de las fuentes citadas (Objects365 v2, COCO train2017, DOTA-v1.0), ni sobre técnicas de RLHF/DPO, decodificación especulativa u otras innovaciones técnicas en la información disponible.
+La informacion disponible no detalla tecnicas como decodificacion especulativa, atencion lineal ni otros componentes internos mas alla de la arquitectura YOLO y el backbone HGNetv2. Tampoco se especifica el numero de tokens o muestras de imagen vistas en cada etapa, ni si se emplearon tecnicas de RLHF/DPO (no aplicables al tratarse de deteccion).
 
 ## Capacidades
 
-- Detección de objetos orientados con cajas delimitadoras rotadas (oriented bounding boxes) sobre las 15 clases de DOTA-v1.0.
-- Procesamiento de imágenes de entrada a resolución fija de 1024 x 1024 píxeles.
-- Detección en tiempo real: el modelo se etiqueta como "real-time" y se reporta latencia de 32,73 ms en una GPU NVIDIA T4.
-- Soporte de 15 clases de DOTA-v1.0 (la lista concreta de clases no se detalla en la información disponible).
-- Inferencia mediante la librería `libreyolo` (`from libreyolo import LibreYOLO; model = LibreYOLO("LibreYOLO26xl-obb.pt")`).
-- Guardado de resultados de detección (`save=True`).
-- No se reportan capacidades de generación de texto, tool calling, agentes, multilingüismo, modalidad de audio ni visión fuera de la detección de objetos.
+- Deteccion de objetos con cajas giradas (rectangulos rotados) en lugar de cajas alineadas a ejes.
+- Identificacion de 15 clases del dataset DOTA-v1.0 (clases tipicas de imagen aerea: aviones, barcos, vehiculos, puentes, etc.).
+- Procesamiento de imagenes de 1024 x 1024 pixeles.
+- Inferencia rapida con latencia medida de 32,73 ms en GPU T4.
+- Uso mediante la liberia libreyolo (a partir de la version 1.10.0) con API Python sencilla.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-step ni vision general fuera de la deteccion.
 
 ## Casos de uso
 
-- **Detección en imagen aérea y de satélite**: el modelo está afinado específicamente sobre DOTA-v1.0, un dataset de imágenes aéreas, y produce cajas rotadas; se usaría para localizar aviones, barcos, vehículos y otras clases DOTA con orientación arbitraria en ortoimágenes.
-- **Análisis de puertos y tráfico marítimo**: con las clases de DOTA y cajas rotadas, el modelo puede delimitar barcos en muelles y dársenas donde la orientación es variable, midiendo ocupación y distribución espacial.
-- **Monitorización de aparcamientos e infraestructura**: la detección orientada permite alinear los vehículos con la orientación real de las plazas, algo que las cajas alineadas a los ejes no aproximan bien cuando las plazas están inclinadas.
-- **Inspección de infraestructuras en dron**: imágenes de 1024 x 1024 capturadas por drones; el modelo puede localizar y orientar objetos con la latencia reportada de 32,73 ms en T4, adecuada para procesamiento casi en tiempo real si el hardware lo permite.
-- **Pipeline de geolocalización y sistemas de información geográfica (SIG)**: las cajas rotadas se convierten directamente en polígonos orientados y se superponen a datos georreferenciados; la licencia Apache 2.0 permite integrarlo en productos comerciales sin restricciones de copyleft.
-- **Fine-tuning para dominios específicos**: al heredar el detector base LibreYOLO26xl entrenado en Objects365 v2 y COCO, puede reentrenarse sobre datasets propios de detección orientada (por ejemplo, fotografía aérea de una organización) partiendo de los pesos publicados.
-- **Etiquetado automático en pipelines de anotación**: el modelo puede proporcionar propuestas de cajas rotadas para preanotar datasets y reducir el coste de anotación manual en proyectos de detección orientada.
+- Analisis de imagenes de satelite: el modelo detecta objetos con orientacion arbitraria, lo que permite localizar barcos, aviones o vehiculos en ortofotos donde las cajas alineadas a ejes serian imprecisas.
+- Vigilancia maritima y inspeccion portuaria: la prediccion de rectangulos rotados con 15 clases de DOTA facilita el conteo y seguimiento de embarcaciones en imagenes de 1024 x 1024.
+- Cartografia y SIG: extraccion de edificios, puentes y vias en imagen aerea para actualizar mapas vectoriales gracias a la informacion de angulo que aporta OBB.
+- Monitorizacion agricola: identificacion de parcelas, invernaderos o estructuras con orientacion variable a partir de vuelos de dron.
+- Control de calidad industrial con imagenes de camara en alta resolucion: la latencia de ~32,73 ms en T4 permite procesar flujos cercanos a tiempo real para deteccion de piezas y defectos orientados.
+- Investigacion en vision por computador: como punto de partida afinable con Apache 2.0 para nuevas clases o datasets OBB, aprovechando el checkpoint base LibreYOLO26xl.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre DOTA-v1.0 val (métrica rotated mAP 50:95):
+Resultados declarados por el autor en el model-index y la model card (dataset DOTA-v1.0 val, metrica rotated mAP 50:95, no verificado):
 
-| Modelo | Rotated mAP 50:95 | Params (M) | FLOPs (G) | T4 (ms) |
+| Modelo | Rotated mAP 50:95 | Parametros (M) | FLOPs (G) | Latencia T4 (ms) |
 |---|---:|---:|---:|---:|
 | LibreYOLO26n-obb | 37,2 | 3,50 | 23,6 | 4,14 |
 | LibreYOLO26s-obb | 40,1 | 9,49 | 73,8 | 9,20 |
 | LibreYOLO26m-obb | 41,2 | 12,74 | 103,4 | 11,29 |
 | LibreYOLO26l-obb | 42,0 | 32,13 | 251,7 | 19,86 |
-| LibreYOLO26xl-obb (**este modelo**) | 43,3 | 55,99 | 454,3 | 32,73 |
+| LibreYOLO26xl-obb | 43,3 | 55,99 | 454,3 | 32,73 |
 
-La metodología de evaluación se documenta en el repositorio del paper (github.com/LibreYOLO/libreyolo26#results). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de visión por computador.
+Comparado con la variante l, gana 1,3 puntos de rotated mAP a cambio de casi duplicar parametros (de 32,13 M a 55,99 M) y aumentar la latencia en T4 de 19,86 ms a 32,73 ms.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no se proporciona un dato explícito en la información disponible. Con 55,99 millones de parámetros y pesos de 225,3 MB en `.pt`, el modelo es relativamente moderado en memoria; la estimación orientativa de VRAM para inferencia a 1024 x 1024 depende del framework y del tamaño de lote, pero no se ha publicado una cifra concreta.
-- **GPU recomendadas**: la única referencia oficial es la latencia en NVIDIA T4 (32,73 ms por imagen). No se reportan latencias en A100, H100, RTX 4090 ni otras.
-- **Capacidad en GPU consumer**: no se dispone de datos oficiales; el tamaño de pesos (225,3 MB) es compatible con GPUs consumer típicas, pero no se confirma en la fuente.
-- **Opciones de despliegue**: la vía oficial es la librería `libreyolo` (a partir de la versión 1.10.0), con carga del archivo `.pt`. No se mencionan exportaciones a ONNX, TensorRT, OpenVINO ni compatibilidad con vLLM, llama.cpp u Ollama.
-- **Latencia y throughput**: 32,73 ms por imagen en T4 según el autor; throughput no informado explícitamente (derivado aproximado de ~30 imágenes por segundo en T4, sin dato oficial).
+- VRAM estimada: no disponible en la documentacion proporcionada; con 55,99 M de parametros y 1024 x 1024 de entrada, cabe en GPU de gama media-alta consumer.
+- GPU recomendadas: la medicion publicada corresponde a una NVIDIA T4 (32,73 ms). Se espera mejor velocidad en GPUs mas modernas, pero no hay datos publicados para A100, H100 o RTX 4090 en la informacion disponible.
+- Consumer GPU: el tamano de pesos (225,3 MB) sugiere que el modelo cabe en GPUs consumer como RTX 3060 o superiores, aunque no se publican cifras verificadas.
+- Despliegue: la libreria libreyolo (pip install -U libreyolo) expone la API Python; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un detector visual, salvo integracion de inferencia via frameworks como ONNX que no se menciona).
+- Latencia y throughput: 32,73 ms por imagen en T4 segun el autor; el throughput por segundo no esta publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params (M) | Rotated mAP 50:95 | Entrada | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| LibreYOLO26n-obb | 3,50 | 37,2 | 1024 x 1024 | Apache 2.0 | Hugging Face |
-| LibreYOLO26s-obb | 9,49 | 40,1 | 1024 x 1024 | Apache 2.0 | Hugging Face |
-| LibreYOLO26m-obb | 12,74 | 41,2 | 1024 x 1024 | Apache 2.0 | Hugging Face |
-| LibreYOLO26l-obb | 32,13 | 42,0 | 1024 x 1024 | Apache 2.0 | Hugging Face |
-| LibreYOLO26xl-obb | 55,99 | 43,3 | 1024 x 1024 | Apache 2.0 | Hugging Face |
+| Modelo | Rotated mAP 50:95 | Parametros | FLOPs | Latencia T4 | Licencia |
+|---|---:|---:|---:|---:|---|
+| LibreYOLO26xl-obb | 43,3 | 55,99 M | 454,3 G | 32,73 ms | Apache 2.0 |
+| LibreYOLO26l-obb | 42,0 | 32,13 M | 251,7 G | 19,86 ms | Apache 2.0 |
+| LibreYOLO26m-obb | 41,2 | 12,74 M | 103,4 G | 11,29 ms | Apache 2.0 |
+| LibreYOLO26s-obb | 40,1 | 9,49 M | 73,8 G | 9,20 ms | Apache 2.0 |
 
-No se dispone en la información proporcionada de datos sobre detectores orientados de otros proyectos (por ejemplo, variantes OBB de YOLO de terceros o modelos no-YOLO) para una comparación numérica rigurosa, por lo que esa comparativa no está disponible.
+No se dispone en la informacion proporcionada de datos de modelos OBB de otros proyectos (por ejemplo, variantes de YOLOv8/YOLO11-obb) para una comparacion cruzada, por lo que esta comparativa se limita a la propia familia LibreYOLO26.
 
 ## Limitaciones y advertencias
 
-- **Dominio de entrenamiento restringido**: solo se afina sobre DOTA-v1.0, con 15 clases y entrada fija de 1024 x 1024 píxeles; su aplicación fuera de esa distribución (imágenes naturales, otras resoluciones) no está evaluada.
-- **Riesgo de alucinación**: como detector de objetos, puede producir detecciones falsas en escenas fuera del dominio de entrenamiento; no se han publicado métricas de precisión/recall por clase ni de calibración de confianza.
-- **Sesgos**: no se documentan sesgos específicos; sin embargo, DOTA-v1.0 tiene sesgos geográficos y de tipos de imagen que probablemente se trasladen al modelo.
-- **Limitaciones de contexto y entrada**: la entrada está fijada a 1024 x 1024 píxeles; no se informa de soporte multi-escala ni de procesamiento de imágenes de mayor resolución sin reescalado.
-- **Licencia**: Apache 2.0 permite uso comercial sin restricción de copyleft, pero las atribuciones y créditos a los trabajos previos (HGNetv2, D-FINE, PaddleClas) están en el archivo NOTICE del repositorio y deben respetarse.
-- **Restricciones de disponibilidad de datos**: no se detallan términos de uso del dataset DOTA-v1.0 ni de Objects365 v2; conviene revisarlos antes de reentrenar o redistribuir.
-- **Producción**: no se reportan latencias en GPUs más allá de la T4, ni optimizaciones de inferencia (TensorRT, ONNX), ni pruebas de robustez o cuantización; para despliegues críticos será necesario validar el modelo con datos propios.
+- Los resultados del model-index estan marcados como no verificados (verified: false) por el autor.
+- El modelo solo cubre las 15 clases de DOTA-v1.0; no generaliza automaticamente a clases fuera de ese conjunto sin reentrenamiento.
+- Entrada fija de 1024 x 1024: imagenes de mayor o menor resolucion requeriran redimensionado, con posible perdida de detalle en objetos pequenos o deformacion segun el aspecto.
+- No se documentan sesgos especificos ni riesgos de alucinacion en el sentido de modelos generativos; el riesgo se reduce a falsos positivos/negativos propios de la deteccion.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; las atribuciones de terceros estan en NOTICE.
+- No se especifican requisitos de precision numerica (FP16/INT8) ni cuantizaciones soportadas; la cuantizacion podria afectar al rendimiento.
+- No hay datos publicados de semilla de datos, composicion exacta del dataset mas alla de DOTA-v1.0 ni de procesos de calibracion; la informacion de entrenamiento es de alto nivel.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LibreYOLO/LibreYOLO26xl-obb
-- Repositorio GitHub LibreYOLO: https://github.com/LibreYOLO/libreyolo
+- GitHub LibreYOLO: https://github.com/LibreYOLO/libreyolo
 - Repositorio del paper LibreYOLO26: https://github.com/LibreYOLO/libreyolo26
-- Documentación LibreYOLO26: https://www.libreyolo.com/docs/models/libreyolo26
-- Notebook de inicio rápido en Colab: https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
-- Colección completa LibreYOLO26 en Hugging Face: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
-- Modelo base LibreYOLO/LibreYOLO26xl: https://huggingface.co/LibreYOLO/LibreYOLO26xl
-- Checkpoint D-FINE Objects365 (`dfine_x_obj365.pth`): https://huggingface.co/Peterande/D-FINE/blob/main/dfine_x_obj365.pth
-- Otros modelos de la serie OBB: https://huggingface.co/LibreYOLO/LibreYOLO26n-obb (n), https://huggingface.co/LibreYOLO/LibreYOLO26s-obb (s), https://huggingface.co/LibreYOLO/LibreYOLO26m-obb (m), https://huggingface.co/LibreYOLO/LibreYOLO26l-obb (l)
+- Documentacion LibreYOLO26: https://www.libreyolo.com/docs/models/libreyolo26
+- Notebook Colab de inicio rapido: https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
+- Coleccion de modelos LibreYOLO26: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
+- Checkpoint base D-FINE (Objects365): https://huggingface.co/Peterande/D-FINE/blob/main/dfine_x_obj365.pth

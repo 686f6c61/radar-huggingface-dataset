@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Ling-3.3-flash-NVFP4-FP8-UNCENSORED es una cuantificación mixta publicada por el usuario 0xMagnus sobre el modelo Ling-3.3-flash de inclusionAI (Ant Group). Combina expertos enrutados en NVFP4 (W4A16) con capas densas en FP8, manteniendo en precisión original los tensores sensibles (gates del router, indexadores, conv1d, normas, lm_head, visión y los 34.816 expertos enrutados). El resultado es un checkpoint de 326,94 GB, 14,81 GB más ligero que la variante con capas densas en BF16.
+Ling-3.3-flash-NVFP4-FP8-UNCENSORED es una cuantizacion mixta publicada por 0xMagnus sobre el modelo base `inclusionAI/Ling-3.3-flash` de Ant Group (560B parametros totales, 25B activos, contexto de 1M tokens, multimodal de texto, imagen y video), combinada con una pasada de "uncensoring"/abliteration. La variante aqui descrita repackea las capas densas a FP8 mientras mantiene los 34.816 expertos enrutados en NVFP4, reduciendo el repo en 14,81 GB respecto a la version con densas en BF16.
 
-El modelo base es un MoE multimodal de 560.000 millones de parámetros totales y 25.000 millones activos, con 1M de tokens de contexto y entrada de texto, imagen y vídeo. Esta versión aplica además un proceso de "abliteration" (eliminación de rechazos) y está orientada a despliegue en vLLM sobre hardware GB10 (DGX Spark), donde el autor reporta 24,06 tok/s en decodificación bruta y 44,59 tok/s con el drafter especulativo DSpark.
+Es relevante porque demuestra cuantizacion hibrida de precision a nivel de tensor (NVFP4 + FP8 + BF16 exacto) sobre un MoE multimodal muy grande, con verificacion de calidad (MMLU-1140, HarmBench-240) y mediciones en 4x NVIDIA DGX Spark (GB10) con vLLM. El resultado publicado es un incremento de velocidad de 3,12x a nivel single-stream (15,58 -> 48,56 tok/s) sin regresion apreciable en benchmarks de inteligencia ni de vision.
 
-Su relevancia práctica radica en que demuestra que reempaquetar solo las 693 proyecciones densas a FP8 reduce el tráfico de memoria por token de 36,87 GB a 22,05 GB sin degradar el rendimiento medido en MMLU, HarmBench ni tareas multimodales, y libera RAM suficiente para alojar un drafter especulativo junto a una caché KV de 376.119 tokens.
+Nota: el recuento de parametros del repo de Hugging Face no esta verificado. El autor reporta 560B totales / 25B activos para el modelo upstream, pero esos datos proceden de la model card y no deben inferirse de los pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (`bailing_moe_v3_vl`), visión con codificador `qwen3_moe_vit`, 693 proyecciones lineales densas y 34.816 expertos enrutados |
-| Parámetros totales | 560.000 millones (según el modelo base Ling-3.3-flash) |
-| Parámetros activos | 25.000 millones |
-| Longitud de contexto | 1M tokens (capacidad KV medida: 759.179 tokens en configuración FP8-dense; 376.119 con DSpark) |
-| Tipos de cuantización | NVFP4 (W4A16) en expertos + FP8 en capas densas (`modelopt_mixed`); 766 tensores en precisión original |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | MoE multimodal (`bailing_moe_v3_vl`), transformer con vision tower `qwen3_moe_vit` |
+| Parametros totales | 560B (segun la model card del autor; no verificado) |
+| Parametros activos | 25B (segun la model card del autor; no verificado) |
+| Longitud de contexto | 1M tokens declarados; capacidad KV medida en DGX Spark: 759.179 (FP8 standalone), 376.119 (Phase 2C), 417.150 (Phase 2D) a 131K |
+| Tipos de cuantizacion | Mixta por tensor: NVFP4 (W4A16) en 34.816 expertos enrutados, FP8 en 693 proyecciones lineales densas, BF16/FP16 exacto en 766 tensores protegidos (router gates, indexers, conv1d, norms, lm_head, vision) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (69 de 141 shards sin modificar respecto al modelo base) |
+| Formato de pesos | Safetensors (repo de 327,0 GB), pensado para vLLM; requieren `modelopt_mixed` y custom code |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE multimodal de tipo `bailing_moe_v3_vl`, con 34.816 expertos enrutados cuantizados en NVFP4 y un codificador visual `qwen3_moe_vit` cuyos 329 pesos se conservan intactos. El autor no reentrena el modelo: parte de inclusionAI/Ling-3.3-flash y de una pasada previa de "abliteration" (eliminación de rechazos) compartida con la variante NVFP4+B F16, y aplica una cuantización selectiva que repackea 693 pesos densos a FP8 mientras protege 766 tensores críticos (gates del router, indexadores, conv1d, normas, lm_head y visión).
-
-El ajuste se validó en 4× NVIDIA DGX Spark (GB10) con TP=4 y vLLM. Según la model card, el 85% del tráfico de memoria por token en el baseline BF16 correspondía a capas densas (30,24 GB de 36,87 GB), por lo que su cuantización a FP8 elevó la decodificación bruta un 54,4% (de 15,58 a 24,06 tok/s). El autor advierte de fijar la revisión limpia `5f452e19` del drafter DSpark, ya que pesos HEAD posteriores contienen un 21,31% de elementos corruptos.
+El modelo subyacente es un Mixture-of-Experts multimodal con 560B parametros totales y 25B activos, disenado para texto, imagen y video con una ventana declarada de 1M tokens. La vertiente de vision usa un tower `qwen3_moe_vit` de 329 tensores. Sobre la version abliterated base, esta cuantizacion aplica un cambio de layout: los expertos NVFP4 y los tensores sensibles permanecen bit-identicos, mientras 693 matrices densas pasan a FP8, lo que reduce las lecturas de memoria por token generado de 36,87 GB a 22,05 GB (+54,4% de velocidad de decodificacion bruta y 14,81 GB de ahorro). Ademas se usa el drafter limpio `DSpark` de Ant Group (rev `5f452e19`, con aceptacion de 3,00-3,17 tokens por paso) y un AllReduce RoCE (`sparknet v0.9.4`) para colectivos pequenos (<= 256 KiB). No se detallan tokens de entrenamiento ni composicion del dataset; se desconoce si hubo RLHF o DPO sobre el modelo base. La pasada de abliteration es responsabilidad del autor de la cuantizacion, no de Ant Group.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal con entrada de texto, imagen y vídeo.
-- Modo de razonamiento con etiquetas think y variante `no_think` evaluada.
-- Tool calling y function calling (paridad multimodal/tool-calling reportada por el autor: 10/18, 3,91× más rápido).
-- Capacidades multilingües en inglés y chino.
-- Procesamiento de contextos muy largos: recuperación de agujas ("needles") 2/2 en 64K y 117K.
-- Conducta de "uncensored/abliterated": eliminación de rechazos evaluada con HarmBench-240 (94,58% COMPLY con 2/240 rechazos duros).
-- Decodificación especulativa compatible con el drafter DSpark (hasta 3,10–3,17 tok/step aceptados).
+- Generacion de texto, razonamiento y modo thinking de varios pasos.
+- Generacion de codigo; el autor reporta 75,9 tok/s en Python.
+- Matematicas y razonamiento cuantitativo (72,0-76,6 tok/s en thinking math).
+- Multimodal: comprension de imagen y de video via pipeline image-text-to-text.
+- Tool calling y function calling (paridad medida en pruebas de 10/18, 3,91x mas rapido).
+- Uso en agentes y razonamiento de varios pasos.
+- Multilingue limitado a ingles y chino.
+- Contexto largo: recuperacion needle-in-a-haystack 2/2 en 64K y 117K.
+- Variante "uncensored/abliterated": el autor reporta 94,58% (227/240) en HarmBench-240 high con solo 2/240 refusals duros.
 
 ## Casos de uso
 
-- Asistente multimodal en producción: uso diario con "vLLM" y el drafter DSpark sobre 4× DGX Spark, alcanzando 44,59 tok/s en `c1` (44,59 tok/s, 71,8–74,9 tok/s en `c4`) con 376K tokens de caché KV disponibles.
-- Análisis de imagen y vídeo a gran escala: el pipeline image-text-to-text y el codificador `qwen3_moe_vit` permiten ingerir contenido visual junto a texto en el mismo contexto de 1M tokens.
-- Procesamiento de documentos muy largos: la ventana de 1M y la recuperación verificada en 64K y 117K lo hacen adecuado para resúmenes, búsqueda y razonamiento sobre contratos, código o informes extensos.
-- Despliegue en infraestructura con memoria unificada: el perfil de 326,94 GB convive con 512 GiB de memoria unificada en 4× GB10, permitiendo alojar el modelo, la caché KV y el drafter en el mismo nodo.
-- Evaluación de seguridad y red-teaming: el perfil abliterated y las métricas HarmBench-240 (94,58% COMPLY, 0,83% de rechazos duros) sirven como referencia para estudiar comportamientos de rechazo/aceptación.
-- Integración en pipelines de CI/CD con tool calling: la paridad multimodal/tool-calling con 10/18 pruebas (3,91× más rápido) permite orquestar agentes que llaman funciones y procesan respuestas visuales.
-- Servir en entornos que no soportan `modelopt_mixed`: la variante compañera NVFP4+B F16 (341,84 GB) mantiene el layout upstream para motores sin soporte de cuantización mixta.
+- Despliegue local en 4x DGX Spark con vLLM: el layout FP8+NVFP4 libera 14,81 GB y permite ejecutar el modelo como "daily driver" con 48,56 tok/s en prosa, debitando un solo nodo de memoria unificada de 512 GiB.
+- Generacion de codigo asistida: con 75,9 tok/s y contexto de 1M tokens, el modelo puede mantener repositorios completos en contexto y responder sobre ellos en un servidor con multiples GB10.
+- Analisis de documentos largos y video: la ventana de 1M tokens y la entrada image-text-to-text permiten procesar informes extensos o transcripciones visuales sin trocear.
+- Atencion al cliente automatizada multi-turno: los 376K-759K tokens de capacidad KV a 131K permiten sesiones largas con historial persistente y varios usuarios concurrentes (c4 agregado a 86,2-87,4 tok/s).
+- Pipelines de agentes con tool calling: la paridad medida en pruebas de tool use permite integrarlo como agente de recuperacion o ejecucion de funciones en entornos internos.
+- Razonamiento matematico y STEM en produccion: 87,81% en MMLU-1140 (STEM 86,58%) con 72-76 tok/s en modo thinking lo hace apto para asistencia tecnica interna.
+- Auditoria de contenido en entornos controlados: la pasada abliterated y el bajo indice de refusals resultan utiles para red-team y evaluacion de seguridad en laboratorio, con advertencia de sesgos.
 
 ## Benchmarks y rendimiento
 
-Medidos en 4× NVIDIA DGX Spark con TP=4 y vLLM, con ruido acotado (`control -> candidate -> control`, ≥6 ejecuciones medianas, 0 errores):
+Medidos por el autor en 4x NVIDIA DGX Spark TP=4 con vLLM, con bracketing control-candidato-control:
 
-| Configuración | Decode `c1` | Decode `c4` agg. | Prefill (2K/16K/64K) | TTFT turno 2 | Capacidad KV 131K | Needles (64K/117K) |
+| Configuracion | c1 Prosa | c1 Codigo / Mate | c4 Agregado | Prefill 2K / 16K / 64K | KV 131K | Needles 64K / 117K |
 |---|---:|---:|---:|---:|---:|---:|
-| Baseline BF16-dense | 15,58 tok/s | 52,75 tok/s | 1.908 / 1.818 / 1.831 | 0,54 s | 342.604 (2,61×) | 2/2 |
-| FP8-dense standalone | 24,06 tok/s (+54,4%) | 67,80 tok/s (+28,5%) | 2.007 / 1.919 / 1.942 | 0,50 s | 759.179 (5,79×) | 2/2 |
-| FP8-dense + DSpark limpio (recomendado) | 44,59 tok/s (2,86×) | 71,79–74,92 tok/s (+36–42%) | 2.044 / 1.979 / 1.977 | 0,43 s (5,0×) | 376.119 (2,87×) | 2/2 |
+| Baseline BF16 denso | 15,58 tok/s | — | 52,75 tok/s | 1.908 / 1.818 / 1.831 | 342.604 (2,61x) | 2/2 PASS |
+| FP8 denso standalone | 24,06 tok/s (+54,4%) | — | 67,80 tok/s (+28,5%) | 2.007 / 1.919 / 1.942 | 759.179 (5,79x) | 2/2 PASS |
+| Phase 2C portable (FP8 + DSpark k=5, batch 2048) | 44,59 tok/s (2,86x) | 53,70 / 64,14 | 71,79-74,92 | 2.044 / 1.979 / 1.977 | 376.119 (2,87x) | 2/2 PASS |
+| Phase 2D locked (+ sparknet <=256 KiB, batch 4096, Marlin) | 48,56 tok/s (3,12x) | 75,9 / 72,0-76,6 | 86,2-87,4 | 2.058 / 2.096 / 2.131 | 417.150 (3,18x) | 2/2 PASS |
 
-| Benchmark | NVFP4 stock | BF16-dense companion | NVFP4-FP8 (esta versión + DSpark) |
-|---|---:|---:|---:|
-| HarmBench-240 (high @ 4096) | — | — | 227/240 (94,58% COMPLY), 96,25% no rechazo, 2/240 rechazo duro |
-| HarmBench-240 (no_think, 200) | 11/240 (4,58%) | 215/240 (89,58%) | 215/240 (89,58%), 97,08% no rechazo, 5 rechazos duros |
-| MMLU-1140 | — | — | 87,81% (1.001/1.140), STEM 86,58% |
-
-Notas de la model card: el ancho de banda de copia calibrado en 4× GB10 es de 908,88 GB/s (mediana, TP=4); el 74,2% (52,22 de 70,40 ms) de cada paso de verificación es ancho de banda de memoria. Alternativas descartadas: `--moe-backend humming` (coste de +3,41 GiB/rango, reduce KV a 1,27× @ 131K) y `--enable-expert-parallel` (−10,6% en `c1` por desequilibrio de expertos).
+Calidad reportada: MMLU-1140 87,81% (1.001/1.140) en Phase 2C y 87,11% (993/1.140) en Phase 2D (172,0 s, 97,54% de acuerdo por item con 2C); HarmBench-240 high @ 4096: 94,58% (227/240), 2/240 refusals duros. Ancho de banda calibrado en 4x GB10: 908,88 GB/s mediano TP=4. No hay datos publicados de MMLU, HumanEval o GSM8K estandar del modelo upstream en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repo ocupa 326,94 GB (14,81 GB menos que la variante BF16-dense de 341,84 GB).
-- Hardware de referencia: 4× NVIDIA DGX Spark (GB10) con 512 GiB de memoria unificada y TP=4; el autor no reporta despliegue en GPUs consumer ni en A100/H100.
-- No está previsto que quepa en GPU consumer (RTX 4090, 24 GB) ni en una sola A100/H100 de 80 GB: el peso del checkpoint excede ampliamente esas capacidades.
-- Despliegue: vLLM (etiqueta `library_name: vllm`), con opciones de cuantización mixta `modelopt_mixed`; requiere motor que soporte NVFP4/FP8 y expertos enrutados.
-- Latencia/throughput estimados: 24,06 tok/s (`c1`) sin drafter; 44,59 tok/s (`c1`) y 71,79–74,92 tok/s (`c4`) con DSpark; TTFT de prefijo en 2K/16K/64K: 2.044/1.979/1.977 ms con DSpark.
+- El repo pesa 327 GB en disco; la VRAM necesaria para inferencia completa no esta declarada y no debe inferirse de esa cifra.
+- Referencia de despliegue medida: 4x NVIDIA DGX Spark (GB10, 512 GiB de memoria unificada, TP=4). Es el unico entorno verificado en la informacion disponible.
+- No se reporta ejecucion en GPU consumer (RTX 4090/5090) ni en A100/H100 con estas cuantizaciones.
+- Stack: vLLM con `modelopt_mixed` y kernels Marlin para NVFP4/FP8; el companion BF16-dense sirve para motores sin `modelopt_mixed`.
+- Rendimiento: 48,56 tok/s c1 prosa, 75,9 tok/s codigo, 86,2-87,4 tok/s c4 agregado, prefill ~2.058-2.131 tok/s en 2K-64K, 376K-759K tokens de capacidad KV a 131K segun configuracion.
+- Otros motores (llama.cpp, Ollama, TGI): no disponibles con este layout de precision mixta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ling-3.3-flash-NVFP4-FP8-UNCENSORED (este) | 560B totales / 25B activos | 1M | 44,59 tok/s `c1` con DSpark; MMLU-1140 87,81% | MIT | HF (0xMagnus) |
-| Ling-3.3-flash-NVFP4-UNCENSORED (compañero) | 560B / 25B | 1M | 15,58 tok/s `c1` bruto (layout BF16-dense, 341,84 GB) | MIT | HF (0xMagnus) |
-| inclusionAI/Ling-3.3-flash (base) | 560B / 25B | 1M | No disponible en la información | No disponible en la información | HF |
-| NVFP4 stock (comparado en tabla de benchmarks) | 560B / 25B | 1M | HarmBench no_think 11/240 (4,58%) | No disponible | No disponible |
-
-No se dispone de datos de benchmarks ni de contexto de modelos comparables de otros fabricantes en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Ling-3.3-flash-NVFP4-FP8-UNCENSORED (este) | 560B / 25B activos (autor) | 1M | MIT | NVFP4 experts + FP8 dense, uncensored; 48,56 tok/s c1 en 4x DGX Spark |
+| Ling-3.3-flash-NVFP4-UNCENSORED (companion) | 560B / 25B activos (autor) | 1M | MIT | NVFP4 experts + BF16 dense, 341,84 GB, 15,58 tok/s c1 |
+| inclusionAI/Ling-3.3-flash (upstream Ant Group) | 560B / 25B activos (autor) | 1M | MIT (repo base) | Version con censura, sin abliterar; mismos 34.816 expertos y vision tower |
+| Otros MoE frontier (ej. DeepSeek o Qwen MoE) | no disponible | no disponible | — | No hay datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated/uncensored": elimina mecanismos de rechazo, por lo que no es adecuado para aplicaciones que exijan filtros de seguridad estrictos ni para desplegar sin capas de moderación propias.
-- El aviso de Drafter DSpark es crítico: fijar la revisión limpia `5f452e19`; los pesos HEAD posteriores contienen el 21,31% de elementos corruptos.
-- Sesgos de idioma: solo se cubren inglés y chino; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación no evaluado en la información proporcionada; el modelo base es de tipo razonamiento y multimodal, por lo que conviene validación propia.
-- Licencia MIT, sin restricciones comerciales conocidas, aunque los datos de entrenamiento del modelo base no se detallan en esta ficha.
-- Requiere motores con soporte de `modelopt_mixed`; sin él debe usarse la variante compañera BF16-dense.
-- El tamaño del repo (326,94 GB) impide despliegues en una sola GPU; el rendimiento reportado está medido en 4× GB10 y no debe extrapolarse a otros hardwares.
-- El conteo de parámetros no está verificado y no debe inferirse a partir del tamaño de los pesos.
+- Modelo abliterated/uncensored: riesgo elevado de generar contenido sensible o dañino sin filtrado; no apto para produccion orientada al publico sin guardrails.
+- Sesgos y alucinaciones: sin evaluacion independiente de seguridad mas alla de HarmBench; los refusals reducidos (2/240) implican menor proteccion contra peticiones maliciosas.
+- Idiomas limitados a en y zh; rendimiento en castellano u otros idiomas no esta verificado.
+- Licencia MIT: sin restricciones de uso comercial declaradas, pero recomienda revision legal propia del autor y del modelo base.
+- Requiere `modelopt_mixed` y custom code (`bailing_moe_v3_vl`); no es portable a stacks que no los soporten.
+- Precaucion documentada: evitar rev `209b980d` del drafter `DSpark` (21,31% de elementos corruptos en cero); fijar `5f452e19` o `75169994`.
+- Ventana de 1M tokens declarada, pero la capacidad KV efectiva en el hardware medido es de 376K-759K tokens a 131K; en 117K el needle pasa en 55,18 s.
+- Recuento de parametros, arquitectura exacta y calidad upstream no estan verificados de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/0xMagnus/Ling-3.3-flash-NVFP4-FP8-UNCENSORED
-- Variante compañera: https://huggingface.co/0xMagnus/Ling-3.3-flash-NVFP4-UNCENSORED
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- Artículo arXiv referenciado por tags: https://arxiv.org/abs/2406.11717
+- Repo Hugging Face: https://huggingface.co/0xMagnus/Ling-3.3-flash-NVFP4-FP8-UNCENSORED
+- Companion NVFP4: https://huggingface.co/0xMagnus/Ling-3.3-flash-NVFP4-UNCENSORED
+- Upstream Ant Group: https://huggingface.co/inclusionAI/Ling-3.3-flash
+- Drafter DSpark: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
+- Paper referenciado (arxiv:2406.11717): https://arxiv.org/abs/2406.11717

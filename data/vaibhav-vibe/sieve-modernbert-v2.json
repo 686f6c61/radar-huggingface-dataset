@@ -5,7 +5,7 @@
   "author": "vaibhav-vibe",
   "url": "https://huggingface.co/vaibhav-vibe/sieve-modernbert-v2",
   "created_at": "2026-12-28T17:52:41.000Z",
-  "updated_at": "2026-12-29T19:44:15.000Z",
+  "updated_at": "2026-12-30T13:23:35.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "onnx",
     "safetensors",
     "modernbert",
     "token-classification",
@@ -25,20 +26,21 @@
     "dataset:HuggingFaceFW/fineweb-edu",
     "dataset:PleIAs/common_corpus",
     "base_model:answerdotai/ModernBERT-base",
-    "base_model:finetune:answerdotai/ModernBERT-base",
+    "base_model:quantized:answerdotai/ModernBERT-base",
     "license:mit",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 12,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 149606402,
   "parameters_human": "149.6M",
-  "storage_bytes": 598439784,
-  "storage_human": "598 MB",
+  "storage_bytes": 751527205,
+  "storage_human": "752 MB",
   "context_length": null,
   "base_model": "answerdotai/ModernBERT-base",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

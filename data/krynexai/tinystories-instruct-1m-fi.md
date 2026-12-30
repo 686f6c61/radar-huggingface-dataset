@@ -2,95 +2,105 @@
 
 ## Resumen
 
-TinyStories-Instruct-1M-FI es un modelo experimental de generacion de texto en finlandes publicado por KrynexAI. Consiste en un ajuste fino mediante LoRA del modelo `roneneldan/TinyStories-Instruct-1M`, un GPT-Neo de 8 capas y aproximadamente 1 millon de parametros, adaptado a instrucciones en finlandes generadas de forma sintetica. El problema que aborda es la demostracion de un flujo completo de ajuste fino y exportacion de un modelo pequeno sin usar PyTorch, empleando NumPy puro para el entrenamiento y la conversion de pesos.
+TinyStories-Instruct-1M-FI es un modelo de lenguaje experimental en finlandés publicado por KrynexAI, obtenido mediante un ajuste fino con LoRA sobre el modelo base `roneneldan/TinyStories-Instruct-1M`, un GPT-Neo de 8 capas y aproximadamente 1 millón de parámetros. El modelo resuelve el problema de generar respuestas conversacionales e instructivas en finlandés dentro de un entorno de recursos extremadamente limitados, y destaca por haberse entrenado y exportado íntegramente en NumPy puro, sin PyTorch.
 
-El modelo es relevante unicamente como ejercicio tecnico y de investigacion sobre ajuste fino de bajo coste en CPU: se entreno en 1 epoch con 24 500 ejemplos sinteticos en 103,3 minutos sobre la CPU de un telefono movil. No esta destinado a produccion, y el propio autor lo describe como una prueba de concepto en finlandes. Su ventana efectiva de contexto es de 256 tokens y el vocabulario es el del modelo base (50 257 tokens).
+El entrenamiento se realizó sobre un subconjunto estratificado de 24.500 ejemplos del dataset sintético `jejeso/suomi-synth-instruct-250k`, distribuido en 13 categorías como matemáticas, instrucciones, traducción, código o conversación. La ventana de contexto local efectiva es de 256 tokens, y el formato de chat empleado es `Käyttäjä: <mensaje>\nAvustaja: <respuesta><|endoftext|>`.
+
+Su relevancia es fundamentalmente técnica y educativa: demuestra que es viable aplicar LoRA y exportar pesos en formato Hugging Face sin depender de PyTorch, incluso en CPU de teléfono móvil (103,3 minutos de entrenamiento). No obstante, el propio autor lo describe explícitamente como un experimento técnico y no como un modelo de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPTNeoForCausalLM (transformer causal, 8 capas) |
-| Parametros totales | 1M (modelo base; recuento sin verificar) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | GPT-Neo (`GPTNeoForCausalLM`), 8 capas, vocabulario de 50.257 tokens, `lm_head` atado a los embeddings |
+| Parametros totales | 1M (según model card: 1M parámetros) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | No disponible (pesos exportados en float32; sin cuantizaciones publicadas) |
-| Idiomas soportados | Finlandes (fi) |
+| Tipos de cuantizacion | No disponible (pesos exportados en float32) |
+| Idiomas soportados | Finlandés (fi) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (float32), configuracion y tokenizer en formato Hugging Face |
+| Formato de pesos | safetensors (float32, formato GPT-Neo de Hugging Face) |
+
+Otros datos relevantes del ajuste LoRA: r=16, alpha=32, módulos objetivo q/k/v/out_proj y c_fc/c_proj, 147.456 parámetros entrenables.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `roneneldan/TinyStories-Instruct-1M`, una arquitectura GPT-Neo de 8 capas con `lm_head` atado al peso de embeddings y un vocabulario de 50 257 tokens. Sobre esta base se aplico un adaptador LoRA con rango r=16, alpha=32, dirigido a los modulos q, k, v, out_proj, c_fc y c_proj. El numero de parametros entrenables fue de 147 456. Tanto el entrenamiento como la exportacion se implementaron en NumPy puro, sin PyTorch, y los pesos del LoRA se fusionaron en un unico `model.safetensors` en float32.
+El modelo es un transformer causal GPT-Neo de 8 capas con 1 millón de parámetros, vocabulario de 50.257 tokens y `lm_head` atado a los embeddings. El ajuste se realizó con LoRA (r=16, alpha=32) sobre los módulos de atención y proyecciones feed-forward, con 147.456 parámetros entrenables. Todo el proceso de entrenamiento y exportación se implementó en NumPy puro, sin PyTorch.
 
-Los datos de entrenamiento proceden del dataset `jejeso/suomi-synth-instruct-250k`, generado al 100 % de forma sintetica mediante generadores en Python, sin corpus humanos. Se uso una subseccion estratificada de 24 500 ejemplos repartidos en 13 categorias (instruccion, matematicas, traduccion, texto libre, smalltalk, codigo, seguridad, etc.), 1 epoch y 3 063 pasos. El formato de conversacion es `Käyttäjä: <mensaje>\nAvustaja: <respuesta><|endoftext|>` y la perdida se calculo solo sobre los tokens del asistente, incluido el token de fin. Hiperparametros: lr=0.002, weight decay 0.01, acumulacion de gradiente 8, max_len=256, semilla 42. Se obtuvieron 573 322 tokens objetivo vistos. La perdida de validacion paso de 11.5522 a 3.7831 y la de test fue 3.8231 sobre 130 ejemplos (4 204 tokens objetivo).
+Los datos de entrenamiento provienen del dataset sintético `jejeso/suomi-synth-instruct-250k`, generado con generadores de Python (100% sintético, sin texto humano ni corpus copiados). Se usó un subconjunto estratificado de 24.500 ejemplos en 13 categorías (instrucción: 7.000; matemáticas: 6.500; traducción: 2.500; texto: 2.000; código: 1.500; smalltalk: 1.200; conocimiento: 1.000; seguridad: 600; conversación: 500; roleplay: 500; howto: 400; listas: 400; escritura: 400) durante 1 época (3.063 pasos). El prompt de sistema se omitió para ajustar las secuencias a la ventana de 256 tokens. La pérdida se calculó únicamente sobre los tokens del asistente, incluido el token de fin. Hiperparámetros: lr=0.002, wd=0.01, acumulación de gradiente=8, max_len=256, seed=42. No se reporta uso de RLHF ni DPO.
+
+Resultados de entrenamiento: pérdida de validación (134 ejemplos, solo asistente) de 11,5522 a 3,7831 en el mejor paso (3.063); pérdida en test (130 ejemplos, 4.204 tokens objetivo) de 3,8231. Tiempo de entrenamiento: 103,3 minutos en CPU de teléfono.
 
 ## Capacidades
 
-- Generacion de texto condicionada a instrucciones en finlandes con el formato de chat del modelo.
-- Ajuste a categorias sinteticas de instruccion, matematicas basicas, traduccion, listas, smalltalk y redaccion breve.
-- No hay soporte documentado de tool calling ni function calling.
-- No hay soporte documentado de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al finlandes; el modelo base es originalmente angloparlante.
-- No dispone de modo thinking, vision ni audio.
-
-El rendimiento cualitativo documentado es muy bajo, como ilustran los ejemplos de la model card: ante `Paljonko on 17 + 25?` responde ` Cups + 5 = 5BL.`; ante `Mikä on Suomen pääkaupunki?` responde `Ay againa on lu.`. Son salidas greedy de 40 tokens que reflejan una fluidez y correccion minimas.
+- Generación de texto causal en finlandés con formato de chat `Käyttäjä:` / `Avustaja:`.
+- Instrucciones generales y conversación multi-turno básica (formato de chat definido en `tokenizer_config.json`).
+- Aritmética elemental y resolución de problemas matemáticos simples (categoría `math` del dataset).
+- Traducción básica (categoría `translation`).
+- Generación de listas, textos cortos, guiones y escritura creativa simple.
+- Código elemental (categoría `code`).
+- Respuestas de conocimiento general y smalltalk.
+- No soporta tool calling ni function calling.
+- No dispone de modo de razonamiento extendido (etiquetas think), visión ni audio.
+- Capacidades multilingües limitadas al finlandés; el modelo base era originalmente inglés.
 
 ## Casos de uso
 
-- Pruebas de concepto de ajuste fino LoRA en extremos: validar un pipeline completo de entrenamiento y exportacion sin PyTorch en entornos de investigacion de bajo recurso.
-- Educacion tecnica: demostrar el formato de chat, el calculo de perdida solo en tokens del asistente y la fusion de adaptadores LoRA paso a paso.
-- Investigacion sobre datos sinteticos: evaluar como afecta un dataset 100 % generado por Python a un modelo base diminuto.
-- Validacion de herramientas de despliegue: comprobar la compatibilidad de un checkpoint `GPTNeoForCausalLM` con pipelines de `transformers` y `apply_chat_template` en entornos de CI.
-- Banco de pruebas de tokenizacion en finlandes: verificar el comportamiento de un tokenizer de 50 257 tokens sobre texto finlandes de instrucciones.
-- Reproducibilidad: el modelo incluye scripts de entrenamiento y logs (`train_log.jsonl`, `eval_best.json`, `eval_test.json`) que permiten replicar el experimento con semilla fija 42.
-
-No es adecuado para atencion al cliente, generacion de codigo en produccion, agentes ni ninguna tarea con requisitos de correccion factual.
+- Docencia y experimentación sobre ajuste fino con LoRA: sirve como ejemplo reproducible para aprender a aplicar LoRA, exportar pesos a safetensors y entrenar en NumPy puro sin PyTorch.
+- Prototipado de pipelines de chat en finlandés: permite validar plantillas de mensajes (`apply_chat_template`) y el flujo completo de `transformers` en un modelo mínimo antes de escalar a modelos mayores.
+- Pruebas de infraestructura de inferencia: su tamaño mínimo (1M parámetros) permite verificar endpoints, tokenizadores y plantillas de chat en entornos CI/CD o dispositivos de recursos muy limitados.
+- Generación de ejercicios sintéticos de aritmética elemental: útil para experimentar con generación de pares pregunta-respuesta en finlandés con fines de aumentación de datos.
+- Investigación sobre degradación multilingüe: permite estudiar cómo un modelo TinyStories entrenado en inglés se comporta al adaptarse a finlandés con datos sintéticos.
+- Pruebas de formato de chat y tokenización en finlandés: verificar el tratamiento de `Käyttäjä:` / `Avustaja:` y el token `<|endoftext|>` en pipelines propios.
+- Experimento de generación de texto creativo breve (listas, cuentos cortos) para comparar cualitativamente con el modelo base en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos numericos de evaluacion son las perdidas de validacion y test:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos reportados son las pérdidas de entrenamiento y evaluación:
 
 | Metrica | Valor |
 |---|---|
-| Perdida de validacion inicial | 11.5522 |
-| Perdida de validacion final | 3.7831 |
-| Perdida de test (130 ejemplos, 4 204 tokens objetivo) | 3.8231 |
-| Pasos de entrenamiento | 3 063 (1 epoch) |
-| Tiempo de entrenamiento | 103,3 minutos en CPU de telefono |
-| Tokens objetivo vistos | 573 322 |
+| Perdida de validacion (inicial) | 11,5522 |
+| Perdida de validacion (mejor paso, 3.063) | 3,7831 |
+| Perdida en test (130 ejemplos) | 3,8231 |
+| Tokens objetivo vistos | 573.322 |
+| Pasos | 3.063 (1 época) |
+| Tiempo de entrenamiento | 103,3 min en CPU de telefono |
+
+Ejemplos de generación codiciosa (40 tokens) reportados por el autor: ante `Paljonko on 17 + 25?` la respuesta es ` Cups + 5 = 5BL.`; ante `Mikä on Suomen pääkaupunki?` responde `Ay againa on lu.`; ante `Käännä suomeksi: Good morning!` responde `Kiitos, Nautaa! Oneisestny vuolegy.`; ante `Mitä teen, jos tulipalo syttyy kotona?` genera texto incoherente. Estos ejemplos evidencian la calidad limitada del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; con 1M de parametros en float32 el uso es de unos pocos megabytes (orden de 4-8 MB para los pesos, mas el vocabulario).
-- GPU recomendadas: ninguna en particular; el modelo corre en CPU, GPU integrada o cualquier acelerador.
-- Cabe en cualquier GPU consumer, incluso en Raspberry Pi o telefono movil; el propio autor entreno en CPU de telefono.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `AutoTokenizer`, tal como figura en la model card; tambien es compatible con endpoints de inferencia (`endpoints_compatible` en las etiquetas). No hay informacion sobre conversion a GGUF, Ollama, vLLM o TGI.
-- Latencia y throughput: no disponibles de forma medida; por el tamano, la generacion de 40 tokens es inmediata en CPU.
+- VRAM estimada para inferencia: muy baja; con 1M parámetros en float32, los pesos ocupan aproximadamente 4 MB, por lo que cabe en cualquier GPU y en CPU.
+- GPU recomendadas: cualquiera; no requiere GPU dedicada. El entrenamiento se realizó en CPU de teléfono móvil.
+- Cabe en GPU de consumo (RTX 3060, RTX 4090, etc.) con amplio margen, y también en dispositivos de borde.
+- Opciones de despliegue: `transformers` (biblioteca declarada); `endpoints_compatible` según las etiquetas. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI; al no existir pesos GGUF publicados, la cuantización no está disponible.
+- Latencia y throughput: no disponibles; no se han publicado mediciones de inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TinyStories-Instruct-1M-FI | 1M (base, sin verificar) | 256 tokens | Finlandes | No disponible | Hugging Face |
-| roneneldan/TinyStories-Instruct-1M | 1M (aproximado) | 256 tokens | Ingles | No disponible en la informacion | Hugging Face |
-| jejeso/TinyStories-Instruct-1M-FI-LoRA | Adapter LoRA (147 456 parametros entrenables) | 256 tokens | Finlandes | No disponible | Hugging Face |
+| TinyStories-Instruct-1M-FI | 1M | 256 tokens | Finlandés | No disponible | Hugging Face (KrynexAI) |
+| roneneldan/TinyStories-Instruct-1M (base) | 1M | No disponible | Inglés | No disponible | Hugging Face |
+| KrynexAI TinyStories-Instruct-1M-FI-LoRA (adaptador) | Adaptador LoRA (147.456 parametros entrenables) | 256 tokens | Finlandés | No disponible | Hugging Face |
 
-La unica alternativa directa documentada es el adaptador LoRA separado del mismo autor y el modelo base en ingles. No se dispone de comparativas con modelos en finlandes de mayor tamano en la informacion proporcionada.
+No se dispone de comparativas con modelos de mayor tamaño en finlandés (por ejemplo, modelos de 7B o superiores) dentro de la información proporcionada, y no se han publicado datos de benchmarks que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo base es diminuto (1M de parametros) y angloparlante de origen; la calidad en finlandes es muy limitada.
-- Las salidas son repetitivas, agramaticales o factualmente incorrectas segun los propios ejemplos del autor.
-- El entrenamiento uso exclusivamente datos sinteticos: el modelo no ha visto finlandes escrito por humanos y puede presentar sesgos derivados de los generadores Python.
-- No se ha evaluado la seguridad del modelo; no debe usarse para tomar decisiones.
-- No se ha entrenado con entradas superiores a 256 tokens; las peticiones mas largas no estan soportadas.
-- La licencia no esta indicada en la informacion disponible, por lo que no se puede confirmar el uso comercial.
-- El propio autor lo declara no apto para produccion: es un proyecto experimental.
+- El modelo base es muy pequeño (1M parámetros) y originalmente un TinyStories en inglés; la calidad en finlandés es limitada, con salidas repetitivas, gramaticalmente débiles o factualmente incorrectas.
+- Los datos de entrenamiento son 100% sintéticos, generados por scripts de Python; el modelo no ha visto finlandés escrito por humanos.
+- Riesgo elevado de alucinación y de texto incoherente; los ejemplos de generación del autor así lo demuestran.
+- Ventana de contexto efectiva de 256 tokens; no se entrenó con secuencias más largas.
+- No se ha realizado evaluación de seguridad; no debe usarse para la toma de decisiones.
+- La licencia no está disponible en la información proporcionada, por lo que no se puede confirmar si se permite el uso comercial.
+- El propio autor lo describe como un experimento técnico de práctica, no como un modelo de producción.
+- La model card menciona una URL de uso con el identificador `jejeso/TinyStories-Instruct-1M-FI`, distinto del repositorio publicado por KrynexAI; conviene verificar el identificador correcto antes de integrarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KrynexAI/TinyStories-Instruct-1M-FI
-- Modelo base: https://huggingface.co/roneneldan/TinyStories-Instruct-1M
-- Dataset de entrenamiento: https://huggingface.co/datasets/jejeso/suomi-synth-instruct-250k
-- Adaptador LoRA separado: https://huggingface.co/jejeso/TinyStories-Instruct-1M-FI-LoRA
+- Hugging Face del modelo: https://huggingface.co/KrynexAI/TinyStories-Instruct-1M-FI
+- Modelo base: https://huggingface.co/roneneldan/TinyStories-Instruct-1M (referenciado en la model card)
+- Adaptador LoRA separado: https://huggingface.co/jejeso/TinyStories-Instruct-1M-FI-LoRA (referenciado en la model card)
+- Dataset de entrenamiento: https://huggingface.co/datasets/jejeso/suomi-synth-instruct-250k (referenciado en la model card)

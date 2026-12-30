@@ -2,103 +2,130 @@
 
 ## Resumen
 
-RP-MoE-Pruned-ZH-GGUF es un repositorio de cuatro ficheros GGUF publicados por Aisaieve, derivados de tres modelos MoE de tipo "abliterated/heretic" (sin mecanismos de rechazo) y especializados exclusivamente en roleplay en chino. El autor aplica poda a nivel de experto (expert pruning) eliminando expertos poco usados segun el enrutamiento real sobre un corpus de roleplay en chino, sin reentrenar ni recuantizar: los bloques de bytes cuantizados se cortan a lo largo del eje de expertos y el resto de tensores se copia intacto.
+RP-MoE-Pruned-ZH-GGUF es un repositorio de pesos GGUF cuantizados derivado de cuatro modelos MoE de código abierto sometidos a procesos de eliminación de rechazo (abliterated/heretic/Unbound) y posteriormente podados a nivel de expertos para uso exclusivo en roleplay en chino. Lo publica el usuario Aisaieve en Hugging Face y contiene ocho ficheros GGUF organizados en cuatro líneas (Gemma 4, Qwen3.6, MiniCPM5 y Qwen4), cada una con dos niveles de poda (una variante conservadora y otra más agresiva).
 
-Los cuatro ficheros son: Gemma-4-14B-A4B (de un Gemma 4 26B-A4B, 128 a 64 expertos por capa), Qwen3.6-18B-A3B (de un Qwen3.6 35B-A3B, 256 a 128 expertos por capa) y dos variantes de MiniCPM5-A2.5B (de un MiniCPM5 15B-A2.5B, 160 a 98 o 112 expertos por capa). Los parametros declarados son valores medidos sobre las formas de los tensores del GGUF resultante, no cifras del modelo original.
+El proceso técnico consiste en eliminar expertos completos según su frecuencia de activación real sobre un corpus de roleplay en chino, sin reentrenar ni recuantizar: se extraen bloques de bytes según el eje de expertos y se copian el resto de tensores tal cual. El modelo base declarado es `Aisaieve/Qwen4-35B-A3B-Heretic-zhstyle`, con parámetros totales reportados en los metadatos del Hub de 12.380.690.606 (correspondientes a la variante Gemma-4-12B-A4B, keep56).
 
-Es relevante porque demuestra que la poda por experto sobre modelos MoE ya cuantizados reduce el tamano del fichero entre un 25 % y un 40 % y permite que modelos de 15-35 B totales entren en una GPU de consumo de 8 GB a 65536 tokens de contexto en el caso de Gemma 4, a costa de degradar gravemente las capacidades fuera del dominio de roleplay en chino.
+La relevancia práctica es la reducción de tamaño y de memoria de inferencia (de 25–35 B de parámetros totales a 10–19 B según variante) manteniendo activaciones bajas (2,77–3,82 B) y velocidades superiores a los originales en tarjetas de consumo (8 GB). El autor advierte explícitamente de que las capacidades fuera de dominio (aritmética, código, traducción, conocimiento factual, uso de herramientas) y en idiomas distintos del chino se degradan de forma acusada tras la poda.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con expertos podados; tres arquitecturas base distintas (Gemma 4, Qwen3.6, MiniCPM5) |
-| Parametros totales | Gemma-4-14B-A4B: 13,81 B; Qwen3.6-18B-A3B: 18,54 B; MiniCPM5-10B-A2.5B: 9,73 B; MiniCPM5-11B-A2.5B: 10,92 B |
-| Parametros activos | Gemma-4-14B-A4B: 3,82 B (8/64 expertos); Qwen3.6-18B-A3B: 3,44 B (8/128 expertos); MiniCPM5-10B-A2.5B: 2,77 B (16/98 expertos); MiniCPM5-11B-A2.5B: 2,77 B (16/112 expertos) |
-| Longitud de contexto | No se especifica un maximo propio del modelo; las pruebas del autor se hicieron con `-c 8192` y, en el caso de Gemma 4, con 65536 tokens residentes en una GPU de 8 GB |
-| Tipos de cuantizacion | Q2_K_XL (2-4 bits, mezcla dinamica); UD-IQ3_XXS; i1-IQ4_XS |
-| Idiomas soportados | Solo chino (zh) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Mezcla de expertos (MoE) de tipo transformer, con poda selectiva de expertos por capa |
+| Parámetros totales | 12.380.690.606 (metadatos del Hub, variante Gemma-4-12B-A4B); el repositorio incluye variantes de 9,73 B a 18,54 B |
+| Parámetros activos | 2,77 B (MiniCPM5), 3,44 B (Qwen3.6), 3,82 B (Gemma 4 y Qwen4) |
+| Longitud de contexto | 65.536 tokens medido en Gemma-4-14B-A4B; 8.192 tokens en las pruebas de Qwen3.6, MiniCPM5 y Qwen4 |
+| Tipos de cuantización | GGUF Q2_K_XL (Gemma 4), UD-IQ3_XXS (Qwen3.6), i1-IQ4_XS (MiniCPM5), GSQ-RCO IQ3_XXS (Qwen4) |
+| Idiomas soportados | Chino (zh) únicamente |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+
+Tabla de variantes publicadas:
+
+| Variante | Expertos por capa | Parámetros totales / activos | Tamaño |
+|---|---:|---|---:|
+| Gemma-4-14B-A4B (keep64) | 128 → 64 | 13,81 B / 3,82 B | 5,737 GiB |
+| Gemma-4-12B-A4B (keep56) | 128 → 56 | 12,38 B / 3,82 B | 5,226 GiB |
+| Qwen3.6-18B-A3B (keep128) | 256 → 128 | 18,54 B / 3,44 B | 7,092 GiB |
+| Qwen3.6-17B-A3B (keep118) | 256 → 118 | 17,28 B / 3,44 B | 6,685 GiB |
+| MiniCPM5-10B-A2.5B (k98) | 160 → 98 | 9,73 B / 2,77 B | 4,912 GiB |
+| MiniCPM5-11B-A2.5B (k112) | 160 → 112 | 10,92 B / 2,77 B | 5,504 GiB |
+| Qwen4-15B-A3B (keep96) | 256 → 96 | 14,89 B / 3,82 B | 6,920 GiB |
+| Qwen4-17B-A3B (keep112) | 256 → 112 | 16,91 B / 3,82 B | 7,630 GiB |
 
 ## Arquitectura y entrenamiento
 
-Los cuatro ficheros parten de modelos MoE de tipo "heretic/abliterated" (sin rechazo) creados por llmfan46 y nokeepai: `llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic`, `llmfan46/Qwen3.6-35B-A3B-uncensored-heretic` y `nokeepai/MiniCPM5-15B-A2.5B-Unbound`. Sobré estos se aplica poda por experto: se toma un GGUF cuantizado (el "profesor"), se recogen las decisiones de enrutamiento reales sobre un corpus de roleplay en chino y se eliminan de forma completa los expertos menos usados en cada capa. Los autores no reentrenan ni recuantizan: cortan los bloques de bytes cuantizados en el eje de expertos y copian el resto de los tensores sin cambios.
+Cada variante parte de un modelo MoE denso de 15 a 35 B de parámetros totales, previamente sometido a intervenciones de eliminación de rechazo por sus autores originales (gemma-4-26B-A4B-it-ultra-uncensored-heretic, Qwen3.6-35B-A3B-uncensored-heretic, MiniCPM5-15B-A2.5B-Unbound, Qwen4-35B-A3B-heretic). Sobre esas bases, el autor aplica una poda estructurada de expertos: ordena los expertos de cada capa por su frecuencia de enrutamiento en un corpus de roleplay en chino y recorta los menos usados, reduciendo por ejemplo los 256 expertos por capa de Qwen3.6 a 118 en la variante más agresiva (un 53,9 % de expertos eliminados y un 7,11 % de masa de compuerta eliminada).
 
-El grado de poda es distinto en cada linea: Gemma 4 reduce sus 128 expertos por capa a 64; Qwen3.6 reduce de 256 a 128; MiniCPM5 se reduce de 160 a 98 (variante k98, mas agresiva) o a 112 (variante k112, mas conservadora). Solo la linea Gemma 4 dispuso de comprobacion byte a byte y comparacion con un volcado de enrutamiento tras la poda; Qwen3.6 y MiniCPM5 solo cuentan con pruebas indirectas (carga y generacion correctas, 92 evaluaciones sin caracteres corruptos). Los parametros activos se calculan como tensores no expertos (incluidos embedding, capa de salida y expertos compartidos) mas los tensores de experto multiplicados por la fraccion `expert_used_count / expert_count`.
+El proceso no incluye reentrenamiento, desquantización ni recuantización: se cortan los bloques de bytes correspondientes a los expertos descartados a lo largo del eje de expertos y se copian los tensores restantes sin modificar. Para la línea Qwen4, el GGUF "profesor" no era un producto upstream existente, sino que se construyó fusionando el底座 BF16 con el LoRA ZhStyle, eliminando la cabeza MTP, convirtiendo a GGUF y cuantizando; esa versión intermedia se publica aparte en `Aisaieve/Qwen4-35B-A3B-Heretic-zhstyle`. La validación exhaustiva mediante checksums byte a byte y repetición del volcado de enrutamiento tras la poda solo se realizó en la variante Gemma 4 keep64; las otras siete variantes cuentan únicamente con evidencia indirecta (carga correcta, generación sin caracteres corruptos en una batería de 92 pruebas).
 
 ## Capacidades
 
-- Generacion de texto en chino para roleplay conversacional (tarjetas de personaje, primeras interacciones, conversaciones multirronda).
-- Conversaciones multirronda con personalidad y bordes de personaje: el autor evaluo 12 sondas de borde (violencia de guerra, amantes, lengueto afilado, interrogatorio, vampiro, celos, cientifico loco, villano, intimidacion, alcohol, amistad hostil y danmei).
-- Respuesta sin rechazo ("uncensored"), orientada a escenarios que los modelos alineados rechazarian.
-- Generacion con modo de razonamiento desactivado (`enable_thinking: false`, `-rea off --reasoning-budget 0`): las pruebas se hicieron siempre sin modo thinking.
-- No garantizadas (el autor indica degradacion severa): aritmetica, programacion, conocimiento factual, traduccion, uso de herramientas y cualquier idioma distinto del chino.
-- No se declara soporte de tool calling, function calling, agentes, vision ni audio.
+- Generación de texto conversacional en chino orientada a roleplay multirronda con personajes y tarjetas de personaje.
+- Conversación sin rechazos mediante intervenciones de tipo abliterated/heretic/Unbound en los modelos de origen.
+- Ventana de contexto larga en la línea Gemma 4 (hasta 65.536 tokens verificados).
+- Razónamiento de múltiples turnos dentro de escenarios de roleplay, con mantenimiento de la voz del personaje.
+- Capacidad muy limitada fuera de dominio: aritmética, código, conocimiento factual en inglés, traducción y uso de herramientas no están garantizados y degradan notablemente tras la poda.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de visión, audio ni modo de razonamiento extendido.
+- La línea Qwen4 depende de un fichero externo de embeddings por capa (PLE, opción `--ple`) que no se incluye en el repositorio.
 
 ## Casos de uso
 
-- Roleplay conversacional en chino en local con GPU de 8 GB: el fichero Gemma-4-14B-A4B Q2_K_XL ocupa 5,737 GiB y mantiene 65536 tokens de contexto residentes en una RTX 4060 Laptop de 8 GB (7818/8188 MiB usados), lo que permite sesiones largas en una sola GPU de consumo.
-- Despliegue de un personaje fijo con contexto amplio: los expertos se podaron con un corpus de roleplay, por lo que el coste de calidad en tarjetas de personaje y sondas de borde es pequeno (perplejidad de roleplay +1,8 % en 12 ventanas, diferencia dentro de la desviacion tipica; 18 preguntas ciegas con 2,28/3 frente a 1,78 del original).
-- Creacion de contenido narrativo en chino sin filtros: con la variante k112 de MiniCPM5 la longitud de respuesta vuelve al nivel del original (286,9 frente a 278,0 caracteres), adecuada para historias o dialogos largos.
-- Experimentos de investigacion sobre poda de MoE ya cuantizados: el repositorio aporta un metodo reproducible (volcado de enrutamiento, corte de bloques cuantizados, sin reentrenar) aplicado a tres arquitecturas distintas, con cifras medidas sobre las formas reales de los tensores.
-- Evaluacion comparativa dentro del dominio: el autor comparte el conjunto de 92 evaluaciones (40 tarjetas o primeros turnos con dos semillas y 12 sondas de borde), las instrucciones de muestreo y las delimitaciones de hardware, lo que permite reproducir A/B y rubricas de 13 preguntas.
-- Banco de pruebas en una instancia de llama.cpp con multiples slots: llama-server sobre Gemma-4-14B-A4B genera 64,6 t/s en contexto corto, 46,8 t/s a 16K y 29,4 t/s a 64K. El original, con `-ncmoe 20`, daba 27,0, 24,5 y 20,2 t/s; MiniCPM5-10B-A2.5B alcanzo 83,4 t/s de mediana en generacion completamente en GPU.
-- Base para futuros ajustes dentro del dominio: al mantener separadas las variantes (k98 mas agresiva frente a k112 mas conservadora) se pueden elegir compensaciones entre tamano y calidad. k98 tiene menor repeticion de 4-gramas (P90 0,0415 frente a 0,0713) y menor metanarracion (1,3 % frente a 7,5 %); k112 tiene mayor fidelidad de longitud. No se recomienda para ningun caso fuera del roleplay en chino.
+- Roleplay conversacional en chino con tarjetas de personaje: el modelo mantiene personajes coherentes en sesiones multirronda, como indican los resultados de rubric (3,88 a 4,23 sobre 5 en la batería de 13 preguntas según variante).
+- Ejecución local en portátil con GPU de 8 GB: Gemma-4-14B-A4B cabe íntegra en 7.818 de 8.188 MiB de VRAM con 65.536 tokens de contexto, con una velocidad de 64,6 t/s en contexto corto y 29,4 t/s a 64 K.
+- Escritura creativa y narrativa interactiva en chino con capacidad de recorte de latencia: MiniCPM5-10B-A2.5B, con generación en GPU completa de 83,4 t/s en mediana, sirve para prototipado rápido de personajes.
+- Despliegue en clúster con llama.cpp: la cuantización UD-IQ3_XXS y la poda de expertos reducen la memoria necesaria para dedicar varias instancias paralelas a distintos personajes sobre las mismas GPU.
+- Filtrado y pruning experimental como referencia metodológica: los datos publicados por el autor sobre cuánta masa de compuerta puede eliminarse antes de que aparezcan caracteres corruptos (U+FFFD) sirven para diseñar podas de expertos reproducibles en otros MoE.
+- Evaluación comparada de la calidad del roleplay en chino con métricas de repetición de 4-gram (valores medidos de 0,0078 a 0,0735 según variante) y de truncado (25,0 % a 90,0 %).
 
 ## Benchmarks y rendimiento
 
-| Prueba | Gemma-4-14B-A4B | Qwen3.6-18B-A3B | MiniCPM5-10B-A2.5B | MiniCPM5-11B-A2.5B |
-|---|---|---|---|---|
-| Perplejidad de roleplay frente al profesor | +1,8 % (12 ventanas, dentro del SD) | no disponible | no disponible | no disponible |
-| Evaluacion ciega de 18 preguntas (escala 3) | 2,28 (original 1,78) | no disponible | no disponible | no disponible |
-| Rubrica de 13 preguntas (escala 5, no ciega) | no disponible | 4,23 | 3,31 | 3,54 |
-| Evaluacion de 92 entradas: caracteres corruptos | no reportado | 0 | 0 | 0 |
-| Evaluacion canario de 62 semillas | no reportado | no reportado | 0/62 | 0/62 |
-| Respuestas que agotan el limite de 256 tokens | no reportado | 90 % (original 8,7 %) | no reportado | no reportado |
-| Metanarracion | no reportado | 8,7 % (original 3,7 %) | no reportado | 7,5 % (original 0 %, k98 1,3 %) |
-| Longitud de respuesta (caracteres) | no reportado | no reportado | 113,6 (respuestas cortas <120 car.: 6,2 %; original 157,2 y 0 %) | 286,9 (original 278,0; <120 car.: 3,7 %) |
-| Repeticion de 4-gramas P90 | no reportado | no reportado | 0,0415 | 0,0713 |
-| Pruebas fuera del dominio | 4 de 5 llamadas fallidas | no disponible | no disponible | no disponible |
-| Velocidad de generacion | 64,6 t/s corto / 46,8 16K / 29,4 64K (original 27,0 / 24,5 / 20,2) | mediana 45,6 t/s (`-ncmoe 8`, 8192 tok.; original 29,5 con `-ncmoe 28`) | mediana 83,4 t/s (original 56,7, ambos `-ncmoe 0`) | no disponible |
+| Prueba | Gemma-4-14B (keep64) | Gemma-4-12B (keep56) | Qwen3.6-18B (keep128) | Qwen3.6-17B (keep118) | MiniCPM5-10B (k98) | MiniCPM5-11B (k112) | Qwen4-15B (keep96) | Qwen4-17B (keep112) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Velocidad (t/s, mediana) | 64,6 (corto) / 46,8 (16K) / 29,4 (64K) | 55,1 (ctx 8.192) | 45,6 | 44,8 | 83,4 | no disponible | 37,1 | 45,3 |
+| Rubric 13 preguntas | no disponible | 3,88 | 4,23 | 4,12 | 3,31 | 3,54 | no disponible | no disponible |
+| Bloque truncado | no disponible | 52,5 % | 90,0 % | 81,2 % | no disponible | 28,7 % | no disponible | 25,0 % |
+| Repetición 4-gram | 0,0486 | 0,0735 | no disponible | 0,0078 | no disponible | 0,0713 (P90) | 0,0278 | 0,0147 |
+| Caracteres corruptos (92 pruebas) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Rechazos sustantivos (80) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | 0 | 0 |
+| Verificación canary (62 seeds) | no disponible | no disponible | no disponible | no disponible | 0/62 | 0/62 | no disponible | no disponible |
 
-Todas las mediciones se hicieron en una RTX 4060 Laptop de 8 GB, Windows, llama.cpp master (build 13726), 8 hilos, `-c 8192 -b 512 -ub 512 -fa on -ctk q8_0 -ctv q8_0`. Las diferencias de velocidad no son comparables en igualdad de condiciones de offload: el original no entra en la tarjeta y tuvieron que enviar capas de expertos a la CPU (Gemma original `-ncmoe 20`, Qwen3.6 original `-ncmoe 28`), mientras que las versiones podadas pudieron usar `-ncmoe 0` o `-ncmoe 8`. No se publican resultados de MMLU, HumanEval ni GSM8K.
+Comparación con el modelo original (sin poda) sobre la misma configuración:
+
+| Métrica | Gemma-4-14B (keep64) | Gemma-4 original | Qwen3.6-18B (keep128) | Qwen3.6 original | MiniCPM5-10B (k98) | MiniCPM5 original | Qwen4-15B (keep96) | Qwen4 original |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Velocidad (t/s, mediana) | 64,6 / 46,8 / 29,4 | 27,0 / 24,5 / 20,2 | 45,6 | 29,5 | 83,4 | 56,7 | 37,1 | 24,3 |
+| Rubric (sobre 5) | no disponible | no disponible | 4,23 | no disponible | 3,31 | no disponible | no disponible | no disponible |
+| Truncado | no disponible | no disponible | 90,0 % | 8,7 % | no disponible | no disponible | no disponible | 10,0 % |
+| Repetición 4-gram | 0,0486 | no disponible | no disponible | no disponible | no disponible | no disponible | 0,0278 | 0,0142 |
+
+Estos datos son métricas internas del autor (velocidad con llama.cpp, rubric de 13 preguntas, pruebas de repetición y de caracteres corruptos) y no benchmarks estándar como MMLU, HumanEval o GSM8K. Respondidas blindadas en la información disponible: el autor indica que el 90 % de las pruebas de Qwen3.6-18B agotaron el límite de 256 tokens, frente al 8,7 % del original.
 
 ## Requisitos de hardware
 
-- Gemma-4-14B-A4B (5,737 GiB en Q2_K_XL): cabe en GPU de consumo de 8 GB con 65536 tokens de contexto (`-ncmoe 0`, 7818/8188 MiB); 64,6 t/s en contexto corto y 29,4 t/s a 64K.
-- Qwen3.6-18B-A3B (7,092 GiB en UD-IQ3_XXS): necesita `-ncmoe 8` en una tarjeta de 8 GB; mediana de 45,6 t/s con contexto de 8192 tokens.
-- MiniCPM5-10B-A2.5B (4,912 GiB en i1-IQ4_XS): cabe completamente en GPU (`-ncmoe 0`, mediana de 83,4 t/s).
-- MiniCPM5-11B-A2.5B (5,504 GiB en i1-IQ4_XS): no se reporta configuración de offload ni velocidad.
-- Despliegue: llama.cpp (master) y llama-server; la recogida de enrutamiento y `llama-bench` se hicieron con el ramal propio llama-prism. No se menciona vLLM, Ollama ni TGI.
-- GPU de referencia: RTX 4060 Laptop 8 GB; el autor no recomienda modelos superiores. La linea Gemma 4 también se validó con el build 13689 de master.
+- Gemma-4-14B-A4B (Q2_K_XL, 5,737 GiB): cabe íntegro en una RTX 4060 Laptop de 8 GB, con 7.818 MiB de 8.188 MiB ocupados a 65.536 tokens de contexto; `-ncmoe 0` frente a `-ncmoe 20` del original.
+- Gemma-4-12B-A4B (Q2_K_XL, 5,226 GiB): también cabe en 8 GB; generación mediana de 55,1 t/s a contexto 8.192.
+- Qwen3.6-18B-A3B (UD-IQ3_XXS, 7,092 GiB): requiere `-ncmoe 8` para caber en GPU de consumo; a 8.192 de contexto logra 45,6 t/s de mediana.
+- Qwen3.6-17B-A3B (UD-IQ3_XXS, 6,685 GiB): requiere la misma configuración de offload.
+- MiniCPM5-10B-A2.5B (i1-IQ4_XS, 4,912 GiB): la variante más ligera del repositorio; cabe en GPU con `-ncmoe 0` y alcanza 83,4 t/s en GPU completa.
+- MiniCPM5-11B-A2.5B (i1-IQ4_XS, 5,504 GiB): el autor indica que probó configuraciones intermedias de K y algunas no llegaron a publicarse.
+- Qwen4-15B-A3B (6,920 GiB) y Qwen4-17B-A3B (7,630 GiB): requieren el fichero externo `--ple` para ejecutarse; el autor señala que keep128 con 8 GB terminó en error de memoria (OOM).
+- Opciones de despliegue: llama.cpp (cuantizaciones GGUF con soporte de `--ncmoe` y `--ple`), validado en los experimentos del autor. No se documenta vLLM, Ollama ni TGI.
+- Latencia y throughput: 37,1 a 83,4 t/s de mediana en GPU completa según variante y contexto, frente a 24,3 a 56,7 t/s de los originales correspondientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento en roleplay en chino | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-14B-A4B (este repositorio) | 13,81 B / 3,82 B | probado hasta 65536 tokens residentes en 8 GB | 2,28/3 en evaluacion ciega; perplejidad +1,8 % frente al profesor | Apache-2.0 | público en Hugging Face |
-| Qwen3.6-18B-A3B (este repositorio) | 18,54 B / 3,44 B | probado a 8192 tokens | rubrica 4,23/5; 90 % de respuestas agotan 256 tokens | Apache-2.0 | público en Hugging Face |
-| MiniCPM5-10B-A2.5B / 11B-A2.5B (este repositorio) | 9,73/10,92 B / 2,77 B | probado a 8192 tokens | rubrica 3,31 y 3,54 sobre 5 | Apache-2.0 | público en Hugging Face |
-| llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic | 25,23 B / 4 B | no disponible en la informacion | 1,78/3 en la misma evaluacion ciega; perplejidad menor que la version podada | no disponible | público en Hugging Face |
-| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic | 34,65 B / 3 B | no disponible en la informacion | 8,7 % de respuestas agotan 256 tokens, 3,7 % de metanarracion | no disponible | público en Hugging Face |
-| nokeepai/MiniCPM5-15B-A2.5B-Unbound | 15,00 B / 2,5 B | no disponible en la informacion | 157,2 car. de media, 0 % de respuestas cortas, 0 % de metanarracion | no disponible | público en Hugging Face |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Idiomas | Tamaño en disco |
+|---|---|---|---:|---|---:|
+| RP-MoE-Pruned-ZH-GGUF (Gemma-4-14B-A4B) | 13,81 B / 3,82 B | 65.536 | Apache 2.0 | chino | 5,737 GiB |
+| Gemma 4 26B-A4B (heretic) original | 25,23 B / 3,82 B | 65.536 | Apache 2.0 | inglés y otros | no disponible |
+| Qwen3.6 35B-A3B (heretic) original | 34,65 B / 3,44 B | no disponible | Apache 2.0 | chino y otros | no disponible |
+| MiniCPM5 15B-A2.5B (Unbound) original | 15,00 B / 2,77 B | no disponible | no disponible | chino y otros | no disponible |
+| Qwen4 35B-A3B (heretic + ZhStyle) original | 35,04 B / 3,82 B | no disponible | Apache 2.0 | chino y otros | no disponible |
+
+Comparativa de calidad entre los modelos base según el autoinforme de evaluación del autor: la rubric de 13 preguntas da 4,23 / 5 para Qwen3.6-18B frente a 4,12 / 5 de Qwen3.6-17B y 3,88 / 5 de Gemma-4-12B, mientras que MiniCPM5-10B obtiene 3,31 / 5 y MiniCPM5-11B 3,54 / 5. La línea Qwen4-17B obtiene 12,5 % de truncado frente al 5,0 % del original.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: los modelos estan entrenados y podados solo para roleplay en chino. El autor advierte de que las capacidades fuera del dominio (aritmetica, programacion, conocimiento factual, traduccion, uso de herramientas) y en cualquier idioma distinto del chino caen fuertemente tras la poda. No deben usarse como asistente general.
-- Alucinacion y perdida de conocimiento: las pruebas fuera del dominio muestran que 4 de 5 llamadas fallaron en Gemma-4-14B-A4B y que en una interaccion de roleplay se describio una partida de mahjong como un tablero de ajedrez. No hay mediciones de alucinacion en el dominio.
-- Degradacion por poda agresiva: en MiniCPM5, k98 es el punto donde aun no aparecen caracteres corruptos; bajar a 96 o 97 expertos los produce. En Qwen3.6, el 90 % de las respuestas agotan el limite de 256 tokens y la metanarracion sube al 8,7 % (original 3,7 %).
-- Sesgo y estilo: MiniCPM5-10B-A2.5B produce respuestas mas cortas que su profesor (113,6 frente a 157,2 caracteres; 6,2 % de respuestas de menos de 120 caracteres frente a 0 %) y 75 % de respuestas cortas en sondas (original 50 %). MiniCPM5-11B-A2.5B tiene una repeticion de 4-gramas P90 de 0,0713 (k98: 0,0415) y 7,5 % de metanarracion (original: 0 %), ademas de dos coincidencias de la expresion regular de disculpa dentro del personaje.
-- Verificacion incompleta: solo Gemma 4 dispuso de comprobacion byte a byte y de un volcado de enrutamiento tras la poda. Qwen3.6 y MiniCPM5 solo tienen pruebas indirectas (carga y generacion correctas, ausencia de caracteres corruptos en 92 entradas, 0/62 en el canario de MiniCPM5).
-- Velocidades no comparables en igualdad de condiciones: las cifras de "original frente a podado" mezclan la reduccion de expertos con distinto offload a CPU (`-ncmoe`).
-- Restricciones de uso: el autor prohibe uso ilegal, contenido sexual con menores, fraude, suplantacion y acoso; remite a la seccion de usos y limitaciones del README original. Licencia Apache-2.0 en el repositorio, pero las licencias de los modelos base no se detallan en la informacion disponible.
-- Modo de razonamiento: las pruebas se hicieron con el modo thinking desactivado; no hay evaluacion con razonamiento activado.
+- Uso exclusivo en chino y roleplay: el autor advierte de que las capacidades fuera de dominio (aritmética, código, conocimiento factual, traducción, uso de herramientas) y en idiomas distintos del chino se degradan acusadamente tras la poda.
+- No debe emplearse como asistente general; el autor recomienda volver a los modelos originales para cualquier uso fuera de roleplay en chino.
+- Riesgo de alucinación y de degradación factual elevado: no se mide ni se garantiza la corrección de datos objetivos; además, algunos ejemplos documentados muestran confusión de dominio (una partida de mahjong descrita como tablero de ajedrez en una prueba de Gemma-4-14B).
+- Riesgo de truncado y repetición: las variantes más podadas tienen más tendedencia a redactar hasta el límite de tokens (hasta 90,0 % de truncado en Qwen3.6-18B) y a repetir frases (hasta 0,0735 de repetición 4-gram en Gemma-4-12B).
+- Riesgo de caracteres corruptos en niveles de poda más agresivos no publicados (el autor documenta U+FFFD en keep64, keep96, keep104 y keep112 de la línea Qwen3.6, cero a partir de 118).
+- Licencia Apache 2.0: permite uso comercial, pero las restricciones de contenido del autor (no usos ilícitos, no contenido sexual con menores, no fraude, suplantación o acoso) no están reflejadas en la licencia y deben respetarse como aviso.
+- Riesgo de contenido sin filtros: los modelos de origen son "heretic" o "Unbound", por lo que no tienen mecanismos de rechazo integrados; en producción en abierto conviene añadir filtros externos.
+- La línea Qwen4 requiere el fichero `--ple` externo, no incluido en el repositorio; sin él no arranca.
+- Verificación limitada: el autor solo comprobó checksums byte a byte y el volcado de enrutamiento en Gemma 4 keep64; las otras siete variantes tienen solo evidencia indirecta.
+- Sesgos: al tratarse de un modelo podado específicamente sobre un corpus de roleplay en chino, los sesgos de distribución de ese corpus pueden intensificarse frente al original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Aisaieve/RP-MoE-Pruned-ZH-GGUF
-- Modelo base Gemma 4: https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic
-- Modelo base Qwen3.6: https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic
-- Modelo base MiniCPM5: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound
-- No se proporcionan enlaces a papers, blogs, repositorios de codigo ni demos en la informacion disponible.
+- Repositorio de la versión intermedia Qwen4: https://huggingface.co/Aisaieve/Qwen4-35B-A3B-Heretic-zhstyle
+- Modelo base Gemma 4 heretic: https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic
+- Modelo base Qwen3.6 heretic: https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic
+- Modelo base MiniCPM5 Unbound: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound
+- Modelo base Qwen4 heretic: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-heretic
+- LoRA ZhStyle: https://huggingface.co/komeijishiki/Qwen4-35B-A3B-ZhStyle-LoRA

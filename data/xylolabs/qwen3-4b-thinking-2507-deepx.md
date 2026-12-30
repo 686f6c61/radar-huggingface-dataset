@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Qwen3-4B-Thinking-2507-DEEPX es una compilación del modelo Qwen3-4B-Thinking-2507 de Alibaba Qwen en grafos DXNN cuantizados a 6 y 8 bits, publicada por Xylolabs para ejecutarse en la NPU DEEPX DX-M1 mediante el runtime `dx-open-runtime`. No es un modelo entrenado de nuevo: es un artefacto de despliegue que traduce los pesos del modelo base a 56 grafos (una capa `l00_qkv`, 36 bloques transformer fusionados y 19 shards de LM-head) que permanecen residentes en 3,35 GiB de DRAM de la NPU sin intercambios de banco.
+Qwen3-4B-Thinking-2507-DEEPX es una compilación del modelo Qwen3-4B-Thinking-2507 de Alibaba Qwen en grafos DXNN de precisión mixta (6 y 8 bits) para la NPU DEEPX DX-M1, publicada por Xylolabs bajo licencia Apache 2.0. No es un modelo nuevo: es una redistribución empaquetada del checkpoint original (`768f209d9ea8`) orientada a inferencia en hardware de borde mediante el runtime abierto `dx-open-runtime`.
 
-El problema que resuelve es la ejecución de un modelo de razonamiento de 4.000 millones de parámetros en aceleradores de borde con memoria muy limitada, donde una implementación FP16 estándar no cabe. El modelo base es un transformer causal de 4,0B parámetros (3,6B sin embeddings), 36 capas, atención con GQA (32 cabezas Q, 8 KV) y 262.144 tokens de contexto nativo, entrenado en modo thinking exclusivamente.
+La relevancia de esta ficha es de despliegue más que de investigación: demuestra que un modelo de razonamiento de 4.000 millones de parámetros con ventana nativa de 262.144 tokens puede ejecutarse íntegramente en DRAM de NPU (3,35 GiB, 56 grafos residentes sin intercambio de bancos), a unos 9,8-10,1 tokens por segundo. Para desarrolladores que evalúan modelos de razonamiento en dispositivos de borde, es una referencia concreta de qué coste en memoria y qué fidelidad numérica respecto a FP32 implica la cuantización a 6/8 bits en este acelerador.
 
-Es relevante ahora porque demuestra que la decodificación en NPU de borde, con cuantización mixta 6/8 bits, mantiene una fidelidad alta frente a PyTorch FP32 (KL de 0,0382 en WikiText-2 y top-1 del 91,3 %) a cambio de un throughput de aproximadamente 10 tok/s, suficiente para asistentes locales de razonamiento y pipelines offline sin GPU.
+El modelo base conserva las capacidades de Qwen3-4B-Thinking-2507: modo pensamiento obligatorio, razonamiento lógico, matemáticas, ciencia y código, con instrucciones y uso de herramientas mejorados respecto a la generación anterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only con GQA (32 cabezas Q, 8 KV), 36 capas |
-| Parametros totales | 4,0B (3,6B sin embeddings) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens nativos en el modelo base; la configuracion de ejemplo del runtime usa `--ctx 2176` |
-| Tipos de cuantizacion | Mixta: grafos DXNN de 6 y 8 bits (KV cache configurable: FP32, int8 o bit-exacto frente a FP32) |
-| Idiomas soportados | No disponibles en los metadatos; la card menciona pruebas en ingles y coreano (EN/KO) |
-| Licencia | Apache 2.0 (heredada de Qwen/Qwen3-4B-Thinking-2507) |
-| Formato de pesos | Grafos DXNN propietarios en `model/graphs` y pack en `model/pack` (no safetensors ni GGUF) |
+| Arquitectura | Transformer causal decoder-only (GQA: 32 cabezas Q, 8 cabezas KV; 36 capas) |
+| Parametros totales | 4.000 millones (3.600 millones sin embeddings) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens nativos en el modelo base; en esta build de NPU el ejemplo de uso emplea `--ctx 2176`, y no se indica el máximo soportado por los grafos compilados |
+| Tipos de cuantizacion | Grafos DXNN de precisión mixta 6 y 8 bits (más variantes opcionales de KV en FP32 o INT8 en tiempo de ejecución) |
+| Idiomas soportados | No disponible de forma explícita en la model card; las pruebas de razonamiento del autor cubren inglés y coreano |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Grafos DXNN (`.dxnn`) dentro de un pack `model/pack` con `tokenizer.json`; repositorio de 4,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-4B-Thinking-2507 es un transformer decoder-only denso de 36 capas y 4,0B parámetros, con atención de grupo por consultas (32 cabezas de consulta y 8 de clave-valor) y una ventana de 262.144 tokens. Se entrenó en dos fases (pretraining y post-training) y está especializado en modo thinking: la plantilla de chat inserta la etiqueta think de apertura de forma automatica, de modo que la salida puede contener solo la etiqueta de cierre. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+El modelo base es un transformer causal denso de 36 capas con atención por grupos (GQA, 32 cabezas de consulta y 8 de clave/valor), 4.000 millones de parámetros de los cuales 3.600 millones son no-embedding, y una ventana de contexto nativa de 262.144 tokens. La versión 2507 fue sometida a un entrenamiento de post-entrenamiento centrado en escalar la capacidad de razonamiento del Qwen3-4B, con mejoras declaradas en razonamiento lógico, matemáticas, ciencia, código, seguimiento de instrucciones, uso de herramientas y alineación con preferencias humanas. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
-Sobre el modelo base, Xylolabs aplica un proceso de compilación y cuantización (el repositorio asociado se llama `tensix-bfp-gptq`, lo que sugiere GPTQ con representación bfp) que produce 56 grafos DXNN: la capa QKV inicial, los 36 bloques transformer fusionados y 19 shards de LM-head. La cuantización es mixta de 6 y 8 bits, convalidados contra PyTorch FP32 en WikiText-2 y en un conjunto de chat de 315 filas.
+La contribución propia de esta build es la compilación a DXNN: 56 grafos (un grafo `l00_qkv`, 36 bloques transformer fusionados y 19 fragmentos de LM-head) cuantizados en precisión mixta 6/8 bits y cargados de forma residente en 3,35 GiB de DRAM de la NPU DX-M1, con un tiempo de carga de 2,18-2,26 s. Los grafos se ejecutan con `dx-open-runtime` (`dx_open_llm`), que permite elegir KV cache en FP32 o INT8, así como modos `--fast`, `--spin-us` y `--async-reap`. La fidelidad numérica frente a PyTorch FP32 se documenta con divergencia KL y coincidencia top-1 sobre WikiText-2 y un conjunto de chat.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con modo thinking obligatorio (etiquetas think insertadas por la plantilla).
-- Razonamiento lógico, matemáticas, ciencia y programación, con mayor longitud de razonamiento que la versión instruct del mismo tamaño.
-- Seguimiento de instrucciones y uso de herramientas (tool calling), según la model card del modelo base.
-- Comprensión de contexto largo: hasta 262.144 tokens en el modelo base; la configuración de ejecución de ejemplo limita a 2.176 tokens de contexto.
-- Capacidades multilingües: la card del base no detalla la lista de idiomas; las pruebas de verificación del runtime cubren inglés y coreano.
-- Ejecución en NPU DX-M1 con los 56 grafos residentes en 3,35 GiB de DRAM y sin particionado de banco.
-- Modo de KV cache int8 opcional, además de FP32 y bit-exacto frente a FP32.
+- Razonamiento lógico, matemático y científico con modo pensamiento obligatorio: el modelo base solo funciona en modo thinking y la plantilla de chat inserta la etiqueta think de apertura de forma implícita.
+- Generación de código e instrucciones técnicas complejas, con mejoras declaradas en seguimiento de instrucciones y uso de herramientas.
+- Comprensión de contexto largo: 262.144 tokens nativos en el modelo base (en la build de NPU la ventana depende de los grafos compilados).
+- Capacidades de agente y razonamiento multipaso, según las mejoras de la versión 2507 del modelo base.
+- Multilingüismo: no se especifica la lista de idiomas; las pruebas del autor incluyen inglés y coreano.
+- Ejecución en NPU de borde DEEPX DX-M1 con todo el grafo residente en memoria y sin intercambio de bancos.
 
 ## Casos de uso
 
-- Asistente de razonamiento local en dispositivos de borde: el modelo se embarca en una tarjeta DX-M1 (M.2, PCIe 3.0 x4) con ~3,35 GiB de DRAM de NPU y atiende consultas complejas de matemáticas, lógica o programación sin GPU ni conexión a la nube.
-- Generación de explicaciones técnicas y resúmenes de documentos largos: el base admite 262.144 tokens de contexto, útil para digestionar informes o transcripciones extensas cuando se dispone de más DRAM y se reduce el `--ctx` para ajustarse a la capacidad de la tarjeta.
-- Automatización de código en entornos aislados: el base soporta tool calling, por lo que puede integrarse en un cliente que envíe comandos a un intérprete o a un ejecutor de tests; el throughput de ~10 tok/s lo hace adecuado para procesos no interactivos o batch.
-- Tutoría offline en aulas o fábricas: un PC x86-64 con DX-M1 y el runtime `dx-open-runtime` puede desplegar sesiones de preguntas y respuestas de razonamiento sin depender de servicios externos.
-- Evaluación de calidad de modelos de razonamiento en hardware de borde: el repositorio incluye métricas de KL, top-1 y comprobaciones de thinking en silicio real, lo que sirve para validar cuantizaciones alternativas frente a FP32.
-- Prototipado con agentes de programación: la card incluye un prompt listo para que un agente instale el runtime, descargue el pack y ejecute `dx_open_llm`, acelerando la incorporación del modelo a flujos de desarrollo.
+- Razonamiento en dispositivo de borde sin GPU: el paquete de 3,35 GiB se ejecuta en una tarjeta DX-M1 M.2 (PCIe 3.0 x4) con un procesador de escritorio convencional, lo que permite razonamiento de varios miles de tokens en equipos industriales o embebidos sin acelerador gráfico.
+- Asistentes locales con contexto moderado: con una ventana operativa de unos 2.000 tokens en el ejemplo oficial y unos 10 tokens/s, encaja en asistentes de consulta puntual (preguntas técnicas, resolución de dudas) donde la privacidad exige no enviar datos a la nube.
+- Generación de explicaciones razonadas en documentación técnica: el modo pensamiento obligatorio produce una cadena de razonamiento antes de la respuesta, útil para justificar decisiones en informes o revisiones automáticas.
+- Validación de cuantización en pipelines de IA: los datos de KL (0,0382 en WikiText-2; 0,0485 en chat) y top-1 (91,3 % y 92,1 %) sirven como referencia para decidir si una cuantización 6/8 bits es aceptable en una aplicación concreta antes de desplegarla en producción.
+- Prototipado de agentes en hardware de bajo consumo: la combinación de razonamiento multipaso y runtime abierto permite probar flujos de agente en NPU antes de escalar a GPU, manteniendo el mismo checkpoint base.
+- Evaluación de portabilidad de modelos Qwen3 a aceleradores especializados: el repositorio documenta el proceso completo (descarga, tokenización, ejecución) y es un punto de partida para portar otros modelos de la familia Qwen3 a DXNN.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una tarjeta DX-M1 M.2 (PCIe 3.0 x4) con host Ryzen 5 9600X, firmware 2.8.1 y `dx_open_llm` (runtime `dx-open-runtime`), con prompt WikiText-2 de 128 tokens y 128 tokens greedy, mediana de 3 ejecuciones en frío (59-61 °C). Precisión medida frente a PyTorch FP32.
+Datos publicados por el autor en una DX-M1 M.2 (PCIe 3.0 x4) con host Ryzen 5 9600X, `dx_open_llm` de `dx-open-runtime`, prompt de 128 tokens de WikiText-2 y 128 tokens greedy (mediana de 3 ejecuciones, 59-61 °C):
 
 | Metrica | Valor |
 |---|---:|
-| Decode (`--fast --spin-us 2000`, KV FP32) | 9,77 tok/s (102,3 ms/tok) |
-| Decode (`--async-reap`, bit-exacto frente a KV FP32) | 9,92 tok/s (100,8 ms/tok) |
-| Decode (`--kv-dtype int8`) | 10,14 tok/s (98,7 ms/tok) |
-| Huella en NPU | 3,35 GiB (56 grafos, carga en 2,18-2,26 s) |
+| Decodificacion (`--fast --spin-us 2000`, KV FP32) | 9,77 tok/s (102,3 ms/tok) |
+| Decodificacion (`--async-reap`, bit-exacta vs KV FP32) | 9,92 tok/s (100,8 ms/tok) |
+| Decodificacion (`--kv-dtype int8`) | 10,14 tok/s (98,7 ms/tok) |
+| Huella en NPU | 3,35 GiB (56 grafos, carga de 2,18-2,26 s) |
 | WikiText-2 KL / top-1 (4.088 filas) | 0,0382 / 91,3 % |
 | Chat KL / top-1 (315 filas) | 0,0485 / 92,1 % |
-| Comprobacion de thinking en silicio (7 items, EN/KO) | 6/7 (el septimo se corto por el limite de tiempo; FP32: 6/7) |
+| Comprobacion de razonamiento en silicio real (7 items, EN/KO) | 6/7 (el septimo se corto por limite de tiempo; FP32: 6/7) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las metricas de KL y top-1 se midieron en firmware 2.8.1 con `dx_open_llm` v0.5.0. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 (tarjeta M.2 con PCIe 3.0 x4); el modelo ocupa 3,35 GiB de DRAM de la NPU con los 56 grafos residentes.
-- Host x86-64 con Ubuntu 26.04, extensiones AVX2/FMA, `dxm1-open` y `curl` para instalar el runtime.
-- GPU: no aplicable; el artefacto DXNN no se ejecuta en GPUs convencionales.
-- No cabe en GPUs de consumo con este formato; para consumir el modelo base serían necesarios formatos estándar (safetensors/GGUF) y un runtime distinto.
-- Opciones de despliegue: `dx-open-runtime` (`dx_open_llm` desde v0.1.2; el ejemplo usa v0.7.2) y la libreria `dxrt`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 9,77-10,14 tok/s según el modo de KV cache; 100,8-102,3 ms por token; carga de grafos en 2,18-2,26 s.
-- Requisito de modelado: se descarga el repositorio completo (~4,4 GB) en local con `huggingface-hub`.
+- NPU: DEEPX DX-M1, con 3,35 GiB de DRAM de NPU ocupados por los 56 grafos residentes; no se requiere intercambio de bancos.
+- Host: Ubuntu 26.04 x86-64 con soporte AVX2/FMA y `curl`; el autor emplea un Ryzen 5 9600X como host de referencia.
+- Interfaz: tarjeta M.2 con PCIe 3.0 x4.
+- Software: `dx-open-runtime` v0.7.4 con `dxm1-open`, mas `uv` 0.14.0 y `huggingface-hub` para la descarga.
+- VRAM en GPU dedicada: no aplica a esta build; los grafos DXNN son específicos de la NPU DX-M1. Para el modelo base en GPU no se proporcionan requisitos.
+- Despliegue: `dx_open_llm --pack model/pack --graphs model/graphs --ids prompt.ids --ctx ... --max-new ... --output out`. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI para esta build.
+- Latencia y rendimiento: 9,77-10,14 tokens/s de decodificación (98,7-102,3 ms/token) según la configuración de KV y reaping.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Runtime / hardware | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Rendimiento publicado |
 |---|---|---|---|---|---|
-| Qwen3-4B-Thinking-2507-DEEPX (este) | 4,0B | 262.144 nativos; 2.176 en el ejemplo | dx-open-runtime sobre DX-M1 | Apache 2.0 | Cuantizacion mixta 6/8 bits, ~10 tok/s, 3,35 GiB en NPU |
-| Qwen3-4B-Thinking-2507 (base) | 4,0B | 262.144 | Transformers, vLLM, llama.cpp (según card del base) | Apache 2.0 | Requiere GPU de consumo o servidor; no corre en NPU DX-M1 sin compilación |
-| Qwen3-30B-A3B Thinking | 30B (MoE, 3B activos) | no disponible en la información | no disponible | no disponible | Referenciado en la tabla de rendimiento del base; mayor calidad, no cabe en DX-M1 |
+| Qwen3-4B-Thinking-2507-DEEPX (esta ficha) | 4,0B (3,6B sin embeddings) | 262.144 nativos en el base; 2.176 en el ejemplo de NPU | Apache 2.0 | NPU DEEPX DX-M1 | ~10 tok/s, KL 0,0382 WikiText-2 |
+| Qwen/Qwen3-4B-Thinking-2507 (base) | 4,0B (3,6B sin embeddings) | 262.144 nativos | Apache 2.0 | GPU/CPU (PyTorch) | No disponible en la informacion proporcionada |
+| Qwen3-4B-Thinking (generacion anterior) | 4,0B | No disponible | Apache 2.0 | GPU/CPU | Inferior en razonamiento según la model card del 2507 |
 
-Los datos comparativos de rendimiento entre variantes de Qwen3-4B no aparecen completos en la información proporcionada.
+No se dispone de datos de rendimiento equiparables para otras alternativas de borde en NPU del mismo fabricante ni para el modelo base en GPU, por lo que la comparativa cuantitativa se limita a lo indicado.
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona en modo thinking; no hay modo instruct alternativo y el razonamiento consume muchos tokens de salida, lo que penaliza la latencia en un acelerador de ~10 tok/s.
-- La cuantización mixta 6/8 bits introduce pérdida de fidelidad frente a FP32 (KL 0,0382 en WikiText-2), aceptable pero no nula.
-- La ventana de 262.144 tokens del base no se puede aprovechar con la DRAM de 3,35 GiB del DX-M1; el ejemplo limita a 2.176 tokens.
-- Riesgo de alucinación propio de los modelos de razonamiento de 4B, especialmente en tareas de conocimiento factual y fuera del dominio de entrenamiento.
-- Idiomas: no hay lista oficial de idiomas en los metadatos del artefacto; las pruebas solo cubren inglés y coreano.
-- Licencia Apache 2.0: uso comercial permitido con atribución; se recomienda revisar el archivo NOTICE del repo.
-- El artefacto es un proyecto comunitario independiente, no afiliado a DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de DEEPX.
-- Requiere Ubuntu 26.04 x86-64 y la versión de firmware 2.8.1 para reproducir las métricas publicadas; versiones distintas pueden degradar la precisión o el rendimiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca validación externa.
+- Sesgos: no documentados en la model card; el modelo base hereda los sesgos de su dataset de entrenamiento, cuya composición no se detalla.
+- Alucinación: es un modelo de 4B con razonamiento forzado; puede generar cadenas de razonamiento plausibles pero incorrectas, especialmente en dominios no cubiertos. La model card del base recomienda su uso en tareas de razonamiento complejas y advierte de una longitud de pensamiento mayor.
+- Contexto en esta build: aunque el base soporta 262.144 tokens, los grafos compilados se demuestran con `--ctx 2176`; no se indica el máximo real alcanzable por la NPU ni el coste de aumentarlo.
+- Idiomas: no hay una lista oficial de idiomas soportados; las pruebas solo cubren inglés y coreano.
+- Modo pensamiento obligatorio: no existe modo instruct sin thinking; las respuestas incluyen razonamiento antes del resultado, con mayor consumo de tokens y latencia.
+- Coste de la cuantización: la divergencia KL de 0,0382 y la coincidencia top-1 de 91,3 % implican que aproximadamente uno de cada once tokens difiere respecto a FP32; en tareas sensibles conviene validar la salida.
+- Rango de licencia: Apache 2.0 permite uso comercial con atribución y aviso de cambios; el repositorio incluye LICENSE y NOTICE, y se recomienda revisarlos.
+- Marcas: proyecto comunitario independiente no afiliado ni patrocinado por DEEPX Co., Ltd.; DX-M1 y DEEPX son marcas de dicha empresa.
+- Producción: la librería `dxrt` y los grafos son específicos de la NPU DX-M1; no hay portabilidad directa a GPU ni a CPU sin recompilar el modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-DEEPX
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-DEEPX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Revisión concreta del base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507/tree/768f209d9ea81521153ed38c47d515654e938aea
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Script de instalación (v0.7.2): https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.2/scripts/install.sh
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Paper referenciado en tags: arxiv:2505.09388
-- Blog Qwen3: https://qwenlm.github.io/blog/qwen3/
-- GitHub Qwen3: https://github.com/QwenLM/Qwen3
-- Documentación Qwen: https://qwen.readthedocs.io/en/latest/
-- Chat: https://chat.qwen.ai/
+- Revisión del modelo base referenciada: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507/tree/768f209d9ea81521153ed38c47d515654e938aea
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-4b-thinking-2507-deepx/
+- Runtime abierto: https://github.com/XylolabsInc/dx-open-runtime
+- Script de instalacion del runtime: https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh
+- Repositorio de la herramienta de cuantizacion del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Repositorio de Qwen3: https://github.com/QwenLM/Qwen3
+- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
+- Chat de Qwen: https://chat.qwen.ai/
+- Paper referenciado en las etiquetas: https://arxiv.org/abs/2505.09388

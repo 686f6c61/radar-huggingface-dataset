@@ -1,117 +1,105 @@
 # ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-NanoHead
 
 ## Resumen
+Dory2.0-4B-Basalt-GPTQ-NanoHead es un empaquetado comunitario en formato Basalt (`.basalt`) desarrollado por el usuario ZedHez, no por NVIDIA, a partir del modelo oficial `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF` (con pesos derivados de la variante NVFP4). El modelo subyacente es un reasoning model hibrido de NVIDIA basado en un looped hybrid gated delta product (GDP), con 4.000 millones de parametros, 52 capas fisicas organizadas como 14 capas de entrada, 24 recurrentes repetidas en K bucles y 14 capas de salida, y atencion NoPE completa junto con 3 reflexiones de Householder por token.
 
-Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-NanoHead es un empaquetado cuantizado de terceros del modelo de razonamiento NVIDIA Nemotron-Labs-Dory2.0-4B, publicado por el usuario ZedHez. Se trata de un modelo de 4.000 millones de parametros con arquitectura hibrida "looped" basada en gated delta product (GDP) y atencion NoPE, con una ventana de contexto nativa de 262.144 tokens. El pack usa el formato propietario Basalt (`.basalt`) y aplica una mezcla de cuantizaciones NVFP4, IQ4_NL, MXFP8 y BF16/GPTQ para reducir el peso a 2,31 GiB, un 29,8% menos que el empaquetado NVFP4 oficial de NVIDIA.
+El pack aplica una cuantizacion agresiva para reducir el tamano a 2,306 GiB, un 29,8% menos que el pack NVFP4 oficial de NVIDIA (3,285 GiB), combinando embedding de tokens en IQ4_NL, 40 matrices grandes en MXFP8 y una requantizacion GPTQ NVFP4 calibrada por activaciones para el `lm_head`. El objetivo es ofrecer la variante mas pequena y rapida del modelo manteniendo la ventana de contexto nativa de 262.144 tokens y una fidelidad alta frente a BF16 (top-1 del 95,85% y KLD medio de 0,01796 nats).
 
-El objetivo del pack es ofrecer la variante mas ligera y rapida del modelo, pensada para ejecutarse en GPU consumer de gama alta (RTX 5090). El autor reporta mas de 300 tok/s en generacion con razonamiento a 4 bucles y un consumo de 19,30 GiB de VRAM a contexto completo de 262K. Su relevancia actual radica en que permite desplegar un modelo de contexto ultralargo y decodificacion especulativa en hardware de una sola GPU consumer, algo que los pesos oficiales en BF16 o NVFP4 no permiten con igual margen de memoria.
-
-Se trata de una publicacion no oficial de la comunidad, vinculada al modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF` y al empaquetado NVFP4 oficial de NVIDIA, y queda sujeta a la licencia OpenMDW-1.1.
+Su relevancia actual reside en que permite ejecutar un modelo de razonamiento con contexto de 262k en una unica GPU de consumo (RTX 5090) a velocidades superiores a 280 tok/s en generacion con thinking, algo inviable con pesos BF16. No obstante, requiere un motor precompilado incluido en el repositorio y no es compatible con la PR #4612 de llama.cpp sin parcheo adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido "looped" con gated delta product (GDP), atencion NoPE y 3 reflexiones de Householder por token; 52 capas fisicas (14 de entrada + 24 recurrentes x K bucles + 14 de salida) |
-| Parametros totales | 4B (4.000 millones) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | NVFP4, IQ4_NL, MXFP8, BF16, F32 y GPTQ NVFP4 calibrado por activaciones (249 tensores NVFP4, 1 IQ4_NL, 151 MXFP8, 67 BF16, 555 F32) |
+| Arquitectura | Transformer hibrido con looped Gated Delta Product (GDP): 14 capas de entrada + 24 recurrentes x K bucles + 14 de salida, atencion NoPE completa, 3 reflexiones de Householder por token |
+| Parametros totales | 4B (modelo base Dory2.0-4B) |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | 262.144 tokens nativos (el pack preasigna ~15,1 GiB de KV cache por defecto con `--max-context 262144 --loops 4`) |
+| Tipos de cuantizacion | IQ4_NL (embedding de tokens), MXFP8 (40 matrices grandes), GPTQ NVFP4 (lm_head / output.weight); tambien etiquetado como nvfp4 y mxfp8 |
 | Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW-1.1 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | Basalt (`.basalt`), 2,306 GiB (2.476.161.041 bytes), con motor precompilado `engine/bin/basalt` incluido |
-| Tamano del repo | 2,5 GB |
-| Libreria | basalt |
-| Modelo base | nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 y nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF |
-| Descargas / likes | 0 / 0 |
+| Licencia | openmdw-1.1 (los pesos estan sujetos a la licencia OpenMDW-1.1 de NVIDIA) |
+| Formato de pesos | Basalt (`.basalt`), 2,306 GiB / 2.476.161.041 bytes |
 
 ## Arquitectura y entrenamiento
+El modelo base utiliza una arquitectura hibrida poco convencional: 52 capas fisicas configuradas como 14 capas de entrada, 24 capas recurrentes que se ejecutan en K bucles (con K=4 en los benchmarks reportados) y 14 capas de salida. La atencion es NoPE (sin codificacion posicional explicita) de longitud completa, combinada con un bloque Gated Delta Product que aplica 3 reflexiones de Householder por token para la actualizacion de estado recurrente. Esta combinacion busca mantener capacidad de razonamiento y contexto largo con un coste computacional reducido en comparacion con un transformer denso equivalente.
 
-La arquitectura de Dory 2.0 es un diseno hibrido "looped" de 4.000 millones de parametros: 52 capas fisicas organizadas en 14 capas de entrada, 24 recurrentes que se ejecutan repetidamente a traves de K bucles y 14 capas de salida. La innovacion central es el uso de gated delta product (GDP) con tres reflexiones de Householder por token en lugar de attention convencional, combinado con atencion NoPE (sin positional encoding explicito). Este diseno recurrente permite alcanzar una ventana de contexto nativa de 262.144 tokens con un coste de KV cache menor que el de un transformer estandar del mismo tamano.
-
-Los detalles de datos de entrenamiento (numero de tokens, composicion del dataset, si se empleo RLHF o DPO) no estan disponibles en la informacion proporcionada. Si se conoce que el modelo esta orientado al razonamiento y dispone de un modo de "thinking" y modo sin thinking, asi como soporte de tool calling, segun los benchmarks del autor. El empaquetado Basalt aplica cuantizacion GPTQ NVFP4 calibrada con activaciones sobre la matriz `lm_head` (`output.weight`, reducida de 396 MiB a 216 MiB) y mantiene intactas las matrices MXFP8 oficiales; el author declara que la calibracion se realizo con 17.652 tokens de asistente en formato teacher-forced.
+Los detalles del entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. El pack en si es un trabajo de post-entrenamiento cuantizacion: se usaron 17.652 tokens de asistente con teacher forcing y logprobs top-256 para calibrar el GPTQ, y un conjunto OOD de 4.800 tokens (documentacion de Basalt, C++ y Python) para evaluar generalizacion. No se reporta entrenamiento adicional de los pesos mas alla de la cuantizacion.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en modo "thinking" (cadena de razonamiento interna) y modo non-thinking.
-- Razonamiento matematico: GSM8K thinking con 84,5% en todos los prompts y 92,9% en respuestas finalizadas; GSM8K non-thinking con 83,5%.
-- Generacion de codigo: HumanEval non-thinking con 86,6% de pass@1.
-- Tool calling / function calling: 13 de 16 llamadas con argumentos JSON validos, con 2 fugas XML reportadas.
-- Contexto ultralargo de 262.144 tokens, con soporte de prefill eficiente (3.851 tok/s a 16K y 3.537 tok/s a 32K en RTX 5090).
-- Decodificacion especulativa nativa mediante el bucle de borradores (`--loop-draft 7`) integrado en el motor Basalt.
-- Soporte de agentes y razonamiento multi-paso mediante bucle recurrente configurable (K=4 en los benchmarks).
-- Idioma: solo ingles.
-- No se declaran capacidades de vision ni audio.
+- Generacion de texto en ingles con modo thinking y modo no-thinking.
+- Razonamiento matematico (GSM8K con resultados en modo thinking y sin thinking).
+- Generacion de codigo (HumanEval evaluado en modo no-thinking).
+- Tool calling / function calling con argumentos JSON (13 de 16 llama correctamente; 2 con fugas de XML segun la model card).
+- Decodificacion especulativa mediante `--loop-draft` (configuracion K=4 con draft de 7 bucles).
+- Contexto largo nativo de hasta 262.144 tokens.
+- Uso en agentes y razonamiento multi-paso (la model card menciona uso en modo thinking con bucles recurrentes, aunque no detalla soporte explicito de frameworks de agentes).
+- No se reportan capacidades de vision ni audio.
 
 ## Casos de uso
-
-- Analisis de documentos largos: el contexto nativo de 262.144 tokens permite cargar informes, codigos o expedientes completos sin chunking, reduciendo la perdida de coherencia en tareas de extraccion y resumen.
-- Generacion de codigo asistida en IDE o CI/CD: HumanEval pass@1 del 86,6% y soporte de tool calling permiten integrar el modelo en pipelines de revision de codigo, generacion de tests o llamadas a herramientas de compilacion.
-- Razonamiento matematico automatizado: el modo thinking con GSM8K al 84,5% (92,9% en respuestas finalizadas) lo hace adecuado para sistemas de resolucion de problemas paso a paso, con traza de razonamiento auditable.
-- Agentes conversacionales multi-turno: la ventana de 262K y el bajo consumo de KV permiten mantener historiales extensos sin truncar, lo que reduce la necesidad de gestionar memoria de conversacion.
-- Despliegue en workstation de un solo GPU consumer: con 2,31 GiB de pesos y 19,30 GiB totales a contexto completo en RTX 5090, es viable ejecutar el modelo en local para prototipado o servicios internos de baja concurrencia.
-- Generacion especulativa de alto throughput: mediante `--loop-draft 7` y el motor Basalt incluido, se obtienen entre 244 y 355 tok/s en fixtures de conversacion, estructurados y prosa, adecuado para tareas de generacion intensiva en batch.
-- Prototipado de investigacion sobre arquitecturas recurrentes: la disponibilidad de pesos cuantizados y benchmarks por configuracion permite comparar variantes K=1..4 y estudiar el impacto de la recursion en calidad.
+- Razonamiento matematico offline en estacion de trabajo: con GSM8K en 84,5% (thinking, todas las prompts) y 92,9% en respuestas finalizadas, el modelo sirve para resolver problemas aritmeticos en local sobre una RTX 5090 a 286 tok/s en modo thinking.
+- Asistencia de programacion en IDE: HumanEval pass@1 del 86,6% en modo no-thinking permite autocompletar y generar funciones en un flujo de desarrollo con latencia baja (244-355 tok/s en fixtures de conversacion, estructura y prosa).
+- Automatizacion de tool calling en pipelines internos: el modelo produce argumentos JSON validos en 13 de 16 casos, adecuado para orquestacion ligera donde el parser ignore o repara fugas XML menores.
+- Analisis de documentos largos: con 262.144 tokens de contexto nativo y 3.851 tok/s de prefill a 16K y 3.537 tok/s a 32K, es viable procesar manuales tecnicos o repositorios completos en una sola pasada.
+- Despliegue en un unico nodo con VRAM ajustada: configurando `--max-context 32768` el modelo consume aproximadamente 5 GiB de VRAM, lo que permite alojarlo en GPUs de consumo como RTX 4070 Ti o RTX 5080.
+- Evaluacion de cuantizacion e investigacion: el pack incluye `benchmarks/benchmark_results.json` y `benchmark_summary.csv` con todas las configuraciones (RTN, GPTQ-Head y otras), util para estudiar el impacto de GPTQ NVFP4 en el `lm_head`.
+- Prototipado de decodificacion especulativa: el motor Basalt incluido permite probar `--loop-draft 7` con K=4 bucles, sirviendo como banco de pruebas para tecnicas de draft en arquitecturas recurrentes.
 
 ## Benchmarks y rendimiento
+Datos reportados por el autor del pack (greedy, t=0, 4 loops, `--answer-room 0`):
 
-| Metrica | NanoHead (este pack) | GPTQ Mini | NVFP4 oficial (referencia) |
-|---|---|---|---|
-| Tamano del pack | 2,306 GiB (-29,8%) | 2,615 GiB (-20,4%) | 3,285 GiB |
-| Top-1 vs BF16 | 95,85% | 96,30% | 96,50% |
-| KLD vs BF16 (nats) | 0,01796 | 0,01479 | 0,01319 |
-| Ratio de perplejidad vs BF16 | 1,0205 | no disponible | no disponible |
-| GSM8K thinking (todos los prompts) | 84,5% | 81,0% | no disponible |
-| GSM8K thinking (respuestas finalizadas) | 92,9% | no disponible | no disponible |
-| GSM8K non-thinking | 83,5% | no disponible | no disponible |
-| HumanEval non-thinking pass@1 | 86,6% | 86,0% | no disponible |
-| Tool calls (JSON valido) | 13/16 (2 fugas XML) | no disponible | no disponible |
-| Throughput conv/struct/prose (K4, draft7) | 244 / 355 / 247 tok/s | 237 / 336 / 229 tok/s | no disponible |
-| Thinking single-stream | 286 tok/s | 268 tok/s | no disponible |
-| Top-1 fuera de distribucion (4.800 tokens) | 92,22% | no disponible | no disponible |
-| KLD fuera de distribucion | 0,03332 | no disponible | no disponible |
+| Bench / Metrica | Valor |
+|---|---|
+| GSM8K thinking (todas las prompts / respuestas finalizadas) | 84,5% / 92,9% |
+| GSM8K non-thinking | 83,5% |
+| HumanEval non-thinking pass@1 | 86,6% |
+| Tool calling (JSON valido) | 13/16 (2 fugas XML) |
+| Fidelidad vs BF16 (17.652 tokens, top-256 logprobs): top-1 | 95,85% (baseline NVFP4 oficial: 96,50%) |
+| Fidelidad vs BF16: KLD medio | 0,01796 nats (baseline NVFP4 oficial: 0,01319) |
+| Fidelidad vs BF16: ratio PPL | 1,0205 |
+| Generalizacion OOD (4.800 tokens Basalt/C++/Python): top-1 / KLD | 92,22% / 0,03332 |
 
-Metricas adicionales del pack: prefill 16K = 3.851 tok/s; prefill 32K = 3.537 tok/s; memoria total a 262K = 19,30 GiB en una RTX 5090 (incluye ~0,95 GiB de escritorio).
+| Pack | Tamano (vs oficial) | Top-1 vs BF16 | KLD vs BF16 | GSM8K think | HumanEval | K4 draft7 conv/struct/prose (t/s) | Thinking (t/s) | Stock PR #4612 |
+|---|---|---|---|---|---|---|---|---|
+| GPTQ Mini | 2,615 GiB (-20,4%) | 96,30% | 0,01479 | 81,0% | 86,0% | 237 / 336 / 229 | 268 | Requiere motor incluido |
+| GPTQ NanoHead | 2,306 GiB (-29,8%) | 95,85% | 0,01796 | 84,5% | 86,6% | 244 / 355 / 247 | 286 | Requiere motor incluido |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los pesos ocupan 2,31 GiB; el consumo total a contexto completo de 262K es de 19,30 GiB en una RTX 5090 (incluye ~0,95 GiB de escritorio).
-- Reduccion de memoria: con la variable `BASALT_DORY2_LAST_LOOP=1` en el pack oficial se reduce el KV cache ~2,5x hasta ~10,6 GiB totales, con un coste de precision explicitado por el autor.
-- GPU recomendadas: el autor ha construido y medido el pack en una NVIDIA RTX 5090; el motor precompilado `engine/bin/basalt` esta orientado a `sm_120` (arquitectura Blackwell). Existe un parche de codigo fuente en el repo para otras GPU, aunque no se detallan modelos concretos.
-- Cabe en GPU consumer: si, en RTX 5090 con contexto completo; en GPU consumer de menor VRAM seria necesario reducir la longitud de contexto o activar `BASALT_DORY2_LAST_LOOP=1`.
-- Opciones de despliegue: motor Basalt propio (`engine/bin/basalt`), con soporte del parche PR #4612 de llama.cpp para los pesos oficiales NVFP4; requiere soporte IQ4_NL para `token_embd` (incluido en el motor del pack).
-- Latencia y throughput: 244-355 tok/s en K=4 con `--loop-draft 7` segun fixture; 286 tok/s en generacion thinking single-stream; prefill 3.851 tok/s a 16K y 3.537 tok/s a 32K.
+- VRAM con configuracion por defecto (`--max-context 262144 --loops 4`): el proceso del modelo ocupa 18.606 MiB (18,17 GiB) y `nvidia-smi` muestra aproximadamente 19,3 GiB incluyendo el escritorio. Los pesos en VRAM son solo 2.056 MiB (2,01 GiB); el resto es la preasignacion de KV cache (aproximadamente 15,1 GiB).
+- VRAM con `--max-context 32768`: aproximadamente 5 GiB en total, sin cambio de calidad segun el autor.
+- RAM del proceso: aproximadamente 1,1 GiB.
+- GPU recomendada: RTX 5090 para el benchmark reportado (sm_120). El autor incluye un motor precompilado para sm_120 y un parche de codigo fuente para otras GPUs.
+- Compatibilidad con GPUs de consumo: si con `--max-context 32768` (~5 GiB), cabe en RTX 4070 Ti, RTX 4080, RTX 5080 y RX 7900 XTX (con compilacion propia); con la configuracion de 262k solo cabe en RTX 5090, RTX 4090 no alcanza por VRAM (24 GiB frente a 19,3 GiB usados, aunque en una GPU dedicada sin escritorio podria ser ajustado).
+- Opciones de despliegue: motor Basalt precompilado incluido en `engine/bin/basalt`; no se reporta soporte directo para vLLM, Ollama ni TGI; llama.cpp stock PR #4612 requiere soporte de `token_embd` IQ4_NL, por lo que el pack no funciona en stock sin el motor incluido o el parche de fuente.
+- Prestaciones reportadas en una RTX 5090 (K=4, `--loop-draft 7`): fixtures de conversacion/estructura/prosa a 244/355/247 tok/s; generacion thinking de flujo unico a 286 tok/s; prefill de 16K/32K a 3.851/3.537 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Top-1 vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-NanoHead (este) | 4B | 262.144 | Basalt (`NVFP4`/`IQ4_NL`/`MXFP8`) | 95,85% | OpenMDW-1.1 | Hugging Face, autor comunitario |
-| ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-Mini | 4B | 262.144 | Basalt | 96,30% | OpenMDW-1.1 | Hugging Face, autor comunitario |
-| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 (oficial) | 4B | 262.144 | NVFP4 | 96,50% | OpenMDW-1.1 | Hugging Face, NVIDIA |
-| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF (oficial) | 4B | 262.144 | GGUF | referencia BF16 | OpenMDW-1.1 | Hugging Face, NVIDIA |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-NanoHead (este pack) | 4B | 262.144 | Basalt (.basalt), 2,306 GiB | OpenMDW-1.1 | Requiere motor Basalt incluido; top-1 95,85% vs BF16 |
+| Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-Mini (ZedHez) | 4B | 262.144 | Basalt, 2,615 GiB | OpenMDW-1.1 | Recomendado por el autor; top-1 96,30%; 268 tok/s |
+| NVIDIA Dory2.0-4B NVFP4 oficial | 4B | 262.144 | NVFP4, 3,285 GiB | OpenMDW-1.1 | Baseline oficial compatible con stock PR #4612; top-1 96,50% |
+| NVIDIA Dory2.0-4B BF16 GGUF | 4B | 262.144 | GGUF (BF16) | OpenMDW-1.1 | Referencia de precision, sin cuantizar |
 
-No se dispone en la informacion proporcionada de benchmarking frente a modelos de otras familias (Llama, Qwen, Mistral, etc.), por lo que no es posible presentar comparativas cruzadas con datos verificados.
+No se dispone de datos de modelos comparables de otros fabricantes con arquitectura hibrida GDP similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Empaquetado no oficial: construido y verificado por un autor comunitario (ZedHez) en una unica GPU (RTX 5090); no cuenta con validacion de NVIDIA, lo que implica riesgo de soporte y de reproducibilidad.
-- Requiere motor y parche especificos: precisa soporte de IQ4_NL para `token_embd` y el motor Basalt precompilado; no es compatible directamente con el stock PR #4612 de llama.cpp sin el motor incluido o el parche de codigo.
-- Solo ingles: no dispone de capacidades multilingues declaradas, por lo que su uso en castellano no esta soportado.
-- Perdida de fidelidad por cuantizacion: Top-1 vs BF16 del 95,85% y KLD de 0,01796 nats; en distribucion fuera de entrenamiento el Top-1 cae a 92,22% y la KLD sube a 0,03332, con mayor riesgo de degradacion en dominios no vistos.
-- Tool calling con fugas: 2 de 16 llamadas reportadas con fugas XML y argumentos JSON validos en 13/16, lo que exige validacion en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni benchmarks tipo TruthfulQA; como modelo de razonamiento con modo thinking es esperable alucinacion en tareas abiertas, y dado su contexto de 262K puede arrastrar errores sobre ventanas extensas.
-- Coste de memoria a contexto completo: 19,30 GiB en RTX 5090; el atajo `BASALT_DORY2_LAST_LOOP=1` reduce el KV cache pero con un trade-off de precision no cuantificado en la informacion disponible.
-- Licencia OpenMDW-1.1: debe revisarse en https://openmdw.ai/license/1-1/ antes de uso comercial; los terminos aplican a los pesos originales de NVIDIA, no al empaquetado comunitario, que no anade garantias.
-- Estado del repo: 0 descargas y 0 likes en el momento de la consulta, lo que indica un lanzamiento reciente sin validacion comunitaria.
-- Sin datos sobre sesgos, toxicidad ni evaluaciones de seguridad, por lo que no se recomienda su despliegue en aplicaciones sensibles sin revision adicional.
+- Modelo comunitario no oficial: construido y evaluado por una sola persona (ZedHez) en una unica RTX 5090; no cuenta con validacion de NVIDIA ni de terceros.
+- Solo ingles: la model card declara idioma `en`, no se garantiza calidad en castellano ni en otros idiomas.
+- Requiere motor especifico: el pack depende del motor Basalt incluido en `engine/` o de un parche de fuente; no funciona en llama.cpp stock sin soporte IQ4_NL para `token_embd`.
+- Tool calling imperfecto: 13 de 16 llamadas con JSON valido, con 2 fugas de XML que pueden romper parsers estrictos.
+- VRAM aparentemente desproporcionada: aunque los pesos son 2,01 GiB, la configuracion por defecto de 262k preasigna ~15,1 GiB de KV cache, llevando el total a ~18-19 GiB; muchos usuarios no esperaran esa huella.
+- Fidelidad ligeramente inferior al baseline NVFP4 oficial (top-1 95,85% frente a 96,50%; KLD 0,01796 frente a 0,01319): la compresion extra del 29,8% tiene un coste medible en calidad.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de 4B, aunque no se cuantifica en la informacion disponible.
+- Sesgos: no se reportan analisis de sesgo en la informacion disponible.
+- Licencia OpenMDW-1.1: es una licencia permisiva de NVIDIA, pero conviene revisar sus terminos de atribucion y uso antes de despliegue comercial en produccion.
+- Sin garantia de mantenimiento: repositorio con 127 descargas, 0 likes y creado en 2026-12-27; actualizaciones futuras no estan garantizadas.
 
 ## Enlaces
-
-- Pack en Hugging Face: https://huggingface.co/ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-NanoHead
-- Repo del autor: https://huggingface.co/ZedHez
-- Otro pack del autor: https://huggingface.co/ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-Mini
-- Otro pack del autor: https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-Basalt
-- Modelo base GGUF (NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- Modelo base NVFP4 (NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-NanoHead
+- Modelo base NVFP4: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4
+- Modelo base GGUF: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- Pack hermano GPTQ Mini: https://huggingface.co/ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-Mini
+- Otro pack del autor (Cascade 3 30B-A3B Basalt): https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-Basalt
+- Perfil del autor: https://huggingface.co/ZedHez
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

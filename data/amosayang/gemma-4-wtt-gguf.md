@@ -2,78 +2,90 @@
 
 ## Resumen
 
-`AmosaYang/gemma-4-WTT-GGUF` es un repositorio de pesos en formato GGUF alojado en Hugging Face por el usuario AmosaYang. Por el nombre del identificador, parece tratarse de una conversión o cuantización a GGUF de un supuesto modelo Gemma 4, pero la model card no contiene ninguna descripción técnica, ni enlaces a un modelo base, ni documentación del proceso de conversión. La información publicada se limita a la declaración de licencia Apache 2.0 y la etiqueta de región «us».
+Gemma 4 WTT (GGUF) es una adaptacion no oficial de los modelos Gemma 4 E2B y E4B de Google, publicada por el usuario AmosaYang en Hugging Face. El modelo parte de las versiones cuantizadas QAT q4_0 en formato GGUF y aplica una modificacion concreta: reducir el vocabulario de 262.144 a 114.813 tokens, conservando unicamente ingles y chino tradicional, y eliminar las filas correspondientes de las tablas de embeddings. No hay entrenamiento adicional ni cambios en el resto de pesos.
 
-El repositorio registra 0 descargas y 0 «likes» en el momento de la consulta, se creó y se actualizó en la misma marca temporal (27 de diciembre de 2026) y no declara pipeline, idiomas, arquitectura ni tamaño. Tampoco se especifica si los pesos están cuantizados, con qué método ni que nivel de precisión. Por todo ello, no es posible evaluar su calidad, su procedencia ni su idoneidad para producción con los datos disponibles.
-
-Su relevancia actual es, por tanto, muy limitada: se trata de un artefacto sin documentación que no permite verificar que corresponda realmente a un modelo Gemma 4 oficial ni qué transformaciones se han aplicado a los pesos. Cualquier uso debería ir precedido de una inspección manual del repositorio.
+El objetivo es servir como motor de traduccion dentro de "WoW Translate This", un addon de traduccion de chat para World of Warcraft. Al recortar el vocabulario, el tamano del archivo baja de 3,35 GB a 2,07 GB en la variante E2B y de 5,15 GB a 3,54 GB en la E4B, lo que reduce el consumo de VRAM y facilita la ejecucion en GPUs de gama media. Es relevante para desarrolladores que necesiten un modelo de traduccion en local, con huella de memoria pequena y licencia Apache 2.0, aunque con un alcance linguistico muy restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (familia Gemma 4, variantes E2B y E4B) |
+| Parametros totales | 3.082.183.459 (metadatos del Hub; corresponde a la variante E2B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el identificador indica formato GGUF, pero no se detalla el metodo ni los niveles) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible en la model card (la medicion de VRAM se hizo con contexto de 11.264 tokens) |
+| Tipos de cuantizacion | QAT q4_0 (heredada del modelo base) |
+| Idiomas soportados | Ingles y chino tradicional |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (segun el sufijo del identificador; no confirmado en la model card) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador sugiere una familia Gemma, pero no se indica si se trata de un transformer denso, de una variante con mezcla de expertos ni de una arquitectura hibrida, ni se especifica el numero de capas, dimensiones de atencion, tipo de tokenizador o mecanismo de atencion.
+La arquitectura subyacente es la de Gemma 4 de Google, en sus variantes E2B y E4B, distribuidas originalmente como GGUF cuantizados con QAT (quantization-aware training) en q4_0. La adaptacion WTT no introduce cambios arquitectonicos ni reentrena el modelo: unicamente recorta el vocabulario de 262.144 a 114.813 tokens, manteniendo ingles y chino tradicional, y elimina las filas correspondientes en las tablas de embeddings. El resto de pesos permanece identico al modelo base.
 
-Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del corpus, tecnicas de alineacion (RLHF, DPO, RLHF variantes) o procesos de ajuste posteriores. Se desconoce igualmente que transformacion concreta se aplico para producir los ficheros GGUF (conversion desde safetensors, cuantizacion Q4_K_M, Q5_K_M, Q8_0 u otras, o fusion de adaptadores).
+Los archivos resultantes son solo de texto: los GGUF base tampoco incluyen el codificador de vision ni el de audio. Al no haber entrenamiento adicional, el modelo conserva el comportamiento del base para los idiomas retenidos, pero degrada la tokenizacion de cualquier otro idioma.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la model card.
-- No se indica soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se indican capacidades multilingues ni idiomas cubiertos.
-- No se menciona ningun modo especial (modo de razonamiento, etiquetas think, audio, vision).
+- Traduccion bidireccional ingles-chino tradicional en contexto de chat.
+- Generacion de texto conversacional (pipeline declarado: translation).
+- Compatibilidad con llama.cpp y endpoints compatibles.
+- Capacidad multilingue limitada a ingles y chino tradicional; otros idiomas se fragmentan en muchos mas tokens.
+- Sin vision ni audio (los GGUF base no incluyen esos codificadores).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas con la informacion disponible. El repositorio carece de model card descriptiva, de ejemplos de uso, de resultados de evaluacion y de indicaciones sobre el modelo base. Cualquier escenario de aplicacion seria especulativo.
-
-- Evaluacion comparativa: solo tendria sentido tras verificar manualmente el contenido del repositorio y confirmar el modelo base y el metodo de cuantizacion.
-- Despliegue local con llama.cpp u Ollama: tecnicamente plausible si los ficheros GGUF son validos, pero sin garantias de calidad ni de correspondencia con un modelo Gemma 4 oficial.
-- Integracion en pipelines de inferencia: no recomendable sin documentacion, sin benchmarks y sin identificacion de la fuente de los pesos.
-- Uso comercial: la licencia declarada es Apache 2.0, pero la falta de trazabilidad del modelo base impide confirmar que esa licencia sea aplicable a los pesos derivados.
-- Fine-tuning posterior: no aconsejable sin conocer la arquitectura, el tokenizador y el origen de los pesos.
-- Auditoria de seguridad: el repositorio podria inspeccionarse para verificar que no contiene pesos modificados o maliciosos antes de cualquier uso.
+- Traduccion de chat en World of Warcraft: integrado en el addon WoW Translate This, traduce lineas de chat entre jugadores de habla inglesa y china en tiempo real, con un modelo que cabe en GPUs de gama media.
+- Traduccion local en escritorio con GPU modesta: la variante E2B ocupa 1.571 MB de VRAM con llama.cpp (4 slots, contexto de 11.264 tokens) en una RTX 3050 de 8 GB, lo que permite ejecutarla junto a otras aplicaciones.
+- Traduccion de mensajes en comunidades de juego o chat multijugador: al estar disenado para lineas cortas de chat, es adecuado para traducir mensajes de texto breve en entornos donde la latencia importa.
+- Despliegue en servidores sin GPU dedicada: al ser GGUF q4_0 y de tamano reducido (2,07 GB en E2B), puede ejecutarse en CPU con llama.cpp para traduccion por lotes de mensajes.
+- Prototipado de pipelines de traduccion EN-ZH: util como componente ligero en aplicaciones que solo necesitan ese par de idiomas y quieren evitar modelos mayores.
+- Evaluacion de tecnicas de recorte de vocabulario: sirve como referencia practica de como reducir el tamano de un modelo sin reentrenar, manteniendo la calidad en los idiomas conservados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de traduccion comparados con el modelo base a temperatura 0, sobre 48 lineas de chat en ingles y 16 en chino:
+
+| Modelo | Ingles a chino, identicas | Chino a ingles, identicas | Memoria GPU |
+|---|---|---|---|
+| E2B | 46 de 48 | 16 de 16 | 1747 MB a 1571 MB |
+| E4B | 48 de 48 | 16 de 16 | 3273 MB a 2977 MB |
+
+La memoria GPU se midio con llama.cpp, 4 slots y contexto de 11.264 tokens en una RTX 3050 de 8 GB. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el nivel de cuantizacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el formato GGUF es compatible con llama.cpp, Ollama y LM Studio, y potencialmente con vLLM si la arquitectura base esta soportada, pero no hay confirmacion en la model card.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: 1.571 MB para E2B y 2.977 MB para E4B, medidos con llama.cpp, 4 slots y contexto de 11.264 tokens.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para E2B y 3 GB para E4B; la medicion de referencia se hizo en una RTX 3050 de 8 GB.
+- Cabe en GPU de consumo: si, en tarjetas de gama media como la RTX 3050.
+- Opciones de despliegue: llama.cpp (formato GGUF) y endpoints compatibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede identificar el modelo base ni, por tanto, establecer comparaciones con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento en traduccion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma 4 E2B WTT | 3.082.183.459 | no disponible | 46/48 EN-ZH, 16/16 ZH-EN identicas | Apache 2.0 | Hugging Face (GGUF) |
+| Gemma 4 E2B base q4_0 | no disponible | no disponible | Referencia de comparacion | Apache 2.0 | Hugging Face (GGUF) |
+| Gemma 4 E4B WTT | no disponible | no disponible | 48/48 EN-ZH, 16/16 ZH-EN identicas | Apache 2.0 | Hugging Face (GGUF) |
+| Gemma 4 E4B base q4_0 | no disponible | no disponible | Referencia de comparacion | Apache 2.0 | Hugging Face (GGUF) |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento, datos ni evaluaciones.
-- Procedencia no verificada: el identificador sugiere un modelo Gemma 4, pero no se enlaza ningun modelo base oficial ni se documenta el proceso de conversion.
-- Metodo de cuantizacion desconocido: no se indica el nivel de cuantizacion ni las posibles perdidas de calidad asociadas.
-- Licencia: se declara Apache 2.0, pero sin trazabilidad del modelo original no se puede confirmar que esa licencia cubra los pesos derivados.
-- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible.
-- Soporte de idiomas y contexto: desconocido.
-- Repositorio sin uso registrado (0 descargas, 0 likes) y creado y actualizado en la misma fecha, lo que sugiere una publicacion sin validacion comunitaria.
-- En produccion, no deberia desplegarse sin una inspeccion previa de los ficheros y sin verificar su origen.
+- Los archivos son modificados y no son versiones oficiales de Google.
+- Idiomas distintos del ingles y el chino tradicional se fragmentan en muchos mas tokens, con resultados mas lentos y peores; para otros idiomas debe usarse el modelo base.
+- Solo texto: no incluye codificadores de vision ni de audio.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, pero heredados del modelo base Gemma 4.
+- Licencia Apache 2.0, con enlace a la licencia de Gemma 4; conviene revisar los terminos de uso del modelo base.
+- El modelo esta pensado para traduccion de lineas de chat; su uso en tareas generales no esta validado por el autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AmosaYang/gemma-4-WTT-GGUF
+- Hugging Face: https://huggingface.co/AmosaYang/gemma-4-WTT-GGUF
+- Addon WoW Translate This: https://github.com/ksp-amosa/WoWTranslateThis
+- Modelo base E2B q4_0: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
+- Modelo base E4B q4_0: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

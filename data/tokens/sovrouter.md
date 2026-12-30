@@ -2,117 +2,100 @@
 
 ## Resumen
 
-SovRouter v4.0 es un clasificador de routing de peticiones LLM construido sobre el encoder `jhu-clsp/ettin-encoder-68m` (68,2 M de parámetros, MIT) y publicado bajo el identificador `tokens/sovrouter`. Su función no es generar texto, sino predecir la dificultad de un prompt y recomendar el modelo (y el modo de razonamiento, con o sin etiquetas think) que maximise la calidad por unidad de coste. Se distribuye como modelo ONNX fusionado en FP32 (`273,15 MB`) y se acompaña de artefactos auxiliares en JSON puro para Rust: un TF-IDF + regresión logística, un LightGBM de 395 árboles y un registro de perfiles de 14 modelos.
+SovRouter v6 es un modelo de clasificacion de texto y un sistema de enrutamiento de peticiones entre modelos LLM, publicado por el usuario `tokens` en Hugging Face. Se construye sobre el encoder congelado `ibm-granite/granite-embedding-107m-multilingual` (107 millones de parametros, Apache-2.0) y anade cabezas de prediccion Ridge + MLP residual que deciden a que modelo o brazo de presupuesto conviene enviar cada prompt. El objetivo es reducir el coste de inferencia en despliegues multi-modelo sin sacrificar calidad, separando la prediccion de tokens de salida de las tarifas economicas editables en vivo.
 
-El modelo está orientado a pasarelas LLM autoalojadas, operaciones IT/SRE, código y entornos con requisitos de soberanía europea. La capa determinista de proxy en Rust aplica reglas de seguridad (suelos `SEV-1` ante caídas, bloqueo de secretos filtrados con `403`, reducción de logs repetitivos) antes de delegar en el clasificador. La propuesta resulta relevante ahora porque combina predicción de coste con calibración conforme (Conformal Risk Control) y una API de actualización en caliente de perfiles de modelo, lo que permite reaccionar a caídas de proveedores o cambios de precio sin reentrenar.
+La version v6 es una reescritura posterior a una auditoria tecnica de la v5: elimina 4.194 registros contaminados entre tareas, reconstruye el clasificador de dominio (`Domain6`) sin solapamiento y sustituye el modelado de coste acoplado a tarifas por uno desacoplado. Se distribuye en formato ONNX FP32 junto con cabezas en JSON y se ejecuta en un gateway en Rust sin `unsafe`, con paridad numerica verificada frente a la version Python (`max|Δq|` entre `7.77e-8` y `3.78e-7`).
 
-El entrenamiento utilizó 247.022 filas únicas de resultados reales de LLM (`train = 175.832`, `test = 28.300`), sin etiquetas heurísticas y con cero colisiones de plantilla entre particiones. Los resultados publicados alcanzan un ROC-AUC de 0,8810 en la partición interna, aunque caen a 0,6439 y 0,5748 en conjuntos OOD (`RouteWorks/RouterArena` y `AutoBench Wave 3`), un dato importante a la hora de dimensionar expectativas.
+El modelo cubre ocho idiomas (en, fr, de, es, it, nl, pl, pt), declara la etiqueta de pipeline `text-classification` y esta orientado a AIOps/ITOps, optimizacion de costes, razonamiento selectivo y seguridad MCP. Su relevancia actual radica en que propone un enrutador soberano (ejecutable en infraestructura europea o aislada) con presupuesto estricto tipo UCB y comparativas frente a la mejor mezcla fija de dos brazos con intervalos de confianza por bootstrap.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer Ettin (base `jhu-clsp/ettin-encoder-68m`), fusionado con 39 características escalares de prompt completo; ventana de 192+64 tokens (cabeza+cola) |
-| Parámetros totales | 68,2 M (encoder base) |
-| Parámetros activos | No procede (no es MoE) |
-| Longitud de contexto | 256 tokens efectivos (ventana cabeza+cola; validada de 32 a 512 tokens) |
-| Tipos de cuantización | FP32 ONNX (promovido); INT8 dinámico PTQ (69,07 MB, `NOT_PROMOTED_NEEDS_QAT`, requiere entrenamiento con QAT) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Encoder transformer congelado (Granite-embedding-107m-multilingual) + cabeza Ridge con MLP residual de 2 capas |
+| Parametros totales | 107 millones en el encoder base; parametros de las cabezas no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP32 ONNX (obligatorio); INT8 PTQ no calibrado degrada los embeddings (coseno = 0.62146) |
+| Idiomas soportados | Ingles, frances, aleman, espanol, italiano, neerlandes, polaco, portugues (la etiqueta de idiomas de la ficha solo declara `en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (FP32 fusionado) + JSON para artefactos auxiliares; tokenizer en formato HF JSON |
+| Formato de pesos | ONNX FP32 (`granite_107m_multi_fp32.onnx`, 428,10 MB) + tokenizer.json (17,08 MB) + cabezas JSON (2,3-2,7 MB cada una) |
 
 ## Arquitectura y entrenamiento
 
-SovRouter es un sistema híbrido de routing compuesto por tres piezas. La primera es un encoder Ettin de 68,2 M de parámetros que procesa el prompt en una ventana de 192+64 tokens (cabeza y cola) y se fusiona con 39 características escalares derivadas del prompt completo. La segunda es un conjunto de modelos tabulares ligeros en JSON puro ejecutables desde Rust: un TF-IDF de 20K de vocabulario con regresión logística (`b2_v3_tfidf_logreg.json`, 1,17 MB), un LightGBM de 395 árboles con calibrador isotónico PAVA (`b6_v3_lgbm_stack.json`, 1,20 MB, latencia p50 de 58,7 µs) y un registro de perfiles empíricos de modelos. La tercera capa es un proxy en Rust que aplica reglas deterministas de seguridad antes de invocar al clasificador.
+SovRouter v6 no es un LLM generativo, sino un enrutador compuesto por un encoder multilingual congelado de 107 millones de parametros (Granite-embedding) y una cabeza de prediccion que combina una regresion lineal `CARROT-Ridge` con un MLP residual compacto de dos capas (`mlp_blend`). La cabeza se evalua directamente en Rust con el runtime ONNX (`ort 2.0.0-rc.15`) y `GraphOptimizationLevel::Level3`, verificando paridad numerica sobre 64 fixtures por artefacto.
 
-El entrenamiento se realizó sobre 247.022 filas de resultados reales de LLM combinando `Wikit/RoutingCompendium-perf` y `routellm/gpt4_dataset`, con particiones disjuntas por plantilla (seed 1337) y sin etiquetas heurísticas. La calibración usa Conformal Risk Control con `n_hard_crc = 10.906`, que verifica los tres niveles de riesgo declarados (α=0,01, 0,03 y 0,05). El modelo FP32 ONNX muestra paridad numérica con la implementación de referencia (`r = 1,00000`, `max|Δ| ≤ 1,01e-4`, top-1 = 100% en el rango 32–512 tokens). No se documenta RLHF ni DPO; las métricas declaradas son ROC-AUC, Brier score y precisión (accuracy).
+El diseno desacopla la prediccion de coste de las tarifas: el modelo estima el logaritmo de tokens de salida (con correccion de Duan smearing) por separado de las tarifas `(input_usd_per_token, output_usd_per_token)`, que se pueden editar sin reentrenar. Esto corrige el colapso de la v5 ante cambios de precios en RouterArena. Los datos de entrenamiento proceden de tres conjuntos: `Wikit/RoutingCompendium-perf`, `AutoBench/router-benchmark-2026-10` y `Lance1573/CodeRouterBench`. El clasificador de dominio `Domain6` se reconstruyo con 4.804 filas de entrenamiento limpias y sin solapamiento entre tareas. No se indica si hubo RLHF o DPO, ni un recuento total de tokens de entrenamiento. Cada artefacto incluye `encoder_sha256` y `tokenizer_sha256` y falla en modo cerrado si hay discrepancia en el arranque.
 
 ## Capacidades
 
-- Clasificación de prompts por dificultad y enrutado hacia modelo objetivo y modo de pensamiento (con o sin etiquetas think).
-- Estimación de calidad por unidad de coste en función de perfiles empíricos por modelo.
-- Calibración conforme con garantía de riesgo controlado (`CRC` a α=0,01/0,03/0,05 y ECE_platt de 0,0158 en la partición interna).
-- Actualización en caliente del registro de perfiles (`ModelProfileRegistry`) para incorporar nuevos modelos o retirar los que quedan fuera de servicio.
-- Onboarding rápido de nuevos modelos: `r = 0,9971` con 400 sondas en RouterBench y `r = 0,9870` en Sprout.
-- Reducción de logs repetitivos antes del enrutado (funcionalidad del proxy en Rust, garantizada a nivel de sistema).
-- Reglas deterministas de seguridad: suelos ante fallos `SEV-1` y respuesta `403` ante credenciales detectadas en el prompt.
-- Detección de caídas con reparto de tráfico dinámico: simulación de caída con valor `-0,60` que reduce la cuota del modelo afectado de 58,5% a 1,5%.
-- Capacidades multilingües: limitadas al inglés en los datos de entrenamiento.
+- Clasificacion de texto en seis dominios (`domain_6class_v6.json`: 93,29 % de exactitud, 92,78 % de macro-F1).
+- Enrutamiento de peticiones LLM hacia 9, 12, 13 o 20 brazos de modelo segun el artefacto (`flagship_13`, `local_8b`, `r2_openweight_budget`, `wmo_routerbench_9`).
+- Prediccion separada de tokens de salida y de coste bajo tarifas editables en caliente.
+- Aplicacion estricta de presupuestos mediante muestreo UCB y comparacion frente a la mejor mezcla fija de dos brazos.
+- Ejecucion offline y en entornos aislados (tokenizer y ONNX empaquetados localmente).
+- Integracion con un proxy y panel en Rust (`ykbytes/sovrouter`) y con el guard de seguridad complementario `tokens/mcpshield-guard-v3`.
+- Capacidades multilingues en ocho idiomas segun la model card.
+- No es un modelo generativo: no produce texto, codigo, matematicas ni dispone de vision, audio o tool calling propio.
 
 ## Casos de uso
 
-- Pasarela LLM autoalojada en una organización europea: SovRouter clasifica cada prompt y selecciona el modelo y el modo de pensamiento más adecuados según perfiles entrenados, con el objetivo declarado de reducir coste manteniendo la calidad. En FusionBench reporta un recorte del 73,4% frente a 0,90 USD/M manteniendo la calidad.
-- Operaciones SRE con presupuesto limitado de tokens: la capa determinista en Rust suprime logs repetitivos antes de la llamada al modelo, reduciendo la longitud del prompt y el coste por petición.
-- Enrutado con tolerancia a fallos de proveedor: el `ModelProfileRegistry` permite retirar un modelo caído y repartir su tráfico al instante (caso documentado: 58,5% → 1,5% de cuota).
-- Cumplimiento de la política de seguridad como paso previo al envío: el proxy bloquea solicitudes con secretos filtrados (`403`) y aplica suelos `SEV-1` para evitar que alertas críticas se enruten a modelos de menor capacidad.
-- Optimización de coste en entornos de desarrollo asistido por código: el router puede preferir modelos económicos en tareas de código sencillas y escalar a modelos de mayor capacidad cuando el clasificador detecta prompts complejos, aprovechando las clases de código, STEM y lenguaje observadas en la evaluación OOD.
-- Experimentación con selección dinámica en investigación: los artefactos JSON permiten ejecutar el router desde Rust sin GPU y reentrenar o recalibrar los componentes tabulares en entornos sin infraestructura de IA.
-- Orquestación de modelos en modo mixto con pensamiento: fusión de 40 modelos con 20 variantes `_think` en FusionBench, donde el router decide si activar el modo de razonamiento (`thinking OFF` del 34,4% en el ensamblado documentado).
+- Enrutamiento por coste en una pasarela interna de LLM: cada prompt se clasifica y se envia al modelo mas barato que mantenga la calidad esperada, aprovechando presupuestos configurables y tarifas editables sin reentrenar.
+- Reduccion de gasto en entornos con mezcla de modelos propietarios y abiertos: en `flagship_13` se reporta un 60,89 % de coste ahorrado manteniendo el 102,14 % de calidad de referencia con un tope del 50 %.
+- Despliegues de modelos abiertos locales (`local_8b`, 20 modelos): politica de enrutamiento ejecutable con 16,06 ms de mediana en Rust y un 35,11 % de ahorro al 75 % de tope.
+- Enrutamiento en banca o administracion publica con requisitos de soberania: todo el pipeline (encoder ONNX, tokenizer ycabezas JSON) corre en infraestructura propia, sin llamadas a servicios externos.
+- Razonamiento selectivo: decidir cuando un prompt merece un modelo frontier y cuando basta uno economico, aislando la decision en una cabeza ligera de 2,5 MB.
+- Seguridad MCP: combinado con `tokens/mcpshield-guard-v3`, filtrar solicitudes que llegan al proxy antes de redirigirlas, usando el clasificador de dominio como primera barrera.
+- AIOps/ITOps: clasificar tickets o alertas en seis dominios para dirigirlos al agente o modelo especializado correspondiente.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Métrica | SovRouter v4.0 |
-|---|---|---|
-| Partición interna (seed 1337, plantilla disjunta) | ROC-AUC | 0,8810 [0,8768; 0,8850] |
-| Partición interna | Accuracy | 0,8180 |
-| Partición interna | Brier | 0,1314 |
-| Partición interna | ECE_platt | 0,0158 |
-| Wikit 6-bench | ROC-AUC | 0,8385 (ECE 0,0132) |
-| Conformal Risk Control, α=0,01 | Riesgo observado | 0,0066 (PASS) |
-| Conformal Risk Control, α=0,03 | Riesgo observado | 0,0281 (PASS) |
-| Conformal Risk Control, α=0,05 | Riesgo observado | 0,0469 (PASS) |
-| RouteWorks/RouterArena (OOD, n=8.396) | ROC-AUC | 0,6439 [0,6308; 0,6576] |
-| RouteWorks/RouterArena, subconjunto Language | ROC-AUC | 0,7618 |
-| RouteWorks/RouterArena, subconjunto CS/IT | ROC-AUC | 0,7557 |
-| RouteWorks/RouterArena, subconjunto Science | ROC-AUC | 0,7146 |
-| AutoBench Wave 3 (OOD, n=252) | ROC-AUC | 0,5748 [0,5042; 0,6417]; baseline `len(prompt)` 0,6504 |
-| RouterBench (replay a coste real) | CARROT Ridge | 0,6932 @ 0,885 (+0,90 pp, −14,5% vs Yi-34B-Chat) |
-| Sprout (replay a coste real) | Ensemble | 0,8053 @ 0,245 USD/M (+0,13 pp, −6,9% vs gpt-4o-mini) |
-| Sprout | CARROT | 0,8258 @ 0,350 USD/M |
-| FusionBench (40 modelos, 20 `_think`) | CARROT | 0,7149 @ 0,240 USD/M (+3,12 pp vs hull, −73,4% vs 0,90 USD/M) |
-| FusionBench | Ensemble | 0,7202 @ 0,420 USD/M (thinking OFF 34,4%) |
-| Paridad ONNX FP32 (32..512 tok) | Pearson r / max abs diff | 1,00000 / ≤ 1,01e-4, top-1 100% |
-| Onboarding 400 sondas | Pearson r | 0,9971 (RouterBench) / 0,9870 (Sprout) |
+Resultados verificados publicados en la model card (`reports_v6/`):
+
+| Artefacto | Tope de presupuesto | Retencion vs `m_ref` | Coste ahorrado | Delta vs mejor mezcla fija [IC 95 %] | Paridad Rust | `max\|Δq\|` | p50 Rust |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `router_v6_flagship_13.json` | 50 % | 102,14 % | 60,89 % | +4,78 pp [+3,19, +6,36] | 64/64 | 1,73e-7 | 7,06 ms |
+| `router_v6_local_8b.json` | 75 % | 101,35 % | 35,11 % | +7,08 pp [+5,43, +8,73] | 64/64 | 2,68e-7 | 16,06 ms |
+| `router_v6_r2_openweight_budget.json` | 75 % | 99,84 % | 25,53 % | +1,88 pp [+1,28, +2,47] | 64/64 | 3,78e-7 | 12,43 ms |
+| `router_v6_wmo_routerbench_9.json` | 75 % | 100,00 % | 57,87 % | +0,75 pp [-0,98, +2,82] | 64/64 | 7,77e-8 | 22,60 ms |
+| `domain_6class_v6.json` | — | 93,29 % acc | 92,78 % macro-F1 | — | 64/64 | 3,01e-7 (prob.) | — |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El encoder FP32 ONNX ocupa 273,15 MB en disco; la memoria en ejecución puede alojarse en CPU sin necesidad de GPU dado el tamaño del modelo (68,2 M de parámetros).
-- El proxy en Rust ejecuta el TF-IDF + regresión logística (1,17 MB) y el LightGBM de 395 árboles (1,20 MB) con 58,7 µs p50 en el calibrador; esta parte no requiere GPU.
-- No se documentan requisitos mínimos de GPU ni throughput en GPU para la versión ONNX FP32; el despliegue declarado es "puro Rust" con ONNX Runtime.
-- No se recomienda la variante INT8 (69,07 MB) en producción: la correlación cae a `r = 0,9074–0,9301` por debajo del umbral requerido (`r ≥ 0,99`).
-- No se declara latencia total en el documento; solo la latencia p50 del calibrador isotónico (`58,7 µs`).
-- Opciones de despliegue mencionadas: proxy Rust + ONNX Runtime (camino promovido), carga de artefactos JSON desde Rust. No se declaran adaptadores para vLLM, TGI, llama.cpp u Ollama.
+- Inferencia: el artefacto de produccion ocupa 428,10 MB en ONNX FP32; el repositorio completo mide 1,1 GB.
+- Cabe en GPU de consumo (por ejemplo, RTX 4090) y en CPU con la latencia documentada (7-23 ms de mediana segun artefacto, medida en el entorno de pruebas del autor, sin especificar hardware).
+- Se recomienda FP32; las cabezas JSON de 2,3-2,7 MB apenas anaden carga.
+- Entornos de despliegue: runtime ONNX (`ort 2.0.0-rc.15`) dentro del proxy Rust `ykbytes/sovrouter`; no se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- El tokenizer (17,08 MB) permite despliegue offline y en redes aisladas; la vinculacion SHA-256 abarata la verificacion en arranque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SovRouter v4.0 (`tokens/sovrouter`) | Clasificador de routing sobre Ettin 68M | 68,2 M (base) | 256 tokens (cabeza+cola) | Apache-2.0 | Hugging Face, ONNX, 0 descargas; código en `ykbytes/sovrouter` |
-| `jhu-clsp/ettin-encoder-68m` | Encoder base | 68,2 M | 256 tokens (modelo base) | MIT | Hugging Face |
-| CAFIA/X-Router-style routers | Routers de selección de modelo (referencia) | No disponible | No disponible | No disponible | No disponible |
-| CARROT (usado como baseline en el informe) | Router por regresión Ridge | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| SovRouter v6 | 107 M (encoder) | No disponible | 93,29 % acc en dominio; ahorro 25-61 % con retencion ~99-102 % | Apache-2.0 | Hugging Face y GitHub |
+| `ibm-granite/granite-embedding-107m-multilingual` | 107 M | No disponible | No es enrutador; solo embeddings | Apache-2.0 | Hugging Face |
+| `tokens/mcpshield-guard-v3` | No disponible | No disponible | Guard de seguridad MCP complementario | No disponible | Hugging Face |
+| Otros enrutadores LLM | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo entrena y evalúa sobre prompts en inglés; la propia model card advierte de sesgo de idioma y recomienda recalibrar antes de uso en cargas europeas en FR/DE/ES/IT/PL.
-- Alucinación y fiabilidad: aunque no es un generador, el clasificador usa una ventana cabeza+cola de 256 tokens; en prompts largos abiertos el baseline `len(prompt)` supera al modelo (`0,6504` vs `0,5748` en AutoBench Wave 3).
-- Caída de rendimiento fuera de dominio: ROC-AUC de 0,6439 en RouteWorks/RouterArena (n=8.396) y de 0,5748 en AutoBench Wave 3 (n=252) frente al 0,8810 de la partición interna.
-- La cuantización INT8 PTQ degrada la correlación por debajo del umbral `r ≥ 0,99`; el autor marca `QAT required` y no la promueve.
-- Las cuantiles de Conformal Risk Control caducan por intercambiabilidad: cambiar la plantilla de chat, la cuantización o el checkpoint del LLM destino invalida las calibraciones y exige recalibrar en tráfico disjunto.
-- Licencia de datos: `Wikit/RoutingCompendium-perf` no declara etiqueta SPDX en su model card; los usuarios comerciales deben revisar los términos de los datasets componentes antes de redistribuir.
-- Las banderas de licencia del registro de perfiles (`model_profiles_sprout_v4.json`) y del script `sync_openrouter_catalog.py` son heurísticas; no constituyen determinación legal y deben verificarse individualmente.
-- El modelo no sustituye controles deterministas de seguridad ni revisión humana en decisiones de alto riesgo.
-- Repositorio con 0 descargas y 0 me gusta en el momento de la consulta (creado el 26 de diciembre de 2026); versión v4.0, por lo que la madurez en producción debe considerarse incipiente.
+- Pools pequenos de codigo (`CodeRouterBench ood176`, n = 176): el enrutamiento multi-brazo sobreajusta (35,23 % frente a 64,20 % de `gpt-5.4` en CV imbricada de 5 pliegues). No desplegar enrutamiento aprendido con menos de 500 prompts etiquetados; usar `m_ref`.
+- En `r2_openweight_budget` casi todo el ahorro proviene de la gestion adaptativa de tokens sobre un solo modelo (`Qwen3-Next-80B`: 100,28 % retenido con 27,07 % de ahorro); el beneficio de cambiar entre modelos es mucho mayor en `flagship_13` y `local_8b`.
+- El ONNX FP32 es obligatorio: la cuantizacion INT8 PTQ no calibrada lleva el coseno de los embeddings a 0,62146.
+- Sesgos y riesgo de alucinacion: al ser un clasificador no genera texto, pero hereda los sesgos del encoder base y de los datasets de enrutamiento (`RoutingCompendium-perf`, `router-benchmark-2026-10`, `CodeRouterBench`); no se detallan evaluaciones de sesgo.
+- El campo de la ficha declara solo `en` como idioma, aunque la model card lista ocho; conviene verificar cobertura real en produccion.
+- No hay datos de longitud de contexto util ni de latencia sobre hardware concreto; las metricas de tiempo son las publicadas por el autor.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; el repo base de Granite comparte licencia, pero los artefactos propios del router no detallan terminos adicionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tokens/sovrouter
-- Modelo base Ettin: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Repositorio de código, proxy Rust, paper y UI: https://github.com/ykbytes/sovrouter
-- Dataset `Wikit/RoutingCompendium-perf`: https://huggingface.co/datasets/Wikit/RoutingCompendium-perf
-- Dataset `routellm/gpt4_dataset`: https://huggingface.co/datasets/routellm/gpt4_dataset
-- Referencia `RouteWorks/RouterArena` (CC-BY-4.0): no disponible
-- Referencia `AutoBench Wave 3` (CC-BY-4.0): no disponible
-- Referencia `FusionBench`: no disponible
-- Referencia `RouterBench`: no disponible
-- Referencia `Sprout`: no disponible
+- [tokens/sovrouter en Hugging Face](https://huggingface.co/tokens/sovrouter)
+- [ibm-granite/granite-embedding-107m-multilingual](https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual)
+- [tokens/mcpshield-guard-v3](https://huggingface.co/tokens/mcpshield-guard-v3)
+- [ykbytes/sovrouter (GitHub)](https://github.com/ykbytes/sovrouter)
+- [ykbytes/mcpshield-bench (GitHub)](https://github.com/ykbytes/mcpshield-bench)
+- [Dataset Wikit/RoutingCompendium-perf](https://huggingface.co/datasets/Wikit/RoutingCompendium-perf)
+- [Dataset AutoBench/router-benchmark-2026-10](https://huggingface.co/datasets/AutoBench/router-benchmark-2026-10)
+- [Dataset Lance1573/CodeRouterBench](https://huggingface.co/datasets/Lance1573/CodeRouterBench)

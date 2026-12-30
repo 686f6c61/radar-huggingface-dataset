@@ -2,59 +2,57 @@
 
 ## Resumen
 
-KrynexAI 1.4 150M Mobile Model es un modelo de lenguaje causal de tipo decoder basado en la arquitectura Llama, con aproximadamente 150 millones de parametros (134.515.008 segun los metadatos del Hub) y una ventana de contexto de 8.192 tokens. Lo publica KrynexAI a partir del modelo base HuggingFaceTB/SmolLM2-135M y esta pensado para generacion de texto de baja latencia y despliegue en dispositivo (on-device) o en entornos edge con requisitos de memoria muy reducidos.
+KrynexAI 1.4 150M Mobile Model es un modelo de lenguaje causal de tipo decoder-only, derivado del modelo base HuggingFaceTB/SmolLM2-135M, publicado por KrynexAI con licencia Apache-2.0. Su objetivo es ofrecer generación de texto en dispositivos con recursos muy limitados (movil, edge) manteniendo un tamaño de en torno a 150 millones de parámetros y un contexto declarado de 8.192 tokens.
 
-Su relevancia radica en el peso: el autor declara unos 270 MB en bfloat16/fp16, lo que permite ejecutarlo en moviles, navegadores via transformers.js y hardware sin GPU dedicada, con soporte de safetensors, ONNX y GGUF. Es un modelo base compacto (verificado como base-model en los metadatos) orientado a generacion, chat conversacional basico y experimentacion local.
+El modelo ha recibido un ajuste fino de instrucciones mediante LoRA (r=8, alpha=16) sobre las proyecciones de atención de las 30 capas, con 921.600 parámetros entrenables (aproximadamente el 0,61 % del total). El adaptador se ha fusionado en los pesos principales (`model.safetensors`) y también se publica por separado en formato PEFT. El conjunto de datos de instrucciones es completamente sintético, elaborado por el propio autor, con 1.848 ejemplos de chat en inglés y ruso.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta (creado y actualizado el 27 de diciembre de 2026) y ocupa 3,2 GB. La propia model card advierte de que aproximadamente la mitad de los ficheros originales se dejaron sin modificar y pueden no reflejar el estado actual del proyecto, lo que obliga a verificar los pesos antes de usarlos en produccion.
+Es relevante porque muestra un caso de extremo a extremo de ajuste fino de un SLM (small language model) en hardware modesto: el entrenamiento LoRA se realizó con un entrenador en NumPy puro sobre CPU, en 389 pasos y aproximadamente 1,5 horas. Los resultados de benchmarks publicados corresponden al modelo base previo al ajuste de instrucciones, por lo que no reflejan el rendimiento del modelo instruido.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder tipo Llama (causal LM) |
-| Parametros totales | 134.515.008 segun metadatos del Hub; el autor indica ~150M |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer causal decoder-only basado en Llama |
+| Parametros totales | ~150M (modelo derivado de SmolLM2-135M) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | bfloat16, fp16, GGUF y ONNX (segundo los tags y la model card) |
-| Idiomas soportados | en, fr, zh |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se listan exportaciones GGUF, ONNX ni cuantizadas) |
+| Idiomas soportados | en, fr, zh (metadatos de la model card); además ruso en el dataset de instrucciones |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (principal); tambien ONNX y GGUF |
-| Modelo base | HuggingFaceTB/SmolLM2-135M |
-| Tamano del repositorio | 3,2 GB |
-| Libreria / framework | transformers (PyTorch), tensorboard, transformers.js |
+| Formato de pesos | safetensors (bfloat16) y adaptador LoRA PEFT en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder causal de arquitectura derivada de Llama, segun la model card. Parte de SmolLM2-135M de Hugging Face, pero la informacion disponible no detalla que modificaciones concretas se introdujeron respecto al modelo base ni si hubo continuacion de preentrenamiento. La model card afirma un entrenamiento sobre una mezcla de contenido web, codigo y datos educativos, aunque no especifica el numero exacto de tokens ni proporciones.
+Se trata de un transformer causal decoder-only de arquitectura basada en Llama, con 30 capas, derivado de HuggingFaceTB/SmolLM2-135M. El autor declara un entrenamiento sobre una mezcla de contenido web, código y datos educativos de múltiples billones de tokens; no se detallan proporciones, número exacto de tokens ni si hubo fases de RLHF o DPO.
 
-No se documentan en la informacion disponible etapas de RLHF, DPO u otros ajustes por preferencias, ni tecnicas avanzadas como decodificacion especulativa, atencion lineal o mecanismos de "thinking". El contexto declarado de 8.192 tokens es notable para un modelo de este tamano, pero no se indica la estrategia de entrenamiento en contextos largos. La advertencia del autor sobre ficheros no actualizados puede afectar a la coherencia real de los pesos frente a las especificaciones declaradas.
+La innovación destacable es el ajuste fino de instrucciones: un adaptador LoRA con r=8 y alpha=16 sobre `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 30 capas. El entrenamiento se hizo con un entrenador LoRA en NumPy puro sobre CPU, con 389 pasos de optimizador, 778 ejemplos y 71.855 tokens, alcanzando una pérdida de validación de 1,90 sobre 8 ejemplos retenidos. El dataset de instrucciones es sintético y generado por el autor (1.848 ejemplos de chat en inglés y ruso, con respuestas verificadas programáticamente). La plantilla de chat es `<|im_start|>role\n...<|im_end|>\n`, con parada en `<|im_end|>` (id 2).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo base, sin formato de chat documentado.
-- Uso previsto de generacion general, chat conversacional basico y completado de texto segun los tags del Hub ("chat", "conversational", "generate").
-- Cobertura multilingue limitada a ingles, frances y chino (segun la model card).
-- Compatibilidad con la API de transformers (AutoTokenizer, AutoModelForCausalLM) y con los endpoints gestionados (tag "endpoints_compatible").
-- Soporte de exportacion a ONNX y GGUF para ejecucion optimizada y despliegue en navegador o dispositivos con recursos limitados.
-- No hay evidencia de soporte de tool calling, function calling, razonamiento en varios pasos, agentes, vision o audio en la informacion disponible.
-- Precisiones bfloat16 y fp16 para inferencia en GPU o CPU con aceleracion.
+- Generación de texto autoregresiva en inglés, francés, chino y ruso.
+- Modo conversacional / instrucciones mediante plantilla de chat y token de parada `<|im_end|>`.
+- Respuestas concisas y orientadas a tareas simples (perfil de asistente definido en el ejemplo de la model card).
+- Generación de código básica: no consta un benchmark específico de código, pero el entrenamiento del modelo base declara contenido de código.
+- Capacidad multilingüe limitada a los idiomas indicados (en, fr, zh y ruso en instrucciones).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad de visión, audio, modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Autocompletado y generacion de texto en dispositivos moviles: con unos 270 MB en bfloat16 y contexto de 8.192 tokens, puede ejecutarse localmente en telefonos y tabletas para asistencia basica sin conexion, gracias al formato ONNX y a las cuantizaciones GGUF.
-- Asistentes integrados en aplicaciones de escritorio: al ser compatible con transformers.js, puede desplegarse en navegadores o en Electron para generacion de descripciones, resumenes cortos y respuestas a consultas frecuentes.
-- Generacion aumentada con recuperacion en edge: con 8.192 tokens de contexto y bajo consumo de VRAM puede servir de generador de respuestas en pipelines con pocos documentos recuperados en dispositivos sin GPU.
-- Aplicaciones de privacidad local: al no requerir API externa, es adecuado para clasificacion ligera de texto, reformulacion y generacion de borradores donde los datos no deben salir del dispositivo.
-- Prototipado de pipelines de hipotesis y pruebas de prompt: permite validar flujos de generacion y herramientas como transformers o text-generation-inference con un coste de memoria minimo antes de escalar a modelos grandes.
-- Educacion y demostraciones tecnicas: sirve para ensenar el funcionamiento de un causal LM, su tokenizacion y la cuantizacion en entornos con recursos restringidos, dado su tamano reducido y su licencia permisiva.
-- Filtrado y Etiquetado ligero de texto en batch: para tareas simples de generacion de etiquetas o reformulacion masiva en ingles, frances y chino, aprovechando la disponibilidad de GGUF para CPU.
+- Asistente de chat local en móvil: un modelo de ~150M en bfloat16 ocupa unos 300 MB de pesos, lo que permite ejecutarlo íntegramente en un teléfono moderno con CPU/GPU integrada para respuestas cortas y fuera de línea.
+- Autocompletado y sugerencias en aplicaciones de escritorio: la ventana de 8.192 tokens permite mantener el contexto de un documento corto y generar continuaciones o resúmenes rápidos sin salir al servidor.
+- Clasificación y etiquetado ligero de texto en edge: usar el modelo como generador de etiquetas o formularios para enrutar tickets y mensajes en entornos con recursos restringidos.
+- Prototipado rápido de pipelines de generación: al ser compatible con `transformers`, `text-generation-inference` y `endpoints_compatible`, sirve como modelo de prueba barato antes de escalar a un modelo mayor.
+- Filtrado y preprocesado en servidores modestos: lotes de texto grandes para generación de resúmenes cortos en CPU usando el formato bfloat16 (o cuantizando posteriormente a int8/4-bit si se exporta).
+- Base para ajuste fino adicional: el adaptador LoRA publicado y la arquitectura derivada de SmolLM2 permiten añadir dominios específicos (idioma, formato, tarea) con muy poco cómputo, como demuestra el propio entrenamiento en CPU del autor.
+- Demostraciones educativas de LLM en dispositivo: adecuado para docencia sobre tokenización, plantillas de chat y despliegue local por su tamaño reducido y su licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas en la model card para el modelo. Los valores son los siguientes:
+Los datos publicados corresponden al modelo base previo al ajuste de instrucciones. No hay números del modelo instruido.
 
-| Benchmark | KrynexAI 1.4 |
+| Metrica | KrynexAI 1.4 (modelo base) |
 |---|---|
 | HellaSwag | 42,1 |
 | ARC (promedio) | 43,9 |
@@ -63,42 +61,42 @@ El autor publica metricas en la model card para el modelo. Los valores son los s
 | CommonsenseQA | 33,9 |
 | OpenBookQA | 34,6 |
 
-No se han publicado comparaciones directas con otros modelos en la informacion disponible, ni resultados de HumanEval, GSM8K u otros benchmarks de codigo o razonamiento. Tampoco se indica si estos resultados corresponden a evaluaciones de zero-shot o few-shot ni sobre que version concreta de los pesos.
+No se han publicado resultados de HumanEval, GSM8K ni otros benchmarks de razonamiento o código en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,5-1 GB en bfloat16/fp16 (sin KV cache), con un peso aproximado de 270 MB; las versiones cuantizadas GGUF reducen el uso a cifras del orden de cientos de megabytes o menos segun el nivel de cuantizacion.
-- GPU recomendadas: el modelo cabe en cualquier GPU de consumo; para maximo throughput se recomienda una GPU moderna con soporte bfloat16 (por ejemplo, RTX 4090 o A100/H100 si se sirven muchas instancias). Tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta actual, y tambien en dispositivos moviles o navegador via ONNX y transformers.js.
-- Opciones de despliegue: transformers (PyTorch), text-generation-inference, vLLM (no confirmado en la informacion disponible, aunque usa arquitectura Llama), llama.cpp para GGUF, ONNX Runtime y Ollama (ya que distribuye pesos GGUF compatibles, aunque no se cita expresamente).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: en bfloat16, aproximadamente 0,3 GB para los pesos más overhead de activaciones y KV cache; la KV cache depende del contexto elegido (no se publican cifras específicas, pero a 8.192 tokens con 30 capas y dimensiones pequeñas el consumo es bajo).
+- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4060, RTX 4090) sobra; también funciona en CPU con `device_map="cpu"` y en Apple Silicon.
+- Cabe en GPU consumer y en dispositivos móviles: el modelo está etiquetado como `on-device` / `edge-ai` y el propio autor reporta entrenamiento LoRA en CPU en ~1,5 h, lo que confirma el perfil de recursos.
+- Opciones de despliegue: `transformers` (safetensors bfloat16), `text-generation-inference` (etiqueta del repo), endpoints compatibles con la API de inferencia; el adaptador LoRA se carga con `peft`. No hay exportaciones GGUF, ONNX ni cuantizadas publicadas tras el ajuste fino (el autor indica que se eliminaron los artefactos previos de `GGUF/`, `ONNX/` y `RUNS/`).
+- Latencia y throughput: no se publican cifras medidas de inferencia en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| KrynexAI 1.4 150M | ~135M-150M | 8.192 | Apache-2.0 | Hugging Face, safetensors, ONNX, GGUF |
-| HuggingFaceTB/SmolLM2-135M | 135M | 8.192 | Apache-2.0 | Hugging Face, safetensors, GGUF |
-| Otros SLM de ~150M | no disponible | no disponible | no disponible | no disponible |
+| KrynexAI 1.4 150M Mobile | ~150M | 8.192 | Apache-2.0 | Derivado de SmolLM2-135M, ajuste LoRA instruct sintético (EN/RU) |
+| HuggingFaceTB SmolLM2-135M | 135M | 8.192 (según model card original) | Apache-2.0 | Modelo base del que deriva; referencia directa de comparación |
+| Qwen2.5-0.5B | ~500M | 32.768 (según documentación del autor) | Apache-2.0 | Tres veces más parámetros, referencia habitual en SLM de código y multilingüe |
+| Llama 3.2 1B | ~1.200M | 128.000 (según documentación del autor) | Llama 3.2 Community License | Mucho mayor, con licencia con restricciones de uso |
 
-No se dispone de datos de rendimiento comparativos publicados entre KrynexAI 1.4 y SmolLM2-135M en la informacion proporcionada. Al derivar directamente de SmolLM2-135M con la misma licencia y un contexto similar, las diferencias prácticas dependen de las modificaciones del autor, que no estan documentadas.
+No se dispone de comparativas de benchmarks del modelo instruido frente a estas alternativas; únicamente se ofrecen los números del modelo base arriba listados.
 
 ## Limitaciones y advertencias
 
-- Riesgo alto de alucinacion y errores factuales por el tamano reducido (135-150M) y las metricas publicadas (MMLU cloze de 31,5).
-- La model card incluye una advertencia explicita: el repositorio puede contener ficheros inexactos, desactualizados o inadecuados, y aproximadamente la mitad de los ficheros originales se dejaron sin modificar. Verificar los pesos antes de usarlos.
-- Cobertura linguistica limitada a ingles, frances y chino; no se declara soporte de espanol.
-- No hay formato de chat ni plantilla de instruccion documentada; la bondad de sus respuestas conversacionales no esta garantizada.
-- No hay evidencia de soporte de tool calling, agentes ni razonamiento avanzado; no es adecuado para tareas que requieran estas capacidades.
-- Licencia Apache-2.0: uso comercial permitido, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- El repositorio presenta 0 descargas y 0 likes, lo que sugiere escaso uso y validacion comunitaria.
-- No se recomienda para tareas de precision sin evaluacion propia, especialmente en entornos de produccion.
-- La model card incluye un video independiente de 44 minutos que muestra pruebas y fallos del modelo; el propio autor reconoce limitaciones y alucinaciones.
+- Rendimiento bajo: los benchmarks del modelo base son propios de un modelo de 150M (MMLU cloze 31,5; ARC 43,9), muy por debajo de modelos de 1B o más; no es apropiado para tareas que exijan razonamiento complejo, matemáticas o código de calidad.
+- Sesgos y alucinaciones: al ser un modelo pequeño, con un dataset de instrucciones sintético de solo 1.848 ejemplos, la probabilidad de respuestas incorrectas o incoherentes es alta; el ajuste LoRA con pérdida de validación de 1,90 sobre 8 ejemplos retenidos indica una validación muy limitada.
+- Cobertura lingüística inconsistente: los metadatos declaran en, fr, zh; el dataset de instrucciones es EN/RU. No se garantiza calidad uniforme en ninguno de estos idiomas, y el francés y el chino no tienen datos de instrucciones documentados.
+- Restricciones de licencia: Apache-2.0 es permisiva para uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base (SmolLM2-135M, también Apache-2.0).
+- Artefactos incompletos: no hay exportaciones GGUF u ONNX tras el ajuste (el autor las eliminó para evitar versiones obsoletas), lo que limita el despliegue directo en `llama.cpp`, Ollama u otros motores que consumen GGUF; haría falta convertir `model.safetensors` por cuenta propia.
+- Discrepancia de identificador: la model card usa `KrynexLabs/KrynexAI-1.4-150M-Mobile-Model` en los ejemplos, mientras que el repositorio publicado es `KrynexAI/KrynexAI-1.4-150M-Mobile-Model`; conviene ajustar la ruta al cargar.
+- Tamaño del repositorio: 3,4 GB en total (incluye adaptador, dataset y otros archivos), muy superior a los pesos reales; hay que descargar solo los archivos necesarios.
+- No hay información sobre tool calling, agentes ni function calling; no asumir estas capacidades en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KrynexAI/KrynexAI-1.4-150M-Mobile-Model
+- Repositorio en Hugging Face: https://huggingface.co/KrynexAI/KrynexAI-1.4-150M-Mobile-Model
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
-- Video de revision: https://www.youtube.com/watch?v=qpV0DnLezzc
-- Licencia Apache-2.0: https://huggingface.co/KrynexAI/KrynexAI-1.4-150M-Mobile-Model/blob/main/LICENSE
-- TensorBoard y metadatos del repositorio: no disponibles como enlaces directos en la informacion proporcionada.
+- Dataset de instrucciones sintético: https://huggingface.co/KrynexAI/KrynexAI-1.4-150M-Mobile-Model/tree/main/dataset
+- Adaptador LoRA: https://huggingface.co/KrynexAI/KrynexAI-1.4-150M-Mobile-Model/tree/main/lora
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

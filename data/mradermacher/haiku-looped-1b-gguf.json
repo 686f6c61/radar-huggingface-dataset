@@ -19,8 +19,6 @@
     "story",
     "en",
     "dataset:mondk/Good-Haiku",
-    "base_model:mondk/Haiku-Looped-1B",
-    "base_model:quantized:mondk/Haiku-Looped-1B",
     "endpoints_compatible",
     "region:us",
     "conversational"

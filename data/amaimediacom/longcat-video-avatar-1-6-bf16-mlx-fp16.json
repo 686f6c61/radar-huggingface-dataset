@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "AMAImediacom/LongCat-Video-Avatar-1.6-BF16-MLX-fp16",
+  "slug": "amaimediacom-longcat-video-avatar-1-6-bf16-mlx-fp16",
+  "author": "AMAImediacom",
+  "url": "https://huggingface.co/AMAImediacom/LongCat-Video-Avatar-1.6-BF16-MLX-fp16",
+  "created_at": "2026-12-30T14:58:51.000Z",
+  "updated_at": "2026-12-30T15:24:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "longcat-video-avatar-1.6",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "longcat-video-avatar-1.6",
+    "onnx",
+    "diffusers",
+    "safetensors",
+    "audio-text-to-video",
+    "audio-image-text-to-video",
+    "audio-driven-video-continuation",
+    "transformers",
+    "avatar",
+    "video-generation",
+    "en",
+    "zh",
+    "base_model:meituan-longcat/LongCat-Video",
+    "base_model:quantized:meituan-longcat/LongCat-Video",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15852916800,
+  "parameters_human": "15.85B",
+  "storage_bytes": 51775769526,
+  "storage_human": "51.8 GB",
+  "context_length": null,
+  "base_model": "meituan-longcat/LongCat-Video",
+  "formats": [
+    "diffusers",
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mlx-community/LongCat-Video-Avatar-1.6-bf16 · Hugging Face",
+      "url": "https://huggingface.co/mlx-community/LongCat-Video-Avatar-1.6-bf16",
+      "snippet": "Instructions to use mlx-community/LongCat-Video-Avatar-1.6-bf16 with libraries, inference providers, notebooks, and local apps. …"
+    },
+    {
+      "title": "fedeinfe/LongCat-Video-Avatar-1.6-MLX-bf16 · Hugging Face",
+      "url": "https://huggingface.co/fedeinfe/LongCat-Video-Avatar-1.6-MLX-bf16",
+      "snippet": "Apple MLX weights for LongCat-Video-Avatar 1.6 (Meituan, released 15 Nov 2026): a portrait (or a few frames of real footage) plus a …"
+    },
+    {
+      "title": "LongCat-Video-Avatar 1.6 - meigen-ai.github.io",
+      "url": "https://meigen-ai.github.io/LongCat-Video-Avatar-1.6-Page/",
+      "snippet": "Introduce what LongCat-Video-Avatar 1.6 is, how it improves upon the 1.5 release, and how the model combines stable avatar …"
+    },
+    {
+      "title": "LongCat Avatar 1.6 | AI Lip Sync Avatar Video Generator",
+      "url": "https://www.longcatavatar.com/longcat-avatar-1-6",
+      "snippet": "LongCat Avatar 1.6 is Meituan’s open-source model for turning audio and visual inputs into animated character video. A reference …"
+    },
+    {
+      "title": "GitHub - MeiGen-AI/LongCat-Video-Avatar-1.6-Page: The homepage …",
+      "url": "https://github.com/MeiGen-AI/LongCat-Video-Avatar-1.6-Page",
+      "snippet": "Building upon LongCat-Video-Avatar 1.5, 1.6 improves expressive naturalness, lip–audio synchronization, coordinated facial and …"
+    }
+  ]
+}

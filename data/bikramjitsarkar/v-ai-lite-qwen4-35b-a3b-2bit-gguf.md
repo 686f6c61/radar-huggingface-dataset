@@ -2,104 +2,104 @@
 
 ## Resumen
 
-V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF es una cuantizacion de 2 bits en formato GGUF de V-AI, un modelo de tipo Mixture of Experts (MoE) derivado de Qwen 4 35B-A3B y entrenado por Vikramjit Sarkar (bikramjitsarkar). Su particularidad es que los expertos operan con cuatro valores (los tres ternarios de BitNet, -1, 0 y +1, mas un cuarto valor +2) que caben en 2 bits por peso, un enfoque inspirado en BitNet y que busca reducir el tamano del modelo sin sacrificar la capacidad de escribir codigo.
+V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF es una cuantización de 2 bits del modelo V-AI-35B-A3B, un derivado MoE de Qwen 4 35B-A3B entrenado y publicdo por Vikramjit Sarkar (usuario `bikramjitsarkar` en Hugging Face). El modelo está diseñado para ejecutarse en local con llama.cpp y LM Studio, ocupando un único archivo GGUF de 17,9 GB que cabe en una GPU de 16 GB de VRAM. Su propuesta central es un esquema de pesos híbrido inspirado en BitNet, con cuatro valores cuantizados (−1, 0, +1 y +2) codificados en 2 bits por peso.
 
-El objetivo del autor es ofrecer un asistente de programacion local y privado: el modelo escribe codigo, construye aplicaciones y usa herramientas (tool calling) sin salir del equipo del usuario, con soporte opcional de vision mediante un archivo `mmproj` adicional. El archivo principal de pesos ocupa 17,9 GB, lo que permite ejecutarlo en una GPU de 16 GB, y el autor informa de unas 287 tok/s con su modulo especulativo Vikram MTP (118 tok/s sin el) en su propio equipo.
+El modelo parte de V-AI-35B-A3B (modelo base del mismo autor) y aplica un segundo entrenamiento sobre los expertos para adaptarlos a la cuantización de 2 bits, usando el modelo completo como profesor. Según la model card, V-AI Lite supera a la versión de 4 bits del mismo modelo en velocidad de generación (287 tok/s frente a 187 tok/s con el módulo Vikram MTP) y en tamaño (17,9 GB frente a 32,7 GB), manteniendo un rendimiento similar en tareas de código y depuración.
 
-Su relevancia radica en la combinacion de un MoE de gran tamano con pesos de 2 bits y compatibilidad con llama.cpp 13043 o superior y LM Studio, lo que abre la inferencia local de un modelo de decenas de miles de millones de parametros a hardware de consume.
+Está orientado a generación de código, uso de herramientas, razonamiento y visión (esta última mediante un archivo `mmproj` opcional de 0,9 GB). La licencia es Apache 2.0, el pipeline declarado es `image-text-to-text` y el idioma soportado es inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) de tipo transformer, con expertos cuantizados a 2 bits con valores {-1, 0, +1, +2} inspirados en BitNet |
-| Parametros totales | 55.518.065.792 segun metadatos del Hub (56B); el autor indica 35B-A3B para el modelo base y senala que Hugging Face incluye la tabla de palabras en el recuento |
-| Parametros activos | 3B (segun el sufijo A3B del nombre) |
-| Longitud de contexto | Contexto nativo no disponible; el autor indica ejecucion probada hasta 98304 tokens y recomienda `-c 32768` |
-| Tipos de cuantizacion | Q2_0 (2 bits por peso) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | MoE derivada de Qwen 4 35B-A3B, cuantizada a 2 bits con esquema híbrido tipo BitNet (4 valores: −1, 0, +1, +2) |
+| Parametros totales | 55.518.065.792 segun metadatos del Hub (el autor indica 35B-A3B como base activa; el Hub cuenta ademas la tabla de vocabulario) |
+| Parametros activos | 3B (según la nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q2_0 (2 bits por peso, imatrix), con archivo vision mmproj F16 |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), mmproj GGUF F16 para vision, MTP GGUF separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante cuantizada de V-AI-35B-A3B, un MoE con aproximadamente 3B parametros activos sobre un total de 35B (55.518.065.792 parametros declarados en metadatos del Hub, cifra que el autor atribuye a que se cuenta tambien la tabla de vocabulario). La innovacion esta en la cuantizacion: los expertos usan cuatro valores representables en 2 bits (-1, 0, +1 y +2), un esquema ternario hibrido inspirado en BitNet. El archivo incluye ademas un imatrix para mejorar la cuantizacion en baja precision.
+El modelo es una arquitectura mixture-of-experts (MoE) derivada de Qwen 4 35B-A3B, cuantizada a 2 bits con un esquema híbrido inspirado en BitNet denominado "ternary-hybrid". En lugar de los tres valores ternarios clásicos de BitNet (−1, 0, +1), añade un cuarto valor (+2), de modo que los cuatro valores caben en 2 bits por peso. La cuantización usa imatrix para calibrar los pesos.
 
-El entrenamiento se realizo en dos fases segun la model card del autor: primero se entreno V-AI con 474 ejemplos de programacion, correccion de errores y uso de herramientas, generados y verificados en su propio PC; despues se reentrenaron los expertos para operar con solo 2 bits por peso, usando el V-AI completo (cuantizado a 4 bits) como teacher y sus propias conversaciones de entrenamiento como parte de los datos. No se dispone de informacion sobre el numero de tokens totales del preentrenamiento del modelo base Qwen 4 35B-A3B ni sobre el uso de RLHF o DPO. Existe un modulo externo opcional, Vikram MTP (1 GB), para decodificacion especulativa con `--spec-type draft-mtp`.
+El entrenamiento se realizó en dos fases según la model card. Primero se entrenó V-AI sobre 474 ejemplos de código, corrección de errores y uso de herramientas, elaborados y verificados por el autor. Después se entrenaron de nuevo los expertos para operar con 2 bits por peso, usando el V-AI completo como profesor y parte de las conversaciones de entrenamiento del propio V-AI como material de lecciones. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO.
+
+La model card menciona además un módulo de decodificación especulativa denomindo Vikram MTP (`Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF`, 1 GB), que se integra con las opciones `--spec-type draft-mtp` de llama.cpp para acelerar la generación.
 
 ## Capacidades
 
-- Generacion de codigo y escritura de funciones completas y aplicaciones.
-- Correccion de errores (bug fixing) en codigo existente.
-- Uso de herramientas (tool calling / function calling) y compatibilidad con agentes de programacion como OpenCode.
-- Razonamiento con niveles configurables (`reasoning_effort`: low o high) y modo sin razonamiento mediante `enable_thinking: false` con etiquetas think en la plantilla de chat.
-- Capacidad de vision (image-text-to-text) mediante un archivo `mmproj` F16 opcional de 0,9 GB.
-- Capacidades multilingues: solo ingles declarado.
-- Compatible con API OpenAI en llama.cpp (`/v1`).
+- Generación de texto y código, orientada a escribir funciones y aplicaciones completas.
+- Corrección de errores (bug fixing) en aplicaciones reales.
+- Uso de herramientas y function calling, compatible con agentes y razonamiento multi-paso.
+- Razonamiento con niveles de esfuerzo configurables mediante `reasoning_effort` (low / high) en el chat template.
+- Capacidad de visión (image-text-to-text) al cargar el archivo `mmproj-V-AI-35B-A3B-v2-F16.gguf` de 0,9 GB.
+- Modo de decodificación especulativa (MTP) mediante archivo separado para mayor velocidad.
+- Solo inglés como idioma declarado.
+- Compatible con endpoints de tipo OpenAI (`/v1`) en llama-server.
 
 ## Casos de uso
 
-- Asistente de programacion local: con un unico archivo de 17,9 GB y llama-server en localhost, el usuario puede chatear sobre codigo sin que este salga de su maquina.
-- Generacion de funciones en un editor o agente (por ejemplo OpenCode): la compatibilidad con la API OpenAI y el soporte de tool calling permiten integrarlo como modelo de agente en el flujo de desarrollo.
-- Correccion de errores en aplicaciones existentes: el modelo esta entrenado con ejemplos de bug-fixing y, segun los datos del autor, resuelve 16 de 20 errores en una aplicacion real.
-- Desarrollo de aplicaciones completas: el autor reporta velocidades de 185 a 262 tok/s para aplicaciones enteras con el modulo Vikram MTP, lo que lo hace viable para scaffolding local.
-- Analisis de capturas y diagramas para programacion: con el archivo de vision F16 puede interpretar imagenes (interfaces, esquemas) como entrada junto con texto.
-- Despliegue offline en portatiles o equipos de sobremesa con GPU de 16 GB: el tamano q2 permite ejecucion local en consumer GPU, utiles en entornos sin acceso a la nube.
-- Experimentacion en investigacion sobre cuantizacion de baja precision: el modelo sirve como caso de estudio de pesos de 2 bits en un MoE grande en llama.cpp.
+- Asistentes de código en local: el modelo puede integrarse en editores o agentes de programación usando la API OpenAI-compatible de llama-server, con la ventaja de que el código no sale de la máquina.
+- Generación de aplicaciones y sitios web: según la model card, el modelo llega a escribir aplicaciones completas a 185-262 tok/s con Vikram MTP.
+- Depuración automática de errores: la model card reporta 16/20 errores corregidos en una aplicación real (frente a 20/20 en la versión de 4 bits), lo que lo hace adecuado para pipelines de asistencia en corrección de bugs.
+- Agentes con tool calling: soporte de function calling y razonamiento multi-paso, integrable en flujos tipo OpenCode.
+- Análisis de imágenes y capturas en local: con el archivo mmproj opcional puede describir o procesar imágenes en tareas de código (por ejemplo, capturas de errores o diagramas de interfaz).
+- Prototipado en equipos con 16 GB de VRAM: al ocupar 17,9 GB de archivo y poder ejecutarse en una GPU de 16 GB, es una opción para desarrollo local en estaciones de trabajo modestas.
+- Evaluación de cuantizaciones de 2 bits en investigación: sirve como caso de estudio de entrenamiento de expertos para baja precisión tipo BitNet con un modelo MoE de 35B.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no son benchmarks estandar):
+Datos reportados en la model card (medidos por el autor):
 
-| Prueba | V-AI Mini (2-bit, 15,0 GB) | V-AI Lite (este, 17,9 GB) | V-AI 4-bit (32,7 GB) |
+| Metrica | V-AI Lite | V-AI Mini | V-AI 4-bit |
 |---|---|---|---|
-| Velocidad con Vikram MTP | 273 tok/s | 287 tok/s | 187 tok/s |
-| Tareas de codigo resueltas | 127 / 160 | 128 / 160 | 127 / 160 |
-| Errores corregidos en una app real | 16 / 20 | 16 / 20 | 20 / 20 |
+| Velocidad (con Vikram MTP) | 287 tok/s | 273 tok/s | 187 tok/s |
+| Velocidad sin MTP | ~118 tok/s | no disponible | no disponible |
+| Tareas de codigo resueltas | 128 / 160 | 127 / 160 | 127 / 160 |
+| Bugs corregidos en app real | 16 / 20 | 16 / 20 | 20 / 20 |
 
-Rendimiento de V-AI Lite sin MTP: aproximadamente 118 tok/s; con MTP: 187 tok/s en funciones cortas, 185-262 tok/s en aplicaciones completas, y un pico de 287 tok/s en la prueba de velocidad. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo de pesos ocupa 17,9 GB, por lo que se requiere una GPU de al menos 16 GB con offload parcial (el autor confirma ejecucion en una tarjeta de 16 GB); el uso completo en GPU puede necesitar ~18-20 GB considerando contexto y cache.
-- Archivos adicionales opcionales: vision 0,9 GB, Vikram MTP 1 GB.
-- GPU recomendadas: RTX 4090 (24 GB) o GPUs de 16 GB (serie 4080/4060 Ti 16GB) con `-ngl` ajustado; no hay datos para A100/H100.
-- Cabe en consumer GPU: si, segun el autor, en una GPU de 16 GB.
-- Opciones de despliegue: llama.cpp (build 13043 o superior, recomendado), LM Studio con motor llama.cpp 2.90 o superior, OpenCode; Ollama 0.40.16 no carga aun este GGUF de Qwen 4.
-- Latencia y throughput: ~118 tok/s sin decodificacion especulativa; 187-287 tok/s con Vikram MTP en el equipo del autor (configuracion de hardware no detallada).
-- Ajustes recomendados: `-c 32768` (probado hasta 98304), `-ngl 99`, temperatura 0,6, top_p 0,95, top_k 20.
+- VRAM estimada para inferencia: ejecutable en una GPU de 16 GB de VRAM según prueba del autor con el archivo Q2_0 de 17,9 GB; con vision añadir aproximadamente 0,9 GB y con Vikram MTP unos 1 GB adicionales.
+- GPU recomendadas: no se especifican modelos concretos; el autor indica que lo ejecutó en una tarjeta de 16 GB. Tarjetas de gama consumer con 16 GB o más (por ejemplo, RTX 4090 24 GB o RTX 4080 16 GB) son candidatas razonables por tamaño, aunque no están listadas explícitamente.
+- Cabe en GPU consumer: sí, en tarjetas con 16 GB de VRAM o más, según la model card.
+- Opciones de despliegue: llama.cpp (build b13043 o superior), llama-server, LM Studio (motor llama.cpp 2.90+), OpenCode. Ollama 0.40.16 no carga estos GGUF de Qwen 4 según la model card.
+- Latencia y throughput estimados: 287 tok/s en la prueba de velocidad con Vikram MTP, 185-262 tok/s generando aplicaciones, ~118 tok/s sin MTP (equipo del autor, hardware no especificado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| V-AI Lite Qwen4 35B-A3B 2-bit (este) | MoE 35B (3B activos), 17,9 GB Q2_0 | Probado hasta 98304 | 128/160 tareas codigo, 287 tok/s con MTP | Apache-2.0 | Hugging Face (0 descargas, 0 likes en el momento de la ficha) |
-| V-AI Mini Qwen4 35B-A3B 2-bit | MoE 35B (3B activos), 15,0 GB | No disponible | 127/160 tareas, 273 tok/s con MTP | Apache-2.0 | Hugging Face (mismo autor) |
-| V-AI 4-bit (Qwen4 35B-A3B) | MoE 35B (3B activos), 32,7 GB | No disponible | 127/160 tareas, 20/20 bugs, 187 tok/s | Apache-2.0 | Hugging Face (mismo autor) |
-| Qwen 4 35B-A3B (base, oficial) | MoE 35B (3B activos) | No disponible | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
+| Modelo | Archivo | Tamaño | Velocidad (MTP) | Código | Bugs corregidos | Licencia |
+|---|---|---|---|---|---|---|
+| V-AI Lite (este) | Q2_0 GGUF | 17,9 GB | 287 tok/s | 128/160 | 16/20 | Apache 2.0 |
+| V-AI Mini | Q2_0 GGUF | 15,0 GB | 273 tok/s | 127/160 | 16/20 | Apache 2.0 |
+| V-AI 4-bit | GGUF 4 bits | 32,7 GB | 187 tok/s | 127/160 | 20/20 | Apache 2.0 |
+
+No hay en la informacion disponible comparativas con modelos de terceros.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
-- El ajuste se realizo con solo 474 ejemplos, lo que limita la cobertura de dominio y aumenta el riesgo de sobreajuste y alucinacion.
-- La cuantizacion a 2 bits introduce perdida de precision; el propio autor muestra que V-AI 4-bit corrige mas bugs (20/20 frente a 16/20).
-- No hay benchmarks independientes ni estandarizados; todos los datos de rendimiento proceden del autor.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la ficha: es un artefacto reciente sin validacion de la comunidad.
-- Ollama no es compatible con este GGUF en la version 0.40.16; requiere llama.cpp o LM Studio.
-- La vision requiere descargar un archivo adicional y usar `--mmproj`.
-- Aunque la licencia es Apache-2.0, el modelo base declarado (V-AI-35B-A3B) y Qwen 4 deberian verificarse para confirmar obligaciones de atribucion.
-- El numero de parametros mostrado en el Hub (56B) no coincide con la nomenclatura 35B-A3B del autor; conviene verificar el tamano real antes de planificar despliegues.
+- Solo inglés declarado; no hay soporte multilingüe documentado.
+- La cuantización a 2 bits degrada la precisión: en corrección de bugs la versión Lite obtiene 16/20 frente a 20/20 de la de 4 bits.
+- Riesgo de alucinación inherente a modelos de 2 bits entrenados con conjuntos pequeños (474 ejemplos en la primera fase); no se documentan evaluaciones de seguridad ni sesgos.
+- No se especifica la longitud de contexto soportada, lo que limita planificar contextos largos en producción.
+- Ollama no es compatible en su versión 0.40.16 según la model card; hay que usar llama.cpp o LM Studio.
+- El modelo es una cuantización de un derivado de Qwen 4; la calidad final depende del modelo base `bikramjitsarkar/V-AI-35B-A3B`.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia de Qwen 4 original.
+- Los datos de rendimiento son mediciones del autor en su propio equipo; no han sido reproducidos por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bikramjitsarkar/V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF
-- Archivo de pesos principal: https://huggingface.co/bikramjitsarkar/V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF/resolve/main/V-AI-Lite-35B-A3B-Q2_0.gguf?download=true
-- Archivo de vision: https://huggingface.co/bikramjitsarkar/V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF/resolve/main/mmproj-V-AI-35B-A3B-v2-F16.gguf?download=true
-- Vikram MTP: https://huggingface.co/bikramjitsarkar/Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF
+- Hugging Face: https://huggingface.co/bikramjitsarkar/V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF
+- Modelo base: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B
 - V-AI Mini: https://huggingface.co/bikramjitsarkar/V-AI-Mini-Qwen4-35B-A3B-2bit-GGUF
-- V-AI 4-bit / base: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B-GGUF
-- Modelo base en el Hub: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B
-- llama.cpp (releases): https://github.com/ggml-org/llama.cpp/releases
-- Canal de YouTube del autor: https://www.youtube.com/@IamVikramjit
-- Foro de comunidad: https://huggingface.co/bikramjitsarkar/V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF/discussions
-- Apoyo al autor: https://buymeacoffee.com/vikramjit
+- V-AI 4-bit: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B-GGUF
+- Vikram MTP: https://huggingface.co/bikramjitsarkar/Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF
+- V Studio: https://myvstudio.xyz
+- llama.cpp: https://github.com/ggml-org/llama.cpp/releases
+- YouTube del autor: https://www.youtube.com/@IamVikramjit
+- Buy Me a Coffee: https://buymeacoffee.com/vikramjit

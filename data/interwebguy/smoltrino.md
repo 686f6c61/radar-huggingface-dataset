@@ -2,112 +2,96 @@
 
 ## Resumen
 
-smoltrino es una compresión por poda de Neutrino-2, un modelo de lenguaje de tipo mixture-of-experts (MoE) de 18,65B parámetros totales y 17,67B activos, desarrollado por el usuario interwebguy a partir del modelo base FermionResearch/Neutrino-2. El objetivo es reducir el tamaño en disco y en memoria manteniendo el rendimiento en benchmarks: smoltrino ocupa 3,77 GB frente a los 4,80 GB de Neutrino-2.
+smoltrino es una compresión por poda (pruning) del modelo base Neutrino-2, desarrollado por Fermion Research, publicada por el usuario independiente interwebguy. Se trata de un modelo de lenguaje de arquitectura mixture-of-experts (MoE) que reduce el tamaño del archivo original de 4,80 GB a 3,77 GB (18,65B pesos totales, 17,67B activos), eliminando el 34,4% de los expertos y el 15,5% de las unidades internas de los expertos supervivientes, sin reentrenamiento.
 
-La compresión se basa en eliminar unidades de expertos sin reentrenamiento: se eliminan el 34,4% de los expertos (685 de 3.072) y se recortan el 15,5% de las unidades internas de los expertos supervivientes, manteniendo bit a bit los pesos que permanecen. El autor reporta un promedio de 81,6% de aciertos frente al 82,8% de Neutrino-2 en su conjunto de pruebas, lo que equivale a 21,6 puntos por GB frente a 17,3.
+El interés principal de smoltrino es su eficiencia de despliegue: según el autor, mantiene puntuaciones de benchmark prácticamente idénticas a Neutrino-2 (81,6 frente a 82,8 de media) con una "densidad de inteligencia" de 21,6 puntos por GB frente a 17,3 del original, y usa el formato de pesos propietario `.ncut3` que solo funciona con su motor de inferencia smolcore. No obstante, el modelo requiere Linux, una GPU NVIDIA con ~6 GB de memoria libre y Python 3.11+, y ha sido probado únicamente en una RTX 5070.
 
-El modelo solo funciona con el motor de inferencia propio del autor, smolcore, y usa un formato de pesos propietario (`.ncut3`), por lo que no es compatible con llama.cpp, transformers ni el motor de Fermion. Está publicado el 27 de diciembre de 2026 y no cuenta con descargas ni likes en Hugging Face.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) podado, derivada de FermionResearch/Neutrino-2 |
+| Arquitectura | Mixture-of-Experts (MoE), derivada de Neutrino-2 |
 | Parametros totales | 18,65B |
 | Parametros activos | 17,67B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | No disponible (el autor utiliza su propio formato de pesos `.ncut3` con niveles numéricos y rotaciones definidos por smolcore) |
+| Tipos de cuantizacion | no disponible (pesos en formato propietario `.ncut3`; el tamaño del archivo es 3,77 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Fermion Community License 1.1 (`license: other`) |
-| Formato de pesos | `.ncut3` (propietario de smolcore); archivo auxiliar `smolcore_side.pt` con rotaciones y niveles numéricos |
+| Licencia | Fermion Community License 1.1 |
+| Formato de pesos | `.ncut3` (propietario de smolcore) más `smolcore_side.pt` auxiliar |
 
 ## Arquitectura y entrenamiento
 
-smoltrino es una versión podada de Neutrino-2, que a su vez deriva de Inkling-2-Mini de Thinking Machines Lab (licencia Apache 2.0). La arquitectura es mixture-of-experts: el modelo original contiene 3.072 expertos, de los cuales se eliminan completamente 685 (34,4%). Sobre los expertos que sobreviven se recorta el 15,5% de las unidades internas. No hay reentrenamiento ni ajuste fino: la poda es estructural y los pesos restantes son bit a bit idénticos a los de Neutrino-2.
+smoltrino no se entrena desde cero: es un proceso de poda estructural aplicado sobre Neutrino-2 (base_model de FermionResearch). Concretamente, el autor elimina el 34,4% de las unidades de experto (685 de 3.072 expertos se eliminan por completo) y recorta el 15,5% de las unidades dentro de los expertos restantes. Los pesos que se conservan son idénticos a nivel de bit a los del modelo original, sin reentrenamiento ni ajuste posterior. Como resultado, los parámetros activos son 17,67B de un total de 18,65B.
 
-Los detalles de composición del dataset de entrenamiento original, número de tokens vistos, técnicas de alineación (RLHF/DPO) y cualquier innovación de atención o decodificación no están disponibles en la información proporcionada. La decodificación requiere el motor smolcore, que lee el formato `.ncut3` junto con `smolcore_side.pt` para aplicar las rotaciones y niveles numéricos necesarios para reconstruir las representaciones de los pesos.
+El autor indica que el proceso de poda se apoya en rotaciones y niveles de números extraídos de Neutrino-2 mediante software de Fermion y almacenados en `smolcore_side.pt`, necesarios para que smolcore decodifique los pesos. No se dispone de información sobre la composición del dataset de entrenamiento original, el número de tokens o si hubo RLHF/DPO, más allá de que Neutrino-2 deriva de Inkling-2-Mini de Thinking Machines Lab (licencia Apache 2.0).
 
 ## Capacidades
 
-- Generación de texto en inglés (los benchmarks reportados son MMLU-Pro, Global-MMLU, IFEval, TriviaQA, MATH-500, HumanEval+ y BFCL).
-- Razonamiento de conocimiento general y multilingüe evaluado mediante MMLU-Pro y Global-MMLU.
-- Seguimiento de instrucciones (IFEval).
-- Resolución de problemas matemáticos (MATH-500).
-- Generación de código (HumanEval+).
-- Tool calling / function calling (BFCL).
-- Capacidades conversacionales multi-turno a través de cliente compatible con OpenAI expuesto en local.
-- No se reportan capacidades de visión, audio ni modo de razonamiento explícito (thinking).
-- Idiomas soportados: no disponible (aunque los benchmarks multilingües sugieren cobertura de varios idiomas, no se detalla cuáles).
+- Generación de texto y razonamiento general (evaluado en MMLU-Pro y Global-MMLU).
+- Matemáticas (MATH-500) y generación de código (HumanEval+).
+- Cumplimiento de instrucciones (IFEval) y uso de herramientas / function calling (BFCL, 93,5 sobre 200 preguntas).
+- Razonamiento multi-paso sobre documentos largos y tarea de lectura multi-párrafo con capacidad de rechazo cuando la respuesta no está presente (MuSiQue).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Ventana de contexto: no disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede atender conversaciones multi-turno expuesto mediante la API compatible con OpenAI de smolcore en `http://127.0.0.1:8000`, con una huella de memoria de 4,72 GB pico que cabe en tarjetas de consumo.
-- Generación de código asistida: HumanEval+ con 89,0% de aciertos y soporte de tool calling (BFCL 93,5%) permiten integrarlo en asistentes de programación o pipelines que requieran llamadas a herramientas.
-- Agentes con llamadas a funciones: BFCL de 93,5% indica capacidad razonable para flujos de agentes que invocan funciones estructuradas, siempre que se despliegue con smolcore.
-- Asistentes de matemáticas educativas: MATH-500 al 95,0%, adecuado para tutoría y resolución paso a paso de problemas de nivel medio-alto.
-- Investigación en compresión de modelos: el modelo sirve como caso de estudio reproducible de poda MoE sin reentrenamiento, con métricas comparadas frente al modelo base.
-- Evaluación de motores de inferencia: al ser un formato propietario (`.ncut3`), es útil para probar y comparar el motor smolcore en tarjetas de consumo (RTX 5070 reportada).
-- Razonamiento de conocimiento general en entornos con recursos limitados: MMLU-Pro 79,3% y Global-MMLU 75,8% con solo 3,77 GB en disco lo hacen adecuado para despliegues locales en consumo.
-- Q&A sobre conocimiento factual (TriviaQA 45,3%) para aplicaciones ligeras de consulta, aunque con margen inferior al modelo base.
+- Inferencia de bajo consumo en GPUs de consumo: el modelo cabe en aproximadamente 4,72 GB pico de memoria en smolcore, lo que permite desplegarlo en tarjetas NVIDIA con ~6 GB de memoria libre (probado en RTX 5070) y correr localmente a 139,4 tokens/s sostenidos.
+- Prototipado de asistentes con tool calling: el alto resultado en BFCL (93,5%) lo hace adecuado para agentes que invocan funciones en entornos controlados.
+- Generación de código asistida: con HumanEval+ de 89,0%, puede integrarse en editores o pipelines de revisión en un portátil con GPU NVIDIA.
+- Evaluación de compresión de MoE: como referencia para investigadores que estudian técnicas de poda y su impacto en benchmarks fijos.
+- Tareas de comprensión lectora multi-párrafo: el resultado en MuSiQue (68,45%) muestra retención razonable al aplicar el modelo a resúmenes y QA sobre documentos.
+- Laboratorio educativo de motores de inferencia: sirve para experimentar con el motor smolcore y su servidor compatible con clientes OpenAI en `http://127.0.0.1:8000`.
 
 ## Benchmarks y rendimiento
 
-El autor reporta resultados sobre subconjuntos fijos de cada benchmark ejecutados en el motor de Fermion (versión 0.3.24), por lo que no son comparables con puntuaciones publicadas. La comparación es con Neutrino-2 ejecutado en el mismo hardware y motor.
-
-| Benchmark (preguntas) | smoltrino (3,77 GB) | Neutrino-2 (4,80 GB) |
+| Benchmark | smoltrino (3,77 GB) | Neutrino-2 (4,80 GB) |
 |---|---|---|
-| MMLU-Pro (300) | 79,3 | 78,7 |
-| Global-MMLU (240) | 75,8 | 75,4 |
-| IFEval (150) | 93,3 | 92,7 |
-| TriviaQA (150) | 45,3 | 46,0 |
-| MATH-500 (100) | 95,0 | 98,0 |
-| HumanEval+ (100) | 89,0 | 92,0 |
-| BFCL (200) | 93,5 | 96,5 |
-| Promedio | 81,6 | 82,8 |
+| MMLU-Pro (300 preguntas) | 79,3 | 78,7 |
+| Global-MMLU (240 preguntas) | 75,8 | 75,4 |
+| IFEval (150 preguntas) | 93,3 | 92,7 |
+| TriviaQA (150 preguntas) | 45,3 | 46,0 |
+| MATH-500 (100 preguntas) | 95,0 | 98,0 |
+| HumanEval+ (100 preguntas) | 89,0 | 92,0 |
+| BFCL (200 preguntas) | 93,5 | 96,5 |
+| Media | 81,6 | 82,8 |
 | Puntos por GB | 21,6 | 17,3 |
+| MuSiQue (2.000 preguntas) | 68,45% (1.369 aciertos) | 68,40% (1.368 aciertos) |
 
-Rendimiento en RTX 5070 (tarjeta de consumo): smoltrino alcanza 139,4 tokens/s sostenidos con picos de 145,1 en pasos individuales, frente a 138,8 tokens/s sostenidos y 142,5 en picos de Neutrino-2. Memoria pico durante escritura: 4,72 GB para smoltrino frente a 5,77 GB para Neutrino-2 en el mismo motor.
+El autor advierte de que estas cifras provienen de subconjuntos fijos evaluados en su propio motor (Fermion 0.3.24 para Neutrino-2 con las partes eliminadas desactivadas; smolcore para la prueba de lectura) y no deben compararse directamente con puntuaciones publicadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica que se necesitan unos 6 GB de memoria libre en GPU NVIDIA para ejecutar smoltrino; el pico reportado es de 4,72 GB.
-- GPU probada: RTX 5070 exclusivamente (el autor no ha probado otras).
-- Cabe en GPU de consumo: sí, con ~6 GB libres; compatible con tarjetas de gama media con al menos 6 GB de VRAM, aunque solo se ha verificado en RTX 5070.
-- Sistema operativo: Linux obligatorio.
-- Python: 3.11 o superior.
-- Motor de despliegue: únicamente smolcore (repositorio `justanotherinternetguy/smolcore`), instalable vía `pip install git+https://github.com/justanotherinternetguy/smolcore`.
-- Compatibilidad con vLLM, llama.cpp, Ollama, TGI o transformers: no disponible; el formato `.ncut3` no es compatible.
-- Latencia / throughput: 139,4 tokens/s sostenidos en RTX 5070; picos de 145,1 tokens/s.
-- Interfaz de uso: servidor local en `http://127.0.0.1:8000` con API compatible con OpenAI.
+- VRAM estimada: ~4,72 GB pico en smolcore (frente a 5,77 GB de Neutrino-2 en el mismo motor).
+- GPU recomendadas: GPU NVIDIA con ~6 GB de memoria libre; probado por el autor en una RTX 5070. No hay datos de A100, H100 ni otras tarjetas.
+- Consumer GPU: sí cabe en GPUs NVIDIA de gama media con ≥6 GB (p. ej. RTX 5070); no hay confirmación para otras.
+- Despliegue: exclusivamente mediante el motor smolcore (Python ≥3.11, Linux, CUDA). llama.cpp, transformers y el motor de Fermion no pueden abrir el archivo `.ncut3`.
+- Latencia y throughput: 139,4 tokens/s sostenidos y 145,1 en pasos individuales en RTX 5070; smolcore 0.5.0 reduce el tiempo de lectura de prompts un 36% (2.019 tokens en 0,63 s frente a 0,98 s) y acelera la escritura un 25% a temperatura 0,6.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (promedio reportado) | Licencia | Formato / motor |
+| Modelo | Parámetros | Tamaño | Licencia | Formato | Motor |
 |---|---|---|---|---|---|
-| smoltrino | 18,65B totales / 17,67B activos | no disponible | 81,6% (subconjuntos fijos) | Fermion Community License 1.1 | `.ncut3` / smolcore |
-| Neutrino-2 | no disponible | no disponible | 82,8% (subconjuntos fijos) | Fermion Community License 1.1 | Formato Fermion / motor Fermion |
-| Inkling-2-Mini (Thinking Machines Lab) | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
+| smoltrino | 18,65B (17,67B activos) | 3,77 GB | Fermion Community License 1.1 | `.ncut3` propietario | smolcore |
+| Neutrino-2 | no disponible | 4,80 GB | Fermion Community License 1.1 | original de Fermion | Fermion 0.3.24 |
+| Inkling-2-Mini | no disponible | no disponible | Apache 2.0 | no disponible | no disponible |
 
-Neutrino-2 es el único comparable directo con datos reportados. Inkling-2-Mini es el origen del linaje según la licencia NOTICE, pero no se proporcionan especificaciones ni rendimiento en la información disponible. Para otros modelos de tamaño similar no hay datos disponibles en la información proporcionada.
+No se dispone de datos de benchmarks, contexto ni licencia de terceros comparables fuera de la familia Neutrino. smoltrino y Neutrino-2 comparten arquitectura y licencia; la diferencia está en el tamaño y en el motor de ejecución.
 
 ## Limitaciones y advertencias
 
-- Restricciones de licencia: Fermion Community License 1.1 permite uso personal, investigación y educativo, y para organizaciones con ingresos y financiación inferiores a 1 millón de USD. El uso comercial debe registrarse previamente con Fermion. Deriva de Inkling-2-Mini bajo Apache 2.0, con aviso NOTICE obligatorio.
-- No es trabajo oficial de Fermion Research; el autor lo declara independiente.
-- Solo funciona con el motor propietario smolcore y el formato `.ncut3`; llama.cpp, transformers y el motor de Fermion no pueden abrirlo. Esto bloquea el despliegue estándar y el uso en stacks convencionales.
-- Solo verificado en Linux con RTX 5070 y Python 3.11+; no hay garantía de funcionamiento en otras GPU, sistemas operativos o versiones de Python.
-- Poda no reentrenada: se eliminan el 34,4% de expertos y el 15,5% de unidades internas, lo que introduce pérdida de capacidad en tareas sensibles como matemáticas (98,0 → 95,0) y tool calling (96,5 → 93,5).
-- Los benchmarks usan subconjuntos fijos con pocas preguntas (100–300) y ejecutados en un motor concreto; no son comparables con puntuaciones publicadas y tienen mayor varianza.
-- TriviaQA al 45,3% sugiere capacidad factual limitada frente a tareas de razonamiento; riesgo de alucinación en preguntas abiertas.
-- Sin datos sobre idiomas, sesgos, contexto máximo ni alineación de seguridad; no hay evaluación de riesgos de contenido dañino.
-- Repositorio sin descargas ni likes en el momento de la consulta; madurez y soporte comunitario inexistentes.
+- Dependencia total: el modelo solo funciona con smolcore; no se puede cargar en llama.cpp, transformers, vLLM, Ollama ni en el motor de Fermion.
+- Cifras de benchmarks no comparables con resultados publicados: son subconjuntos fijos evaluados en el motor del autor y con el modelo original parcialmente desactivado.
+- Licencia restrictiva: Fermion Community License 1.1 permite uso personal, de investigación y educativo, y comercial solo para organizaciones con menos de 1 millón de USD en ingresos y financiación; el uso comercial debe registrarse previamente con Fermion. Además hereda obligaciones de la licencia Apache 2.0 de Inkling-2-Mini (ver NOTICE).
+- Sin reentrenamiento tras la poda: los pesos supervivientes son idénticos a nivel de bit, por lo que los sesgos y capacidades del modelo base persisten; no se han publicado análisis de sesgos.
+- Riesgo de alucinación: no evaluado explícitamente en la información disponible; el rendimiento en TriviaQA (45,3%) sugiere limitaciones en recuperación de conocimiento factual.
+- Idiomas soportados y longitud de contexto no disponibles.
+- Solo probado por el autor en una RTX 5070 con Linux; otros entornos son no verificados.
+- No está respaldado ni fabricado por Fermion Research.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/interwebguy/smoltrino
+- Modelo en Hugging Face: https://huggingface.co/interwebguy/smoltrino
+- Repositorio del motor smolcore: https://github.com/justanotherinternetguy/smolcore
 - Writeup del autor: https://internetguy.dev/smoltrino.html
-- Motor smolcore: https://github.com/justanotherinternetguy/smolcore
 - Modelo base: https://huggingface.co/FermionResearch/Neutrino-2
-- Licencia: https://huggingface.co/interwebguy/smoltrino/blob/main/LICENSE.md
-- Aviso NOTICE: https://huggingface.co/interwebguy/smoltrino/blob/main/NOTICE
-- Licencia Apache 2.0 del linaje: https://huggingface.co/interwebguy/smoltrino/blob/main/LICENSE-APACHE-2.0.txt

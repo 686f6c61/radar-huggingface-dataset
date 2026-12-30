@@ -2,83 +2,80 @@
 
 ## Resumen
 
-Repositorio de checkpoints asociado al estudio "Sanitized but still linkable: patient re-identification in chest radiographs under stronger verifiers and adaptive attackers" (Tran, Tran, Nguyen y Vu, 2026). No es un modelo de lenguaje, sino un conjunto de redes neuronales convolucionales entrenadas sobre NIH ChestX-ray14 para evaluar la re-identificacion de pacientes en radiografias de torax sometidas a tecnicas de saneamiento (sanitization).
+El repositorio `minhmoi2103/sanitized-but-linkable` no es un modelo de lenguaje, sino un paquete de checkpoints (pesos de redes neuronales) asociado a un estudio academico de privacidad en radiografias de torax: "Sanitized but still linkable: patient re-identification in chest radiographs under adaptive attackers" (Tran, Tran, Nguyen y Vu, 2026). El autor es minhmoi2103 y el material se distribuye bajo licencia GPL-3.0 con un tamano de repositorio de 6,3 GB.
 
-El paquete incluye tres familias de pesos: sanitizadores (generadores que degradan la imagen para proteger la privacidad), inversores (U-Net de 32 y 64 canales base que intentan reconstruir la imagen original a partir de la saneada) y verificadores (clasificadores de re-identificacion entrenados en escenarios de referencia e independientes). El objetivo es medir hasta que punto un atacante adaptativo puede seguir vinculando una radiografia saneada con el paciente original, incluso cuando el verificador se ha entrenado sobre las propias imagenes saneadas o invertidas.
+El contenido resuelve un problema especifico de privacidad medica: evaluar hasta que punto un "sanitizador" de imagenes (un generador que elimina informacion identificativa de una radiografia) sigue permitiendo re-identificar al paciente cuando un atacante adaptativo aplica inversores y verificadores. El repositorio incluye en concreto sanitizadores (`prichexy_net.pth` con mu = 0.01 y `privacy_net.pth` reentrenado para el estudio), inversores U-Net de 32 y 64 canales base, y verificadores de referencia e independientes entrenados sobre distintos tipos de pares de imagenes.
 
-Su relevancia es metodologica: proporciona pesos y hashes fijados antes del registro del test en OSF (osf.io/pk3yu), lo que permite reproducir el experimento y auditar afirmaciones de privacidad en datos medicos. El repositorio ocupa 6,3 GB y se distribuye bajo licencia GPL-3.0.
+Es relevante ahora porque, aunque el modelo se presenta como anonimizador, los resultados del estudio advierten de que el material sanitizado puede seguir siendo enlazable con el paciente. Esto afecta directamente a quienes despliegan pipelines de anonimizacion de imagenes medicas y necesitan metricas de riesgo de re-identificacion frente a adversarios activos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes convolucionales: generador sanitizador (PriCheXy-Net, mu = 0.01), Privacy-Net, inversores U-Net (32 y 64 canales base) y verificadores de re-identificacion |
-| Parametros totales | No disponible (depende de cada checkpoint; no se indican recuentos) |
+| Arquitectura | Redes convolucionales: sanitizadores (PriCheXy-Net, Privacy-Net) e inversores U-Net de 32 y 64 canales base; verificadores de referencia e independientes |
+| Parametros totales | No disponible (solo se indica tamano de repo de 6,3 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de vision, no de texto) |
-| Tipos de cuantizacion | No disponible (pesos PyTorch `.pth` en precision de entrenamiento) |
-| Idiomas soportados | No aplica (entrada de imagen) |
+| Longitud de contexto | No aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | No disponible (pesos `.pth`, sin cuantizacion documentada) |
+| Idiomas soportados | No disponible (entrada: imagenes de radiografia de torax) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | PyTorch `.pth` (checkpoints individuales) + archivo `SHA256SUMS` |
+| Formato de pesos | PyTorch `.pth` (con archivo `SHA256SUMS`) |
 
 ## Arquitectura y entrenamiento
 
-Los sanitizadores son generadores de imagen que transforman radiografias de torax para reducir la identificabilidad del paciente. El repositorio incluye `prichexy_net.pth`, generador publicado con PriCheXy-Net (mu = 0.01), y `privacy_net.pth`, una Privacy-Net reentrenada para este estudio. Tambien se evaluan lineas base de desenfoque gaussiano (`blur_2`, `blur_1.5`, `blur_1`) con esas desviaciones tipicas en pixeles.
+El repositorio agrupa varios componentes de una prueba de re-identificacion de pacientes. Los sanitizadores incluyen `prichexy_net.pth`, generador publicado originalmente con PriCheXy-Net (mu = 0.01), y `privacy_net.pth`, reentrenado para este estudio. Los inversores son redes U-Net con 32 canales base (carpeta `standard`) y 64 canales base (carpeta `wide`). Los verificadores se organizan en referencia (`reference`, que parten de los pesos publicados con PriCheXy-Net) e independientes (`independent`, desde una red preentrenada por separado), y se entrenan sobre cuatro tipos de pares: crudos (`raw`), consultas sanitizadas frente a referencias crudas (`direct`), consultas tras el inversor estandar (`inverted`) y consultas tras el inversor ancho (`inverted_wide`).
 
-Los inversores son U-Net con 32 canales base (variante `standard`) y 64 canales base (variante `wide`), entrenados para reconstruir la imagen original a partir de la salida del sanitizador. Los verificadores se organizan en dos conjuntos: `reference`, inicializado desde los pesos publicados con PriCheXy-Net, e `independent`, inicializado desde una red preentrenada por separado. Cada verificador se entrena en cuatro regimenes: `raw` (pares sin sanear), `direct` (consultas saneadas contra referencias crudas), `inverted` (consultas tras el inversor estandar) e `inverted_wide` (consultas tras el inversor ancho). Todo el entrenamiento se realizo sobre NIH ChestX-ray14.
+Todos los modelos se entrenaron en el conjunto NIH ChestX-ray14. Tambien se emplean `blur_2`, `blur_1.5` y `blur_1` como desenfoque gaussiano con esa desviacion estandar en pixeles. Los hashes se fijaron antes de registrar el test en OSF (https://osf.io/pk3yu) y solo cambiaron los nombres de archivo desde entonces. No se documenta en la informacion disponible el numero de parametros, la composicion exacta del dataset de entrenamiento ni detalles de optimizacion.
 
 ## Capacidades
 
-- Saneamiento de radiografias de torax para reducir la re-identificacion del paciente (PriCheXy-Net y Privacy-Net).
-- Inversion de imagenes saneadas mediante U-Net para simular ataques adaptativos.
-- Verificacion de re-identificacion en escenarios de referencia e independientes, y en regimenes raw, direct, inverted e inverted_wide.
-- Evaluacion reproducible mediante hashes fijados antes del registro del test (`SHA256SUMS`).
-- No incluye generacion de texto, codigo, tool calling, agentes ni capacidades multilingues.
+- Generacion de imagenes sanitizadas a partir de radiografias de torax para reducir informacion identificativa.
+- Inversion de imagenes sanitizadas mediante U-Net (32 y 64 canales base) para estudiar el riesgo de re-identificacion.
+- Verificacion de identidad de paciente entre pares de imagenes crudas, sanitizadas o invertidas.
+- Evaluacion bajo atacantes adaptativos: comprobar si el sanitizador resiste frente a inversores y verificadores entrenados sobre sus salidas.
+- Aplicacion de desenfoque gaussiano con desviaciones estandar de 1, 1,5 y 2 pixeles como linea base de sanitizacion.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Auditoria de privacidad en datasets medicos: usar los verificadores para medir el riesgo residual de re-identificacion tras aplicar un sanitizador a radiografias de torax antes de compartir un dataset.
-- Evaluacion de ataques adaptativos: entrenar o aplicar los inversores U-Net para simular un atacante que reconstruye la imagen original y comprobar si el verificador sigue reconociendo al paciente.
-- Comparativa de tecnicas de saneamiento: contrastar PriCheXy-Net frente a Privacy-Net y frente a desenfoque gaussiano (`blur_1`, `blur_1.5`, `blur_2`) bajo los mismos verificadores.
-- Reproduccion de resultados de investigacion: cargar los pesos con hashes verificados y reproducir las cifras del estudio registrado en OSF.
-- Desarrollo de salvaguardas para despliegue clinico: integrar un sanitizador validado en un pipeline de publicacion de imagenes y usar los verificadores como test de regresion de privacidad.
-- Formacion y revision metodologica: emplear el codigo y los checkpoints como ejemplo de diseno de evaluacion con verificadores independientes y hashes pre-registrados.
+- Evaluacion de privacidad de pipelines de anonimizacion: usar los verificadores y los inversores para medir cuanto riesgo de re-identificacion residual deja un sanitizador antes de desplegarlo.
+- Auditoria de un sanitizador propio frente a un atacante adaptativo: entrenar inversores U-Net sobre las salidas del sanitizador y comprobar con los verificadores si la identidad del paciente sigue siendo recuperable.
+- Comparacion de lineas base de desenfoque frente a sanitizadores aprendidos: ejecutar `blur_1`, `blur_1.5` y `blur_2` y contrastar el rendimiento de los verificadores en cada caso.
+- Investigacion academica en privacidad de imagenes medicas: reproducir la prueba registrada en OSF con los hashes `SHA256SUMS` para validar resultados.
+- Desarrollo de protocolos de publicacion de datasets medicos: usar los checkpoints como referencia para estimar el riesgo antes de liberar radiografias.
+- Benchmark de metodos de sanitizacion: integrar los verificadores de referencia e independientes para comparar sanitizadores bajo condiciones controladas.
+- Formacion y docencia: ilustrar con datos NIH ChestX-ray14 el concepto de re-identificacion vinculable ("linkable") en imagenes sanitizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente describe la estructura de checkpoints y el protocolo de evaluacion, sin cifras de exactitud, AUC ni tasas de re-identificacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de metricas (por ejemplo, AUC de verificacion ni tasas de re-identificacion) asociadas a estos checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 6,3 GB en disco y las redes son CNNs de tamano moderado (U-Net de 32 y 64 canales base), por lo que la inferencia de un checkpoint individual es viable en GPU de consumo.
-- GPU recomendadas: no indicadas por el autor; por el tipo de red, cualquier GPU con al menos 8 GB de VRAM es suficiente para inferencia de un unico checkpoint.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3060, RTX 4070 o superiores, aunque el dato no esta confirmado en la informacion disponible.
-- Opciones de despliegue: carga directa con PyTorch mediante el codigo del repositorio de GitHub (github.com/minhmoidz/sanitized-but-linkable), que lee los archivos desde `weights/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita. Se puede estimar que los inversores U-Net de 32 y 64 canales base y los verificadores son redes de vision de tamano moderado y caben en GPU consumer con 8-16 GB, pero no se documenta.
+- GPU recomendadas: no disponibles en la informacion proporcionada; para entrenamiento e inferencia de U-Net sobre ChestX-ray14 se emplean habitualmente GPU como RTX 3090/4090 o A100.
+- Capacidad en GPU consumer: probablemente si para inferencia, segun el tamano reducido de las U-Net; sin cifras confirmadas.
+- Opciones de despliegue: inferencia con PyTorch cargando los archivos `.pth`; el codigo de carga esta en https://github.com/minhmoidz/sanitized-but-linkable. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sanitized-but-linkable (este repo) | Suite de sanitizadores, inversores y verificadores CNN | No disponible | No aplica | GPL-3.0 | Hugging Face, 6,3 GB |
-| PriCheXy-Net | Sanitizador de radiografias de torax | No disponible | No aplica | No disponible en la informacion | github.com/kaipackhaeuser/PriCheXy-Net |
-| Privacy-Net | Sanitizador de radiografias de torax | No disponible | No aplica | No disponible en la informacion | Incluido en este repositorio (reentrenado) |
-| Desenfoque gaussiano (linea base) | Transformacion de imagen | No aplica | No aplica | No aplica | Implementacion propia |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No disponible. No se proporcionan alternativas comparables en la informacion recibida. Como referencia, el sanitizador PriCheXy-Net original esta en https://github.com/kaipackhaeuser/PriCheXy-Net, pero no hay datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los verificadores estan disenados para medir la proteccion de privacidad de un sanitizador, no para identificar personas; un uso distinto seria contrario al proposito declarado por el autor.
-- El entrenamiento se limita a NIH ChestX-ray14; el comportamiento en otras modalidades, equipos o poblaciones no esta documentado.
-- No se publican metricas de rendimiento en la model card, por lo que no es posible evaluar su eficacia sin ejecutar el codigo.
-- La licencia GPL-3.0 impone obligaciones de copyleft en caso de redistribucion o integracion en productos derivados; conviene revisar su compatibilidad con el uso previsto.
-- El repositorio contiene checkpoints de modelos de vision, no un modelo de lenguaje: no ofrece generacion de texto, tool calling ni capacidades de agente.
-- La fecha de creacion indicada (2026-12-15) y las referencias al estudio de 2026 deben tratarse como datos tal cual aparecen en la informacion proporcionada.
+- Los verificadores estan pensados para medir la proteccion de privacidad de un sanitizador, no para identificar personas; su uso para re-identificacion real puede tener implicaciones legales y eticas.
+- La model card advierte de que la sanitizacion puede no impedir la re-identificacion: las imagenes sanitizadas siguen siendo vinculables bajo atacantes adaptativos.
+- Licencia GPL-3.0: implica obligaciones de copyleft para obras derivadas; revisar compatibilidad para uso comercial o de producto.
+- El repositorio no es un modelo de lenguaje ni tiene pipeline de inferencia estandar; no esperar generacion de texto ni tool calling.
+- Datos limitados a NIH ChestX-ray14, lo que restringe la generalizacion a otras modalidades o datasets.
+- No se documentan sesgos, riesgos de alucinacion (no aplica a este tipo de modelo) ni restricciones adicionales de uso.
+- Tamano de repo de 6,3 GB, a tener en cuenta para descarga y almacenamiento.
+- No se documentan parametros, cuantizacion ni requisitos de hardware; cualquier despliegue requiere validacion empírica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minhmoi2103/sanitized-but-linkable
 - Codigo: https://github.com/minhmoidz/sanitized-but-linkable
-- PriCheXy-Net: https://github.com/kaipackhaeuser/PriCheXy-Net
-- Registro del test en OSF: https://osf.io/pk3yu
+- PriCheXy-Net original: https://github.com/kaipackhaeuser/PriCheXy-Net
+- Registro OSF del test: https://osf.io/pk3yu

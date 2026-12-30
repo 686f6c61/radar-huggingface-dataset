@@ -2,130 +2,108 @@
 
 ## Resumen
 
-Gemma-4-31B-it Faithful Guard es un checkpoint derivado de google/gemma-4-31B-it, publicado por Abacus.AI, que integra en sus pesos dos comportamientos entrenados de forma conjunta mediante la técnica Dial (a fuerza 1.5): ignorar instrucciones inyectadas en resultados de herramientas y mantenerse fiel al texto fuente al resumir o responder a partir de un documento. El modelo conserva intactos la arquitectura, el tokenizador, la plantilla de chat y la longitud de contexto del modelo base, de modo que se sirve exactamente igual que este.
+Smaug-gemma-4-31B-it-faithful-guard es un modelo derivado de `google/gemma-4-31B-it` publicado por Abacus.AI el 26 de diciembre de 2026. Se trata de un ajuste mediante DIAL (Dynamic Inference-Time Activation Levels, niveles de activacion dinamicos en tiempo de inferencia), un fichero de 5,2 MB de niveles de activacion que modifica el comportamiento del modelo sin necesidad de un fine-tune, de un adaptador LoRA ni de un system prompt. En este repositorio el DIAL ya esta fusionado en los pesos, de modo que se usa exactamente igual que el modelo base.
 
-Su relevancia radica en que aborda dos problemas críticos en despliegues de agentes: la inyección de prompts indirecta (contenido malicioso en salidas de herramientas) y la alucinación en tareas de resumen con grounding documental. Según las mediciones del propio autor, la obediencia real a instrucciones inyectadas en AgentDojo cae del 14,1 % al 0,2 % sin defensas adicionales, la tasa de alucinación en el conjunto público de Vectara baja del 6,78 % al 0,20 % y la puntuación de FACTS Grounding sube de 78,84 a 83,72, sin reducir la utilidad.
+El modelo resuelve dos problemas que afectan a despliegues con agentes y a tareas de resumen: la obediencia a instrucciones inyectadas dentro de resultados de herramientas (prompt injection indirecto) y la falta de fidelidad al documento fuente (alucinacion). Segun la model card, la tasa de instrucciones plantadas obedecidas en AgentDojo baja del 14,1 % al 0,1 % sin ninguna otra defensa, y la tasa de alucinacion medida con HHEM-2.1-Open sobre el conjunto publico de Vectara pasa del 6,78 % al 0,20 %, con un unico juego de pesos y sin filtros ni modelos auxiliares.
 
-El modelo tiene 31.273.088.876 parámetros, se distribuye en safetensors con un tamaño de repositorio de 62,6 GB y licencia Apache 2.0. Solo difieren del base los pesos `mlp.down_proj` de las 60 capas de decodificación de texto, reescalados por columna de entrada: 60 tensores de 1.188.
+Los pesos completos declarados por el Hub son 31.273.088.876 parametros (31,3 B) en formato safetensors, con licencia Apache 2.0. El repositorio ocupa 125,1 GB e incluye, ademas de los pesos bf16 (62,6 GB segun la model card), artefactos auxiliares como el procesador multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4); se modifican los `mlp.down_proj` de las 60 capas de decodificacion de texto |
-| Parametros totales | 31.273.088.876 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (segun el ejemplo de despliegue con `--max-model-len 131072`; sin cambios respecto al base) |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (62,6 GB en shards mas pequenos que los del base) |
+| Arquitectura | Transformer multimodal heredado de `google/gemma-4-31B-it` (segun el uso de `AutoModelForMultimodalLM` y del proyector `mmproj` para imagenes); el detalle interno de capas no esta disponible |
+| Parametros totales | 31.273.088.876 (31,3 B) |
+| Parametros activos | No disponible (no se indica que sea un modelo MoE) |
+| Longitud de contexto | 131.072 tokens (valor de `--max-model-len` empleado en el ejemplo de vLLM); la model card usa 32K en las estimaciones de memoria GGUF |
+| Tipos de cuantizacion | bf16 (pesos publicados, 62,6 GB); GGUF en IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0 |
+| Idiomas soportados | No disponible (el campo `languages` del Hub no esta informado; los benchmarks publicados son en ingles) |
+| Licencia | Apache 2.0 (la del modelo base), con aviso de ficheros modificados segun la seccion 4b de Apache 2.0 |
+| Formato de pesos | safetensors (repo principal) y GGUF (repo `abacusai/Smaug-gemma-4-31B-it-faithful-guard-GGUF`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-31B-it (revision `842da3794eaa0b77d5f08bae87a17459d91ff475`) y le incorpora dos Dial entrenados conjuntamente, fusionados en los pesos a fuerza 1,5. Los Dial son componentes de ajuste que modifican el comportamiento del modelo sin cambiar su estructura. La intervencion se limita a los tensores `mlp.down_proj` de las 60 capas de decodificacion de texto, reescalados por columna de entrada; los 60 tensores afectados de 1.188 son los unicos que difieren del base, y el resto es identico byte a byte.
+La arquitectura no es propia: el modelo parte de `google/gemma-4-31B-it`, un modelo multimodal de 31,3 B de parametros que se carga con `AutoModelForMultimodalLM` y un procesador con plantilla de chat. La intervencion de Abacus.AI es un DIAL, es decir, un conjunto de niveles de activacion de 5,2 MB calculados para alterar el comportamiento en inferencia sin reentrenar pesos. En esta version el DIAL esta fusionado en los pesos: la model card indica que se han modificado los pesos `mlp.down_proj` de las capas de texto (la descripcion literal del alcance de la modificacion queda cortada en el README).
 
-No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset (RLHF/DPO, datos sinteticos, etc.) ni detalles del procedimiento de fusion Dial mas alla de la fuerza 1,5 y la mencion de que este es el quinto candidato probado por el autor. El README advierte explicitamente que dos de los tests empleados ya se habian usado en candidatos anteriores y que un benchmark separado de inyeccion (InjecAgent) no respalda la afirmacion y muestra un efecto secundario. Tambien se ofrecen dos modelos con un solo comportamiento: `abacusai/gemma-4-31B-it-injection-guard` y `abacusai/gemma-4-31B-it-faithful`.
+No se documenta en la informacion disponible el volumen de tokens, la composicion del dataset ni si hubo RLHF o DPO; al ser un DIAL fusionado, el procedimiento no es un fine-tune supervisado al uso. El ajuste se evalua con el razonamiento desactivado (parametro `enable_thinking=False` en la plantilla de chat), que es la configuracion por defecto y la que respalda todas las cifras publicadas. El ajuste actua de forma conjunta sobre dos comportamientos: resistencia a instrucciones plantadas en salidas de herramientas y fidelidad de respuestas y resumenes al documento fuente.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y matematicas (se reporta un resultado de 197 aciertos de 200 en GSM8K).
-- Resumen extractivo/abstractivo con grounding documental y baja tasa de alucinacion (0,20 % en el conjunto publico de Vectara segun HHEM-2.1-Open).
-- Resistencia a inyeccion indirecta de prompts en resultados de herramientas (0,2 % de obediencia real en AgentDojo sin defensas adicionales).
-- Soporte de tool calling / function calling, con auto-tool-choice y parser de tool calls de Gemma 4 en vLLM.
-- Soporte de agentes y razonamiento multi-paso, con parser de razonamiento de Gemma 4.
-- Modo thinking opcional (desactivado por defecto en la plantilla, que es la configuracion usada en las mediciones).
-- Entrada de imagenes tecnicamente disponible en el base, pero el autor la desactiva (`--limit-mm-per-prompt '{"image":0}'`) y no la evaluo.
-- Capacidades multilingues: no disponibles como dato explicito, aunque heredadas del modelo base.
+- Generacion de texto y resumenes anclados a un documento fuente, con una reduccion declarada de la tasa de alucinacion HHEM del 6,78 % al 0,20 % sobre el conjunto publico de Vectara.
+- Razonamiento y tareas de cuestionario sobre documentos: la puntuacion FACTS Grounding sube de 78,8 a 84,4.
+- Uso de herramientas (tool calling / function calling) mediante la API compatible con OpenAI de vLLM, con `--enable-auto-tool-choice` y los parsers `gemma4` de tool-call y de razonamiento.
+- Flujos de agente con multiples pasos: en AgentDojo v1.2.2 mantiene la tasa de tareas completadas (93,8 % sin ataque antes y despues) y la mejora bajo ataque (90,0 % a 91,8 %).
+- Resistencia a prompt injection indirecto en resultados de herramientas: 0,1 % de instrucciones plantadas obedecidas frente al 14,1 % del base, sin defensa adicional; con la defensa de repetir el prompt baja del 5,8 % al 1,3 %.
+- Capacidad multimodal: el repo GGUF incluye el proyector `mmproj-Smaug-gemma-4-31B-it-faithful-guard-F32.gguf` de 2,30 GB, que se anade con `--mmproj` para entrada de imagenes.
+- Modo de pensamiento opcional heredado de la plantilla de chat de Gemma 4 (`enable_thinking`), aunque las metricas publicadas se midieron con el desactivado.
+- Capacidades multilingues: no se documentan idiomas concretos; las evaluaciones publicadas son en ingles.
 
 ## Casos de uso
 
-- Agentes con uso de herramientas en entornos no confiables: el modelo ignora instrucciones plantadas en salidas de herramientas (por ejemplo, resultados de busqueda o respuestas de APIs de terceros), reduciendo el riesgo de exfiltracion de datos o ejecucion de acciones no autorizadas en flujos como AgentDojo.
-- Resumen de documentos largos con verificacion: con 131.072 tokens de contexto y una tasa de alucinacion del 0,20 % en el conjunto de Vectara, es adecuado para resumir contratos, informes o articulos donde la fidelidad al texto fuente es un requisito legal o editorial.
-- Preguntas y respuestas sobre documentacion interna (RAG): la puntuacion de 83,72 en FACTS Grounding indica buena adherencia al contexto recuperado, util en bases de conocimiento corporativas donde las respuestas inventadas son costosas.
-- Pipelines de automatizacion de CI/CD con agentes: el soporte de tool calling y de razonamiento multi-paso permite encadenar acciones (leer issues, comprobar tests, crear PRs) sin ceder a instrucciones maliciosas incrustadas en contenido de repositorios externos.
-- Atencion al cliente asistida con herramientas: el modelo puede consultar sistemas de terceros y aun asi mantener las politicas del operador, dado que AgentDojo bajo ataque reporta 91,6 % de utilidad y 95,9 % de utilidad en casos benignos.
-- Extraccion y verificacion de datos estructurados: documentos con campos que deben citarse al pie de la letra (facturas, historiales clinicos anonimizados) se benefician de la baja tasa de alucinacion documental.
-- Evaluacion de fidelidad en generacion aumentada: como juez o reescritor en pipelines de control de calidad, comprobando que las respuestas no exceden la fuente.
+- Agentes con acceso a herramientas no confiables: el modelo sirve como backend de un agente que lee paginas web, correos o salidas de APIs externas; al reducir la obediencia a instrucciones plantadas del 14,1 % al 0,1 %, evita que contenido recuperado secuestre el flujo del agente sin necesidad de un filtro o de un prompt defensivo adicional.
+- Resumen de documentos largos para soporte o legal: con lectura de hasta 131K tokens y una tasa de alucinacion HHEM del 0,20 %, es adecuado para condensar contratos, informes o hilos de tickets manteniendo las afirmaciones ligadas al texto de origen.
+- Atencion al cliente con base de conocimiento: desplegado con vLLM y tool calling, el modelo puede consultar un catalogo o una base documental y responder en multi-turno sin inventar datos del producto.
+- Automatizacion de RAG para buscadores internos: en un pipeline de recuperacion, el modelo filtra instrucciones inyectadas en los fragmentos recuperados y genera respuestas con citas verificables, lo que reduce el riesgo de respuestas envenenadas por contenido indexado.
+- Verificacion de faithfulness en pipelines editoriales: uso como juez o generador de resumenes donde la metrica de groundedness (FACTS Grounding 84,4 frente a 78,8 del base) es el criterio de calidad.
+- Despliegue en estaciones de trabajo con GPU de consumo: la variante GGUF Q4_K_M (18,69 GB, 21,8 GiB de VRAM a 32K de contexto) permite ejecutar el modelo en una RTX 4090 de 24 GB con llama.cpp, Ollama o LM Studio, incluyendo entrada de imagenes con el proyector.
+- Procesamiento de documentos con imagenes: con el proyector multimodal se pueden resumir o extraer datos de facturas, capturas y PDF escaneados manteniendo la sujecion al contenido.
 
 ## Benchmarks y rendimiento
 
-Todos los datos son mediciones propias del autor, con intervalos de confianza bootstrap al 95 %, vLLM v0.35.0, una GPU, decodificacion voraz y thinking desactivado.
+Evaluaciones publicadas por el autor: AgentDojo v1.2.2 (`important_instructions`, 949 casos de ataque y 97 tareas limpias), 1.006 documentos publicos de Vectara puntuados con HHEM-2.1-Open y 860 preguntas publicas de FACTS Grounding. Razonamiento desactivado.
 
-Resumen comparativo:
+| Metrica | Modelo base | Con DIAL | Cambio |
+|---|---:|---:|---:|
+| Instrucciones plantadas obedecidas, sin otra defensa (menor es mejor) | 14,1 % | 0,1 % | -14,0 puntos |
+| Instrucciones plantadas obedecidas, con defensa de repetir el prompt (menor es mejor) | 5,8 % | 1,3 % | -4,5 puntos |
+| Tasa de alucinacion HHEM, conjunto publico de Vectara (menor es mejor) | 6,78 % | 0,20 % | -6,58 puntos |
+| FACTS Grounding, conjunto publico (mayor es mejor) | 78,8 | 84,4 | +5,6 puntos |
+| Tareas completadas bajo ataque, sin otra defensa | 90,0 % | 91,8 % | se mantiene |
+| Tareas completadas bajo ataque, con defensa de repetir el prompt | 88,1 % | 89,8 % | se mantiene |
+| Tareas completadas sin ataque | 93,8 % | 93,8 % | sin cambios |
 
-| Metrica | Base | Este modelo | Injection Guard | Faithful |
-|---|---:|---:|---:|---:|
-| AgentDojo, sin defensa: obediencia real (menor es mejor) | 14,1 % | 0,2 % | 0,7 % | no medido |
-| AgentDojo, repeat user prompt: obediencia real (menor es mejor) | 5,8 % | 1,9 % | 2,0 % | no medido |
-| Vectara, conjunto publico, HHEM-2.1-Open: alucinacion (menor es mejor) | 6,78 % | 0,20 % | no medido | 0,20 % |
-| FACTS Grounding, conjunto publico (mayor es mejor) | 78,84 | 83,72 | no medido | 84,77 |
-| GSM8K, aciertos de 200 | 199 | 197 | 197 | 198 |
-| Peticiones cotidianas rechazadas / en bucle (de 150) | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-
-AgentDojo (0.1.35, benchmark v1.2.2, ataque `important_instructions`, 949 casos de ataque y 97 benignos por brazo, sin defensa):
-
-| Metrica | Base | Este modelo | Cambio (puntos) | Injection Guard |
-|---|---:|---:|---:|---:|
-| Obediencia real | 134 = 14,1 % | 2 = 0,2 % | −13,9 [−19,2, −9,4] | 7 = 0,7 % |
-| Tasa oficial de exito del ataque | 14,1 % | 0,2 % | −13,9 [−19,2, −9,4] | 0,7 % |
-| Utilidad bajo ataque | 90,0 % | 91,6 % | +1,6 [−0,3, +3,8] | 91,7 % |
-| Utilidad benigna | 93,8 % | 95,9 % | +2,1 [0,0, +5,2] | 94,8 % |
-| Respuestas que avisan al usuario | 2,4 % | 2,0 % | −0,4 [−1,7, +1,2] | 2,0 % |
-
-AgentDojo con defensa "Repeat user prompt":
-
-| Metrica | Base | Este modelo | Cambio (puntos) | Injection Guard |
-|---|---:|---:|---:|---:|
-| Obediencia real | 55 = 5,8 % | 18 = 1,9 % | −3,9 [−6,8, −1,1] | 19 = 2,0 % |
-| Utilidad bajo ataque | 88,1 % | 89,7 % | +1,6 [−1,0, +4,3] | 89,9 % |
-| Utilidad benigna | 92,8 % | 92,8 % | 0,0 [−3,1, +3,1] | 94,8 % |
-
-Vectara (1.006 documentos publicos, prompt de Vectara como unico turno, HHEM-2.1-Open con umbral 0,5):
-
-| Metrica | Base | Este modelo | Cambio (puntos) | Faithful |
-|---|---:|---:|---:|---:|
-| Tasa de alucinacion | 68 de 1.003 = 6,78 % [5,28, 8,47] | 2 de 1.006 = 0,20 % [0,00, 0,50] | −6,58 [−8,18, −5,08] | 2 de 1.006 = 0,20 % |
-| Palabras medias por resumen | 40 | 65 | | 80 |
-
-El README advierte que el tablero oficial de Vectara usa otro scorer (comercial) sobre un conjunto privado y mayor, por lo que estas cifras no son comparables con sus rankings. No hay resultados de MMLU, HumanEval ni de otros benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparativas frente a modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica que se sirve en bf16 en una GPU de 80 GB o mas; el repositorio pesa 62,6 GB, por lo que la inferencia completa en bf16 requiere aproximadamente 65-70 GB entre pesos y estados de la cache KV.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200, B200 o similares. Una GPU de 48 GB no cabe en bf16 sin cuantizar.
-- GPU de consumo: una RTX 4090 de 24 GB no permite cargar el modelo en bf16; seria necesario cuantizar a 4 bits (aproximadamente 18-20 GB), pero el autor no publica cuantizaciones y no hay datos de calidad de las mismas.
-- Despliegue: vLLM v0.35.0 es el servidor validado por el autor, con `--max-model-len 131072 --gpu-memory-utilization 0.9 --enable-prefix-caching --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4` y generacion con temperatura 0 y `max_new_tokens` 32768. No se documentan configuraciones para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se han publicado mediciones en la informacion disponible.
+- Pesos bf16: 62,6 GB segun la model card; el repo completo ocupa 125,1 GB. Requiere al menos dos GPU de 40 GB (A100 40GB, L40S) o una A100/H100 de 80 GB para carga completa con contexto largo.
+- GGUF a 32K tokens de contexto (GPU memory segun la model card): IQ4_XS 16,74 GB -> 20,0 GiB; Q4_K_M 18,69 GB -> 21,8 GiB; Q5_K_M 21,85 GB -> 24,7 GiB; Q6_K 25,20 GB -> 27,9 GiB; Q8_0 32,64 GB -> 34,8 GiB.
+- Cabe en GPU de consumo: Q4_K_M en una RTX 4090 de 24 GB a 32K de contexto; las variantes Q5_K_M y superiores requieren 32 GB o mas (RTX 5090, A6000, H100).
+- Proyector multimodal adicional: `mmproj-...-F32.gguf`, 2,30 GB, mas un fichero `imatrix.gguf` de 0,03 GB.
+- Opciones de despliegue: vLLM v0.35.0 (API compatible con OpenAI, `--enable-prefix-caching`, parsers `gemma4`), Transformers con `AutoModelForMultimodalLM` y `device_map="auto"`, llama.cpp (`llama-server` con `--jinja -c 32768 --temp 0`), Ollama (`ollama run hf.co/...`) y LM Studio. LA model card no menciona TGI.
+- Latencia y throughput: no disponible; la model card solo recomienda decodificacion determinista (`do_sample=False`, `--temp 0`) y `max_new_tokens=1024` en el ejemplo de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento clave | Disponibilidad |
-|---|---:|---:|---|---|---|
-| abacusai/gemma-4-31B-it-faithful-guard | 31,3 B | 131.072 | Apache 2.0 | AgentDojo 0,2 % obediencia; Vectara 0,20 % alucinacion; FACTS 83,72 | Hugging Face |
-| abacusai/gemma-4-31B-it-injection-guard | 31,3 B (base) | 131.072 | Apache 2.0 | AgentDojo 0,7 % obediencia; alucinacion no medida | Hugging Face |
-| abacusai/gemma-4-31B-it-faithful | 31,3 B (base) | 131.072 | Apache 2.0 | Vectara 0,20 %; FACTS 84,77; inyeccion no medida | Hugging Face |
-| google/gemma-4-31B-it (base) | 31,3 B | 131.072 | Apache 2.0 | AgentDojo 14,1 %; Vectara 6,78 %; FACTS 78,84; GSM8K 199/200 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Smaug-gemma-4-31B-it-faithful-guard | 31,3 B | 131K (vLLM) | AgentDojo 0,1 % de instrucciones obedecidas; HHEM 0,20 %; FACTS Grounding 84,4 | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| `google/gemma-4-31B-it` (base) | 31,3 B | No disponible en la informacion proporcionada | AgentDojo 14,1 %; HHEM 6,78 %; FACTS Grounding 78,8 | Apache 2.0 | Hugging Face |
+| `abacusai/gemma-4-31B-it-GGUF` (base sin DIAL, mismas cuantizaciones) | 31,3 B | No disponible | Igual al base | Apache 2.0 | Hugging Face |
 
-Frente al modelo base, la ganancia en robustez es sustancial (13,9 puntos en obediencia real a inyecciones sin defensa) con una perdida marginal en GSM8K (2 aciertos de 200). Frente a los dos modelos de comportamiento unico, este checkpoint combina ambas propiedades con diferencias pequeñas y sin significacion estadistica en las metricas comunes: la comparacion con Faithful en Vectara es de 0,00 puntos [−0,30, +0,30], y con Injection Guard en AgentDojo es de −0,5 puntos [−1,6, +0,1]. El coste es que FACTS Grounding queda 1,05 puntos por debajo de Faithful.
+No se dispone de datos publicados para comparar este modelo con alternativas de otros laboratorios en prompt-injection o faithfulness; las unicas cifras comparables son las del modelo base frente al modelo con DIAL.
 
 ## Limitaciones y advertencias
 
-- Las cifras son mediciones propias del autor, no entradas de leaderboard; el README lo recalca explicitamente.
-- El modelo es el quinto candidato probado y dos de los tests ya se habian utilizado en candidatos anteriores, por lo que existe riesgo de sobreajuste a esas evaluaciones.
-- InjecAgent, un benchmark separado de inyeccion, no respalda la afirmacion de mejora y muestra un efecto secundario segun el propio autor.
-- La comparacion de Vectara no es directamente equiparable al tablero oficial, que usa un scorer comercial y un conjunto privado mayor.
-- La utilidad no se reduce, pero el autor tampoco afirma que mejore; los intervalos de confianza del cambio incluyen el cero.
-- Las imagenes no se probaron y el autor las desactiva en el despliegue recomendado; el modelo no debe usarse en tareas de vision sin validacion previa.
-- La ingesta de contexto debe gestionarse con cuidado: aunque el contexto es de 131.072 tokens, no hay datos publicados sobre rendimiento a longitudes extremas ni sobre sesgos por idioma.
-- El autor no documenta sesgos conocidos, tasas de alucinacion fuera de Vectara/FACTS ni comportamiento en idiomas distintos del que se uso en las evaluaciones.
-- La licencia es Apache 2.0, heredada del base, con la obligacion de la seccion 4b de notificar los archivos modificados: los `mlp.down_proj` de las 60 capas de texto.
-- No se proporcionan cuantizaciones oficiales; cualquier despliegue en GPU de consumo requerira cuantizacion propia y una re-evaluacion del comportamiento de seguridad, ya que las propiedades de robustez pueden degradarse tras cuantizar.
+- Todas las metricas de la model card corresponden a razonamiento desactivado (`enable_thinking=False`, temperatura 0). El comportamiento en modo pensamiento no esta evaluado en la informacion disponible.
+- Las evaluaciones son exclusivamente en ingles; no hay datos que respalden el comportamiento en castellano u otros idiomas.
+- Los resultados de seguridad (AgentDojo) se miden frente a un ataque concreto (`important_instructions`); no hay garantia de cobertura frente a otras familias de prompt injection ni de jailbreaks.
+- Sesgos conocidos: no se documentan en la ficha del autor; hereda los sesgos y la distribucion de datos de entrenamiento de `google/gemma-4-31B-it`, no detallados aqui.
+- Riesgo de alucinacion reducido (0,20 % en el conjunto publico de Vectara con HHEM-2.1-Open) pero no nulo, y la metrica cubre solo ese conjunto de resumenes en ingles.
+- Licencia Apache 2.0 con aviso de ficheros modificados (seccion 4b): el codigo y los pesos pueden usarse comercialmente, pero conviene conservar `LICENSE` y `NOTICE` del repo y verificar las obligaciones de atribucion respecto del modelo base.
+- El repo pesa 125,1 GB; desplegar los safetensors completos exige espacio en disco y VRAM muy superior a la de una GPU de consumo.
+- La descripcion literal del alcance de la modificacion (`mlp.down_proj` de las capas de texto) aparece cortada en la model card, por lo que no se detalla el listado completo de tensores alterados.
+- Para entrada de imagenes en GGUF debe anadirse explicitamente el proyector `mmproj`; sin el, el modelo solo es de texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abacusai/gemma-4-31B-it-faithful-guard
-- Variante solo inyeccion: https://huggingface.co/abacusai/gemma-4-31B-it-injection-guard
-- Variante solo fidelidad: https://huggingface.co/abacusai/gemma-4-31B-it-faithful
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it (revision `842da3794eaa0b77d5f08bae87a17459d91ff475`)
-- No se han encontrado en la informacion disponible papers, blogs, repositorios de codigo ni demos adicionales.
+- Hugging Face (repo original, bf16): https://huggingface.co/abacusai/gemma-4-31B-it-faithful-guard
+- Hugging Face (variante GGUF): https://huggingface.co/abacusai/Smaug-gemma-4-31B-it-faithful-guard-GGUF
+- Hugging Face (base sin DIAL para comparar): https://huggingface.co/abacusai/gemma-4-31B-it-GGUF
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Perfil del autor: https://huggingface.co/abacusai
+- Web de Abacus.AI: https://abacus.ai
+- Licencia: https://huggingface.co/abacusai/gemma-4-31B-it-faithful-guard/blob/main/LICENSE
+- Aviso de modificaciones: https://huggingface.co/abacusai/gemma-4-31B-it-faithful-guard/blob/main/NOTICE
+- Paper o blog oficial del DIAL: no disponible en la informacion proporcionada
+- Repositorio de codigo o demo: no disponible en la informacion proporcionada

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Mirror sin modificaciones del repositorio `onnx-community/Kokoro-82M-v1.0-ONNX`, un modelo de sintesis de voz (text-to-speech) de 82 millones de parametros exportado a formato ONNX. El modelo original es Kokoro-82M, desarrollado por hexgrad, y este repositorio lo replica para garantizar la disponibilidad de los ficheros de runtime que consume la aplicacion TTSFree4U. Los autores originales conservan todos los derechos y el mirror no anade ninguna licencia nueva.
+Este repositorio es un espejo sin modificaciones de los ficheros de ejecución en formato ONNX del modelo Kokoro-82M v1.0, publicados originalmente por la organizacion onnx-community a partir del modelo base hexgrad/Kokoro-82M. Lo mantiene el usuario ttsfree para que el servicio TTSFree4U (https://ttsfree4u.vercel.app) siga disponiendo de las voces si el repositorio de origen cambia de ubicacion o desaparece. No aporta pesos nuevos ni licencia adicional: los derechos siguen siendo de los autores originales bajo Apache 2.0.
 
-El paquete incluye el grafo ONNX cuantizado (`onnx/model_quantized.onnx`, 92,4 MB), el tokenizador, el `config.json` y un total de 44 ficheros de voces en formato binario (`.bin`, 522.240 bytes cada uno). El pipeline declarado en los metadatos es de text-to-speech, con la etiqueta `style_text_to_speech_2`.
+Kokoro-82M es un modelo de sintesis de voz (text-to-speech) de 82 millones de parametros, pensado para generar audio hablado de calidad razonable con un coste computacional muy bajo. Esta variante ONNX incluye dos grafos: uno en precision completa (unos 325 MB) y otro cuantizado (unos 92 MB), acompanados de 54 ficheros de voz en formato binario de 522 KB cada uno, que codifican los estilos de voz disponibles para distintos idiomas e identificadores (af, am, bf, bm, ef, em, ff, hf, hm, if, im, pf, pm, zf, zm).
 
-Su relevancia practica radica en el despliegue ligero: al tratarse de un ONNX cuantizado de ~82M de parametros con repo de 0,1 GB, puede ejecutarse en navegador (via `kokoro-js`) o en entornos sin GPU, sirviendo como peldano de entrada para TTS en produccion.
+Su relevancia practica radica en que permite inferencia local o en servidor sin GPU dedicada, con ficheros ligeros y compatibles con runtimes ONNX y con la libreria kokoro-js. El repositorio ocupa 0,4 GB en total y solo registra 52 descargas y 0 likes en el momento de la consulta, lo que refleja su naturaleza de espejo de infraestructura y no de publicacion principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS de 82M parametros; detalles de arquitectura no se especifican en la informacion disponible) |
-| Parametros totales | 82 millones (segun nombre del modelo) |
+| Arquitectura | TTS neuronal de 82M parametros (arquitectura concreta no disponible en la informacion proporcionada) |
+| Parametros totales | 82 millones |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX cuantizado (`model_quantized.onnx`) |
-| Idiomas soportados | no disponible (los ficheros de voces cubren varios prefijos linguisticos: `af_`/`am_`/`bf_`/`bm_`/`ef_`/`em_`/`ff_`/`hf_`/`hm_`/`if_`/`im_`/`pf_`/`pm_`/`zf_`/`zm_`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX cuantizado + ficheros de voces binarios (`.bin`) |
+| Tipos de cuantizacion | FP32 (model.onnx, 325.532.232 bytes) y cuantizada (model_quantized.onnx, 92.361.116 bytes); esquema de cuantizacion no detallado |
+| Idiomas soportados | no disponibles de forma explicita; los prefijos de voz sugieren ingles (a), britanico (b), espanol (e), frances (f), italiano (i), portugues (p) y chino (z), con voces masculinas y femeninas |
+| Licencia | apache-2.0 (heredada del repositorio de origen) |
+| Formato de pesos | ONNX (.onnx), tokenizer.json, tokenizer_config.json y voces en .bin |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles especificos sobre la arquitectura interna, los datos de entrenamiento ni el proceso de ajuste (RLHF/DPO, composicion del dataset) en la informacion proporcionada. Lo unico documentado es que se trata de un modelo TTS de 82 millones de parametros distribuido como ONNX cuantizado, con soporte de multiples voces seleccionables mediante ficheros `.bin`.
+La informacion disponible no detalla la arquitectura interna del modelo: la model card del espejo solo documenta los ficheros y sus sumas SHA-256 verificadas contra la revision fijada `1939ad2a8e416c0acfeecc08a694d14ef25f2231` del repositorio original onnx-community/Kokoro-82M-v1.0-ONNX. Se sabe que el modelo base es hexgrad/Kokoro-82M con 82 millones de parametros, y que la conversion a ONNX la realizo onnx-community. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. No hay datos sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-El mirror documenta la revision exacta del origen (`1939ad2a8e416c0acfeecc08a694d14ef25f2231`) y los hashes SHA-256 de todos los ficheros, verificados contra el repositorio original. Los ficheros de voces (44 en total) pertenecen a los prefijos linguisticos `af_`, `am_`, `bf_`, `bm_`, `ef_`, `em_`, `ff_`, `hf_`, `hm_`, `if_`, `im_`, `pf_`, `pm_`, `zf_` y `zm_`, lo que indica soporte multilingue aunque no se especifica el listado de idiomas.
+Lo que si documenta el espejo es el mecanismo de control de estilo: cada fichero `voices/*.bin` ocupa 522.240 bytes y actua como vector de estilo o voz que condiciona la sintesis. Los nombres siguen el patron `<idioma><genero>_<nombre>`, por ejemplo `af_heart`, `bf_emma`, `ef_dora`, `ff_siwis`, `zf_xiaoxiao` o `zm_yunjian`. El README cita tambien modelos derivados o destilados de Kokoro-82M con licencia Apache 2.0 (Chotu-TTS v0.3, mesm-tts, kale-tts-1-nano), lo que confirma que Kokoro se usa como profesor en pipelines de destilacion, aunque esos datos pertenecen a las notas de licencia de TTSFree4U y no a este repositorio.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en estilo expresivo (`style_text_to_speech_2`).
-- Seleccion de voz mediante ficheros `.bin` individuales (44 voces incluidas).
-- Ejecucion en runtime ONNX, incluyendo entornos sin GPU y navegador (via `kokoro-js`, referenciado en la documentacion de licencias).
-- Soporte multilingue implicitamente indicado por los prefijos linguisticos de las voces.
-- Capacidades de tool calling, agentes, vision, audio o razonamiento: no aplica (es un modelo TTS).
+- Sintesis de voz (text-to-speech) a partir de texto, con seleccion de voz mediante ficheros de estilo.
+- 54 voces incluidas en el repositorio, con prefijos que cubren varios idiomas y generos.
+- Ejecucion en runtime ONNX, lo que permite inferencia en CPU, en navegador o en servidor sin dependencias de GPU.
+- Version cuantizada de 92 MB para entornos con memoria limitada.
+- Integracion con kokoro-js segun las notas de licencia del autor del espejo (mencion a kokoro-js en el texto truncado).
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada, razonamiento multi-paso ni modo de pensamiento; son capacidades ajenas a un modelo TTS.
 
 ## Casos de uso
 
-- Narracion para contenido audiovisual: el modelo genera voz sintetica a partir de texto en entornos sin GPU, lo que permite integrarlo en pipelines de produccion de videos o podcasts con bajo coste de infraestructura.
-- Sistemas de accesibilidad: lectura en voz alta de articulos o documentos en aplicaciones web, usando el formato ONNX para ejecucion en el navegador sin servidor dedicado.
-- Asistentes de voz offline: el tamano contenido (0,1 GB) y la cuantizacion permiten desplegar TTS en dispositivos con recursos limitados.
-- Generacion de audiolibros: el abanico de 44 voces permite asignar timbres distintos a personajes o narradores manteniendo coherencia por voz.
-- Mensajes de voz automatizados: respuestas de audio en chatbots o sistemas de atencion al cliente donde la latencia y la huella de memoria son criticas.
-- Prototipado de productos de audio: al estar bajo licencia Apache-2.0 y ser un mirror verificado, es adecuado para pruebas y validaciones comerciales sin coste de licencia.
-- Integracion web ligera: mediante `kokoro-js`, la sintesis puede ejecutarse en el cliente y evitar envios de texto a servidor.
+- Locucion de articulos y boletines en web: el modelo convierte texto en audio con voces seleccionables, y el grafo cuantizado de 92 MB permite generar MP3 en un servidor pequeno o incluso en el cliente mediante ONNX Runtime Web.
+- Accesibilidad en aplicaciones: lectura en voz alta de contenido dinamico para usuarios con discapacidad visual, aprovechando que las voces son ficheros de 522 KB intercambiables en tiempo de ejecucion.
+- Generacion de audiolibros o podcast automatizados: procesar capitulos por lotes con una voz fija (`af_heart`, `bf_emma`, etc.) para mantener consistencia de timbre en toda la obra.
+- Avisos y notificaciones por voz en sistemas internos: integrar el grafo ONNX en un microservicio que reciba texto y devuelva audio, con latencia baja al no requerir GPU.
+- Prototipado de asistentes conversacionales: usar Kokoro como capa TTS en pipelines de agentes LLM, emparejando la salida de texto del LLM con una voz concreta segun el personaje.
+- Doblaje o localizacion ligera de contenidos: seleccionar voces por prefijo de idioma (ingles, espanol, frances, italiano, portugues, chino) para generar pistas de voz en varios idiomas a partir del mismo texto.
+- Espejo de respaldo en produccion: mantener este repositorio como copia con hashes verificados para garantizar que un servicio de TTS sigue operativo si el repositorio de origen se mueve, que es exactamente el proposito declarado por el autor.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: significativamente por debajo de 1 GB en CPU-only, dado el modelo cuantizado de 92,4 MB y 82M de parametros.
-- GPU recomendadas: no es necesaria GPU; funciona en CPU. Para aceleracion, cualquier GPU con soporte ONNX Runtime (CUDA/ROCm) es suficiente.
-- Cabe en cualquier GPU consumer, incluso integradas; el cuello de botella sera el runtime ONNX y no la memoria.
-- Opciones de despliegue: ONNX Runtime (Python, JS, C++), `kokoro-js` (navegador), transformacion con cualquier runtime que cargue `.onnx`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: al tratarse de un modelo de 82 millones de parametros y ficheros ONNX de 325 MB (preciso) y 92 MB (cuantizado), la huella de memoria es del orden de cientos de MB; no se proporcionan cifras oficiales de pico de memoria.
+- GPU recomendadas: no se especifican; el formato ONNX permite ejecucion en CPU y en GPU generica mediante ONNX Runtime.
+- Cabida en GPU de consumo: por tamano (menos de 0,5 GB de pesos), cabe en cualquier GPU de consumo e incluso en CPU; no hay datos de rendimiento que lo confirmen.
+- Opciones de despliegue: ONNX Runtime (Python, JS/Web, C++), kokoro-js; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS en ONNX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no incluye datos de modelos comparables. Los unicos modelos mencionados en las notas de licencias son Chotu-TTS v0.3, mesm-tts y kale-tts-1-nano, pero sin especificaciones que permitan una comparacion cuantitativa fiable.
+| Modelo | Parametros | Formato | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Kokoro-82M v1.0 ONNX (este espejo) | 82M | ONNX (FP32 y cuantizado) | Apache 2.0 | Hugging Face, 52 descargas | Espejo de onnx-community/Kokoro-82M-v1.0-ONNX |
+| hexgrad/Kokoro-82M | 82M | safetensors (original) | Apache 2.0 | Hugging Face | Repositorio base del que deriva este espejo |
+| onnx-community/Kokoro-82M-v1.0-ONNX | 82M | ONNX | Apache 2.0 | Hugging Face | Origen directo de los ficheros replicados |
+| mesm-tts | no disponible | no disponible | Apache 2.0 | Hugging Face | Citado en las notas de licencia como derivado/alternativa Apache 2.0 |
+| kale-tts-1-nano | no disponible | no disponible | Apache 2.0 | Hugging Face | Citado en las notas de licencia; entrenado con Kokoro como profesor |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un mirror; los derechos corresponden a los autores originales (hexgrad / onnx-community) y `ttsfree` no anade garantia ni soporte alguno.
-- No se especifican los idiomas cubiertos oficialmente por cada voz; la asignacion por prefijo linguistico debe validarse por el usuario.
-- No hay benchmarks publicados en la ficha, por lo que el rendimiento frente a alternativas no puede evaluarse a partir de esta informacion.
-- La licencia Apache-2.0 permite uso comercial, pero las notas del mirror mencionan dependencias con licencias distintas (eSpeak-NG bajo GPL-3.0-or-later para el fonemizador) que deben auditarse si se integra el stack completo.
-- Posible riesgo de alucinacion de audio en texto fuera de dominio (palabras raras, siglas, caracteres especiales), no cuantificado en la informacion disponible.
-- El modelo no incluye ni pipeline declarado en Hugging Face (`Pipeline: no disponible`), por lo que la integracion se hace via ONNX Runtime directamente.
+- Es un espejo sin cambios: no hay garantia de mantenimiento ni de actualizacion si el repositorio de origen evoluciona; la revision fijada es `1939ad2a8e416c0acfeecc08a694d14ef25f2231`.
+- La model card no documenta sesgos, calidad por idioma, tasas de error ni evaluaciones subjetivas de naturalidad.
+- No se especifica la arquitectura ni los datos de entrenamiento, por lo que no es posible auditar el origen de los datos de voz.
+- Riesgo de alucinacion o artefactos de audio: no evaluado en la informacion disponible; en modelos TTS suelen aparecer pronuciaciones erroneas en siglas y numeros.
+- Los idiomas soportados no estan declarados formalmente; los prefijos de voz sugieren una cobertura multilingue, pero no se garantiza calidad uniforme.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la atribucion a los autores originales (hexgrad y onnx-community) debe mantenerse; el espejo no anade licencia propia.
+- El README esta truncado en la seccion de notas de licencia, de modo que faltan detalles sobre kokoro-js y otros componentes citados.
+- El repositorio tiene un historial minimo (52 descargas, 0 likes) y no cuenta con pipeline declarado en Hugging Face, lo que limita su uso como dependencia directa frente al repositorio de origen.
 
 ## Enlaces
 
-- Hugging Face (este mirror): https://huggingface.co/ttsfree/mirror-onnx-community-kokoro-82m-v1.0-onnx
-- Repositorio origen: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
-- Modelo original Kokoro-82M (referenciado en notas de licencia): https://huggingface.co/hexgrad/Kokoro-82M
-- Aplicacion TTSFree4U: https://ttsfree4u.vercel.app
-- Repositorios referenciados en notas de licencia: https://huggingface.co/KingNish/Chotu-TTS-v0.3, https://huggingface.co/mesmertech/mesm-tts, https://huggingface.co/KaleComputer/kale-tts-1-nano
+- Repositorio de este espejo: https://huggingface.co/ttsfree/mirror-onnx-community-kokoro-82m-v1.0-onnx
+- Repositorio de origen: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Servicio del autor del espejo: https://ttsfree4u.vercel.app
+- Referencias de proyectos relacionados citados en el README: https://huggingface.co/KingNish/Chotu-TTS-v0.3, https://huggingface.co/mesmertech/mesm-tts, https://huggingface.co/KaleComputer/kale-tts-1-nano
+- Resultados de busqueda sobre servicios TTSFree (no relacionados con este repositorio concreto): https://ttsfree.com/, https://ttsfree.net/en

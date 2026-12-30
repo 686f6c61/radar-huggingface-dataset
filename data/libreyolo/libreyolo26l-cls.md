@@ -2,103 +2,104 @@
 
 ## Resumen
 
-LibreYOLO26l-cls es el modelo de clasificación de imágenes de tamano grande (variante "l") de la familia LibreYOLO26, desarrollada por LibreYOLO y publicada bajo licencia Apache 2.0. Clasifica imágenes de entrada de 224 x 224 píxeles en las 1.000 clases de ImageNet-1K, con una precisión Top-1 declarada de 82,41 %. Emplea una arquitectura de red neuronal convolucional basada en el backbone HGNetv2 (variante b4) y se distribuye a través de la librería propia `libreyolo`, con un peso de 62,8 MB en formato `.pt`.
+LibreYOLO26l-cls es el modelo grande (variante "l") de la familia LibreYOLO26 orientada a clasificación de imágenes, desarrollado por LibreYOLO y publicado en Hugging Face con licencia Apache 2.0. Clasifica imágenes de entrada de 224 x 224 píxeles en las 1.000 clases de ImageNet-1K y está pensado para escenarios de visión por computador en tiempo real.
 
-Su relevancia radica en que ofrece una alternativa de código abierto y licencia permisiva (Apache 2.0) para clasificación de imágenes en tiempo real, con un coste computacional muy bajo: 15,58 millones de parámetros, 5,5 GFLOPs y 1,02 ms por inferencia en una GPU NVIDIA T4. Forma parte de un ecosistema coherente de modelos LibreYOLO26 que cubre detección, segmentación, pose, orientación y clasificación en cinco escalas (n, s, m, l, xl), lo que facilita escalar entre precisión y latencia dentro de un mismo framework.
+El modelo se construye sobre un backbone HGNetv2 (partiendo de los pesos `hgnetv2_b4.ssld_stage2_ft_in1k` publicados por timm) y se afina sobre ImageNet-1K. Con 15,58 millones de parámetros y 5,5 GFLOPs, alcanza un 82,41 % de Top-1 en la validación de ImageNet-1K con una latencia de 1,02 ms en una GPU T4, lo que lo sitúa como la opción intermedia-alta de la gama: por encima de las variantes n, s y m, y por debajo de la xl (84,3 % Top-1).
+
+Su relevancia actual radica en que ofrece un punto de equilibrio entre precisión y coste computacional bajo una licencia permisiva, integrado en la librería `libreyolo` (a partir de la versión 1.10.0) junto con el resto de tareas de la familia (detección, segmentación, pose, orientación y clasificación). El repositorio ocupa 0,1 GB y los pesos `LibreYOLO26l-cls.pt` pesan 62,8 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con backbone HGNetv2 (variante b4), tarea de clasificación |
+| Arquitectura | Backbone HGNetv2 (CNN) para clasificación de imágenes; pesos iniciales `hgnetv2_b4.ssld_stage2_ft_in1k` de timm |
 | Parametros totales | 15,58 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (visión por computador; entrada de imagen 224 x 224 píxeles) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de imagen de 224 x 224 píxeles) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de visión); etiquetas de clase en inglés derivadas de ImageNet-1K |
+| Idiomas soportados | No aplica (clasificación de imágenes; sin idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch, 62,8 MB; SHA-256 `9a555779479436bdab3920a730ca164ca104dbc6d228ec6e39b9ec90b9301a4c`) |
-| Coste computacional | 5,5 GFLOPs |
-| Latencia de referencia | 1,02 ms en NVIDIA T4 |
-| Entrada | Imagen RGB de 224 x 224 píxeles |
-| Salida | 1.000 clases de ImageNet-1K |
+| Formato de pesos | `.pt` (`LibreYOLO26l-cls.pt`, 62,8 MB); librería `libreyolo` |
+| FLOPs | 5,5 G |
+| Resolucion de entrada | 224 x 224 |
+| Clases | 1.000 (ImageNet-1K) |
+| Latencia (T4) | 1,02 ms |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza un backbone convolucional HGNetv2 en su variante `b4`, que parte de los pesos preentrenados `hgnetv2_b4.ssld_stage2_ft_in1k` de PaddleClas, tal y como los publica la librería `timm`. Sobre ese backbone se realizó un ajuste fino (fine-tuning) sobre ImageNet-1K para obtener el clasificador final. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión puramente supervisado. Tampoco se detalla el número de épocas, la estrategia de aumento de datos ni el esquema de optimización empleados en el ajuste fino.
+LibreYOLO26l-cls es un clasificador de imágenes basado en una red convolucional con backbone HGNetv2. El proceso de entrenamiento documentado por el autor consta de dos pasos: se parte de los pesos `hgnetv2_b4.ssld_stage2_ft_in1k` publicados por timm (correspondientes a PaddleClas) y se afina el modelo sobre ImageNet-1K para obtener el clasificador final. La entrada es una imagen de 224 x 224 píxeles y la salida es una distribución sobre las 1.000 clases de ImageNet.
 
-La arquitectura es puramente convolucional, sin componentes de atención ni mecanismos MoE, lo que explica su bajo coste computacional (5,5 GFLOPs para 15,58 M de parámetros) y su idoneidad para inferencia en tiempo real. El modelo se distribuye con el paquete `libreyolo` (a partir de la versión 1.10.0), que expone una API de alto nivel (`LibreYOLO("LibreYOLO26l-cls.pt")`) y descarga los pesos en el primer uso. La metodología completa se documenta en el repositorio del paper de LibreYOLO26, aunque no se han encontrado detalles adicionales sobre el proceso de entrenamiento en la información disponible.
+No se documentan en la información disponible detalles sobre el número de tokens o épocas, la composición exacta del dataset más allá de ImageNet-1K, ni el uso de técnicas como RLHF o DPO (no aplicables a un clasificador de imágenes). Tampoco se describe ninguna innovación técnica específica más allá del propio backbone HGNetv2 y la integración en la familia LibreYOLO26, que comparte arquitectura y metodología entre tareas (detección, segmentación, pose, orientación y clasificación).
 
 ## Capacidades
 
-- Clasificación de imágenes en las 1.000 clases de ImageNet-1K con una única etiqueta predicha por imagen.
-- Inferencia en tiempo real: 1,02 ms por imagen en NVIDIA T4, adecuada para pipelines de vídeo o procesamiento por lotes de alta tasa.
-- Entrada de imagen fija de 224 x 224 píxeles; no soporta resoluciones arbitrarias sin reescalado previo.
-- Integración con la librería `libreyolo`, con carga del modelo, inferencia y guardado de resultados (`save=True`) en una sola llamada.
-- Compatibilidad con el ecosistema LibreYOLO26, que permite combinar este clasificador con modelos de detección, segmentación, pose y orientación de la misma familia.
-- No dispone de capacidades de generación de texto, razonamiento, código, tool calling, agentes ni procesamiento de lenguaje natural: es exclusivamente un modelo de visión.
-- No se documenta soporte multilingüe ni capacidades multimodales (audio, vídeo o texto).
+- Clasificación de imágenes en 1.000 clases de ImageNet-1K con entrada de 224 x 224 píxeles.
+- Inferencia en tiempo real: 1,02 ms por imagen en una GPU T4 y 5,5 GFLOPs por inferencia.
+- Integración con la librería `libreyolo` mediante la API `LibreYOLO("LibreYOLO26l-cls.pt")`, con opción de guardar resultados (`save=True`).
+- Descarga automática de pesos en el primer uso.
+- Forma parte de una familia de modelos con variantes de distintos tamaños (n, s, m, l, xl) y tareas (detección, segmentación, pose, orientación, clasificación, Objects365), lo que facilita desplegar un mismo ecosistema para varios pipelines de visión.
+- No soporta tool calling, agentes, razonamiento multi-turno ni capacidades multilingües: es exclusivamente un modelo de visión para clasificación.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas de imágenes: clasificar automáticamente cada imagen subida en una de las 1.000 categorías de ImageNet para enrutarla a revisión humana o aplicar políticas por categoría, con 1,02 ms por imagen en T4 para absorber picos de tráfico.
-- Etiquetado masivo de datasets: preclasificar millones de imágenes antes de un etiquetado fino o de un entrenamiento supervisado, reduciendo el coste de anotación manual al filtrar por clase.
-- Clasificación en tiempo real en sistemas de visión embebida: con 5,5 GFLOPs y 15,58 M de parámetros, el modelo cabe en GPUs de borde y en tarjetas consumer para tareas de inspección o control de calidad en línea de producción.
-- Búsqueda y organización de bibliotecas de imágenes: generar etiquetas de clase para un catálogo fotográfico y habilitar filtros o búsquedas por categoría sin coste de inferencia apreciable.
-- Pipeline de preprocesado en sistemas de detección: usar la etiqueta de clase como señal previa para seleccionar el modelo de detección o segmentación adecuado dentro de la familia LibreYOLO26, evitando ejecutar detectores innecesarios.
-- Clasificación de productos en comercio electrónico: asignar categorías ImageNet a imágenes de catálogo como paso inicial de una taxonomía propia, con la ventaja de una licencia Apache 2.0 que permite uso comercial sin restricciones.
-- Prototipado rápido en investigación: punto de partida con pesos preentrenados y permiso de uso comercial para experimentos de clasificación con fine-tuning sobre dominios específicos.
+- Clasificación de imágenes en producción a alta velocidad: con 1,02 ms de latencia en T4 y 5,5 GFLOPs, el modelo puede procesar lotes grandes de imágenes en pipelines de servidor para etiquetado automático o enriquecimiento de catálogos.
+- Moderación y filtrado de contenido visual: clasificar imágenes entrantes en las 1.000 categorías de ImageNet permite descartar o priorizar contenido antes de un análisis más profundo, con coste computacional bajo.
+- Búsqueda y organización de bibliotecas de imágenes: generar etiquetas de clase para indexar grandes colecciones fotográficas y habilitar búsqueda por categoría o filtrado automático.
+- Prototipado rápido de sistemas de visión: la API de `libreyolo` y la descarga automática de pesos permiten poner en marcha un clasificador funcional en pocas líneas de código para validar una idea antes de entrenar un modelo propio.
+- Preetiquetado para anotación humana: usar las predicciones como etiquetas iniciales en flujos de anotación supervisada, reduciendo el tiempo de revisión manual.
+- Selección de modelo en el borde (edge) frente a la variante xl: cuando la precisión de la xl (84,3 %) no es imprescindible, la variante l ofrece 82,4 % con 15,58 M de parámetros y 1,02 ms en T4, adecuada para dispositivos con recursos limitados.
+- Clasificación dentro de un pipeline multimodal: usar el modelo como etapa de reconocimiento de objetos o escenas antes de pasar el resultado a un modelo de lenguaje o a un sistema de decisión.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en la validación de ImageNet-1K:
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Modelo | Top-1 (%) | Parametros (M) | FLOPs (G) | T4 (ms) |
+| Modelo | Top-1 (%) | Params (M) | FLOPs (G) | T4 (ms) |
 |---|---:|---:|---:|---:|
 | LibreYOLO26n-cls | 73,4 | 2,87 | 0,6 | 0,34 |
 | LibreYOLO26s-cls | 75,4 | 3,21 | 1,0 | 0,39 |
 | LibreYOLO26m-cls | 79,9 | 7,55 | 2,3 | 0,63 |
-| **LibreYOLO26l-cls** | **82,4** | **15,58** | **5,5** | **1,02** |
+| LibreYOLO26l-cls | 82,41 | 15,58 | 5,5 | 1,02 |
 | LibreYOLO26xl-cls | 84,3 | 35,33 | 13,1 | 2,00 |
 
-El dato oficial del model-index para LibreYOLO26l-cls es Top-1 = 82,41 % en ImageNet-1K val (no verificado). No se han publicado resultados de benchmarks frente a modelos de otras familias en la información disponible.
+El dato oficial del model-index para LibreYOLO26l-cls es 82,41 % de Top-1 en ImageNet-1K val (marcado como `verified: false`). La tabla anterior muestra la comparación interna de la familia. No se han publicado en la información disponible resultados frente a modelos externos (ResNet, EfficientNet, ConvNeXt, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 15,58 M de parámetros y 62,8 MB de pesos en precisión nativa, la huella es inferior a 1 GB en la mayoría de configuraciones.
-- GPU de referencia del autor: NVIDIA T4, con 1,02 ms por inferencia.
-- Cabe en GPU consumer: sí, por su reducido tamano (62,8 MB de pesos) es apto para tarjetas como RTX 3060, RTX 4090 o incluso GPUs integradas con soporte CUDA.
-- Opciones de despliegue: la librería oficial `libreyolo` (versión 1.10.0 o superior). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje ni distribuirse en GGUF.
-- Latencia y throughput: 1,02 ms por imagen en T4 según el autor; no se proporcionan cifras de throughput por lotes ni latencias en otras GPU.
+- VRAM estimada para inferencia en fp32: aproximadamente 62 MB de pesos más activaciones para entrada 224 x 224; en la práctica cabe en cualquier GPU consumer con varios GB de VRAM. No se dispone de cifras oficiales de VRAM para cuantizaciones (no disponibles).
+- GPU recomendadas: el autor reporta latencias en T4 (1,02 ms). Por tamaño y FLOPs, el modelo es apto para GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, así como para GPUs de servidor (A100, H100) donde el rendimiento vendrá limitado por el throughput de lotes.
+- Cabe en GPU consumer: sí, con 15,58 M de parámetros y 62,8 MB de pesos es viable en cualquier GPU consumer moderna e incluso en CPU para inferencia de baja frecuencia.
+- Opciones de despliegue: la vía documentada es la librería `libreyolo` (`pip install -U libreyolo`, API `LibreYOLO`). No se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI (no disponibles para este tipo de modelo). El formato de pesos es `.pt`.
+- Latencia y throughput: 1,02 ms por imagen en T4 según el autor. El throughput en lote no está documentado (no disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Top-1 (%) | Parametros (M) | FLOPs (G) | Latencia T4 (ms) | Licencia |
-|---|---:|---:|---:|---:|---|
-| LibreYOLO26l-cls | 82,4 | 15,58 | 5,5 | 1,02 | Apache 2.0 |
-| LibreYOLO26m-cls | 79,9 | 7,55 | 2,3 | 0,63 | Apache 2.0 |
-| LibreYOLO26xl-cls | 84,3 | 35,33 | 13,1 | 2,00 | Apache 2.0 |
+| Modelo | Params (M) | Top-1 (%) | FLOPs (G) | Latencia T4 (ms) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| LibreYOLO26l-cls | 15,58 | 82,41 | 5,5 | 1,02 | Apache 2.0 | Hugging Face (LibreYOLO) |
+| LibreYOLO26m-cls | 7,55 | 79,9 | 2,3 | 0,63 | Apache 2.0 | Hugging Face (LibreYOLO) |
+| LibreYOLO26xl-cls | 35,33 | 84,3 | 13,1 | 2,00 | Apache 2.0 | Hugging Face (LibreYOLO) |
+| Modelos externos (ResNet, EfficientNet, ConvNeXt) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos en la información proporcionada para comparar frente a clasificadores de otras familias (por ejemplo, modelos de `timm` o clasificadores tipo ResNet o ConvNeXt); por tanto, la comparativa se limita a las variantes de la propia familia LibreYOLO26. Frente a la variante `m`, el modelo `l` gana 2,5 puntos de Top-1 a cambio de duplicar los parámetros y multiplicar por 2,4 los FLOPs; frente a la `xl`, pierde 1,9 puntos de Top-1 pero reduce a la mitad los parámetros y casi a la mitad la latencia.
+La comparativa se limita a la propia familia LibreYOLO26 porque la información proporcionada no incluye datos de benchmarks de modelos externos. Dentro de la familia, la variante l ocupa la posición intermedia-alta: duplica parámetros y FLOPs respecto a la m a cambio de +2,5 puntos de Top-1, y ofrece 2,4 puntos menos que la xl con menos de la mitad de parámetros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al estar entrenado sobre ImageNet-1K, hereda los sesgos de ese dataset en cuanto a distribución de clases, sesgos geográficos y de representación; no se documenta un análisis de sesgo específico.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de clasificación errónea cuando la imagen no pertenece a ninguna de las 1.000 clases de ImageNet-1K, ya que el modelo siempre asigna una etiqueta.
-- Limitación de dominio: el modelo solo reconoce las 1.000 clases de ImageNet-1K; no es un clasificador de propósito general ni admite clases personalizadas sin reentrenamiento o fine-tuning.
-- Resolución fija de entrada (224 x 224 píxeles): imágenes con detalles finos o resoluciones muy superiores pueden perder información relevante al reescalarse.
-- Restricciones de licencia: los pesos se publican bajo Apache 2.0, lo que permite uso comercial sin restricciones de atribución más allá de las obligaciones estándar de la licencia; las créditos de trabajos previos se recogen en el fichero NOTICE.
-- Caveat de producción: los resultados de benchmarks son declarados por el autor y están marcados como no verificados (`verified: false`) en el model-index; conviene reproducirlos en el entorno objetivo antes de fijar expectativas de precisión o latencia.
-- Dependencia de la librería `libreyolo` (a partir de 1.10.0) para la carga y la inferencia; no se documentan formatos alternativos de exportación (ONNX, TensorRT, CoreML) en la información disponible.
-- No se especifican requisitos de cuantización ni compatibilidad con formatos GGUF u ONNX; cualquier optimización de despliegue distinta de la ruta oficial queda fuera de lo documentado.
+- Sesgos: no se documentan análisis de sesgos en la información disponible; al entrenarse sobre ImageNet-1K hereda las limitaciones de clases y distribución de ese dataset.
+- Riesgo de alucinación: un clasificador no genera texto, pero sí puede asignar con alta confianza una clase incorrecta en imágenes fuera de distribución o ambiguas; conviene calibrar umbrales en producción.
+- Limitaciones de contexto o idioma: no aplica idioma (modelo de visión). La entrada está fijada a 224 x 224 píxeles y las clases se limitan a las 1.000 de ImageNet-1K; no reconoce categorías fuera de ese conjunto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; los créditos de trabajos previos figuran en el fichero `NOTICE` del repositorio.
+- Caveat de producción: el resultado de 82,41 % Top-1 está marcado como `verified: false` en el model-index, es decir, es un dato declarado por el autor sin verificación independiente. La latencia de 1,02 ms corresponde a una GPU T4 y no debe extrapolarse sin medir en el hardware objetivo.
+- No se documentan tipos de cuantización soportados ni integraciones con runtimes de inferencia distintos de `libreyolo`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LibreYOLO/LibreYOLO26l-cls
 - Repositorio GitHub de LibreYOLO: https://github.com/LibreYOLO/libreyolo
-- Repositorio del paper LibreYOLO26: https://github.com/LibreYOLO/libreyolo26
+- Repositorio del paper (libreyolo26): https://github.com/LibreYOLO/libreyolo26
 - Documentación de LibreYOLO26: https://www.libreyolo.com/docs/models/libreyolo26
-- Notebook de inicio rápido: https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
-- Colección de modelos en Hugging Face: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
-- Pesos preentrenados del backbone HGNetv2: https://huggingface.co/timm/hgnetv2_b4.ssld_stage2_ft_in1k
-- Dataset de referencia ImageNet-1K: https://huggingface.co/datasets/ILSVRC/imagenet-1k
+- Notebook de inicio rápido (Colab): https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
+- Colección de todos los modelos LibreYOLO26: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
+- Pesos base en timm: https://huggingface.co/timm/hgnetv2_b4.ssld_stage2_ft_in1k
+- Dataset ImageNet-1K: https://huggingface.co/datasets/ILSVRC/imagenet-1k
+- Cita (DOI): https://doi.org/10.5281/zenodo.25725781

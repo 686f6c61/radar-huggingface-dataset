@@ -2,87 +2,86 @@
 
 ## Resumen
 
-MedicoSAM es un modelo de segmentación de imágenes médicas desarrollado por el grupo Computational Cell Analytics (Universidad de Gottinga), basado en Segment Anything (SAM) de Meta y ajustado fino (finetuning) para imágenes médicas. Resuelve el problema de segmentar estructuras en imagenes medicas donde SAM original rinde de forma insuficiente por la diferencia de dominio respecto a las imagenes naturales de su entrenamiento.
+MedicoSAM es un ajuste fino (finetune) de Segment Anything (SAM) de Meta para segmentacion de imagenes medicas, desarrollado por computational-cell-analytics. Se construye sobre el checkpoint `facebook/sam-vit-base` (ViT-Base) y mantiene el enfoque interactivo de SAM: el usuario aporta puntos (o cajas) como prompts y el modelo devuelve la mascara del objeto solicitado. Ademas del checkpoint interactivo, se distribuye un decoder UNETR preentrenado que sirve como inicializacion para entrenar segmentacion semantica en datos propios.
 
-Se distribuye en dos ficheros: `vit_b_medical_imaging.pt`, el modelo SAM con backbone ViT-Base para segmentacion interactiva mediante puntos (prompts), y `vit_b_medical_imaging_decoder.pt`, un decoder UNETR preentrenado para inicializar el entrenamiento de segmentacion semantica en datos propios. Publicado en IEEE Transactions on Medical Imaging (2026) con articulo en arXiv:2501.11734, usa la libreria `micro-sam` como interfaz de inferencia y el repo ocupa 0.4 GB en formato de punto de control PyTorch (`.pt`).
+El modelo se enmarca en el ecosistema `micro-sam` y en la publicacion en IEEE Transactions on Medical Imaging "MedicoSAM: Robust Improvement of SAM for Medical Imaging" (arXiv:2501.11734). Es relevante porque adapta SAM, entrenado originalmente sobre imagenes naturales, a datos medicos con el fin de mejorar la robustez de la segmentacion interactiva sin cambiar la arquitectura base. El repositorio ocupa 0,4 GB y se distribuye con licencia MIT.
 
-Es relevante porque ofrece un punto de partida robusto y con licencia MIT para segmentacion interactiva y semantica en imagen medica, integrable via `huggingface_hub` y `micro-sam` sin tener que reentrenar SAM desde cero.
+El alcance de esta ficha se limita a la informacion publicada en la model card y la metadata del repositorio; no se han encontrado detalles completos de composicion de datos de entrenamiento ni resultados de benchmarks numericos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Segment Anything (SAM) con backbone ViT-Base; decoder UNETR para segmentacion semantica |
+| Arquitectura | SAM (ViT-Base) para segmentacion interactiva; decoder UNETR preentrenado para segmentacion semantica |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision) |
-| Tipos de cuantizacion | no disponible (pesos en `.pt` sin cuantizacion publicada) |
-| Idiomas soportados | no disponible (modelo de vision, sin entradas de texto) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (`.pt`) via `huggingface_hub`; libreria `micro-sam` |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen); idiomas no disponibles |
+| Licencia | MIT (heredando el checkpoint base SAM de Meta bajo Apache 2.0) |
+| Formato de pesos | PyTorch `.pt` (`vit_b_medical_imaging.pt`, `vit_b_medical_imaging_decoder.pt`) |
 
 ## Arquitectura y entrenamiento
 
-MedicoSAM hereda la arquitectura SAM de Meta: un image encoder ViT-Base causal que procesa la imagen junto con prompts (coordenadas de punto con etiqueta positiva/negativa) y un prompt encoder y mask decoder que generan mascaras. A diferencia de SAM, el checkpoint `vit_b_medical_imaging.pt` ha sido ajustado fino sobre datos de imagen medica; el articulo (Archit, Freckmann, Pape, IEEE TMI 2026) reporta una mejora robusta de SAM en segmentacion medica.
+MedicoSAM es un ajuste fino de SAM con encoder ViT-Base (`facebook/sam-vit-base`, relacion `finetune` en la metadata). Mantiene el esquema de SAM: un image encoder de Vision Transformer y un prompt encoder + mask decoder que acepta coordenadas de puntos y sus etiquetas (positiva o negativa) para generar mascaras candidatas. Adicionalmente, el repositorio incluye un decoder UNETR (`vit_b_medical_imaging_decoder.pt`) preentrenado para inicializar el entrenamiento de segmentacion semantica con el image encoder de SAM.
 
-Adicionalmente, `vit_b_medical_imaging_decoder.pt` contiene pesos de un decoder UNETR entrenado, pensado para inicializar el entrenamiento de segmentacion semantica multi-clase sobre datos propios (se elimina la capa de salida `out_conv` y se inicializa segun el numero de clases). No se detalla en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO (no aplicables tipicamente a segmentacion).
+El modelo se ha ajustado fino sobre imagenes medicas; la model card remite a la publicacion de MedicoSAM (IEEE TMI) para la descripcion detallada de los datos de entrenamiento. No se indica en la informacion disponible el numero de tokens ni de imagenes empleadas, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detallan innovaciones adicionales fuera del ajuste fino. El decoder preentrenado sirve como punto de partida y no predice clases por si mismo sin reentrenarse.
 
 ## Capacidades
 
-- Segmentacion interactiva de objetos en imagenes medicas mediante prompts de puntos (e.g., `(x, y)` con etiqueta positiva/negativa).
-- Segmentacion semantica multi-clase tras entrenamiento con el decoder UNETR preentrenado sobre datos propios.
-- Salida de multiples mascaras con puntuaciones (`masks, scores`) y soporte de `multimask_output`.
-- Integracion en el ecosistema `micro-sam` (descarga automatica por nombre de modelo y utilidades `get_sam_model`, `get_unetr`).
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues ni de modo de vision generativo (solo prediccion de mascaras).
+- Segmentacion interactiva de imagenes medicas a partir de puntos (coordenadas x, y con etiqueta positiva o negativa) mediante el predictor de `micro_sam`.
+- Salida con multiples mascaras candidatas y puntuaciones (`masks, scores`), con opcion de desactivar `multimask_output`.
+- Inicializacion de modelos UNETR para segmentacion semantica (multi-clase, incluyendo fondo), eliminando la capa de salida `out_conv` e inicializandola desde cero para adaptar el numero de clases.
+- Integracion con el paquete `micro-sam` v1, que permite descargar y cargar el modelo por nombre (`vit_b_medical_imaging`).
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Segmentacion interactiva en anotacion de datasets medicos: un anotador coloca puntos positivos y negativos sobre una imagen y el modelo genera la mascara del organo o lesion, acelerando la creacion de datos etiquetados con `micro-sam`.
-- Delineado de estructuras en imagenes de microscopia: el checkpoint ViT-Base ajustado en imagen medica segmenta celulas u organulos a partir de unos pocos puntos, dado el origen bioimaging del ecosistema `micro-sam`.
-- Segmentacion semantica de organos en TC/RM: inicializando un UNETR con `vit_b_medical_imaging_decoder.pt` y reentrenando `out_conv` segun las clases, se obtiene un segmentador multi-clase desde un punto de partida robusto.
-- Pre-etiquetado en pipelines de radiomica: generar mascaras preliminares de lesiones para extraer caracteristicas y luego revisarlas manualmente, reduciendo el tiempo de anotacion.
-- Control de calidad en segmentacion asistida: usar las puntuaciones (`scores`) de las multiples mascaras para marcar casos de baja confianza y priorizar su revision.
-- Prototipado de investigacion con licencia MIT: integrar el modelo en un notebook o servicio Python con `huggingface_hub` y `micro-sam` sin restricciones de licencia comercial.
+- Delineado asistido de estructuras anatomicas en imagen medica: cargando `vit_b_medical_imaging.pt` con `get_sam_model`, el profesional o investigador indica un punto sobre una estructura y obtiene una mascara candidata con puntuacion, reduciendo el tiempo de anotacion manual.
+- Anotacion acelerada de datasets para entrenamiento: usar el modelo interactivo para generar mascaras iniciales sobre lotes de imagenes y revisar o corregir manualmente, aprovechando el modo interactivo de promp con puntos.
+- Generacion de datos de entrenamiento para segmentacion semantica: aplicar el modelo interactivo para pre-etiquetar regiones y usar esas etiquetas como base para entrenar el decoder UNETR inicializado con `vit_b_medical_imaging_decoder.pt`.
+- Segmentacion semantica multi-clase en modalidades medicas: construir un UNETR con el image encoder de SAM, el decoder preentrenado y un `out_channels` ajustado al numero de clases del estudio, y entrenarlo con los scripts del repositorio `medico-sam`.
+- Integracion en herramientas de microscopia y analisis celular: el ecosistema `micro-sam` esta orientado a segmentacion en microscopia, por lo que el modelo encaja en pipelines de analisis de celulas y tejidos con revision interactiva.
+- Preseleccion de regiones en flujos de experimentacion en biomedicina: usar el modelo para obtener mascaras preliminares de objetos de interes y calcular metricas de area o forma antes de un analisis posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo MedicoSAM (IEEE TMI 2026, arXiv:2501.11734) para las metricas, pero no se incluyen tablas de resultados (MMLU, HumanEval, Dice, IoU u otras) en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la publicacion de IEEE Transactions on Medical Imaging (arXiv:2501.11734) para la evaluacion detallada, pero no se proporcionan cifras en el contenido indicado.
 
 ## Requisitos de hardware
 
-- Tamano del repo de 0.4 GB; el checkpoint ViT-Base (`.pt`) y el decoder UNETR ocuparon ese espacio en disco.
-- VRAM estimada para inferencia: no disponible de forma explicita; al ser un ViT-Base de SAM, suele caber en GPU consumer de gama media-alta, pero sin cifras confirmadas en la informacion aportada.
-- GPU recomendadas: no disponibles; el ecosistema `micro-sam` funciona con PyTorch (CPU o GPU CUDA).
-- Despliegue: inferencia mediante Python con `micro-sam` + `huggingface_hub`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de segmentacion de imagenes).
+- VRAM estimada para inferencia: no disponible en la documentacion; al tratarse de un ajuste fino de SAM ViT-Base, el requisito sera coherente con el checkpoint base `facebook/sam-vit-base` (no cuantificado aqui).
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no indicada en la informacion disponible.
+- Opciones de despliegue: carga mediante el paquete `micro-sam` (`get_sam_model`), descarga de checkpoints desde Hugging Face mediante `hf_hub_download` y ejecucion con PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Interfaz | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MedicoSAM | ViT-Base (SAM) ajustado en imagen medica | `micro-sam` | MIT | Checkpoint medica + decoder UNETR preentrenado |
-| SAM (Meta) | ViT-B/L/H, original en imagenes naturales | `segment-anything` | Apache 2.0 (no confirmado en la informacion) | Rendimiento insuficiente en dominio medico segun el articulo |
-| μSAM | Familia basada en SAM para bioimaging | `micro-sam` | MIT (segun ecosistema) | Mismo ecosistema, orientado a microscopia |
+| MedicoSAM (este) | no disponible en la ficha | no aplica | MIT | Hugging Face + `micro-sam` |
+| facebook/sam-vit-base | no disponible en la ficha | no aplica | Apache 2.0 | Hugging Face + Meta SAM |
+| Otros modelos de segmentacion medica ajustados sobre SAM | no disponible | no aplica | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento (metricas) en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos comparables de rendimiento ni de parametros para otros modelos de la misma categoria; la comparativa se limita a la disponibilidad y licencia conocidas.
 
 ## Limitaciones y advertencias
 
-- Requiere finetuning para segmentacion semantica multi-clase: el decoder UNETR no predice clases sin entrenamiento; la capa `out_conv` se inicializa de cero segun el numero de clases.
-- Riesgo de sesgo: no se ha detallado la composicion del dataset de entrenamiento (modalidades, organos, origen geografico), por lo que no se puede evaluar su generalizacion a dominios no representados.
-- Riesgo de alucinacion de mascaras: como SAM, puede producir mascaras plausibles pero incorrectas en estructuras mal definidas o con poco contraste.
-- Entrada esperada: imagenes RGB de 8 bits segun el ejemplo de uso; la aplicacion a imagenes medicas convencionales exige adaptar rango y canales.
-- Sin informacion sobre idiomas ni capacidades de texto: no aplicable a tareas NLP.
-- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de los componentes de origen (SAM, UNETR/micro-sam) en el repositorio de codigo.
+- Al tratarse de un ajuste fino de SAM sobre imagenes medicas, el dominio de aplicacion se acota a imagenes medicas; no se garantiza el comportamiento en imagenes naturales ni en otras modalidades no cubiertas por los datos de entrenamiento.
+- El decoder UNETR preentrenado no predice clases sin reentrenamiento: la capa `out_conv` dependen del numero de clases y se inicializa desde cero.
+- No se proporcionan datos de composicion demografica ni de sesgos del dataset de entrenamiento en la informacion disponible.
+- Riesgo de alucinacion aplicado al dominio visual: el modelo puede devolver mascaras candidatas erroneas con puntuaciones no calibradas; se recomienda revision humana.
+- La licencia del modelo es MIT, pero hereda el checkpoint base SAM de Meta bajo Apache 2.0; conviene revisar `LICENSE-SAM.txt` antes de un uso comercial.
+- No se documentan requisitos de hardware, cuantizacion ni latencia, por lo que la planificacion en produccion requerira medir el consumo real con el checkpoint descargado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/computational-cell-analytics/medico-sam
 - Repositorio de codigo: https://github.com/computational-cell-analytics/medico-sam
-- Articulo MedicoSAM (DOI): https://doi.org/10.1109/TMI.2025.3644811
-- Articulo MedicoSAM (arXiv): https://arxiv.org/abs/2501.11734
-- Articulo μSAM (Nature Methods): https://www.nature.com/articles/s41592-024-02580-4
-- Articulo SAM (ICCV 2023): https://doi.org/10.1109/ICCV51070.2023.00371
-- Repositorio SAM: https://github.com/facebookresearch/segment-anything
-- Documentacion micro-sam: https://computational-cell-analytics.github.io/micro-sam/
+- Documentacion de micro-sam: https://computational-cell-analytics.github.io/micro-sam/
+- Publicacion MedicoSAM (IEEE TMI): https://doi.org/10.1109/TMI.2025.3644811
+- arXiv MedicoSAM: https://arxiv.org/abs/2501.11734
+- Publicacion uSAM (Nature Methods): https://www.nature.com/articles/s41592-024-02580-4
+- Publicacion SAM (ICCV): https://doi.org/10.1109/ICCV51070.2023.00371
+- Repositorio oficial de Segment Anything: https://github.com/facebookresearch/segment-anything

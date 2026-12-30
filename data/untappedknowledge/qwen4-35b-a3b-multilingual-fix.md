@@ -2,83 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Multilingual-Fix es un modelo publicado en Hugging Face por el usuario untappedknowledge el 27 de diciembre de 2026, bajo licencia Apache 2.0. Por el identificador se deduce que se trata de una variante o correccion ("fix") de una familia Qwen de cuarta generacion con 35.000 millones de parametros totales y 3.000 millones activos, lo que apunta a una arquitectura Mixture of Experts (MoE) orientada a despliegue eficiente, y con enfasis declarado en capacidades multilingues.
+Qwen4-35B-A3B-Multilingual-Fix es una modificación no oficial de Qwen4-35B-A3B (Alibaba), un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos. El autor, untappedknowledge, ha fusionado la LoRA Multilingual Fix v3.2 de LPFchan (escala 1.0) en tres variantes del modelo base: los empaquetados Strata Ultra y Balanced de strata-engine y el GGUF GSQ-RCO IQ3_XXS de ISTA-DASLab.
 
-La model card disponible es practicamente vacia: solo contiene la declaracion de licencia, sin descripcion tecnica, arquitectura detallada, datos de entrenamiento ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no declara pipeline ni idiomas soportados en los metadatos. No hay evidencia publicada de que el autor sea el desarrollador original del modelo base.
+El problema que resuelve es concreto: en las respuestas en coreano, el modelo original mezcla con frecuencia caracteres hanja y kana. Según las pruebas del autor, con la LoRA fusionada las respuestas con caracteres Han o kana bajan de 26/30 a 2/30 en Ultra, de 8/12 a 1/12 en Balanced y de 6/12 a 2/12 en IQ3_XXS. La modificación afecta únicamente a la cabeza de salida (`lm_head.weight` en Ultra y Balanced, `output.weight` en IQ3_XXS); el resto de los tensores es idéntico byte a byte a los originales.
 
-Su relevancia es limitada y debe evaluarse con cautela: se trata de un artefacto sin documentacion verificable ni validacion comunitaria, por lo que cualquier uso en produccion requeriria una auditoria independiente de pesos, tokenizador y comportamiento.
+Es relevante porque permite a desarrolladores que despliegan Qwen4 en entornos con coreano como idioma principal aplicar la corrección sin reentrenar, a costa de sustituir un único fichero y de perder el pinning de SHA-256 del launcher de Strata. El repositorio, de 68,5 GB, se publicó el 27 de diciembre de 2026 y acumula 738 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere Mixture of Experts) |
-| Parametros totales | 35B (inferido del identificador "35B-A3B"; no confirmado en la model card) |
-| Parametros activos | 3B (inferido del identificador "A3B"; no confirmado en la model card) |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer, con PLE table, MTP y capacidad de vision según los ficheros base no incluidos |
+| Parametros totales | 35.000 millones (por el identificador del modelo; no detallado en la información disponible) |
+| Parametros activos | 3.000 millones (por el identificador del modelo; no detallado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador menciona "Multilingual") |
+| Tipos de cuantizacion | S8_K (Ultra y Balanced, cabeza de salida), Q6_K (cabeza de salida en IQ3_XXS), IQ3_XXS (pesos del GGUF) |
+| Idiomas soportados | ko, en, zh (según metadatos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Strata (`.strata`) y GGUF (dos fragmentos para IQ3_XXS) |
+
+Tamano de los ficheros incluidos:
+
+| Fichero | Tamano | SHA-256 |
+|---|---:|---|
+| `Qwen4-35B-A3B-Ultra-Multilingual-Fix.strata` | 28.078.309.376 B | `8aa13cb27b5202635d873c932567baa1e391e4f9ea9a75d80f85cf19850e795f` |
+| `Qwen4-35B-A3B-Balanced-v3-Multilingual-Fix.strata` | 24.869.666.816 B | `5b3bfa00d10f1b776eafbe168c90ec131cd4f459bbf8904ac35d80d1c55a836f` |
+| `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Multilingual-Fix-00001-of-00002.gguf` | 15.537.914.144 B | `e52ec20729d70f1f322f5b6f6bdf028b0dfd107e723cb5bdce19208930f2b1e9` |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura en la model card. El identificador del repositorio, Qwen4-35B-A3B-Multilingual-Fix, sugiere una arquitectura Mixture of Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, pero no se documenta el numero de expertos, el mecanismo de enrutamiento ni la arquitectura de atencion (estandar o de contexto extendido).
+La model card no documenta el entrenamiento de Qwen4-35B-A3B original ni el de la LoRA Multilingual Fix; solo indica que la arquitectura es MoE (indicada por la etiqueta `moe` y el sufijo A3B del nombre) y que los ficheros base incluyen una tabla PLE, MTP, vision y tokenizer, aunque no se especifican sus detalles. No consta el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
-Tampoco se documentan datos de entrenamiento: se desconoce el volumen de tokens, la composicion del dataset, la existencia de etapas de ajuste supervisado, RLHF o DPO, y que significa exactamente el sufijo "Fix" (podria referirse a una correccion de pesos del tokenizador, de la mezcla de expertos o de capacidades multilingues, sin que haya detalle publico).
+La innovación concreta de esta ficha es de tipo merge, no de arquitectura. En Ultra y Balanced, `lm_head.weight` se ha reencodificado como S8_K y se ha recalculado la huella SHA-256 de su sección en la cabecera del fichero (`scripts/merge_lm_head.py`). En IQ3_XXS, `output.weight` se mantiene en Q6_K y se ha cuantizado una sola vez a partir de la cabeza más precisa del paquete Ultra con la LoRA fusionada (`scripts/merge_gguf_head.py`). El autor advierte que para Ultra y Balanced falta el resto de ficheros (tabla PLE, MTP, vision y tokenizer), que deben obtenerse de `strata-engine/Qwen4-35B-A3B-Strata`, y que para IQ3_XXS el segundo fragmento procede de `ngram/` de `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF`.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por el tipo de modelo, no documentada en la model card.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Uso como agente o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: el identificador menciona "Multilingual", pero no se especifican idiomas ni niveles de competencia.
-- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think): no disponible.
+- Generación de texto en coreano, inglés y chino, con corrección específica de la deriva hacia caracteres Han y kana en respuestas en coreano.
+- Razonamiento en modo thinking (etiquetas think presentes en la familia; el autor no lo comparó en sus pruebas).
+- Procesamiento de entrada de imagen: los ficheros base incluyen componentes de vision, aunque el autor no evaluó la entrada de imagen.
+- Capacidades multilingües limitadas a los tres idiomas declarados; no se detallan otros.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Predicción multi-token (MTP) según los componentes de los ficheros base; no detallado.
 
 ## Casos de uso
 
-- Evaluacion experimental de variantes MoE: el modelo puede servir como banco de pruebas para estudiar el impacto de modificaciones sobre un modelo base de la familia Qwen, siempre que se disponga de un baseline con el que comparar los pesos.
-- Inferencia con presupuesto reducido de VRAM: si se confirma una arquitectura MoE con 3B parametros activos, permitiria servir un modelo de 35B totales con requisitos de computo por token cercanos a los de un modelo denso de 3B, adecuado para entornos con GPU de gama media.
-- Procesamiento multilingue exploratorio: el sufijo "Multilingual" sugiere pruebas de traduccion o generacion en varios idiomas, aunque sin benchmark verificable el uso queda limitado a experimentacion.
-- Fine-tuning de bajo coste: con licencia Apache 2.0 y pesos presumiblemente abiertos, podria emplearse como base para ajustes LoRA en dominios especificos, previa verificacion de la integridad de los pesos.
-- Investigacion sobre correcciones de modelos: el sufijo "Fix" invita a analizar tecnicas de reparacion de capacidades degradadas (por ejemplo, en tokenizadores o embeddings multilingues) comparando contra el modelo original.
-- Entorno docente: como ejemplo practico de publicacion de modelos derivados en Hugging Face y de la importancia de la documentacion reproducible.
+- Atención al cliente en coreano: el modelo reduce de forma medida la aparición de hanja y kana en respuestas en coreano (de 26/30 a 2/30 respuestas afectadas en Ultra), lo que mejora la legibilidad de respuestas automáticas sin postprocesado. Requiere añadir los ficheros complementarios de Strata.
+- Generación de contenido editorial y marketing en coreano: útil cuando el texto debe publicarse tal cual y el mezclado de caracteres obligaría a revisión manual. La mejora se midió hasta 400 tokens en Ultra y 250 en Balanced.
+- Chatbots multilingües ko/en/zh: cobertura de los tres idiomas declarados con una sola instancia; útil en soporte regional de Asia oriental.
+- Despliegue local en hardware Apple Silicon: el autor sirvió el modelo con Strata sobre un Apple M2 Max, lo que indica viabilidad en estaciones de trabajo con memoria unificada alta.
+- Evaluación de la LoRA Multilingual Fix en pipelines de investigación: permite comparar la cabeza corregida frente a la original en los mismos seeds y con thinking desactivado.
+- Sustitución de cabeza en cuantizaciones IQ3_XXS: el GGUF de 15,5 GB es adecuado para entornos con VRAM/VRAM unificada limitada que necesitan el modelo en cuantización muy baja, siempre que se aporte el segundo fragmento de `ngram/`.
+- Prototipado de asistentes con vision: el modelo admite imagen según los componentes base, aunque el autor no midió la calidad con entrada de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K, etc.). El autor solo aporta una comparación cualitativa del problema de caracteres Han y kana en respuestas en coreano, con 30 prompts (Ultra), 12 (Balanced) e IQ3_XXS (12), thinking desactivado y los mismos seeds:
+
+| Variante | Métrica | Original | Este modelo |
+|---|---|---:|---:|
+| Ultra | Respuestas con caracteres Han o kana (hasta 400 tokens) | 26/30 | 2/30 |
+| Ultra | Caracteres Han o kana en total | 167 | 4 |
+| Balanced | Respuestas con caracteres Han o kana (hasta 250 tokens) | 8/12 | 1/12 |
+| Balanced | Caracteres Han o kana en total | 50 | 2 |
+| IQ3_XXS | Respuestas con caracteres Han o kana (hasta 250 tokens) | 6/12 | 2/12 |
+| IQ3_XXS | Caracteres Han o kana en total | 45 | 2 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma verificada. Como estimacion teorica, un modelo de 35B parametros en FP16 requiere del orden de 70 GB de VRAM (solo pesos), lo que no cabe en GPU de consumo; en cuantizacion de 4 bits se situaria alrededor de 18-20 GB, y con 3B parametros activos el computo por token seria mucho menor que en un modelo denso equivalente.
-- GPU recomendadas: no disponibles en la model card. Para el modelo completo en precision nativa serian necesarias GPU de datacenter (A100 80 GB, H100 80 GB) o varias GPU consumidoras en paralelo; para versiones cuantizadas de 4 bits, tarjetas con 24 GB como la RTX 4090 podrian ser suficientes.
-- Encaje en GPU de consumo: depende de la cuantizacion; sin pesos publicados en formato GGUF o equivalente no se puede confirmar.
-- Opciones de despliegue: no disponibles. Habria que comprobar si el repositorio incluye safetensors compatibles con vLLM, TGI o llama.cpp, o si requiere conversion manual.
-- Latencia y throughput estimados: no disponibles.
+- Ultra `.strata`: 28,08 GB de fichero; VRAM o memoria unificada recomendada en torno a 30 GB o superior para inferencia con overhead.
+- Balanced `.strata`: 24,87 GB de fichero; VRAM o memoria unificada recomendada en torno a 26-28 GB.
+- IQ3_XXS GGUF: 15,54 GB por fragmento de cuantización (más el segundo fragmento de `ngram/`); encaja en GPUs de 24 GB (RTX 4090) y en Apple Silicon de 32 GB o más.
+- GPU recomendadas: no disponibles en la información proporcionada; el único entorno de prueba documentado es un Apple M2 Max con servidor Strata.
+- Opciones de despliegue: Strata para los ficheros `.strata`; llama.cpp para GGUF (el autor no probó el IQ3_XXS en llama.cpp). vLLM, Ollama y TGI no están documentados para estos formatos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Multilingual-Fix | 35B totales / 3B activos (inferido) | no disponible | no disponible | Apache 2.0 | Hugging Face, 0 descargas en la consulta |
-| Modelo base Qwen de la misma generacion | no disponible | no disponible | no disponible | no disponible | no verificado en esta ficha |
+| Qwen4-35B-A3B-Multilingual-Fix (esta ficha) | 35B totales / 3B activos | no disponible | Sin benchmarks; 2/30 respuestas con Han/kana en coreano (Ultra) | Apache 2.0 | HF, 738 descargas, 0 likes |
+| Qwen4-35B-A3B (Alibaba) | 35B totales / 3B activos | no disponible | Sin datos en la información disponible | Apache 2.0 | Oficial en HF |
+| Qwen4-35B-A3B-Strata (strata-engine) | 35B totales / 3B activos | no disponible | Sin datos en la información disponible | Apache 2.0 | HF |
+| Qwen4-35B-A3B-GSQ-RCO-GGUF (ISTA-DASLab) | 35B totales / 3B activos | no disponible | Sin datos en la información disponible | Apache 2.0 | HF |
 
-No se dispone de informacion suficiente para construir una comparativa con alternativas concretas (por ejemplo, otros MoE abiertos de rango 30-40B) porque la model card no aporta arquitectura, contexto ni resultados. La comparativa queda marcada como no disponible.
+Las alternativas comparten arquitectura y parámetros; la única diferencia medida es la corrección de caracteres en coreano en la cabeza de salida.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card no incluye descripcion, arquitectura, datos de entrenamiento ni evaluaciones; no hay forma de verificar el comportamiento real del modelo a partir del repositorio.
-- Procedencia dudosa: el autor aparece como untappedknowledge y el nombre sugiere un derivado no oficial de una familia Qwen; no hay confirmacion de las condiciones de entrenamiento ni de la legitimidad de los pesos.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicadas, no puede acotarse; debe asumirse un riesgo no medido, especialmente en tareas criticas.
-- Sesgos: desconocidos, al no haber informacion sobre datos de entrenamiento ni evaluaciones de sesgo.
-- Idiomas y contexto: no documentados; el sufijo "Multilingual" no esta respaldado por ninguna tabla de idiomas ni evaluacion, y la longitud de contexto no se indica.
-- Licencia: Apache 2.0 permite uso comercial segun sus terminos, pero esa licencia solo es valida si el modelo derivado cumple efectivamente las condiciones de la licencia del modelo original; dicha cadena de licencias no esta documentada.
-- Riesgo de seguridad: sin reputacion ni descargas, los pesos deberian inspeccionarse (tokenizador, scripts remotos, formato) antes de cargarlos en entornos de produccion.
-- Uso en produccion: desaconsejado sin auditoria independiente y sin un baseline de comparacion.
+- Modificación no oficial: no está hecha ni respaldada por Alibaba, strata-engine, ISTA-DASLab ni LPFchan.
+- Los empaquetados Ultra y Balanced están incompletos por diseño: faltan la tabla PLE, el MTP, la vision y el tokenizer, que deben obtenerse de `strata-engine/Qwen4-35B-A3B-Strata`.
+- El launcher de Strata fija los SHA-256 de los ficheros oficiales, por lo que rechaza estos ficheros tal cual; requiere configuración adicional o saltarse la verificación.
+- El GGUF IQ3_XXS solo incluye el primer fragmento; el segundo fragmento (tabla n-gram) está en `ngram/` de ISTA-DASLab y no se ha probado en llama.cpp.
+- Pruebas pequeñas y acotadas: 30, 12 y 12 prompts, thinking desactivado, respuestas cortas (250-400 tokens). No se compararon el modo thinking, respuestas largas ni entrada de imagen.
+- Riesgo de alucinación: no medido; la modificación solo afecta a la cabeza de salida y no cambia la capacidad del modelo base.
+- Sesgos: no disponibles; la evaluación no cubre sesgos en los tres idiomas declarados.
+- Idiomas: solo ko, en y zh; la corrección está orientada al coreano y no se documenta su efecto en inglés o chino.
+- Licencia Apache 2.0 compatible con uso comercial, pero al ser un merge no oficial conviene revisar las condiciones de los repositorios base.
+- Sin datos de contexto, latencia, throughput ni benchmarks estándar, el uso en producción requiere validación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/untappedknowledge/Qwen4-35B-A3B-Multilingual-Fix
-- Paper, blog, repositorio y demo: no disponibles en la informacion proporcionada.
+- [untappedknowledge/Qwen4-35B-A3B-Multilingual-Fix (Hugging Face)](https://huggingface.co/untappedknowledge/Qwen4-35B-A3B-Multilingual-Fix)
+- [strata-engine/Qwen4-35B-A3B-Strata](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata)
+- [ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF)
+- [LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA](https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA)
+- [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)

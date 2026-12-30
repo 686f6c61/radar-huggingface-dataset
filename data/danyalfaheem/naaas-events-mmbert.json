@@ -1,0 +1,116 @@
+{
+  "schema": 2,
+  "id": "danyalfaheem/naaas-events-mmbert",
+  "slug": "danyalfaheem-naaas-events-mmbert",
+  "author": "danyalfaheem",
+  "url": "https://huggingface.co/danyalfaheem/naaas-events-mmbert",
+  "created_at": "2026-12-30T13:44:34.000Z",
+  "updated_at": "2026-12-30T15:02:48.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ur",
+    "sd",
+    "ps"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "news",
+    "pakistan",
+    "urdu",
+    "sindhi",
+    "pashto",
+    "event-classification",
+    "multi-task",
+    "mmbert",
+    "en",
+    "ur",
+    "sd",
+    "ps",
+    "base_model:jhu-clsp/mmBERT-base",
+    "base_model:finetune:jhu-clsp/mmBERT-base",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 307551003,
+  "parameters_human": "307.6M",
+  "storage_bytes": 1905723333,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, English (3,113 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Agreement with the labelling model",
+      "value": 83.7
+    },
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, English (3,113 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Macro-F1",
+      "value": 82
+    },
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, Urdu (6,217 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Agreement with the labelling model",
+      "value": 85.7
+    },
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, Urdu (6,217 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Macro-F1",
+      "value": 82.3
+    },
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, Sindhi (1,876 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Agreement with the labelling model",
+      "value": 86.9
+    },
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, Sindhi (1,876 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Macro-F1",
+      "value": 82.3
+    },
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, Pashto (178 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Agreement with the labelling model",
+      "value": 83.1
+    },
+    {
+      "task": "Event type of a news article",
+      "dataset": "NAaaS development set, Pashto (178 articles, labels by Qwen4-35B-A3B)",
+      "metric": "Macro-F1",
+      "value": 65.4
+    }
+  ],
+  "sources": []
+}

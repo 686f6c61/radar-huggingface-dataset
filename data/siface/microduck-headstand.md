@@ -2,100 +2,107 @@
 
 ## Resumen
 
-SiFace/microduck-headstand es una política de control por refuerzo para el robot bípedo de bolsillo Microduck de Pollen Robotics, empaquetada como un archivo ONNX (`policy.onnx`) que se carga con la librería `microduck`. Su tarea es ejecutar una habilidad acrobática concreta: el robot, que parte de la posición de pie, se inclina, se equilibra sobre la cabeza con las patas en el aire y después vuelve a ponerse de pie. Es relevante para desarrolladores de robótica porque demuestra el flujo completo de entrenamiento y despliegue de políticas para hardware de bajo coste, integrando en un solo archivo la política de equilibrio entrenada por el autor y la política `velstand.onnx` de Pollen Robotics para la recuperación.
+SiFace/microduck-headstand es una política de control robótico entrenada mediante aprendizaje por refuerzo para el robot bípedo de bajo coste Microduck de Pollen Robotics. La política permite que el robot, partiendo de posición de pie, se vuelque, haga el pino apoyándose sobre la cabeza con las patas en el aire y consiga volver a levantarse. Se distribuye como un único archivo ONNX (`policy.onnx`) que combina la habilidad de headstand con la política de levantado de Pollen Robotics (`velstand.onnx`), sin necesidad de seleccionar configuración.
 
-La política opera a 50 Hz con un espacio de observación de 61 dimensiones y 14 acciones, e incluye internamente el normalizador de observaciones. Está entrenada sobre el simulador de Microduck (MuJoCo) con variaciones de suelo, y el propio autor advierte de que nunca se ha probado en un robot físico: es exclusivamente una política de simulación.
+El desarrollo corre a cargo del usuario SiFace, construido sobre la librería `microduck-lab` de Jonathan Hawkins, y utiliza un esquema de 61 observaciones y 14 acciones a 50 Hz con normalización integrada. Es relevante para la comunidad de robótica open source porque demuestra cómo habilidades complejas de equilibrio y manipulación postural se pueden entrenar en simulación y encapsular en un solo archivo ONNX, aunque el propio autor advierte de que solo se ha validado en simulación y nunca en un Microduck real.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política de control por refuerzo (red neuronal entrenada con RL, exportada a ONNX); arquitectura interna concreta no disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible; opera en tiempo real a 50 Hz con 61 observaciones y 14 acciones por paso |
-| Tipos de cuantizacion | No disponible (solo se distribuye ONNX) |
-| Idiomas soportados | No disponible (modelo de robótica, sin capacidades de lenguaje) |
-| Licencia | Apache 2.0 (el vídeo de demostración usa modelos 3D de Pollen Robotics bajo CC BY-NC-SA 4.0) |
+| Arquitectura | Política de red neuronal para control robótico (RL), sin arquitectura de tipo transformer ni LLM |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada de 61 observaciones, salida de 14 acciones a 50 Hz) |
+| Tipos de cuantización | No disponible (distribución en ONNX) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 (vídeo bajo CC BY-NC-SA 4.0 por uso de modelos 3D de Pollen Robotics) |
 | Formato de pesos | ONNX (`policy.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo de robótica basado en reinforcement learning, no de un modelo de lenguaje: una política que mapea 61 observaciones a 14 acciones a 50 Hz. El normalizador de observaciones está embebido en el propio `policy.onnx`. El archivo combina dos políticas: la habilidad de *headstand* (voltereta y equilibrio sobre la cabeza) entrenada por SiFace, y `velstand.onnx` de `pollen-robotics/microduck-policies`, sin modificar, que se encarga de levantarse cuando la habilidad termina.
+La política recibe 61 observaciones y emite 14 acciones a una frecuencia de 50 Hz, con el normalizador de observaciones embebido dentro de `policy.onnx`. Fue entrenada con aprendizaje por refuerzo en macOS usando `microduck-lab` de Jonathan Hawkins, partiendo de una lección de headstand existente, y practicando de forma simultánea sobre el cuerpo de producción del Microduck y sobre el del simulador online de Pollen Robotics. El entrenamiento incorpora los motores de engranajes metálicos del robot real, una mezcla de suelos con distintos rozamientos y blanduras, un aterrizaje más suave y el suavizado de movimiento propio del robot.
 
-El entrenamiento se hizo en un Mac con `microduck-lab` de Jonathan Hawkins, partiendo de su lección de headstand y añadiendo el cuerpo y los motores de engranajes metálicos del Microduck de producción, mezcla de suelos (normal, baldosa, goma, moqueta, moqueta gruesa y blanda), un aterrizaje más suave y el suavizado de movimiento que aplica el software del robot. La ejecución sigue el perfil del robot real: ganancia completa de servos durante el headstand, 0,8 al levantarse y el suavizado por defecto.
+La temporización de la habilidad (cuánto mantener el pino antes de levantarse) se resuelve mediante un contador de pasos codificado en los últimos dígitos de dos salidas de la cabeza (menos de 0,03 rad), de modo que la red no necesita memoria ni entradas adicionales. La fase de incorporación proviene de la política `velstand.onnx` de Pollen Robotics, embebida sin modificaciones en el mismo archivo.
 
 ## Capacidades
 
-- Ejecución de una habilidad motora completa: inclinarse, equilibrarse sobre la cabeza con las patas en el aire y volver a la posición de pie.
-- Equilibrio estático sobre la cabeza con una carga de aproximadamente 0,10 Nm en el servo de pitch del cuello (frente a 0,61 Nm de par a parada).
-- Recuperación de la posición de pie mediante la política `velstand.onnx` de Pollen Robotics.
-- Operación en tiempo real a 50 Hz con 61 entradas y 14 salidas.
-- Aceptación de comando de «hacer el headstand» mediante `--command 1,0,0`.
-- No dispone de capacidades de lenguaje, visión ni tool calling; es un modelo específico de control motor.
+- Habilidad de headstand: vuelco desde posición de pie, equilibrio sobre la cabeza con las patas en el aire y vuelta a la posición de pie.
+- Control en lazo cerrado a 50 Hz con 61 observaciones y 14 acciones.
+- Temporización autónoma mediante contador de pasos codificado en salidas de cabeza.
+- Integración directa con el robot real a través de `robotctl` y con el simulador online de Pollen Robotics.
+- Compatibilidad con ambos cuerpos (Microduck real y simulador antiguo) en un único archivo sin parámetros de selección.
+- No dispone de tool calling, razonamiento multilingüe ni capacidades de lenguaje.
 
 ## Casos de uso
 
-- Demostraciones de acrobacia robótica: el modelo ejecuta una secuencia coreografiada de equilibrio sobre la cabeza, útil para vídeos de producto, eventos y divulgación sobre robots de bajo coste.
-- Investigación en aprendizaje por refuerzo para robótica: se puede usar como punto de partida y referencia de una política entrenada con `microduck-lab`, comparando resultados en distintos suelos.
-- Pruebas de robustez frente a la superficie: con resultados medidos en simulación (98/100 en suelo normal, 68 en mojado, 23 en moqueta gruesa), sirve como banco de pruebas para estudiar sensibilidad al rozamiento y la deformabilidad del suelo.
-- Integración en pipelines de desarrollo de habilidades: al ser un único archivo ONNX compatible con `robotctl`, permite probar el flujo `robotctl policy add ... --hold 6 --command 1,0,0` y validar la gestión de comandos y tiempos de retención.
-- Evaluación de esfuerzos en actuadores: los datos de par (hasta 0,7–1,0 Nm en los servos de pitch, yaw y roll de la cabeza durante la transición) sirven para estimar consumo, calentamiento y fiabilidad de los motores.
-- Formación y docencia: es un ejemplo didáctico de cómo combinar una política entrenada por terceros con otra de la comunidad para construir una habilidad compuesta.
+- Demostración de aprendizaje por refuerzo en robots bípedos de bajo coste: la política sirve para mostrar cómo un modelo RL entrenado en simulación ejecuta una secuencia compleja (vuelco, equilibrio, recuperación) en un robot educativo tipo Microduck, útil para docencia e investigación en robótica blanda.
+- Investigación en transferencia sim-to-real: como el autor documenta las diferencias entre su entrenamiento y el simulador de Pollen, la política es un caso de estudio real sobre el impacto de motores, suelos y suavizado de movimiento en el rendimiento transferido.
+- Pruebas de ingeniería de conjuntos de habilidades (skill composition): integrar una habilidad nueva (`headstand`) junto a una existente (`velstand`) en un único archivo ONNX permite experimentar con la combinación de políticas de RL en el mismo robot.
+- Benchmarking de condiciones de suelo: la tabla de resultados por tipo de suelo (normal, goma, baldosa, moqueta, pendientes, mojado) puede usarse en laboratorio para validar la robustez de políticas RL ante variaciones de fricción y rigidez.
+- Prototipado en el simulador online de Pollen Robotics: permite probar la habilidad antes de tener hardware real, ejecutando la política en el entorno web con la tecla R y observando el equilibrio autolimitado a unos 2 segundos.
+- Evaluación de riesgos de seguridad en robótica blanda: el autor documenta la fuerza de impacto (caída equivalente a 2–9 cm en suelo normal, hasta ~50 cm en moqueta gruesa) y el esfuerzo en los servos (0,12 Nm en equilibrio, 0,8–1,1 Nm en los servos de pitch, yaw y roll de la cabeza durante la incorporación), lo que permite diseñar protocolos de seguridad antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-Resultados en simulación proporcionados por el autor (100 intentos por suelo, con la ganancia de servos y el suavizado del robot real):
+Resultados en el Microduck de producción simulado (100 intentos por suelo, con la ganancia y el suavizado del robot):
 
-| Suelo | Equilibrado 3 s o más | De pie al final |
+| Suelo | Equilibrio ≥ 3 s | De pie al final |
 |---|---|---|
-| Normal | 98 | 100 |
-| Baldosa | 95 | 100 |
-| Goma | 94 | 99 |
-| Moqueta | 98 | 100 |
-| Pendiente de 3° | 93 | 100 |
-| Mojado | 68 | 86 |
-| Pendiente de 6° | 54 | 92 |
-| Moqueta gruesa y blanda | 23 | 95 |
+| Normal | 100 | 100 |
+| Goma | 99 | 100 |
+| Baldosa | 97 | 99 |
+| Moqueta | 97 | 100 |
+| Pendiente 3° | 94 | 99 |
+| Mojado | 79 | 87 |
+| Pendiente 6° | 63 | 96 |
+| Moqueta gruesa y blanda | 36 | 96 |
 
-Impacto de la cabeza: en suelo normal equivale a una caída de 2 cm típicamente y 9 cm en el peor caso; el peor caso en cualquier suelo fue de unos 54 cm, sobre moqueta gruesa. Esfuerzo motor: equilibrio a ~0,10 Nm en el servo de pitch del cuello; durante el vuelco y la incorporación los servos de pitch, yaw y roll de la cabeza alcanzan de forma breve 0,7–1,0 Nm, cerca de su límite. Los valores de suelo son estimaciones del autor, no mediciones.
+Resultados en el simulador online de Pollen Robotics:
 
-No hay resultados de benchmarks de modelos de lenguaje ni comparativos frente a otros modelos.
+| Entorno | Intentos | Se levanta | Equilibrio ≥ 2 s |
+|---|---|---|---|
+| Copia offline de su física | 320 | 319 | 288 |
+| Página del simulador | 30 | 30 | 23 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) por tratarse de un modelo de robótica.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: robot Microduck de Pollen Robotics; el modelo es una política de control y no requiere GPU para su inferencia.
-- VRAM estimada: no disponible; el archivo se distribuye como ONNX y se ejecuta en el propio robot o en un host con `robotctl`.
-- GPU recomendadas: no aplica; el entrenamiento se realizó en un Mac, según la model card.
-- Despliegue: mediante `robotctl policy add headstand SiFace/microduck-headstand --hold 6 --command 1,0,0` y `robotctl robot do headstand`. La retención `--hold 6` incluye el vuelco, por lo que el equilibrio dura unos 4–5 segundos.
-- Latencia y throughput: ejecución fija a 50 Hz (20 ms por paso).
-- Nota: el simulador en línea de Pollen Robotics no puede mostrar esta habilidad, porque interpreta la posición invertida como caída y vuelve a levantar al robot.
+- No requiere GPU: el modelo es un archivo ONNX de política de RL, ejecutable en el robot Microduck o en un simulador en CPU.
+- En el robot real, el requisito es un Microduck de Pollen Robotics con firmware compatible con `robotctl` y el comando `robotctl policy add`.
+- En simulación, permite ejecutarse en macOS con `microduck-lab` y en el simulador online de Pollen Robotics desde el navegador.
+- No hay datos publicados de latencia o throughput; la frecuencia de control documentada es de 50 Hz.
+- No se recomienda su ejecución en robots reales sin revisión previa de seguridad (ver limitaciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|
-| SiFace/microduck-headstand | Política RL (headstand + recuperación) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes | Solo simulación; nunca probada en robot físico |
-| pollen-robotics/microduck-policies | Políticas oficiales de Microduck (incluye `velstand.onnx`) | Apache 2.0 | Hugging Face | Base del modelo actual; su `velstand.onnx` está embebido sin cambios |
-| Otras políticas de Microduck (no disponibles en la información) | Políticas RL | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Formato | Librería | Licencia | Notas |
+|---|---|---|---|---|---|
+| SiFace/microduck-headstand | Política RL para headstand + incorporación | ONNX | microduck | Apache-2.0 | Combina headstand nuevo con `velstand.onnx` de Pollen |
+| pollen-robotics/microduck-policies | Políticas base de Microduck | No disponible en la información | No disponible | No disponible | Modelo base del que deriva (relación merge) |
+| microduck-lab (Jonathan Hawkins) | Entorno/lecciones de entrenamiento | No aplica (repo) | No disponible | No disponible | Origen del entrenamiento del headstand |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Nunca se ha probado en un robot Microduck físico; el propio autor indica que solo se ha simulado.
-- La cabeza, con la cámara en su interior, impacta contra el suelo en cada ejecución y el cuerpo rueda por el suelo durante la transición: puede dañar el robot.
-- No se ha comprobado la resistencia de la carcasa de la cabeza, la cámara, los engranajes ni los cables.
-- La protección contra caídas del robot está desactivada mientras se ejecuta la habilidad.
-- Rendimiento degradado en mocheta gruesa (23/100 de equilibrio estable) y en superficies mojadas o con pendiente (68 y 54/100 respectivamente).
-- No se simulan calentamiento de servos, caída de tensión de la batería con el tiempo, holgura de engranajes ni desgaste.
-- Recomendación del autor: empezar en suelo plano, firme y ligeramente acolchado, con espacio libre y preparación para sujetar el robot; evitar suelos mojados, pendientes y moqueta gruesa.
-- La licencia Apache 2.0 cubre `policy.onnx`; el vídeo de demostración usa modelos 3D de Pollen Robotics bajo CC BY-NC-SA 4.0, por lo que no permite uso comercial del vídeo.
-- No hay información sobre sesgos, alucinación ni idiomas por tratarse de una política de control motor.
+- Solo simulación: el autor declara que no lo ha probado en un Microduck real.
+- Riesgo de daño físico: la cabeza (con la cámara dentro) impacta contra el suelo en cada intento y el cuerpo rueda sobre el suelo; el impacto equivalente documentado es de 2 cm típico y hasta 9 cm (y ~50 cm en moqueta gruesa). Puede dañar el robot.
+- Esfuerzo mecánico: los servos de pitch, yaw y roll de la cabeza alcanzan 0,8–1,1 Nm (en o cerca de su límite) durante el vuelco y la incorporación.
+- No se ha comprobado si la carcasa de la cabeza, la cámara, los engranajes o los cables soportan este uso.
+- La protección anti-caída del robot se desactiva mientras se ejecuta la habilidad.
+- Rendimiento reducido en mojado (79 % de equilibrio ≥ 3 s), pendientes de 6° (63 %) y moqueta gruesa y blanda (36 %).
+- No se simulan el calentamiento de servos, la caída de tensión de la batería con el tiempo, la holgura de engranajes ni el desgaste.
+- Uso recomendado solo en superficies planas, firmes y ligeramente acolchadas, con espacio libre y preparación para atrapar al robot.
+- El vídeo se distribuye bajo CC BY-NC-SA 4.0 (no comercial) por incluir modelos 3D de Pollen Robotics, aunque el archivo ONNX es Apache-2.0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SiFace/microduck-headstand
+- Hugging Face: https://huggingface.co/SiFace/microduck-headstand
 - Vídeo de demostración: https://huggingface.co/SiFace/microduck-headstand/resolve/main/replay.mp4
-- Proyecto Microduck de Pollen Robotics: https://github.com/pollen-robotics/microduck
-- Políticas oficiales de Microduck: https://huggingface.co/pollen-robotics/microduck-policies
-- Herramienta de entrenamiento microduck-lab: https://github.com/jonathanhawkins/microduck-lab
-- Licencia CC BY-NC-SA 4.0 del vídeo: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Repositorio Microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
+- Políticas base de Pollen Robotics: https://huggingface.co/pollen-robotics/microduck-policies
+- Simulador online de Pollen Robotics: https://pollen-robotics-microduck-simulator.hf.space/?move=SiFace/microduck-headstand
+- Repositorio microduck-lab (Jonathan Hawkins): https://github.com/jonathanhawkins/microduck-lab
+- Licencia CC BY-NC-SA 4.0 (vídeo): https://creativecommons.org/licenses/by-nc-sa/4.0/

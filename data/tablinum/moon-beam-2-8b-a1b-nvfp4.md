@@ -2,121 +2,131 @@
 
 ## Resumen
 
-Moon-Beam 2 · 8B-A1B · NVFP4 GGUF es una cuantizacion en formato NVFP4 (4 bits nativo de NVIDIA) del modelo tablinum/Moon-Beam-2-8B-A1B, una mezcla de expertos (MoE) de aproximadamente 8.000 millones de parametros totales con unos 1.000 millones activos por token. El autor, tablinum, la distribuye como un unico archivo GGUF de 5,48 GB pensado para GPU NVIDIA y para ejecutarse con builds de llama.cpp que admitan NVFP4 (el autor ha verificado el archivo con el build mbloop-b2).
+Moon-Beam 2 · 8B-A1B · NVFP4 GGUF es la cuantización en formato NVFP4 (4 bits nativo de NVIDIA) de Moon-Beam 2, un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por tablinum. El modelo completo tiene unos 7.893 millones de parámetros, de los cuales aproximadamente 1.000 millones están activos por token, y una ventana de contexto declarada de 3.145.728 tokens. Esta build concreta ocupa 5,48 GB en un único archivo GGUF, pensada para servirse en GPU NVIDIA mediante una versión de llama.cpp con soporte NVFP4.
 
-El modelo destaca por su ventana de contexto de 3.145.728 tokens y por su asociacion con terrabeam, un proxy que mantiene un "session ledger" para recuperar informacion en conversaciones muy largas. Segun la model card, con ese ledger Moon-Beam 2 resolvio 77 de 100 tareas de Staircase en conversaciones de hasta 3M tokens, frente a 8 sin el; la propia model card aclara que, cuando se le da el pasaje correcto directamente, el modelo resuelve 99 de 100, de modo que la mejora procede del mecanismo de recuperacion y no solo de la ventana de contexto.
+El autor presenta el modelo como orientado a conversaciones y razonamiento de muy largo alcance. Su rasgo distintivo no está solo en el modelo, sino en el ecosistema que lo acompaña: un "session ledger" implementado por la herramienta terrabeam, que actúa como proxy delante del servidor y recupera pasajes relevantes en conversaciones de hasta 3M tokens. Según la model card, Moon-Beam 2 por sí solo resuelve 8 de 100 tareas del conjunto Staircase, mientras que con el ledger llega a 77 de 100, y en WorkBench pasa del 27,3 % al 89,6 %.
 
-Es relevante ahora porque demuestra un patron habitual en el ecosistema 2026: modelos MoE pequenos (8B totales, 1B activos) combinados con herramientas externas de memoria y contexto, cuantizados a 4 bits para caber en una una sola GPU de consumo o de gama profesional, con licencia MIT abierta.
+Es relevante ahora porque plantea una tesis de ingeniería concreta: un modelo pequeño de ~8B parámetros totales (1B activos) puede competir en tareas de contexto extremadamente largo si el "harness" se encarga de la memoria, en lugar de escalar el modelo. Está publicado bajo licencia MIT, lo que facilita su uso comercial y su integración en pipelines propios.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer; arquitectura interna detallada no disponible |
-| Parametros totales | 7.893.392.800 (segun metadatos del Hub) |
-| Parametros activos | Aproximadamente 1.000 millones por token |
-| Longitud de contexto | 3.145.728 tokens (maximo); el ejemplo de ejecucion usa 32.768 |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato de NVIDIA) en un unico archivo GGUF de 5,48 GB; existen otras builds GGUF separadas |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixture of Experts (MoE), transformer de tipo decoder, formato NVFP4 GGUF |
+| Parámetros totales | 7.893.392.800 (~7,89B) |
+| Parámetros activos | ~1B por token (según la model card) |
+| Longitud de contexto | 3.145.728 tokens (declarada); el servidor arranca con 32.768 por defecto, ampliable según la VRAM |
+| Tipos de cuantización | NVFP4 (formato de 4 bits de NVIDIA); imatrix |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF con cuantizacion NVFP4 (imatrix indicado en los tags) |
+| Formato de pesos | GGUF (archivo único de 5,48 GB); el modelo base dispone de pesos completos en safetensors |
+| Tamaño del repositorio | 5,5 GB |
+| Pipeline | text-generation |
+| Librería | gguf |
+| Modelo base | tablinum/Moon-Beam-2-8B-A1B |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos con cerca de 7,9 mil millones de parametros totales y aproximadamente 1.000 millones activos por token, lo que reduce el coste de inferencia respecto a un transformer denso de tamano equivalente. La model card no detalla el numero de expertos, el enrutador ni la composicion del dataset de entrenamiento; tampoco indica si hubo RLHF, DPO u otras fases de alineacion ni el numero de tokens de preentrenamiento.
+Moon-Beam 2 es un modelo de mezcla de expertos con 7,89B parámetros totales y aproximadamente 1B activos por token, entrenado por tablinum. La información disponible no detalla el número de expertos, el ratio de expansión, el número de capas ni la dimensión oculta. Tampoco se indica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. No se ha publicado información sobre innovaciones arquitectónicas concretas más allá de la propia configuración MoE y del formato de cuantización NVFP4.
 
-La informacion disponible menciona una fase de entrenamiento de contexto largo posterior ("Checkpoint 1" seria Moon-Beam 2 antes de esa fase) y la dependencia operativa de terrabeam, un proxy que actua sobre peticiones de 8.192 caracteres o mas, gestiona un ledger de sesion con formato tablinum y puede descargar una biblioteca de referencia de 6,6 GB para preguntas factuales ("--no-engram" permite omitirla). El autor recomienda no usar decodificacion voraz ni temperatura baja porque pueden provocar bucles de repeticion en razonamiento largo; sugiere temperatura 1.0, top-p 0.95 y top-k 20. La model card incluye una comparacion de fidelidad de la cuantizacion frente a los pesos completos, con un 96,45% de coincidencia de siguiente token y un valor de KL divergence cuyo dato exacto no aparece completo en la informacion disponible.
+Lo que sí documenta el autor es el pipeline de entrenamiento de largo contexto: la model card menciona un "Checkpoint 1" que corresponde a Moon-Beam 2 antes del entrenamiento de contexto largo, y los pesos finales incorporan ese entrenamiento adicional. Según el autor, en los pesos finales se repitieron los dos tests de GSM8K y AA-LCR, con puntuaciones dentro del ruido respecto al checkpoint. Además, el modelo se comercializa junto a un sistema externo de memoria de sesión (terrabeam) que no forma parte de los pesos, sino que opera como proxy HTTP y funciona sobre solicitudes de 8.192 caracteres o más. La primera ejecución de terrabeam descarga una librería de referencia de 6,6 GB para preguntas factuales, que puede omitirse con la opción `--no-engram`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con modo de razonamiento (etiquetas think) y soporte del flag --keep-reasoning en terrabeam.
-- Razonamiento matematico avanzado: la model card reporta resultados en GSM8K, GSM8K-Platinum, MATH-500, AIME 2024/2025/2026, HMMT, IMO-AnswerBench y Humanity's Last Exam.
-- Procesamiento de documentos y conversaciones muy largas: ventana de hasta 3.145.728 tokens y caso de prueba AA-LCR sobre documentos largos.
-- Recuperacion de informacion en contexto extenso cuando se combina con el session ledger de terrabeam.
-- Compatibilidad con endpoints (tag endpoints_compatible) para desplegar como servidor tipo OpenAI mediante llama-server.
-- Capacidades multilingues limitadas al ingles segun los metadatos del Hub.
-- Tool calling, function calling y uso como agente multi-paso: no documentado en la informacion disponible.
-- Vision, audio u otras modalidades: no disponibles.
+- Generación de texto en inglés, con modo conversacional.
+- Razonamiento matemático y de problemas: el autor reporta resultados en GSM8K, GSM8K-Platinum, MATH-500, AIME (2024, 2025 y 2026), HMMT (febrero 2025 y febrero 2026), IMO-AnswerBench y Humanity's Last Exam.
+- Razonamiento multiturno de contexto extremadamente largo hasta 3.145.728 tokens, siempre que la memoria disponible lo permita.
+- Recuperación de información en conversaciones largas cuando se combina con el session ledger de terrabeam (tareas Staircase y WorkBench).
+- Soporte de etiquetas think para razonamiento interno; el autor recomienda no eliminar el razonamiento durante el servicio (`--keep-reasoning` en el proxy de terrabeam).
+- La model card menciona actualizaciones posteriores de la familia (Moon-Beam 1.5) con "single-pass reasoning, swarm y self-check (RalphLoop)", pero no se indica si esas capacidades están presentes en esta build NVFP4 de Moon-Beam 2.
+- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Analisis de conversaciones extensas de empresa: el modelo puede procesar hilos de hasta 3M tokens, y con terrabeam se resuelven tareas de seguimiento sobre una conversacion que crece y cambia, como muestran las 77/100 tareas de Staircase.
-- Atencion al cliente con historial largo: desplegado en llama-server detras del proxy de terrabeam, el modelo puede responder con el ledger de sesion activo sobre interacciones de muchas horas sin reenviar todo el historial.
-- Automatizacion de tareas de oficina: la model card reporta un 89,6% en WorkBench (432 tareas de oficina en conversaciones de 8K a 256K tokens) con el ledger, frente al 27,3% sin el, lo que lo hace adecuado para asistentes documentales.
-- Razonamiento matematico y resolucion de problemas en un servidor local: sus cifras en GSM8K (95,15% en los pesos finales con una pasada) permiten usarlo para tutoria o generacion de problemas con verificacion.
-- Evaluacion de contexto largo en investigacion: el modelo sirve como banco de pruebas para estudiar el efecto de memorias externas (ledger, bibliotecas de referencia) frente a la ventana de contexto bruta.
-- Despliegue en entornos con GPU NVIDIA de gama unica: el archivo NVFP4 de 5,48 GB cabe en GPUs con 8-16 GB de VRAM usando llama.cpp con soporte NVFP4, lo que permite prototipar localmente un MoE de 8B.
-- Generacion de codigo y soporte de agentes: no documentado en la informacion disponible; no se recomienda para flujos de tool calling sin validacion previa.
+- Asistencia sobre conversaciones de negocio de muy largo alcance: combinando el modelo con el proxy terrabeam (`--ledger auto --format tablinum`), se pueden mantener hilos de trabajo de hasta 3M tokens en los que el ledger localiza el pasaje relevante. El autor reporta 77/100 en Staircase frente a 8/100 sin ledger.
+- Tareas de oficina en documentos extensos: en WorkBench (432 tareas en conversaciones de 8K a 256K tokens) el modelo con ledger alcanza el 89,6 % frente al 27,3 % sin él, lo que lo hace adecuado para flujos de análisis documental y atención al cliente con historial largo.
+- Resolución de problemas matemáticos y de competición: los resultados en AIME, HMMT e IMO-AnswerBench permiten usarlo como asistente de resolución paso a paso con razonamiento explícito, siempre que se ajuste temperatura y decodificación.
+- Servicio local en GPU de consumo NVIDIA: al ocupar 5,48 GB en NVFP4, cabe en tarjetas de gama alta con 8-12 GB de VRAM si se limita el contexto a decenas de miles de tokens; útil para prototipos y desarrollos individuales.
+- Evaluación de estrategias de memoria externa: el modelo está pensado explícitamente para medir el efecto de un harness de memoria sobre el rendimiento en tareas largas, por lo que sirve como banco de pruebas de arquitecturas de agente con memoria.
+- Integración en entornos con requisitos de licencia permisiva: al ser MIT y estar cuantizado en GGUF, puede desplegarse en infraestructura propia con llama.cpp sin dependencias de proveedores externos.
+- Investigación en cuantización NVFP4: el repositorio sirve como referencia reproducible para probar el soporte NVFP4 en builds de llama.cpp (el autor verificó con `mbloop-b2`), útil para ingenieros que evalúan esta ruta de cuantización en Blackwell y generaciones posteriores.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (porcentaje de acierto). Los valores de "Checkpoint 1" corresponden a Moon-Beam 2 antes del entrenamiento de contexto largo, segun la model card:
+Los resultados publicados en la model card corresponden al "Checkpoint 1" de Moon-Beam 2, es decir, los pesos antes del entrenamiento de contexto largo, comparados con Moon-Beam 1. Se muestran a continuación tal como aparecen en la información disponible:
 
-| Test | Moon-Beam 1 | Checkpoint 1 (dos pasadas) |
-|---|---:|---:|
-| GSM8K-Platinum | 98,10% | 97,77% |
-| GSM8K | 95,53% | 95,38% |
-| MATH-500 | 86,00% | 87,40% |
-| AIME 2024 | 72,08% | 75,42% |
-| AIME 2026 | 60,83% | 64,17% |
-| AIME 2025 | 55,00% | 60,00% |
-| GPQA Diamond | 54,17% | 60,86% |
-| HMMT Feb 2025 | 52,92% | 43,75% |
-| HMMT Feb 2026 | 31,82% | 34,09% |
-| IMO-AnswerBench | 18,75% | 32,00% |
-| Humanity's Last Exam | 5,89% | 6,81% |
+| Benchmark | Moon-Beam 1 | Checkpoint 1 (dos pasadas) |
+|---|---|---|
+| GSM8K-Platinum | 98,10 % | 97,77 % |
+| GSM8K | 95,53 % | 95,38 % |
+| MATH-500 | 86,00 % | 87,40 % |
+| AIME 2024 | 72,08 % | 75,42 % |
+| AIME 2026 | 60,83 % | 64,17 % |
+| AIME 2025 | 55,00 % | 60,00 % |
+| GPQA Diamond | 54,17 % | 60,86 % |
+| HMMT Feb 2025 | 52,92 % | 43,75 % |
+| HMMT Feb 2026 | 31,82 % | 34,09 % |
+| IMO-AnswerBench | 18,75 % | 32,00 % |
+| Humanity's Last Exam | 5,89 % | 6,81 % |
 
-Pesos finales de Moon-Beam 2 (una pasada, modo de ejecucion de esta build): GSM8K 95,15%, GSM8K-Platinum 98,18% y AA-LCR 35%. El autor indica que no ha ejecutado las otras nueve pruebas sobre los pesos finales.
+En los pesos finales, con una sola pasada (el modo en que se ejecuta esta build), el autor reporta 95,15 % en GSM8K y 98,18 % en GSM8K-Platinum. Para AA-LCR, el autor indica 35 %, pero la frase queda truncada en la información disponible. El resto de las tablas de medición están en la model card del GGUF.
 
-Resultados de recuperacion en contexto largo:
+En tareas de contexto largo:
 
-| Evaluacion | Sin ledger | Con ledger de terrabeam |
-|---|---:|---:|
-| Staircase (100 tareas, 8K-3M tokens) | 8/100 | 77/100 |
-| Staircase con pasaje correcto dado | 99/100 | no aplica |
-| WorkBench (432 tareas, 8K-256K tokens) | 27,3% | 89,6% |
+| Tarea | Sin ledger | Con ledger de terrabeam |
+|---|---|---|
+| Staircase (100 tareas, 8K a 3M tokens) | 8/100 | 77/100 |
+| WorkBench (432 tareas, 8K a 256K tokens) | 27,3 % | 89,6 % |
 
-Fidelidad de la cuantizacion NVFP4 frente a los pesos completos: 96,45% de coincidencia en el siguiente token sobre texto mixto retenido; la KL divergence aparece truncada en la informacion disponible.
+El desglose de Staircase sin ledger por longitud (de 8K a 3M) es: 2, 2, 1, 0, 1, 0, 0, 0, 1 y 1. Con ledger: 9, 10, 8, 10, 6, 9, 9, 6, 5 y 5. Cuando se entrega directamente el pasaje correcto, el modelo resuelve 99 de 100, lo que el autor interpreta como que la limitación está en la recuperación, no en la lectura.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo NVFP4 ocupa 5,48 GB; con la cache KV para contexto largo se necesita VRAM adicional que el autor indica ajustar "hasta donde permita la memoria de la GPU" (maximo 3.145.728 tokens).
-- GPU recomendadas: NVIDIA con soporte de NVFP4; la model card no enumera modelos concretos.
-- GPU de consumo: un archivo de 5,48 GB cabe en GPUs NVIDIA de 8 GB o mas, aunque el margen para contexto largo sera reducido.
-- Software: builds de llama.cpp con lectura de NVFP4 (el autor verifico el build mbloop-b2, con paquete CUDA para Linux x64); servidor con llama-server y, opcionalmente, terrabeam 0.7.5 (proxy y ledger) por delante.
-- Despliegue alternativo: la propia model card recomienda la build GGUF estandar (tablinum/Moon-Beam-2-8B-A1B-GGUF) para la mayoria de usuarios; opciones como vLLM, Ollama o TGI no estan documentadas para esta cuantizacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Parametros recomendados: --temp 1.0, --top-p 0.95, --top-k 20; evitar decodificacion voraz y temperaturas bajas.
+- Tamaño en disco: 5,48 GB para el archivo GGUF NVFP4.
+- VRAM estimada para inferencia: no disponible como cifra oficial. El archivo de pesos ocupa unos 5,48 GB, a lo que hay que sumar la caché KV del contexto elegido; el autor indica que el contexto se puede subir "hasta donde permita la memoria de la GPU", con techo en 3.145.728 tokens.
+- Contexto por defecto recomendado: 32.768 tokens (`-c 32768`), ampliable.
+- GPU recomendadas: no se especifica una lista concreta. El formato NVFP4 es un formato de NVIDIA, y el autor verificó el archivo con la build `mbloop-b2` de llama.cpp, que ofrece un paquete CUDA para Linux x64, por lo que se asume GPU NVIDIA con soporte CUDA.
+- GPU de consumo: no se detalla. Por el tamaño del archivo (5,48 GB), cabría en tarjetas NVIDIA con 8 GB o más de VRAM si se limita el contexto, pero el autor no lo confirma.
+- Opciones de despliegue: llama.cpp (build `mbloop-b2` o cualquier build que lea NVFP4) mediante `llama-server -m Moon-Beam-2-8B-A1B-NVFP4.gguf -ngl 99 -c 32768 --temp 1.0 --top-p 0.95 --top-k 20`. Opcionalmente, el proxy terrabeam delante del servidor (`terrabeam proxy --upstream http://127.0.0.1:8080 --ledger auto --format tablinum --keep-reasoning`) escuchando en `http://127.0.0.1:8090/v1`. Se indica compatibilidad con endpoints.
+- Parámetros de inferencia: el autor advierte explícitamente de no usar decodificación greedy ni temperatura baja, porque ambos pueden causar bucles de repetición en razonamientos largos. Sugiere `--temp 1.0 --top-p 0.95 --top-k 20`.
+- Latencia y throughput: no disponibles.
+- Requisito adicional con terrabeam: 6,6 GB de descarga inicial para la librería de referencia (se puede omitir con `--no-engram`). Versión de terrabeam citada: 0.7.5 (25 de diciembre de 2026).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Moon-Beam 2 8B-A1B NVFP4 (este) | 7,89B totales / ~1B activos | 3.145.728 tokens | MIT | Un solo GGUF NVFP4 de 5,48 GB; ledger via terrabeam |
-| tablinum/Moon-Beam-2-8B-A1B | no disponible | no disponible | no disponible | Pesos completos (base de esta cuantizacion) |
-| tablinum/Moon-Beam-2-8B-A1B-GGUF | 7,89B totales / ~1B activos (la card remite a ella) | 3.145.728 tokens | no disponible | Build GGUF estandar, la recomendada por el autor |
-| Moon-Beam 1 | no disponible | no disponible | no disponible | Referencia de comparacion en los benchmarks del autor |
+No se han publicado comparativas directas con modelos de la competencia en la información disponible. La única comparación explícita que aparece es con la versión anterior de la propia familia (Moon-Beam 1) en los benchmarks de matemáticas y razonamiento, recogida en la sección de benchmarks. También se menciona la existencia de Moon-Beam 1.5 (Preview), described como una actualización de razonamiento en una sola pasada, swarm y self-check, con razonamiento un 31 % más corto y GGUFs de 1 bit `Lite-Beam v3` reparados.
 
-No se han identificado en la informacion disponible otros modelos comparables de terceros (por ejemplo, MoE de 8B con contexto multimillonario en NVFP4).
+| Modelo | Parámetros | Contexto | Formato | Licencia |
+|---|---|---|---|---|
+| Moon-Beam 2 · 8B-A1B · NVFP4 | 7,89B totales, ~1B activos | 3.145.728 | GGUF NVFP4 | MIT |
+| Moon-Beam 2 · 8B-A1B (GGUF estándar) | 7,89B totales, ~1B activos | 3.145.728 | GGUF | MIT |
+| Moon-Beam 2 · 8B-A1B (pesos completos) | 7,89B totales, ~1B activos | 3.145.728 | safetensors (no confirmado) | MIT |
+| Moon-Beam 1.5 · 8B-A1B (Preview) | 8B-A1B | no disponible | GGUF y otros formatos | no disponible |
+
+No se dispone de datos de modelos de terceros con los que comparar de forma fiable dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles segun los metadatos; el rendimiento en castellano u otros idiomas no esta documentado.
-- Alucinacion: la model card incluye una biblioteca de referencia de 6,6 GB para preguntas factuales en terrabeam, lo que sugiere que el modelo base puede ser menos fiable en hechos sin ese apoyo.
-- Contexto largo: la ventana de 3M tokens no se aprovecha por si sola; sin el ledger de terrabeam, la resolucion de tareas de Staircase cae a 8/100.
-- Decodificacion: no usar greedy ni temperatura baja; el autor advierte de bucles de repeticion en razonamiento largo.
-- Contexto practico: el ejemplo de ejecucion usa 32K tokens; el resto requiere memoria de GPU y el autor no documenta comportamiento a todas las longitudes.
-- Dependencia de terceros: la lectura de NVFP4 depende de builds de llama.cpp no estandar (mbloop-b2), lo que limita la portabilidad a otros runtimes.
-- Fase de entrenamiento: las cifras de nueve de las once pruebas estandar corresponden a Checkpoint 1 (anterior al entrenamiento de contexto largo) y no han sido verificadas sobre los pesos finales.
-- Licencia: MIT, sin restricciones conocidas para uso comercial; conviene revisar los terminos de terrabeam y del build de llama.cpp utilizados.
-- Rendimiento en tool calling y agentes no documentado; no asumir compatibilidad sin pruebas.
+- Idioma: el modelo solo declara inglés (en); no hay garantía de calidad en español ni en otros idiomas.
+- Riesgo de bucles de repetición: el autor advierte que la decodificación greedy o una temperatura baja provocan bucles en razonamientos largos; hay que usar temperatura alta (~1,0) y top-p/top-k ajustados.
+- La memoria de largo contexto no está en los pesos: con 3M tokens de ventana, el modelo solo resuelve 8 de 100 tareas de Staircase por sí mismo. Sin el ledger de terrabeam, el rendimiento real en tareas largas cae drásticamente (27,3 % frente a 89,6 % en WorkBench).
+- Dependencia de una build no oficial de llama.cpp: el autor verificó el archivo con `mbloop-b2`, no con soporte NVFP4 estándar de llama.cpp. Puede requerir compilación propia o paquetes de terceros.
+- Terrabeam es una herramienta externa del mismo autor; el instalador descarga la versión más reciente y un componente adicional de 6,6 GB. Esto introduce una dependencia de red y de mantenimiento externa.
+- Riesgo de alucinación: no se documenta explícitamente, pero el autor menciona que el ledger actúa sobre "fact questions" con una librería de referencia, lo que sugiere que las respuestas factuales sin ese apoyo pueden ser menos fiables.
+- Benchmarks parciales: la mayoría de resultados publicados corresponden al Checkpoint 1 previo al entrenamiento de contexto largo y, en varios casos, a dos pasadas, mientras que esta build se ejecuta en una sola pasada. El resultado de AA-LCR (35 %) aparece con la frase incompleta en la información disponible.
+- Sesgos conocidos: no disponibles.
+- Uso comercial: la licencia es MIT, sin restricciones declaradas; no obstante, al tratarse de un modelo de 8B con solo inglés y dependiente de una herramienta de memoria externa, conviene evaluar el rendimiento real en el dominio de producción antes de desplegarlo.
+- La model card enlaza a Moon-Beam 1.5 como versión más reciente; esta build NVFP4 corresponde a Moon-Beam 2.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4
-- Build GGUF: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- Pesos completos: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
-- Paper: https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html
+- Repositorio Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4
+- Modelo base (pesos completos): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
+- Build GGUF estándar: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Modelo relacionado (Preview): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B
+- Formatos alternativos (Moon-Beam 1.5): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B#available-formats
+- Papel: https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html
 - Dataset Staircase: https://huggingface.co/datasets/tablinum/staircase
-- Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam (version 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5)
-- Build de llama.cpp mbloop-b2: https://github.com/chadstthomas-svg/llama.cpp/releases/tag/mbloop-b2
+- Build de llama.cpp con soporte NVFP4 (`mbloop-b2`): https://github.com/chadstthomas-svg/llama.cpp/releases/tag/mbloop-b2
+- Terrabeam (proxy de session ledger): https://github.com/chadstthomas-svg/terrabeam
+- Terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5

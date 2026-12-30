@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 4593,
+  "downloads_30d": 6058,
   "trending_score": 0,
   "parameters": 124414211552,
   "parameters_human": "124.41B",
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "YouTube’s livestream co-hosting feature is rolling out on iOS and …",
+      "url": "https://www.theverge.com/2023/2/3/23584197/youtube-go-live-together-collaboration-livestream-guest-host-podcast",
+      "snippet": "Feb 3, 2023 · Go Live Together enables YouTube creators with 50 or more subscribers to invite a guest to co-host a live stream via …"
+    }
+  ]
 }

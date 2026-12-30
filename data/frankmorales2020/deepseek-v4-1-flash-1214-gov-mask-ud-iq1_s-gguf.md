@@ -2,110 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-GGUF + gov_mask checkpoint es un repositorio derivado del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (un Mixture-of-Experts de 763 000 millones de parametros) que incorpora un checkpoint experimental de *continual learning* con la tecnica "gov_mask", orientado a eliminar el olvido catastrofico. Lo publica el usuario frankmorales2020 en formato GGUF (5 particiones, 122,4 GB en total) y combina los pesos cuantizados UD-IQ1_S de Unsloth con 19 tensores adicionales (adaptadores y cabezas de clasificacion) anadidos a la primera particion.
+El repositorio `frankmorales2020/deepseek-v4.1-flash-1214-gov-mask-ud-iq1_s-gguf` empaqueta el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (un mixture-of-experts de 763 000 millones de parametros segun la model card del autor) junto a un checkpoint de aprendizaje continuo denominado gov_mask. El entrenamiento congela por completo el modelo base y aprende tres tareas consecutivas de clasificacion de noticias (AG News) mediante pequenos adaptadores insertados en los cuatro ultimos bloques del decodificador, con congelacion selectiva de unidades para evitar el olvido catastrofico.
 
-El problema que aborda es el olvido catastrofico al aprender tareas sucesivas sobre un modelo congelado: tres tareas de clasificacion binaria derivadas de AG News (World vs Sports, Business vs Sci/Tech y World vs Sci/Tech) se aprenden una tras otra usando pequenos adaptadores en los 4 ultimos bloques del decodificador, con mascaras que asignan unidades de forma exclusiva a cada tarea. La model card reporta 92,12 % ± 0,34 % de precision media en las tres tareas con un olvido medido de 0,00 en las tres semillas evaluadas.
+La relevancia del trabajo es metodologica: demuestra que es posible encadenar tareas sobre un MoE de escala 763B manteniendo exactamente la precision de las tareas anteriores (olvido medido de 0,00 en las tres semillas evaluadas) usando una sola NVIDIA A100 de 80 GB. Todo el proceso se realizo con el modelo base cuantizado en UD-IQ1_S y 32 de las 40 capas en RAM del host.
 
-Es relevante por su enfoque metodologico (entrenamiento continuo con garantia de no interferencia entre tareas) y por haberse ejecutado en una unica A100 de 80 GB con el modelo base cargado en RAM del host, lo que demuestra viabilidad tecnica en hardware de un solo nodo. No obstante, el repositorio es un artefacto de investigacion: no es un modelo generalista listo para produccion y los runtimes GGUF estandar no pueden aplicar el checkpoint sin hooks personalizados.
+El resultado se distribuye como un GGUF en cinco particiones de 233,0 GB totales, donde la primera particion anade 19 tensores `govmask.*` al shard de metadatos del modelo base. El checkpoint solo es utilizable con hooks personalizados, no con runtimes GGUF genericos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (40 bloques de decodificador en el modelo base); adaptadores "gov_mask" con LayerNorm sin parametros afines y activacion GELU tras los bloques 36-39 |
-| Parametros totales | 763 000 millones (modelo base); el checkpoint gov_mask anade 19 tensores de adaptadores y cabezas |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card indica que los textos de entrenamiento se truncan a 96 tokens) |
-| Tipos de cuantizacion | UD-IQ1_S (1 bit con esquema UD); adaptadores y cabezas en F16, mascaras en I8 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF particionado en 5 shards (1 062 tensores: 1 043 del base + 19 del checkpoint) |
+| Arquitectura | Transformer decoder-only con mixture-of-experts (segun la model card del autor); el checkpoint anade adaptadores con LayerNorm sin parametros afines y compuertas GELU sobre los bloques 36, 37, 38 y 39 de 40 |
+| Parametros totales | 763 000 millones segun la model card del autor (alcance no verificado; el recuento de parametros del hub no es concluyente) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (textos de entrenamiento truncados a 96 tokens) |
+| Tipos de cuantizacion | UD-IQ1_S para los pesos base; adaptadores y cabezas en F16; mascaras en I8 |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | GGUF en 5 particiones (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de 763 000 millones de parametros con 40 bloques de decodificador. Sobre el se insertan 4 adaptadores residuos con 128 unidades cada uno: `y = x + up(GELU(down(LayerNorm(x))) * mask)`, con LayerNorm sin parametros afines. Cada tarea dispone tambien de una cabeza binaria que lee el estado oculto final en el ultimo token real, tras una LayerNorm sin parametros. La asignacion de unidades por capa queda en 42, 43 y 43 para las tareas A, B y C respectivamente.
+El modelo base es un mixture-of-experts de 763B parametros con 40 bloques de decodificador. Sobre el, el autor inserta cuatro adaptadores (uno por bloque, en los bloques 36 a 39) con 128 unidades cada uno y la formula `y = x + up(GELU(down(LayerNorm(x))) * mask)`, donde el LayerNorm no tiene parametros afines. Cada tarea dispone ademas de su propia cabeza de clasificacion binaria de 2 x 5120 parametros que lee el estado oculto final del ultimo token real tras un LayerNorm sin parametros. El entrenamiento por tarea sigue cuatro fases: fase 1 con todas las unidades libres entrenables y seguimiento de la utilidad CBP; asignacion a la tarea de una fraccion igual de las unidades libres de mayor utilidad, reinicializando el resto; fase 2 entrenando las unidades conservadas con las de tareas anteriores activas pero congeladas; y congelacion final de unidades y cabeza. Los gradientes solo fluyen por los cuatro ultimos bloques.
 
-El entrenamiento sigue un esquema de dos fases por tarea: en la fase 1 todas las unidades estan activas y solo se entrenan las libres, registrando la utilidad CBP (contribution utility) de cada una; la tarea retiene una fraccion equitativa de las unidades libres con mayor utilidad y re-inicializa el resto; en la fase 2 se entrenan las unidades retenidas con las de tareas anteriores activas pero congeladas, y al terminar se congelan tanto las unidades como la cabeza. Se emplea Adam con tasa de aprendizaje 1e-3 y tamano de lote 16, hasta 3 epocas en fase 1 y 2 en fase 2 con parada temprana (paciencia 2). Los gradientes solo fluyen por los 4 ultimos bloques y no se usa perdida JEPA. Los datos son AG News (`fancyzhx/ag_news`): 250 textos de entrenamiento y 100 de validacion por clase, y 500 de test por clase, con particion fijada con `RandomState(0)`.
-
-El entrenamiento se ejecuto en una A100 de 80 GB en Colab, cargando el base con Unsloth desde `unsloth/DeepSeek-V4.1-Flash-1214-GGUF` (UD-IQ1_S) y manteniendo 32 de las 40 capas del decodificador en RAM del host; el uso de GPU fue de 33,7 GiB (pico 39,0 GiB) y cada semilla tardo entre 2 y 2,5 horas.
+El entrenamiento se hizo sobre AG News (`fancyzhx/ag_news`) con tres tareas binarias: A (World vs Sports), B (Business vs Sci/Tech) y C (World vs Sci/Tech). Por clase se usaron 250 textos de entrenamiento y 100 de validacion extraidos del split de entrenamiento, y 500 textos de test del split de test, con particion fija `RandomState(0)` y truncado a 96 tokens. Se empleo Adam con tasa de aprendizaje 1e-3, tamano de lote 16, hasta 3 epocas en fase 1 y 2 en fase 2, con parada temprana sobre validacion (paciencia 2) y sin perdida JEPA. Las unidades asignadas por capa a las tareas A, B y C fueron 42, 43 y 43 respectivamente. El checkpoint publicado corresponde a la semilla 125, la de mejor precision de validacion. El hardware de entrenamiento fue una A100 de 80 GB en Colab, con el modelo base cargado mediante Unsloth desde `unsloth/DeepSeek-V4.1-Flash-1214-GGUF` (UD-IQ1_S) y 32 de las 40 capas en RAM del host: el uso de VRAM se mantuvo en 33,7 GiB (pico de 39,0 GiB) y cada semilla tardo entre 2 y 2,5 horas.
 
 ## Capacidades
 
-- Clasificacion de texto binaria en tres tareas AG News aprendidas de forma secuencial (World vs Sports, Business vs Sci/Tech y World vs Sci/Tech).
-- Aprendizaje continuo con olvido catastrofico nulo medido: FGT = 0,00 ± 0,00 y deriva maxima 0,0000 en las tres semillas.
-- Uso combinado del modelo base (capacidades generativas generales segun la model card de DeepSeek-V4.1-Flash-1214, no detalladas aqui) con los adaptadores de clasificacion de este repositorio.
-- Separacion estricta de tareas: cada tarea usa unicamente las unidades de las que es propietaria y su propia cabeza; la identidad de tarea se proporciona en tiempo de test.
-- Capacidades de tool calling, agentes, vision, audio, razonamiento multilingue o modo de razonamiento: no disponible en la informacion proporcionada para este checkpoint.
-- Almacenamiento del clasificador dentro de la primera particion GGUF (19 tensores `govmask.*`) con metadatos de configuracion y resultados por semilla.
+- Clasificacion binaria de noticias en tres tareas especializadas: World vs Sports, Business vs Sci/Tech y World vs Sci/Tech.
+- Aprendizaje continuo con olvido nulo verificado: las tareas A y B conservaron exactamente la misma precision de test despues de aprender tareas posteriores, con un hash de sus unidades comprobado tras cada tarea.
+- Capacidad generativa heredada del modelo base DeepSeek-V4.1-Flash-1214 (no evaluada en esta ficha ni en los resultados publicados).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Requiere identidad de tarea en tiempo de test: el modelo no enruta automaticamente entre las tres cabezas.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje continuo: el checkpoint sirve como referencia reproducible de un metodo que garantiza que las tareas nuevas no alteran las anteriores, verificable mediante hashes de las unidades retenidas por cada tarea.
-- Validacion de tecnicas anti-olvido sobre modelos MoE a gran escala: permite replicar la comparacion de precision media, FGT y deriva frente a alternativas como LoRA secuencial o fine-tuning completo, con tres semillas ya documentadas.
-- Clasificacion de noticias con etiquetas cambiantes: servicio que anade nuevos pares de categorias sin reentrenar los anteriores, aplicando cada cabeza especifica segun la tarea solicitada.
-- Auditoria de certificacion: el campo "certified" y la matriz de precision se pueden extraer de `govmask.results_json` para automatizar la aceptacion o rechazo de nuevos checkpoints en un proceso de evaluacion interno.
-- Ensayo de integracion de hooks personalizados en runtimes GGUF: el repositorio documenta como leer los tensores `govmask.*` con la libreria `gguf` e insertar adaptadores como forward hooks tras los bloques 36-39.
-- Base para experimentos de bajo presupuesto: demuestra que un MoE de 763 000 millones puede ajustarse con cambios acotados en una sola A100 de 80 GB descargando capas a RAM del host, lo que sirve de plantilla para otros equipos con hardware equivalente.
-- Extraccion de representaciones del token final para tareas de analisis de textos cortos (hasta 96 tokens) mediante la cabeza lineal por tarea.
+- Clasificacion de titulares de noticias en produccion: el checkpoint resuelve tres tareas binarias de AG News con una precision media de 92,12 % tras la ultima tarea, suficiente para enrutado de contenidos en un agregador o feed.
+- Investigacion en aprendizaje continuo: sirve como referencia reproducible de gov_mask a escala 763B, con codigo en notebook y paper en Zenodo para comparar tecnicas anti-olvido sobre MoE grandes.
+- Validacion de metodos de congelacion selectiva: las mascaras `govmask.task_masks` (3 x 4 x 128) permiten auditar que unidades usa cada tarea y verificar que las tareas previas no se modifican.
+- Auditoria de drift de modelos: el metadata `govmask.results_json` incluye la matriz de precision de cada semilla, util para pipelines de certificacion de modelos donde se exige olvido medible.
+- Base para adaptadores adicionales: sobre el mismo modelo base congelado se pueden entrenar nuevas tareas binarias con el mismo esquema de cuatro fases y compartir presupuesto de unidades (128 por adaptador).
+- Demostracion de entrenamiento de bajo presupuesto: el procedimiento completo cabe en una A100 de 80 GB con 32 de 40 capas en RAM, lo que lo hace replicable en equipos academicos con una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Precision de test (%) en las tres tareas AG News binarias, con identidad de tarea proporcionada en test y 3 semillas (la model card no incluye comparativas con otros modelos):
+Resultados de precision de test (%) en AG News, con identidad de tarea dada en test, tres semillas:
 
-| Semilla | Tarea A | Tarea B | Tarea C (ultima) | ACC | FGT | Deriva | Certificada |
+| Semilla | Tarea A | Tarea B | Tarea C (ultima) | ACC | FGT | Drift | Certificado |
 |---|---|---|---|---|---|---|---|
 | 123 | 97,1 | 84,5 | 93,9 | 91,83 | 0,00 | 0,0000 | si |
 | 124 | 96,5 | 86,5 | 93,1 | 92,03 | 0,00 | 0,0000 | si |
 | 125 | 96,6 | 87,8 | 93,1 | 92,50 | 0,00 | 0,0000 | si |
-| Media ± sd | | | 93,37 ± 0,46 | 92,12 ± 0,34 | 0,00 ± 0,00 | | 3 de 3 |
+| Media ± desviacion | | | 93,37 ± 0,46 | 92,12 ± 0,34 | 0,00 ± 0,00 | | 3 de 3 |
 
-- ACC es la precision media tras aprender la ultima tarea.
-- FGT (olvido) es la media, sobre las tareas A y B, de la mejor precision anterior menos la precision final.
-- Deriva es el mayor cambio de precision de una tarea anterior tras aprender tareas posteriores; A y B conservaron exactamente su precision de test tras cada tarea nueva y se verifico el hash de las unidades propiedad de cada tarea.
-- Una semilla se certifica cuando la ultima tarea alcanza al menos 85 % y FGT es como maximo 10.
-- El checkpoint publicado corresponde a la semilla 125, la de mejor precision de validacion.
-- No se han publicado resultados de benchmarks en la informacion disponible para capacidades generativas (MMLU, HumanEval, GSM8K u otros).
+ACC es la precision media de las tres tareas tras aprender la ultima; FGT es la media, sobre A y B, de la mejor precision previa menos la precision final; Drift es el mayor cambio de precision de una tarea anterior tras aprender las posteriores. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamanos de fichero: 16,3 MB (shard 1), 49,12 GB (shard 2), 48,90 GB (shard 3), 24,36 GB (shard 4) y 110,60 GB (shard 5); total de 122,4 GB en el repositorio. El despliegue requiere descargar las 5 particiones completas.
-- VRAM estimada en inferencia: no disponible como cifra verificada; el shard 5 mas grande (110,60 GB) indica que el conjunto completo de pesos UD-IQ1_S no cabe en una GPU consumer ni en una A100 de 80 GB sin descarga de capas a RAM del host.
-- GPU utilizada en el entrenamiento: una NVIDIA A100 de 80 GB, con 32 de las 40 capas del decodificador en RAM del host, 33,7 GiB de memoria GPU y pico de 39,0 GiB.
-- GPU recomendadas: A100 80 GB o H100 80 GB para cargar con descarga a host; no disponible informacion sobre otras GPU compatibles.
-- GPU consumer: no cabe en ninguna GPU consumer actual en el conjunto de pesos publicado.
-- Opciones de despliegue: los runtimes GGUF estandar no pueden aplicar el checkpoint porque carecen de hooks gov_mask y pueden rechazar los tensores extra; la model card indica cargar el base (por ejemplo con Unsloth desde `unsloth/DeepSeek-V4.1-Flash-1214-GGUF`, cuantizacion UD-IQ1_S), leer los tensores `govmask.*` del shard 1, anadir los adaptadores como forward hooks tras los bloques 36-39 con `mask = task_masks[t][k]` y aplicar `head_t` sobre la LayerNorm del estado oculto final del ultimo token real.
+- VRAM estimada para inferencia: no disponible. El autor informa de 33,7 GiB de uso (pico 39,0 GiB) durante el entrenamiento, no durante la inferencia.
+- GPU recomendadas: A100 de 80 GB para el flujo de entrenamiento documentado; el checkpoint se ejecuta siempre sobre el modelo base cuantizado UD-IQ1_S, por lo que la VRAM de inferencia depende de como se distribuyan las capas del base.
+- Encaje en GPU de consumo: no disponible. El repo pesa 233,0 GB y no cabe integro en ninguna GPU de consumo.
+- Opciones de despliegue: runtimes GGUF genericos como llama.cpp, Ollama o vLLM no pueden aplicar el checkpoint porque carecen de hooks gov_mask y pueden rechazar los 19 tensores extra. El flujo documentado es cargar el base con Unsloth (`unsloth/DeepSeek-V4.1-Flash-1214-GGUF`, UD-IQ1_S), leer los tensores `govmask.*` del shard 1 y registrar un forward hook tras los bloques de decodificador 36 a 39 con la mascara de tarea correspondiente.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado resultados de comparacion con modelos alternativos en la informacion proporcionada. A modo de referencia estructural:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| deepseek-v4.1-flash-1214-gov-mask-ud-iq1_s (este repo) | 763B segun modelo base | No disponible | 92,12 % ACC, FGT 0,00 en AG News | No disponible | GGUF en 5 particiones, 589 descargas, 0 likes |
+| `unsloth/DeepSeek-V4.1-Flash-1214-GGUF` (UD-IQ1_S) | 763B segun modelo base | No disponible | No disponible | No disponible | GGUF en el hub de Unsloth |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1214` (base) | 763B segun modelo base | No disponible | No disponible | No disponible | modelo base original |
 
-| Aspecto | Este checkpoint | Base (deepseek-ai/DeepSeek-V4.1-Flash-1214) | Adaptaciones LoRA secuenciales |
-|---|---|---|---|
-| Parametros totales | 763 000 millones (base) + adaptadores gov_mask | 763 000 millones | Depende del adaptador |
-| Longitud de contexto | no disponible | no disponible | no disponible |
-| Precision | 92,12 ± 0,34 de ACC en las tres tareas AG News binarias | no evaluado en AG News segun la informacion disponible | no disponible |
-| Olvido medido | 0,00 ± 0,00 (FGT) y deriva 0,0000 | no aplica | no disponible |
-| Licencia | no disponible | no disponible | no disponible |
-| Disponibilidad | GGUF en Hugging Face (5 shards), 0 descargas, 0 likes | repositorio de Unsloth en Hugging Face | no disponible |
+No se dispone de benchmarks comparables de otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de estabilidad fuera del experimento descrito.
-- Las tareas evaluadas son de clasificacion binaria muy acotada (dos clases por tarea sobre AG News) con 250 textos de entrenamiento y 100 de validacion por clase, y textos truncados a 96 tokens: los resultados no extrapolan a tareas abiertas ni a contextos largos.
-- La evaluacion proporciona la identidad de tarea en tiempo de test; sin ese dato hay que resolver la seleccion de cabeza externamente.
-- Los runtimes GGUF convencionales no aplican el checkpoint: es necesario codigo personalizado con hooks y lectura manual de tensores; pueden surgir incompatibilidades si el runtime rechaza tensores desconocidos (1 062 tensores frente a los 1 043 originales).
-- Las particiones 2 a 5 son byte a byte identicas a las de Unsloth; cualquier fallo o deriva de descarga en esas particiones invalida la reproducibilidad.
-- Riesgo de alucinacion: no disponible para este checkpoint; capacidad textual general heredada del base no documentada.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles.
-- Licencia: no disponible en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido; debe consultarse la licencia del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de cualquier despliegue.
-- El entrenamiento se realizo en Colab con descarga de 32 de las 40 capas a RAM del host; reproducir el entrenamiento requiere 2 a 2,5 horas por semilla y capacidades de memoria del host considerablemente superiores a las de un portatil.
+- Los 19 tensores `govmask.*` estan alojados en el primer shard; los runtimes GGUF estandar pueden rechazar el archivo o ignorarlos, lo que ademas dejaria inutil el checkpoint.
+- El checkpoint exige identidad de tarea en tiempo de test: no hay enrutado automatico entre A, B y C.
+- Los adaptadores cubren solo tres tareas binarias de berths de longitud máxima de 96 tokens en ingles (AG News); no se ha evaluado generalizacion fuera de ese dominio.
+- El modelo base no fue entrenado ni modificado; los resultados publicados no evaluan las capacidades generativas, multilingues o de razonamiento del base.
+- El alcance de los 763B parametros proviene de la model card del autor y no esta verificado; el recuento oficial de parametros del hub no esta disponible.
+- No se informa de licencia ni de idiomas soportados en la informacion proporcionada; antes de uso comercial es necesario verificar la licencia del modelo base.
+- Sesgos, riesgo de alucinacion y errores de calibracion: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/frankmorales2020/deepseek-v4.1-flash-1214-gov-mask-ud-iq1_s-gguf
+- Hugging Face: https://huggingface.co/frankmorales2020/deepseek-v4.1-flash-1214-gov-mask-ud-iq1_s-gguf
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - GGUF base de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
-- Dataset AG News: https://huggingface.co/datasets/fancyzhx/ag_news
-- Papers, blogs, repos y demos adicionales: no disponible en la informacion proporcionada.
+- Dataset: https://huggingface.co/datasets/fancyzhx/ag_news
+- Notebook de entrenamiento: https://github.com/frank-morales2020/AST/blob/main/gov_mak_deepseek_v4p1_flash_1214.ipynb
+- Paper (Zenodo): https://zenodo.org/records/25700438
+- Articulo (Medium): https://medium.com/ai-simplified-in-plain-english/zero-forgetting-continual-learning-at-763b-scale-running-gov-mask-on-deepseek-v4-1-flash-1214-21bef1e9634a

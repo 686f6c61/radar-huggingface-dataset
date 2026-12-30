@@ -2,87 +2,76 @@
 
 ## Resumen
 
-`drooryck/emergent-codeswitching-models` es una coleccion de 278 modelos de lenguaje de estilo GPT-2 publicados por el laboratorio dcml-lab (Rooryck, Kangaslahti, Nayak, Carvalho y Alvarez-Melis) como material reproducible del articulo "Code-Switching Ability Emerges From Bilingual Pre-Training" (arXiv:2612.22901, 2026). No es un modelo unico, sino un conjunto de checkpoints finales de experimentos de leyes de escala sobre el fenomeno del code-switching (alternancia de idiomas dentro de una misma emision) en modelos entrenados de forma bilingue o multilingue.
+`drooryck/emergent-codeswitching-models` es una coleccion de 286 modelos de lenguaje de tipo GPT-2 entrenados desde cero para el estudio "Code-Switching Ability Emerges From Bilingual Pre-Training" (Rooryck, Kangaslahti, Nayak, Carvalho y Alvarez-Melis, 2026). El problema que abordan es empirico: caracterizar como emerge la capacidad de alternar idiomas dentro de una misma frase (code-switching) durante el preentrenamiento bilingue, usando un barrido controlado de escalas de parametros, presupuestos de tokens y composiciones de datos.
 
-Los modelos son transformers decoder-only de la familia GPT-2, con tamanos que van desde 11M hasta 817M parametros (con celdas adicionales de 52M, 108M, 232M y 334M) y presupuestos de entrenamiento entre 0,5B y 52B tokens. Todos comparten un tokenizador BPE byte-level de 30.000 entradas y se distribuyen como carpetas independientes dentro del repositorio, cada una con pesos, configuracion y tokenizador.
-
-Su relevancia es metodologica: permiten estudiar cuando y como emerge la capacidad de alternar idiomas en funcion del tamano del modelo, la composicion del corpus y la dosis de texto code-switched, ademas de servir como referencia para investigacion sobre entrenamiento bilingue. No estan ajustados a instrucciones ni a seguridad y no estan pensados para uso en produccion.
+La coleccion no contiene un unico modelo, sino checkpoints finales organizados por experimento (ladder de datos, barrido N×D, rejilla de composicion de idiomas, sustitucion con dosis de code-switching y referencias). Los tamanos van de 11M a 817M parametros, con presupuestos de tokens de entre 0.5B y 52B, y contexto de entrenamiento de 512 tokens. Todos comparten un tokenizador BPE a nivel de bytes de 30k entradas y se cargan como subcarpetas independientes con `AutoModelForCausalLM.from_pretrained`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (causal language modeling) |
-| Parametros totales | Entre 11M y 817M segun el checkpoint (familias 52M, 108M, 232M, 334M, 817M) |
+| Arquitectura | GPT-2 (decoder-only transformer causal) |
+| Parametros totales | 11M a 817M segun el checkpoint (modelos disponibles: 52M, 108M, 232M, 334M, 817M y otros) |
 | Parametros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | No disponible (no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos safetensors en precision de entrenamiento) |
-| Idiomas soportados | Ingles y aleman (algunos checkpoints con mezclas 50/50, 25/75 o solo un idioma); los tags incluyen "ar" pero la model card solo declara en y de |
+| Longitud de contexto | 512 tokens (`--max-length 512` en la evaluacion oficial) |
+| Tipos de cuantizacion | safetensors en precision original; no se publican GGUF ni cuantizaciones reducidas |
+| Idiomas soportados | Ingles y aleman (dato de la model card); la metadata de Hugging Face indica solo `en`, discrepancia sin aclarar por el autor |
 | Licencia | MIT |
-| Formato de pesos | safetensors (carpetas autocontenidas con config y tokenizador BPE byte-level de 30k) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-Todos los checkpoints son transformers decoder-only de tipo GPT-2 con tokenizador BPE byte-level compartido de 30.000 tokens. El repositorio organiza 278 ejecuciones en seis grupos experimentales: una escalera de emergencia con 68 modelos 50/50 ingles-aleman desde 1/20x hasta 1x del presupuesto optimo de Chinchilla (`fig1_emergence_ladder/`); un barrido de escalado N x D con 51 modelos que cruza 7 tamanos (11M-817M) con 7 presupuestos de tokens (0,5B-52B) en regimen bilingue 50/50 (`fig2_scaling_sweep/`); una rejilla de composicion de 22 modelos de 108M (mas cuatro celdas de 52M) que varia los tokens en ingles y aleman entre 0,125B y 5,5B cada uno (`fig3_composition_grid/`); un experimento de sustitucion con 59 modelos de 52M a 334M que inyectan texto code-switched a dosis crecientes dentro de un presupuesto fijo de 2,74B tokens (`fig4_substitution/`); una rejilla de dosis de code-switching por composicion con 71 modelos de 52M, 108M y 232M (`appendix/cs_dose_by_composition/`); y 7 modelos de referencia solo en ingles o solo con TongueSwitcher (`references/`).
+Se trata de modelos GPT-2 estandar, con tokenizador BPE a nivel de bytes de vocabulario 30.000, entrenados para predecir el siguiente token sin ajuste de instrucciones ni de seguridad. La coleccion descompone el fenomeno del code-switching en cinco experimentos reproducibles: un ladder de datos de 1/20x a 1x del presupuesto optimo de Chinchilla (68 modelos 50/50 ingles+aleman), un barrido de escalado N×D de 7 tamanos por 7 presupuestos de tokens (51 modelos), una rejilla de composicion de idiomas (22 modelos, con cuatro celdas de 52M en las esquinas), sustitucion de datos code-switched en un presupuesto fijo de 2.74B tokens (67 modelos, de 52M a 334M) y una rejilla de composicion cruzada con dosis de code-switching (71 modelos, a 52M/108M/232M). Los 7 modelos de `references/` son referencias monolingues en ingles y solo con TongueSwitcher.
 
-El entrenamiento se realizo sobre texto web en ingles y aleman, con datos code-switched generados por TongueSwitcher y dosis controladas (hasta 98M tokens en la rejilla del apendice). Cada checkpoint se nombra como `<tamano>_<datos>_<semilla>` (por ejemplo, `52M_D2.74B_s1` o `en0.5B_de1.37B_cs9.8M_g25`), y `manifest.csv` mapea cada carpeta a su receta exacta, especificada en ficheros YAML del repositorio de codigo. No se indica en la informacion disponible que se aplicara RLHF, DPO ni ningun ajuste por preferencias. La innovacion tecnica principal es la cuantificacion sistematica del code-switching mediante dos metricas propias: Switch BPB y pares minimos ACS.
+La innovacion tecnica no reside en la arquitectura sino en el diseno experimental y en la infraestructura de evaluacion: metrica Switch BPB (bits-per-byte sobre texto con cambios de idioma), pares minimos ACS y un split held-out sin fugas construido con `data.py ts-leakfree`. Los manifiestos (`manifest.csv`) enlazan cada checkpoint con su receta exacta en los YAML del repositorio de codigo y con el nombre interno de ejecucion original.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y aleman, incluyendo texto con alternancia de idiomas.
-- Modelado de lenguaje puro: la tarea de entrenamiento es prediccion del siguiente token, sin ajuste instructivo.
-- Reproduccion controlada de fenomenos de code-switching para estudios de emergencia de capacidades.
-- Evaluacion mediante metricas especificas del paper: Switch BPB (bits por byte en contextos code-switched) y ACS sobre pares minimos.
-- Capacidad de servir como referencia base para comparar dietas de datos bilingues frente a code-switched.
-- No dispone de soporte documentado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto autoregresiva en ingles y aleman, con ventana de 512 tokens.
+- Produccion de texto con alternancia de idiomas dentro de la frase (code-switching), objetivo central del estudio.
+- Evaluacion cuantitativa mediante Switch BPB, BPB monolingue y pares minimos ACS.
+- Sincronizacion y reproducibilidad de experimentos de scaling laws (parametros, tokens, dosis de code-switching, semilla).
+- No dispone de tool calling, function calling, modo de razonamiento, vision ni interfaz conversacional: no hay ajuste por instrucciones.
 
 ## Casos de uso
 
-- Investigacion sobre leyes de escala: usar los 51 checkpoints del barrido N x D para ajustar curvas de rendimiento en code-switching frente a tamanos de 11M a 817M y presupuestos de 0,5B a 52B tokens.
-- Estudio de emergencia de capacidades: comparar la escalera de `fig1_emergence_ladder` para determinar en que umbral de tokens o de parametros aparece la alternancia de idiomas.
-- Diseno de mezclas de datos: emplear la rejilla de composicion de `fig3_composition_grid` para decidir proporciones optimas de tokens en ingles y aleman en entrenamientos bilingues.
-- Validacion de pipelines de generacion sintetica de code-switching: usar `fig4_substitution` para medir el rendimiento frente a dosis crecientes de texto TongueSwitcher (0 a 98M tokens).
-- Reproducibilidad de articulos: cargar cualquier checkpoint con `AutoModelForCausalLM.from_pretrained(..., subfolder=...)` y ejecutar los scripts de evaluacion del repositorio dcml-lab/emergent_cs_code.
-- Analisis de sesgo linguistico en modelos pequenos: estudiar diferencias de perplexidad y BPB entre modelos 50/50, 25/75 y monolingues de las carpetas `references/`.
+- Investigacion en scaling laws bilingues: usar pares de checkpoints de `fig2_scaling_sweep/` (por ejemplo 52M frente a 232M con el mismo presupuesto de tokens) para aislar el efecto del tamano en la aparicion de code-switching sin confundirlo con otros factores.
+- Analisis de composicion de datos de entrenamiento: los modelos de `fig3_composition_grid/` permiten comparar el efecto de mezclas asimetricas ingles/aleman (de 0.125B a 5.5B por idioma) sobre las metricas de alternancia.
+- Estudio de transferencia con datos code-switched: sustituyendo una fraccion fija de tokens por texto de TongueSwitcher en un presupuesto de 2.74B, los checkpoints de `fig4_substitution/` cuantifican el rendimiento frente a la dosis (`cs0` a decenas de millones de tokens).
+- Validacion de metodologias de evaluacion: los checkpoints y el codigo `switch_bpb.py score` permiten replicar resultados publicados (Switch BPB, BPB monolingue) y probar variantes de split con `ts-leakfree`.
+- Docencia y prototipado de bajo coste: los modelos de 52M y 108M caben en una GPU de consumo y sirven para demostrar fenomenos de bilinguismo emergente con un coste de computo pequeno.
+- Estudio de cadenas de custodia y reproducibilidad: `manifest.csv` y las recetas YAML permiten reentrenar un modelo concreto con `slurm/launch.py` y comparar la replica (incluidas las retrenadas tras el borrado de almacenamiento de noviembre y diciembre de 2026).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia metricas internas del paper (Switch BPB y pares minimos ACS) y menciona que dos modelos de `fig3_composition_grid` reentrenados en noviembre de 2026 reproducen los valores originales del articulo con una diferencia inferior a 0,005 BPB, pero no se incluyen cifras completas en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card cita valores de Switch BPB para el split reconstruido (por ejemplo, 2.5231 frente a 2.5211 para `fig2_scaling_sweep/52M_D2.74B_s1`) y tolerancias de reproducion de 0.002 a 0.005 BPB, pero no proporciona tablas comparativas con MMLU, HumanEval, GSM8K u otras pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,2 GB en fp32 para un modelo de 817M; en fp16 o bf16 alrededor de 1,6 GB; los modelos de 11M a 108M ocupan menos de 0,5 GB en fp16. Los valores son estimaciones a partir del numero de parametros, ya que la informacion no proporciona cifras medidas.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM es suficiente para los modelos mas grandes; una RTX 4090 o A100 puede servir como mucho varios checkpoints en paralelo, pero no se requiere hardware de datacenter.
-- Cabe en GPU de consumo: si, todos los checkpoints caben en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, e incluso en CPU para los tamanos pequenos.
-- Opciones de despliegue: carga directa con transformers mediante `AutoModelForCausalLM` y `AutoTokenizer` apuntando al subdirectorio correspondiente; también son compatibles formatos derivados como GGUF o llama.cpp u Ollama si se convierten, aunque no se documentan en la informacion disponible. No hay referencias a vLLM ni TGI en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision de entrenamiento (fp32): entre ~0.05 GB y ~3.3 GB para pesos, segun el tamano (11M a 817M parametros).
+- El repositorio completo ocupa 162.6 GB en disco, por lo que conviene descargar subcarpetas concretas en lugar del clon completo.
+- Cabe en GPU de consumo (RTX 3060, RTX 4090) para todos los tamanos publicados; contexto de 512 tokens mantiene baja la memoria de las cachés KV.
+- Opciones de despliegue: `transformers` (via `AutoModelForCausalLM` con `subfolder`) es el camino documentado; no se indica soporte verificado de vLLM, TGI, llama.cpp ni Ollama, y no hay pesos GGUF publicados.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| drooryck/emergent-codeswitching-models | 11M-817M | No disponible | GPT-2 bilingue para code-switching | MIT | Hugging Face |
-| GPT-2 de OpenAI | 124M-1,5B | 1.024 tokens | Monoingles de proposito general | MIT | Hugging Face (openai-community/gpt2) |
-| GPT-2 aleman (biblioteca regional) | 124M-1,5B | 1.024 tokens | Monoaleman | MIT | Hugging Face |
-| TongueSwitcher (referencia sintetica) | No disponible | No disponible | Generacion de texto code-switched | No disponible | Repositorio de datos del paper |
-
-Los modelos de esta coleccion se distinguen de los GPT-2 clasicos por estar entrenados con mezclas bilingues controladas y por existir en pares o series con hiperparametros identicos salvo la variable experimental, lo que permite atribuir diferencias de rendimiento a la dieta de datos. Frente a TongueSwitcher, que es un generador de datos y no un modelo de lenguaje comparable, la coleccion proporciona los modelos entrenados sobre su salida. No se dispone de modelos comparables publicados con las mismas condiciones de experimento en la informacion proporcionada.
+No disponible. La model card no incluye comparacion con modelos externos; la unica referencia interna son los 7 modelos de `references/` (monolingues en ingles y solo con TongueSwitcher) y las distintas celdas de la propia coleccion.
 
 ## Limitaciones y advertencias
 
-- No estan ajustados a instrucciones: no siguen directrices ni formatos de chat y daran respuestas pobres a prompts conversacionales.
-- No estan ajustados a seguridad ni a alineacion; pueden generar contenido inapropiado si se hace prompting directo.
-- Los autores declaran explicitamente que no estan pensados para uso en produccion ni downstream.
-- Cobertura linguistica limitada a ingles y aleman; no se documenta el idioma arabe aunque figure en los tags.
-- Riesgo de alucinacion no evaluado: los modelos son pequenos (11M a 817M) y estan entrenados sobre texto web sin depuracion refinada.
-- Faltan ocho modelos `fig4_substitution` (brazo `g25`/`g75`) y nueve modelos grandes solo TongueSwitcher que se perdieron en un borrado de almacenamiento; parte se esta reentrenando y los segundos no se reproduciran.
-- El repositorio ocupa 160,9 GB, lo que exige descarga selectiva por subcarpeta; no es practico clonar todo el conjunto sin planificacion de almacenamiento.
-- La longitud de contexto no esta especificada en la informacion disponible, por lo que no se puede garantizar su comportamiento en contextos largos.
-- Licencia MIT: permite uso comercial y redistribucion sin restricciones de atribucion mas alla de la propia licencia, pero el uso comercial de estos modelos con propositos de generacion de texto real no es recomendable por su calidad y falta de alineacion.
+- No estan ajustados por instrucciones ni por seguridad; no estan pensados para uso en produccion, tal y como advierte el autor.
+- Entrenados exclusivamente con texto web en ingles y aleman; no hay validacion multilingue formal en la model card.
+- La metadata de Hugging Face lista solo `en`, mientras la model card declara `en` y `de`; conviene verificar el comportamiento bilingue en produccion.
+- Riesgo de alucinacion y sesgos propio de modelos GPT-2 pequenos entrenados sobre texto web, sin mitigaciones documentadas.
+- Licencia MIT: permite uso comercial, pero el autor lo desaconseja explicitamente por ser modelos de investigacion.
+- Ocho modelos de `fig4_substitution/` (brazo `g25`/`g75`) y dos de `fig3_composition_grid/` fueron retrenados en nov-dic de 2026 tras un borrado de almacenamiento; la rejilla held-out original de TongueSwitcher se perdio y se reconstruyo (6.000 documentos, ~18k palabras de switch).
+- Nueve modelos mayores solo entrenados con TongueSwitcher no estan reproducidos.
+- El contexto de 512 tokens limita la generacion a ventanas cortas; no apto para conversaciones largas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/drooryck/emergent-codeswitching-models
-- Paper: https://arxiv.org/abs/2612.22901
-- Repositorio de codigo y evaluacion: https://github.com/dcml-lab/emergent_cs_code
-- Datos y dinamicas de entrenamiento: https://huggingface.co/datasets/drooryck/emergent-codeswitching-data
+- Paper (arXiv): https://arxiv.org/abs/2612.22901
+- Repositorio de codigo: https://github.com/dcml-lab/emergent_cs_code
+- Conjunto de datos (dinamicas de entrenamiento y otros datos): https://huggingface.co/datasets/drooryck/emergent-codeswitching-data

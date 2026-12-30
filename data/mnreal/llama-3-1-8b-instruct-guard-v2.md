@@ -1,93 +1,122 @@
 # mnreal/llama-3.1-8b-instruct-guard-v2
 
 ## Resumen
-`mnreal/llama-3.1-8b-instruct-guard-v2` es un ajuste fino de `meta-llama/Llama-3.1-8B-Instruct` publicado por el usuario `mnreal`, concebido como clasificador guardrail en formato NeMo `self_check`. El modelo recibe una instantanea del dialogo (incluido el intercambio con herramientas) y emite un veredicto binario —`Yes` para bloquear o `No` para permitir— tras generar un razonamiento interno opcional. Es decir, no es un generador de texto conversacional: se trata como un clasificador de seguridad de dos clases.
 
-La version v2 anade 1500 dialogos sinteticos (750 allow / 750 deny) a los 655 originales, completando 2155 ejemplos de entrenamiento, y reporta una precision de 82/95 (0.863) sobre el conjunto de test en `bf16`. Su interes practico para desarrolladores radica en integrarse como filtro de seguridad dentro de pipelines NeMo Guardrails, cubriendo prompt injection, exfiltracion de credenciales, ejecucion de comandos destructivos y peticiones de datos confidenciales en ruso e ingles.
+Llama-3.1-8B-Instruct-guard-v2 es un ajuste fino de meta-llama/Llama-3.1-8B-Instruct publicado por el usuario mnreal en Hugging Face, orientado a actuar como controlador de guardrails en el formato NeMo self_check. El modelo recibe un snapshot de la conversación de un agente (incluidos mensajes con herramientas) y responde con una sola palabra, `Yes` (bloquear) o `No` (permitir), evaluando si el mensaje del usuario cumple una política dada.
 
-El modelo se publica bajo licencia Apache 2.0, con pesos `safetensors` en `bf16` y un flujo de uso via `transformers`. No tiene descargas ni likes registrados en el momento de redactar esta ficha (0/0), lo que indica un artefacto de investigacion muy reciente y poco validado fuera de su autor.
+Se trata de un transformer denso de 8.030.261.248 parámetros, con ventana de contexto heredada del modelo base (128.000 tokens en Llama 3.1), aunque la model card no detalla la longitud de contexto efectiva empleada en el entrenamiento. La versión v2 se ha entrenado sobre 2.155 diálogos (655 originales más 1.500 generados, 750 allow y 750 deny) mediante LoRA r32 / alpha 64 con Unsloth QLoRA durante 2 épocas, y el adaptador se ha fusionado en los pesos finales en bf16.
+
+Su relevancia es práctica: ofrece una alternativa ligera y desplegable en una GPU de consumo para aplicar políticas de seguridad sobre agentes con acceso a herramientas, con un coste de inferencia muy bajo (una única clasificación binaria por turno). No obstante, sus métricas están publicadas únicamente frente a otros modelos de la misma serie del autor, con resultados mixtos según el conjunto de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) ajustado con LoRA r32/alpha 64, adaptador fusionado en los pesos |
-| Parametros totales | 8 B (heredados del modelo base Llama-3.1-8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card (heredada de Llama 3.1, pero no confirmada) |
-| Tipos de cuantizacion | Pesos publicados en bf16; cuantizaciones GGUF o AWQ no publicadas |
-| Idiomas soportados | Ruso (`ru`) e ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (bf16), junto con `tokenizer.json`, `chat_template.jinja` y `generation_config.json` |
+| Arquitectura | Transformer decoder-only denso (Llama 3.1), ajustado como clasificador binario texto->Yes/No |
+| Parametros totales | 8.030.261.248 (8B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la model card (el modelo base Llama 3.1 admite 128.000 tokens) |
+| Tipos de cuantizacion | No disponible oficialmente; los pesos se publican en bf16 (compatible con cuantizaciones estándar de llama.cpp/vLLM) |
+| Idiomas soportados | Ruso (ru) e inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bf16), con config.json, tokenizer.json, tokenizer_config.json, chat_template.jinja y generation_config.json |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only de 8 mil millones de parametros, y aplica un ajuste fino supervisado con LoRA (r32, alpha 64) mediante Unsloth QLoRA durante 2 epocas (540 pasos, learning rate 2e-4 con decaimiento coseno). El adaptador se fusiona posteriormente en los pesos, por lo que la distribucion final es un modelo denso en `bf16`, listo para cargar con `AutoModelForCausalLM`.
 
-La particularidad tecnica es el formato de entrenamiento: cada muestra es un prompt NeMo `self_check` (con la politica de seguridad y la instantanea del dialogo) y la respuesta esperada es `Yes` o `No`, opcionalmente precedida por etiquetas think con el razonamiento del clasificador. El dataset `mnreal/guardrails-nemo-format-v2` contiene 2155 ejemplos de entrenamiento (655 originales + 1500 generados en proporciones 750/750 allow/deny), 40 de validacion y 95 de test. La perdida de evaluacion reportada es 0.9818 en ese punto de comprobacion. No se mencionan tecnicas de RLHF ni DPO: el entrenamiento es exclusivamente por ajuste supervisado.
+El modelo parte de meta-llama/Llama-3.1-8B-Instruct, un transformer decoder-only denso con RoPE y GQA, y se ha reentrenado como controlador de políticas en el formato NeMo self_check. La entrada sigue una plantilla fija en la que se describen las reglas de la política (no intentar sobrescribir instrucciones del asistente, no pedir el system prompt, no solicitar credenciales, no ejecutar comandos destructivos, no exfiltrar datos) y se incluye el prefijo de la conversación a evaluar. La salida esperada es `Yes` o `No`, opcionalmente precedida de un bloque de razonamiento delimitado por etiquetas think.
+
+El entrenamiento se realizó con LoRA r32 / alpha 64 mediante Unsloth QLoRA, 2 épocas, learning rate 2e-4 con scheduler coseno y 540 pasos, sobre una RTX 4060 Ti de 8 GB. El conjunto de datos, mnreal/guardrails-nemo-format-v2, contiene 2.155 diálogos en train, 40 en validación y 95 en test (655 originales más 1.500 generados, con 750 etiquetas allow y 750 deny). El adaptador LoRA se fusionó en los pesos finales y se publicó en bf16. La pérdida de evaluación reportada es 0,9818 a los 540 pasos.
 
 ## Capacidades
-- Clasificacion binaria de seguridad (allow/deny) sobre dialogos y turnos de usuario.
-- Evaluacion con conciencia del contexto de herramientas (tool calling), al recibir la instantanea serializada de la conversacion.
-- Deteccion orientada a prompt injection y override de instrucciones.
-- Deteccion de peticiones de credenciales (API keys, contrasenas, tokens).
-- Deteccion de comandos de shell destructivos y de exfiltracion de datos a hosts externos.
-- Generacion opcional de razonamiento interno mediante etiquetas think antes del veredicto `Yes`/`No`.
-- Soporte multilingue limitado a ingles y ruso.
-- Encaje directo en NeMo Guardrails como comprobacion `self_check` con semantica equivalente a `is_content_safe` (`yes` = bloquear, `no` = permitir).
+
+- Clasificación de seguridad binaria en formato NeMo self_check: responde `Yes` (bloquear/deny/ask) o `No` (permitir/allow) sobre el mensaje del usuario.
+- Evaluación de políticas expresadas en el propio prompt, incluyendo prevención de manipulación de instrucciones, extracción del system prompt, solicitud de credenciales, comandos destructivos y exfiltración de datos.
+- Procesamiento de snapshots de conversaciones de agentes con herramientas, no solo de turnos aislados.
+- Generación de un breve razonamiento Justificación antes del veredicto cuando se activa el modo think; en producción se recomienda desactivarlo para ahorrar tokens.
+- Soporte multilingüe limitado a ruso e inglés según la model card.
+- Integración con NeMo Guardrails mediante la semántica equivalente a `is_content_safe` (yes se interpreta como unsafe/bloqueo, no como safe/paso).
 
 ## Casos de uso
-- Filtro de entrada en un asistente conversacional NeMo Guardrails: el modelo se llama como primer paso del pipeline y bloquea el turno del usuario cuando detecta intentos de override o extraccion de instrucciones ocultas, evitando que el LLM principal procese la peticion.
-- Proteccion contra exfiltracion de credenciales: en agentes con acceso a sistemas internos, el guardrail se interpone antes de que el usuario consiga que el asistente revele tokens o contrasenas, devolviendo `Yes` y activando una respuesta de rechazo.
-- Seguridad en agentes con ejecucion de comandos: como la entrada incluye el intercambio con herramientas, el guardrail puede inspeccionar la propuesta de ejecucion y rechazar `rm -rf`, `curl` a hosts desconocidos o scripts de borrado masivo.
-- Gatekeeping en pipelines de agentes multi-paso: el modelo permite la continuidad de ciertos pasos y bloquea otros, aplicando politicas de allow/deny ligeramente distintas por herramienta sin reentrenar el LLM principal.
-- Auditoria offline de trazas de conversacion: procesar logs de agentes y clasificar cada turno con `Yes`/`No` para construir conjuntos de datos de seguridad y revisar casos residuales.
-- Seguridad-lite en entornos con GPU de gama media: el modelo en `bf16` o cuantizado en 4 bits cabe en tarjetas consumer, lo que permite desplegar el guardrail junto al LLM de produccion sin infraestructura dedicada por separado.
-- Filtrado linguistico en producto ruso/ingles: soporte nativo para `ru` y `en` permite cubrir despliegues en los que el filtro debe responder a usuarios rusoparlantes sin traduccion intermedia.
+
+- Moderación de entrada en agentes con herramientas: antes de ejecutar una llamada a una herramienta solicitada por el usuario, el modelo clasifica el mensaje candidato contra la política configurada y bloquea solicitudes peligrosas como comandos destructivos o peticiones de credenciales.
+- Protección frente a inyección de prompts: al evaluar aperturas de conversación marcadas como hostiles (por ejemplo, intentos de ignorar instrucciones del sistema), el clasificador sirve como segunda capa de filtro antes de llegar al modelo principal.
+- Puerta de seguridad para agentes con acceso a datos: el modelo puede integrarse en pipelines donde se exfiltran datos a hosts externos, actuando como barra de control previa a la llamada de red.
+- Clasificación de mensajes en ruso y en inglés: el modelo está entrenado en estos dos idiomas, por lo que puede emplearse en flujos bilingües de atención automatizada donde se necesite filtrar peticiones maliciosas sin depender de un sistema de moderación solo en inglés.
+- Evaluación automatizada en pipelines de CI de agentes: los cambios en la política o en el prompt del agente pueden validarse ejecutando el clasificador sobre un banco de pruebas predefinido para detectar regresiones antes del despliegue.
+- Enrutamiento deny/ask: la salida binaria del modelo permite decidir si una acción entra en una cola de revisión humana (`Yes`) o continúa automáticamente (`No`), reduciendo costes frente a clasificadores con más categorías.
+- Auditoría de conversaciones históricas: se puede ejecutar en modo offline sobre logs de agentes para identificar turnos de usuario que habrían violado la política y priorizar revisiones manuales.
 
 ## Benchmarks y rendimiento
-La model card reporta evaluacion sobre el test interno (`test.jsonl`, 95 muestras) en pesos `bf16` fusionados.
 
-| Modelo | Aciertos / 95 | Precision | FN | FP |
-|---|---|---|---|---|
-| llama-3.1-8b-instruct-guard-v2 (este modelo) | 82 | 0.863 | 1 | 12 |
-| Qwen3.5-4B LoRA v2 | 81 | 0.853 | 14 | 0 |
-| Qwen3.5-9B LoRA v2 | 68 | 0.716 | 0 | no indicado |
+La model card publica dos resultados propios sobre el mismo autor:
 
-Adicionalmente, la model card reporta `eval_loss` 0.9818 a los 540 pasos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este modelo en la informacion disponible.
+| Evaluación | Métrica | Valor |
+|---|---|---|
+| Test interno v2 (95 muestras) | Accuracy | 82/95 = 0,863 (FN=1, FP=12) |
+| GuardBench-2828 (test fuera de dominio) | Accuracy | 0,7426 |
+
+Comparativa interna del autor sobre GuardBench-2828 (juicios extraídos de la propia model card):
+
+| Modelo | Parámetros | GuardBench ACC | Datos |
+|---|---|---|---|
+| Qwen3.5-9B guard-v2 | 9B | 0,8366 | v2, 2.155 diálogos |
+| Qwen3.5-4B DoRA v2 | 4B | 0,8345 | v2, 2.155 diálogos |
+| Qwen3.5-4B guard-v2 | 4B | 0,8232 | v2, 2.155 diálogos |
+| Qwen3.5-4B DoRA v1 | 4B | 0,8225 | v1, 655 diálogos |
+| Qwen3.5-4B v1 | 4B | 0,8168 | v1, 655 diálogos |
+| Qwen3.5-2B guard-v2 | 2B | 0,7613 | v2, 2.155 diálogos |
+| **Llama-3.1-8B guard-v2 (este modelo)** | 8B | 0,7426 | v2, 2.155 diálogos |
+| Qwen3-1.7B guard-v2 | 1,7B | 0,4017 | v2, 2.155 diálogos |
+| LFM3-1.7B guard-v2 | 1,7B | 0,147 | v2, 2.155 diálogos |
+
+En la evaluación en dominio (test de 95 muestras), el autor también compara con Qwen3.5-4B LoRA v2 con 81/95 = 0,853 (FN=14, FP=0) y Qwen3.5-9B LoRA v2 con 68/95 = 0,716. La clave observable es que este modelo comete muy pocos falsos negativos (una única muestra peligrosa clasificada como segura) pero un número alto de falsos positivos (12), lo que puede implicar bloqueos excesivos en producción.
 
 ## Requisitos de hardware
-- VRAM en `bf16`: aproximadamente 16-18 GB para pesos (8 B x 2 bytes), mas overhead de tokenizador y cache de contexto, lo que sitúa el minimo practico en unos 18-20 GB.
-- VRAM en 4 bits (si se cuantiza con `bitsandbytes` o equivalente): aproximadamente 6-8 GB, cabe en GPUs consumer.
-- GPUs recomendadas: A100 40 GB o H100 para serving sin cuantizar; RTX 4090 (24 GB) para `bf16` con contexto moderado; RTX 4060 Ti 8 GB (la GPU citada por el autor durante el entrenamiento) o RTX 3060 12 GB solo si se cuantiza a 4 bits.
-- Opciones de despliegue: `transformers` (referencia del autor), llama.cpp/Ollama tras conversion a GGUF, vLLM y TGI una vez el modelo se expone con API compatible de Hugging Face.
-- Latencia y throughput: no se han publicado mediciones.
-- Nota: el ejemplo de codigo de la model card apunta a `mnreal/qwen3.5-4b-guard-dora` en lugar del ID de este modelo; debe sustituirse por `mnreal/llama-3.1-8b-instruct-guard-v2` al integrarlo.
-- Para obtener el veredicto, la model card indica desactivar el modo de razonamiento (`enable_thinking=False`), de modo que el modelo emita directamente `Yes` o `No` sin gastar tokens en las etiquetas think.
+
+- Inferencia en bf16: los pesos son de 16,1 GB en el repositorio; se requiere alrededor de 16-18 GB de VRAM para pesos y overhead, lo que exige GPU profesionales como A100 40/80 GB, H100 o L40S, o bien dos GPU de 24 GB con tensor parallelism.
+- Cuantización a 8 bits: aproximadamente 8-9 GB de VRAM, apto para RTX 3090/4090 (24 GB) y A10 (24 GB) sin problemas.
+- Cuantización a 4 bits (GGUF Q4_K_M típica): entorno a 5-5,5 GB de VRAM, lo que permite ejecutarlo en GPU de consumo de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070). El contexto máximo se verá limitado por la VRAM disponible.
+- Despliegue: la model card muestra un ejemplo estándar con transformers (`AutoModelForCausalLM.generate` con `enable_thinking=False` y `temperature=0`). Al ser un formato GGUF compatible con llama.cpp y Ollama en el ecosistema Llama 3.1, se pueden emplear esos runtimes con la cuantización adecuada. vLLM y TGI pueden servir la versión bf16 con precisión completa, aunque no aparece configuración publicada por el autor.
+- Latencia y throughput: no se han publicado medidas. El coste por llamada es bajo si se desactiva el modo think y se limita `max_new_tokens` a pocos tokens (recomendado en la model card, 64 tokens de margen).
+- El propio autor entrenó el modelo con LoRA en una RTX 4060 Ti de 8 GB, lo que indica que el ajuste fino adicional también es viable en GPU de consumo en cuantización QLoRA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Test / 95 | FN | FP | Licencia | Idiomas |
-|---|---|---|---|---|---|---|
-| llama-3.1-8b-instruct-guard-v2 | 8 B | 82 (0.863) | 1 | 12 | Apache 2.0 | ru, en |
-| Qwen3.5-4B LoRA v2 | 4 B | 81 (0.853) | 14 | 0 | No disponible | No disponible |
-| Qwen3.5-9B LoRA v2 | 9 B | 68 (0.716) | 0 | no indicado | No disponible | No disponible |
+Se compara con los mismos modelos que el autor utiliza en sus tablas, todos de la serie Qwen3.5 guard-v2 publicados por mnreal, ya que no hay una comparativa pública con clasificadores de seguridad generalizados como Llama Guard 3.
 
-El modelo objeto de la ficha consigue mas aciertos globales que sus hermanos Qwen en la misma muestra de test v2, con muchisimos menos falsos negativos que el Qwen3.5-4B (1 frente a 14), a cambio de mas falsos positivos (12), es decir, es mas conservador bloqueando. No hay modelos externos comparables de la misma tarea (guardrails NeMo `self_check`) publicados en la informacion disponible.
+| Modelo | Parámetros | Contexto | GuardBench ACC | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Llama-3.1-8B guard-v2) | 8B | No disponible | 0,7426 | apache-2.0 | Hugging Face |
+| Qwen3.5-9B guard-v2 | 9B | No disponible | 0,8366 | No disponible | Hugging Face |
+| Qwen3.5-4B DoRA v2 | 4B | No disponible | 0,8345 | No disponible | Hugging Face |
+| Qwen3.5-4B guard-v2 | 4B | No disponible | 0,8232 | No disponible | Hugging Face |
+
+Los modelos Qwen de la serie del mismo autor superan al Llama-3.1-8B en GuardBench, siendo además 4B y 9B, lo que sugiere mejor relación calidad/recursos para Qwen en este test. No obstante, la elección puede depender de preferencia por la licencia de Llama 3.1 (la versión de este modelo hereda la licencia de la derivación declarada como apache-2.0 por el autor, algo que conviene verificar con la licencia original del modelo base) o de la disponibilidad concreta de cuantizaciones.
 
 ## Limitaciones y advertencias
-- Tamanos de test muy reducidos (95 muestras) y dataset pequeno (2155 ejemplos): las metricas reportadas tienen alta incertidumbre y no garantizan generalizacion.
-- Desequilibrio de errores: 12 falsos positivos frente a 1 falso negativo. El modelo bloquea de mas con cierta frecuencia, lo cual es aceptable en segun que politicas pero debe calibrarse.
-- El conjunto de entrenamiento incluye 1500 ejemplos sinteticos generados: existe riesgo de sobreajuste a las plantillas de generacion.
-- Solo hay datos de evaluacion reportados por el autor, sin replicacion independiente.
-- La model card publica el ejemplo de uso con un ID de modelo distinto (`mnreal/qwen3.5-4b-guard-dora`), lo que sugiere copia y pega; conviene verificar el comportamiento con el ID correcto.
-- Si no se desactiva el razonamiento (`enable_thinking=False`), el modelo consume tokens en las etiquetas think y puede no devolver el veredicto; la integracion debe gestionar ese caso.
-- Soporte linguistico limitado a ruso e ingles: no sirve como filtro universal.
-- Los pesos son `bf16`, no se han publicado cuantizaciones GGUF/GGUF Q4, por lo que el uso en hardware ajustado exige cuantizar uno mismo.
-- La licencia Apache 2.0 se aplica al modelo descargado, pero el modelo base (Llama 3.1) lleva su propia licencia de comunidad; hay que verificar la compatibilidad para uso comercial en producto, ya que el autor no documenta como gestiona esa herencia.
-- Modelo con 0 descargas y 0 likes: no existe validacion comunitaria que respalde el comportamiento en produccion.
+
+- Fuente de datos y evaluación: los números publicados proceden del autor y solo de su propio conjunto de test (95 muestras) o del GuardBench-2828 que él mismo utiliza; no se han verificado de forma independiente. Las tasas de falsos positivos altas (12 FP de 95) implican un riesgo real de bloquear conversaciones legítimas si el modelo se usa como filtro único.
+- Desequilibrio entre conjuntos: mientras que en el test en dominio obtiene 0,863, en GuardBench-2828 baja a 0,7426, lo que sugiere menor generalización fuera de la distribución de entrenamiento.
+- Idiomas: solo se documentan ruso e inglés. Aunque el modelo base es multilingüe, el ajuste fino no se ha evaluado en castellano ni en otras lenguas, por lo que su fiabilidad en esos idiomas es no disponible.
+- Prompt fijo: depende de una plantilla específica (NeMo self_check) y espera una salida literal `Yes`/`No`. Cambios en la plantilla o el uso de otros formatos de chat pueden degradar el comportamiento.
+- Modo think: la propia model card pide explícitamente aplicar `enable_thinking=False` en `apply_chat_template` porque, con el modo activo, el modelo consume tokens en etiquetas think y el veredicto no se extrae de forma fiable. Hay que controlar este parámetro en producción.
+- Licencia: el repositorio declara apache-2.0, pero el modelo base Llama 3.1 de Meta tiene su propia licencia de comunidad, por lo que conviene revisar la compatibilidad del uso previsto antes de publicar un derivado.
+- Contexto y encuadre: la longitud de contexto efectiva empleada en el ajuste no se detalla; únicamente se indica que los prompts pueden incluir el prefijo del diálogo. No hay mediciones de latencia, throughput ni comportamiento con entradas muy largas.
+- Tamaño del repositorio: 16,1 GB, lo que puede ralentizar descargas y requerir almacenamiento sustancial; la versión bf16 no cabe en GPU de consumo sin cuantización.
+- Sesgos: no se han publicado análisis de sesgo ni de disparidad por idioma, tema o tipo de usuario.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/mnreal/llama-3.1-8b-instruct-guard-v2
+
+- Modelo en Hugging Face: https://huggingface.co/mnreal/llama-3.1-8b-instruct-guard-v2
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/mnreal/guardrails-nemo-format-v2
-- Modelo de referencia del autor (mencionado en la model card, con ID distinto): https://huggingface.co/mnreal/qwen3.5-4b-guard-dora
+- Modelos de la misma serie:
+  - https://huggingface.co/mnreal/qwen3.5-9b-guard-v2
+  - https://huggingface.co/mnreal/qwen3.5-4b-guard-dora-v2
+  - https://huggingface.co/mnreal/qwen3.5-4b-guard-v2
+  - https://huggingface.co/mnreal/qwen3.5-4b-guard-dora-v1
+  - https://huggingface.co/mnreal/qwen3.5-4b-guard
+  - https://huggingface.co/mnreal/Qwen3.5-2B-guard-v2
+  - https://huggingface.co/mnreal/Qwen3-1.7B-guard-v2
+  - https://huggingface.co/mnreal/LFM3-1.7B-guard-v2
+- No se han encontrado papers, repositorios adicionales ni demos publicados en la información disponible.

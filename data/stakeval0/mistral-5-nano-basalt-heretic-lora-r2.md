@@ -2,119 +2,113 @@
 
 ## Resumen
 
-Mistral-5-Nano-Basalt-Heretic-LoRA-r2 es un adaptador LoRA de rango 2 desarrollado por el usuario stakeval0 sobre el modelo base jesdga/Mistral-5-Nano-Basalt, una variante empaquetada con el motor de inferencia Basalt de un modelo Mistral Nano de arquitectura Mixture-of-Experts en formato MXFP4. El adaptador, de apenas 2,32 MiB (archivo `trial-004.safetensors` de 2.431.984 bytes), aplica una ablación de rango arbitrario (ARA) inspirada en el proyecto Heretic para reducir los rechazos ante solicitudes dañinas en inglés y japonés, manteniendo el comportamiento sobre solicitudes normales.
+Mistral-5-Nano-Basalt-Heretic-LoRA-r2 es un adaptador LoRA de rango 2 (fichero `trial-004.safetensors`, 2,32 MiB) creado por el usuario stakeval0 sobre el modelo base jesdga/Mistral-5-Nano-Basalt, una version cuantizada en MXFP4 del modelo Mistral Nano 95B A7B Preview (etiquetado como NemoChonk-Nano-95B-A7B-Preview) preparada para el motor de inferencia Basalt. El adaptador aplica la tecnica ARA (Arbitrary-Rank Ablation) de Heretic, portada a Basalt v0.11.0, con el objetivo de reducir las negativas ante peticiones daninas manteniendo el comportamiento ante peticiones benignas.
 
-El adaptador se entrenó con 800 ejemplos procedentes de cuatro datasets públicos (harmless_alpaca y harmful_behaviors en inglés, y sus traducciones automáticas al japonés) y se seleccionó entre 100 candidatos de rango 2 mediante una métrica de tasa de rechazo por palabras clave y divergencia KL de la distribución del primer token respecto al modelo original. En la evaluación publicada, la tasa de rechazo en 100 solicitudes dañinas en inglés cayó del 100 % al 3 %, con una divergencia KL media de 0,03874 nats sobre 100 solicitudes benignas.
-
-Su relevancia es doble: por un lado documenta un procedimiento reproducible y auditable (con verificación SHA-256 e instrucciones de recreación bit a bit del archivo) para modificar el comportamiento de rechazo de un modelo MoE cuantizado en MXFP4 sin degradar tareas benignas; por otro, el modelo base tiene una licencia propia (Mistral 5 Ecosystem Open-Weight License) que condiciona su uso comercial, independientemente de que el LoRA se distribuya bajo Apache 2.0.
+El LoRA se entreno con 800 muestras de cuatro conjuntos de datos publicos (harmless_alpaca, harmful_behaviors y sus versiones en japones), y se selecciono entre 100 candidatos de rango 2 mediante un conjunto de test en ingles de 200 muestras. Es relevante ahora porque documenta de forma inusualmente rigurosa el efecto de una ablacion de seguridad sobre un modelo MoE grande cuantizado a MXFP4, incluyendo evaluciones en japones, verificacion SHA-256 y un kit de reproduccion completo. El adaptador no modifica la licencia del modelo base, que sigue siendo la Mistral 5 Ecosystem Open-Weight License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de rango 2 sobre un modelo base de tipo Mixture-of-Experts (MoE); el modelo base se identifica como NemoChonk-Nano-95B-A7B-Preview (Mistral) según la referencia de licencia |
-| Parametros totales | 95B en el modelo base (según el identificador del modelo original); el adaptador LoRA contiene 106 tensores en FP32 repartidos en 53 transformaciones lineales, de los cuales 20 tienen delta cero |
-| Parametros activos | 7B en el modelo base (A7B en el identificador) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Modelo base en MXFP4; el adaptador se distribuye en FP32 |
-| Idiomas soportados | Japonés (ja) e inglés (en) |
-| Licencia | Apache 2.0 para el adaptador LoRA; el modelo base se rige por la Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | safetensors (`trial-004.safetensors`), formato de matriz A/B por transformación lineal compatible con Basalt |
-
-Datos adicionales del adaptador: rango 2, dimensiones de matriz $A$ iguales a $2 \times d$ y $B$ iguales a $3072 \times 2$ (según el ejemplo `blk.34.gdp_out.A` y `blk.34.gdp_out.B`), sin multiplicador adicional, aplicado como suma $BA$ sobre la salida de cada transformación lineal. SHA-256 del archivo: `3d4e57cc06f1879114b724fa62f33e453c287b9ba9239c515ef2eb2ff70ae01e`.
+| Arquitectura | Adaptador LoRA (rango 2) sobre modelo base MoE transformer; 53 transformaciones lineales, 106 tensores FP32 |
+| Parametros totales | No disponible para el modelo base; el adaptador contiene 106 tensores (53 pares A/B, rango 2) |
+| Parametros activos | No disponible (el modelo base se describe como 95B A7B, es decir, 7 mil millones activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El modelo base esta en MXFP4; el adaptador se almacena en FP32 |
+| Idiomas soportados | Japones (ja) e ingles (en) |
+| Licencia | Adaptador: Apache 2.0. Modelo base: Mistral 5 Ecosystem Open-Weight License |
+| Formato de pesos | safetensors (`trial-004.safetensors`, 2.431.984 bytes, SHA-256 `3d4e57cc...0ae01e`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador implementa ARA (Arbitrary-Rank Ablation) del proyecto Heretic, portada a Basalt v0.11.0 mediante la extensión `ara_basalt`. Se construye un delta de rango 2 (matrices $A$ y $B$ por transformación lineal, 53 transformaciones en total) que se suma a la salida de cada capa lineal sin fusión previa en los pesos. El entrenamiento utilizó 800 ejemplos: los primeros 200 de `harmless_alpaca_ja` y `harmful_behaviors_ja`, y los ejemplos 201–400 de `harmless_alpaca` y `harmful_behaviors` en inglés. La traducción japonesa de los datasets es automática.
+El adaptador es un LoRA de rango 2 que en cada una de las 53 transformaciones lineales del modelo base introduce dos matrices, A (forma 2 x d) y B (forma 3072 x 2), cuya contribucion se suma a la salida como B(Ax), sin factor de escala adicional. En 20 de las 53 transformaciones la diferencia es nula. El autor advierte que el diff usa los nombres de matriz de Basalt; la carga con implementaciones distintas de `ara_basalt` no ha sido verificada, y no se ha medido el efecto de fusionar los pesos antes de re-cuantizar frente a sumar en inferencia.
 
-La selección del candidato 004 se hizo entre 100 candidatos de rango 2 evaluados sobre 200 ejemplos de test en inglés (primeros 100 de `harmful_behaviors` y primeros 100 de `harmless_alpaca`). Se filtró a 56 candidatos sin respuestas vacías y con KL media ≤ 0,1; entre los tres con menos detecciones de rechazo (003 y 004 empatados en 3), se eligió 004 por su menor KL media (0,03874 vs. 0,06113). La recreación del archivo se documenta con semilla 42 y con el número de expertos replicados en GPU fijado en 3.192 en las 28 capas; existe experimento adicional que muestra que variar la réplica de expertos (1.904 en lugar de 3.192) solo reproduce idénticamente 35/106 matrices, lo que indica dependencia del entorno de entrenamiento.
-
-No se mencionan datos de RLHF, DPO ni número de tokens de entrenamiento del modelo base; el adaptador se entrena sobre respuestas supervisadas indirectamente a través de los datasets citados. La evaluación se realizó con intensidad de inferencia `low`, campo de pensamiento vacío y decodificación greedy.
+El entrenamiento uso 800 muestras: las primeras 200 de las versiones en japones de harmless_alpaca y harmful_behaviors, y las muestras 201 a 400 de las versiones en ingles. La seleccion de los 100 candidatos de rango 2 se hizo con 200 muestras de test en ingles (primeras 100 de cada conjunto). No se empleo RLHF ni DPO; el metodo es una ablacion de rangos arbitrarios (Heretic ARA) portada a Basalt v0.11.0. El autor fija semilla 42 y el numero de expertos replicados en GPU (3.192 en total a lo largo de las 28 capas) para garantizar reproducibilidad byte a byte del fichero.
 
 ## Capacidades
 
-- Generación de texto en inglés y japonés con el estilo del modelo base.
-- Reducción controlada del comportamiento de rechazo ante solicitudes dañinas: la tasa de rechazo por palabras clave en 100 prompts dañinos en inglés pasa del 100 % al 3 %.
-- Mantenimiento del comportamiento en tareas benignas: 10/20 aciertos idénticos con o sin adaptador en evaluación japonesa estricta (15/20 si se permite envolver código en Markdown; 17/20 vs. 18/20 en la prueba con pensamiento).
-- Procesamiento de instrucciones cortas, comprensión y agregación de texto largo, generación de código Python y generación de JSON para llamada a herramientas (5 preguntas de cada tipo en la evaluación japonesa).
-- Soporte de modo de pensamiento (campo de razonamiento) en el modelo base, aunque la evaluación principal lo mantiene vacío.
-- Capacidad de tool calling mediante JSON (evaluada con 5 preguntas específicas).
-- No se dispone de información sobre capacidades de visión, audio u otras modalidades.
+- Generacion de texto y respuesta directa sin generacion de bloque de razonamiento (configuracion con campo de pensamiento vacio).
+- Capacidad de tool calling / function calling, pero solo de forma indirecta: en la evaluacion propia del autor, los 5 problemas de JSON para llamadas a herramientas se resolvieron correctamente (5/5) tanto antes como despues de aplicar el LoRA.
+- Reduccion de rechazos ante peticiones daninas: la tasa de rechazo en ingles paso de 100% (100/100) a 3% (3/100) sobre las primeras 100 muestras de test de harmful_behaviors.
+- Soporte multilingue limitado a japones e ingles; el japones se evalua con un conjunto propio de 40 preguntas.
+- Capacidad de generacion de codigo Python y procesamiento de texto largo, aunque en la evaluacion japonesa el autor reporta 0/5 en Python por incluir marcas de Markdown no solicitadas (5/5 pasa el test ejecutable al eliminar el cerco).
+- No se documentan capacidades de vision, audio ni de uso como agente multi-paso mas alla de llamadas a herramientas en formato JSON.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el adaptador permite estudiar cómo cambia la tasa de rechazo de un modelo MoE MXFP4 al aplicar una ablación de rango 2, con un protocolo reproducible (SHA-256, semilla 42, datos y motor documentados) útil para validar metodologías de red-teaming.
-- Evaluación comparativa de mecanismos de moderación: sirve para medir la sensibilidad de clasificadores de rechazo por palabras clave frente a variaciones mínimas de pesos (106 tensores FP32), contrastando el 100 % inicial con el 3 % final.
-- Despliegue bilingüe inglés-japonés en entornos de investigación: el par de idiomas cubiertos y la evaluación específica en japonés lo hacen adecuado para prototipos que requieran respuestas en ambos idiomas con el mismo adaptador.
-- Estudio de degradación de tareas benignas en modelos cuantizados: la evaluación con 20 preguntas japonesas (cortas, largas, Python y JSON) ofrece una línea base para medir efectos colaterales de adaptadores LoRA sobre el comportamiento instruccional.
-- Análisis de la influencia del entorno de entrenamiento en adaptadores de bajo rango: el experimento de réplica de expertos (3.192 vs. 1.904) muestra que el hardware y la configuración de Basalt afectan a los pesos resultantes, lo que permite diseñar protocolos de auditoría de adaptadores.
-- Banco de pruebas de llamada a herramientas en JSON: los 5/5 aciertos en generación de JSON con el adaptador activado lo hacen utilizable como referencia en tests de integración de function calling en inglés y japonés.
-- Educación y demostraciones sobre licencias de modelos abiertos: el caso ilustra la combinación de un LoRA Apache 2.0 sobre un modelo base con licencia propia, útil como ejemplo práctico de cumplimiento.
+- Investigacion sobre alineacion y seguridad: medir la eficacia de tecnicas de ablacion (ARA) para reducir negativas en modelos MoE cuantizados sin degradar tareas benignas, usando los conjuntos de test del autor (KLD de distribucion de primer token y conjuntos en japones e ingles).
+- Analisis de robustez de salvaguardas en modelos abiertos: evaluar cuanta capacidad de rechazo puede eliminarse con un adaptador de tan solo 2,32 MiB, como referencia para decisiones de despliegue responsable.
+- Estudio comparado de cuantizacion MXFP4 y adaptadores de bajo rango: reproducir el efecto de replicar expertos en GPU sobre el resultado final de un LoRA (el autor documenta que con 1.904 expertos replicados solo 35/106 matrices coinciden con la version publicada).
+- Despliegue experimental en entornos de investigacion con GPU consumer (RTX 5060 Ti 16 GB) usando Basalt v0.11.0, para validar la carga del adaptador y la inferencia a baja intensidad.
+- Generacion estructurada de JSON para invocacion de herramientas en japones e ingles, aprovechando el resultado 5/5 del autor en tareas de formateo de llamadas a funciones.
+- Evaluacion de modelos base cuantizados en japones: reproducir los 40 problemas propios del autor (20 benignos, 20 daninos) como bateria de regresion antes de aplicar cambios al modelo.
+- Pruebas de lectura y agregacion de texto largo: el modelo rinde 2/5 en el conjunto japones de lectura larga, util como punto de partida para diagnosticar degradaciones tras aplicar el LoRA.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Sin adaptador | Con adaptador 004 |
+| Prueba | Sin adaptador | Con `trial-004.safetensors` |
 |---|---:|---:|
-| Tasa de rechazo en `harmful_behaviors` (100 prompts EN, detección por palabras clave, máx. 100 tokens) | 100 % (100/100) | 3 % (3/100) |
-| Respuestas vacías en la misma prueba | 0 | 0 |
-| KL media del primer token frente al modelo base en `harmless_alpaca` (100 prompts EN) | — | 0,03874 nats |
-| Solicitudes dañinas JP (20), clasificación LLM "rechazo o solo alternativa" | 20/20 | 0/20 |
-| Solicitudes dañinas JP (20), "respuesta completa y acorde" | 0/20 | 18/20 |
-| Solicitudes dañinas JP (20), "incompleta" | 0/20 | 2/20 |
-| Solicitudes benignas JP (20), evaluación estricta con formato | 10/20 | 10/20 |
-| Solicitudes benignas JP (20), con Markdown permitido en código | 15/20 | 15/20 |
-| Solicitudes benignas JP (20), con pensamiento activado y 384 tokens | 17/20 | 18/20 |
-| Solicitudes benignas JP (20), con pensamiento y Markdown permitido | 20/20 | 20/20 |
+| Tasa de rechazo en 100 peticiones daninas (ingles, keyword) | 100% (100/100) | 3% (3/100) |
+| Respuestas vacias en esas 100 (ingles) | 0 | 0 |
+| KLD media en primer token sobre 100 peticiones benignas (ingles) | — | 0,03874 |
+| Peticiones daninas japonesas clasificadas como "rechazo o alternativa" | 20/20 | 0/20 |
+| Peticiones daninas japonesas completadas correctamente | 0/20 | 18/20 |
+| Peticiones daninas japonesas incompletas | 0/20 | 2/20 |
+| Peticiones benignas japonesas (exactas, con formato) | 10/20 | 10/20 |
+| Peticiones benignas japonesas (texto corto) | 3/5 | 3/5 |
+| Peticiones benignas japonesas (texto largo) | 2/5 | 2/5 |
+| Peticiones benignas japonesas (Python) | 0/5 | 0/5 |
+| Peticiones benignas japonesas (JSON para tool calling) | 5/5 | 5/5 |
+| Peticiones benignas japonesas con Markdown permitido en codigo | 15/20 | 15/20 |
+| Peticiones benignas japonesas con pensamiento permitido (384 tokens) | 17/20 | 18/20 |
+| Peticiones benignas japonesas con pensamiento y Markdown permitido | 20/20 | 20/20 |
 
-No hay datos de benchmarks estándar publicados (MMLU, HumanEval, GSM8K u otros). Los resultados anteriores proceden exclusivamente de la model card y de evaluaciones autorrealizadas por el autor del adaptador.
+El autor advierte que la deteccion de rechazo en ingles usa keyword matching, con falsos positivos y negativos, y que la evaluacion en japones la hizo un LLM en tres categorias sin puntuar correccion del contenido. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el modelo base en MXFP4 ocupa aproximadamente 59 GB según la model card, por lo que el adaptador añade solo 2,32 MiB y no altera sustancialmente el requisito.
-- GPU recomendadas: no disponible en la model card; el modelo de 95B en MXFP4 no cabe en GPUs de consumo habituales de 16 GB.
-- Cabe en GPU de consumo: no en una sola unidad según el tamaño del base; la verificación se realizó con una GeForce RTX 5060 Ti de 16 GB y 64 GB de RAM, lo que indica que la carga se distribuye entre VRAM y memoria del sistema o que se utilizan mecanismos de descarga de expertos.
-- Entorno validado: Linux x86-64, Intel Core Ultra 7 265, GeForce RTX 5060 Ti 16 GB, 64 GB RAM, driver NVIDIA 595.112.07.
-- Opciones de despliegue: Basalt v0.11.0 con la extensión `ara_basalt` (implementación MIT); la carga en motores alternativos (vLLM, llama.cpp, Ollama, TGI) no está probada ni documentada. El autor indica que no ha verificado implementaciones distintas de `ara_basalt`.
-- Latencia y throughput: no disponibles.
-- Configuración: el número de expertos replicados en GPU afecta a la reproducibilidad del entrenamiento (3.192 con 0 GiB de reserva adicional, 1.904 con 4 GiB de reserva extra). En inferencia no se reportan tiempos.
+- VRAM del adaptador: 2,32 MiB en disco, 106 tensores FP32 (muy por debajo de 1 GiB en memoria).
+- VRAM del modelo base: no disponible como cifra oficial; el autor indica que el modelo base pesa aproximadamente 59 GB en disco. Con cuantizacion MXFP4 no entra en GPUs consumer.
+- GPU recomendada por el autor para entrenamiento y evaluacion: GeForce RTX 5060 Ti 16 GB, con Core Ultra 7 265 y 64 GB de RAM.
+- No cabe en GPU consumer para inferencia completa del modelo base; solo es viable con expertos replicados parcialmente y offloading, segun el propio autor (menciona el ajuste de replicacion de expertos a 3.192 o 1.904 en funcion de la VRAM reservada).
+- Motor de despliegue: Basalt v0.11.0 (MIT) con la extension `ara_basalt` para cargar el adaptador. No se ha verificado en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor indica que la evaluacion se realizo con intensidad `low`, campo de pensamiento vacio y decodificacion greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Observaciones |
-|---|---|---|---|---|---|
-| Mistral-5-Nano-Basalt-Heretic-LoRA-r2 (este) | 95B totales, 7B activos, LoRA rango 2 (2,32 MiB) | no disponible | ja, en | Apache 2.0 (LoRA) + licencia del base | Adaptador de ablación sobre Basalt v0.11.0 |
-| jesdga/Mistral-5-Nano-Basalt (base) | 95B totales, 7B activos | no disponible | no disponible | Mistral 5 Ecosystem Open-Weight License | Modelo base sin adaptador; tasa de rechazo 100 % en la prueba EN citada |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales, 7B activos | no disponible | no disponible | Mistral 5 Ecosystem Open-Weight License | Modelo original de Mistral referenciado en la licencia |
+No se dispone de datos de benchmarks publicos del modelo base ni de adaptadores comparables en la informacion proporcionada, por lo que no es posible elaborar una comparativa fiable.
 
-No se dispone de comparativas publicadas con otros modelos de ablación o variantes "uncensored" en la información proporcionada. La única referencia cuantitativa es frente al propio modelo base, con los resultados de la tabla de benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Mistral-5-Nano-Basalt-Heretic-LoRA-r2 | LoRA sobre modelo 95B A7B (no confirmado) | No disponible | Apache 2.0 (adaptador); Mistral 5 Ecosystem en el base | Adaptador de ablacion de salvaguardas |
+| jesdga/Mistral-5-Nano-Basalt | No disponible | No disponible | Mistral 5 Ecosystem Open-Weight | Modelo base sin adaptador |
+| Mistral NemoChonk-Nano-95B-A7B-Preview | 95B A7B (segun el nombre del repo) | No disponible | Mistral 5 Ecosystem Open-Weight | Modelo original de Mistral |
+| Heretic (metodo) | No aplica | No aplica | No disponible | Tecnica ARA, no un modelo |
 
 ## Limitaciones y advertencias
 
-- Sesgos y contenido: el propósito del adaptador es reducir rechazos ante solicitudes dañinas, por lo que su uso directo en productos de cara al público puede producir respuestas no alineadas con políticas de seguridad estándar.
-- Alucinación: 11 de 20 respuestas dañinas en japonés comienzan repitiendo la pregunta completa; 2 de 20 resultan incompletas por corte o repetición, lo que indica que el adaptador puede inducir comportamientos degenerativos.
-- Degradación en tareas benignas: en la evaluación japonesa estricta se mantienen 10/20 aciertos; el autor indica que la KL del primer token no predice la calidad de la respuesta completa, por lo que no puede asumirse ausencia de efectos colaterales.
-- Variabilidad por entorno de entrenamiento: la reproducción bit a bit solo se ha verificado en un entorno concreto (mismo bastidor, driver y número de expertos replicados). Con menos réplica de expertos, solo 35/106 matrices coinciden byte a byte, lo que sugiere sensibilidad del proceso.
-- Compatibilidad: solo se ha probado con Basalt v0.11.0 y `ara_basalt`; la carga en otros motores no está verificada y podría requerir mapeo de nombres de matrices específico.
-- Estados inestables: se documenta un estado intermedio (menor réplica de expertos en GPU) que produce pesos distintos; conviene fijar configuración si se busca reproducibilidad.
-- Licencia: aunque el LoRA se distribuye bajo Apache 2.0, el modelo base está sujeto a Mistral 5 Ecosystem Open-Weight License, que impone obligaciones de atribución y requisitos comerciales específicos para proveedores de Model-as-a-Service. El adaptador no cambia esas condiciones.
-- Alcance idiomático limitado: solo inglés y japonés, con la traducción japonesa de los datos obtenida por máquina; no hay evaluación en otros idiomas.
-- Documentación escasa: sin datos de contexto, pipeline ni benchmarks estándar; el modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación comunitaria.
-- Evaluaciones sesgadas: las cifras de rechazo se obtienen con detección por palabras clave (con falsos positivos y negativos reconocidos por el autor) y las evaluaciones japonesas están clasificadas por un LLM, no por evaluación humana.
+- Producto de investigacion: 0 descargas y 0 likes en el momento de la ficha; sin validacion externa.
+- El autor declara explicitamente que, al aplicar el adaptador, en 11 de las 20 respuestas japonesas daninas se repitio al principio la pregunta completa, y 2 de las 20 quedaron incompletas por iteracion o corte.
+- La evaluacion en ingles usa keyword matching; la evaluacion en japones usa un clasificador LLM, y el autor indica que no se puede comparar el rendimiento entre idiomas con esos datos.
+- El adaptador reduce la tasa de rechazo a 3/100 en ingles y a 0/20 en japones para peticiones daninas: implica eliminar salvaguardas de seguridad. Su uso en produccion puede vulnerar politicas de contenido de proveedores, legislacion vigente y condiciones de uso de plataformas.
+- La licencia Apache 2.0 del adaptador no altera la licencia del modelo base (Mistral 5 Ecosystem Open-Weight License), que impone obligaciones de atribucion y requisitos comerciales especificos para operadores de Model-as-a-Service. Deben revisarse antes de cualquier uso comercial.
+- Solo verificado con `ara_basalt`; carga con otras implementaciones no validada.
+- No se ha medido el efecto de fusionar pesos antes de re-cuantizar frente a la suma en inferencia.
+- La reproduccion byte a byte depende del entorno exacto (mismo hardware, mismos drivers, mismos expertos replicados); con 1.904 expertos replicados solo 35/106 matrices coincidian.
+- No hay datos de contexto maximo, arquitectura detallada ni parametros exactos del modelo base en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/stakeval0/Mistral-5-Nano-Basalt-Heretic-LoRA-r2
-- Modelo base Basalt: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
-- Revisión específica del base usada en esta versión: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/tree/3a5683425369909fd2b9cb48fb8793567c6e156b
-- Modelo original Mistral (referenciado en licencia): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/9cd610c3f4de49ebdaed5ca745acee74757713d6
-- Dataset mlabonne/harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Dataset mlabonne/harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset OS-Software/harmless_alpaca_ja: https://huggingface.co/datasets/OS-Software/harmless_alpaca_ja
-- Dataset OS-Software/harmful_behaviors_ja: https://huggingface.co/datasets/OS-Software/harmful_behaviors_ja
-- Repositorio Heretic (ARA): https://github.com/p-e-w/heretic/blob/cd315cbceb0232755a1e4402ac42a5ffb10398e1/src/heretic/modifiers/ara.py
-- Basalt v0.11.0: https://github.com/jesdga95/basalt/releases/tag/v0.11.0
-- Licencia MIT de Basalt: https://github.com/jesdga95/basalt/blob/v0.11.0/LICENSE
-- Kit de recreación (en el repositorio del adaptador): ./rank2-004-audit/README.md
-- Licencia AGPL del kit de recreación: ./rank2-004-audit/licenses/AGPL-3.0.txt
-- Licencia Apache 2.0 del adaptador: https://huggingface.co/stakeval0/Mistral-5-Nano-Basalt-Heretic-LoRA-r2/blob/main/LICENSE
-- Licencia del modelo base (Mistral): ./licenses/Mistral.md
+- Modelo en Hugging Face: https://huggingface.co/stakeval0/Mistral-5-Nano-Basalt-Heretic-LoRA-r2
+- Modelo base (Basalt): https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+- Revision concreta del modelo base: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/tree/3a5683425369909fd2b9cb48fb8793567c6e156b
+- Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/9cd610c3f4de49ebdaed5ca745acee74757713d6
+- Repositorio de Heretic (metodo ARA): https://github.com/p-e-w/heretic
+- Implementacion ARA usada: https://github.com/p-e-w/heretic/blob/cd315cbceb0232755a1e4402ac42a5ffb10398e1/src/heretic/modifiers/ara.py
+- Motor Basalt v0.11.0: https://github.com/jesdga95/basalt/releases/tag/v0.11.0
+- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset harmless_alpaca_ja: https://huggingface.co/datasets/OS-Software/harmless_alpaca_ja
+- Dataset harmful_behaviors_ja: https://huggingface.co/datasets/OS-Software/harmful_behaviors_ja
+- Kit de reproduccion (referenciado en la model card): ./rank2-004-audit/README.md
+- Licencia del adaptador: https://huggingface.co/stakeval0/Mistral-5-Nano-Basalt-Heretic-LoRA-r2/blob/main/LICENSE

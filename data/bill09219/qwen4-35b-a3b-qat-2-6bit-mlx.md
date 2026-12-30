@@ -2,102 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-QAT-2.6bit-MLX es una cuantizacion extrema de 2,6 bits por peso (bpw) del modelo Qwen4-35B-A3B, publicada por el usuario Bill09219 en Hugging Face. Se trata de un modelo MoE de 35 mil millones de parametros con aproximadamente 3 mil millones activos por token (denominacion "A3B"), disenado originalmente para tareas multimodales de imagen-texto y uso agente. Esta version emplea cuantizacion consciente de cuantizacion (QAT), destilacion KL y ajuste DPO para reducir el impacto de la compresion.
+Qwen4-35B-A3B-QAT-2.6bit-MLX es una cuantización extrema en formato MLX del modelo multimodal Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parámetros totales con 3.000 millones activos), publicada por el usuario Bill09219 bajo licencia Apache 2.0. El objetivo declarado es ejecutar un modelo de 35B con capacidades de visión y texto en Macs de Apple Silicon con 16 GB e incluso 8 GB de memoria unificada, algo inviable con los pesos en BF16 o en cuantizaciones de 4 bits convencionales.
 
-El objetivo principal de esta variante es permitir la inferencia de un modelo de 35B en equipos Apple Silicon con 16 GB o incluso 8 GB de memoria unificada, algo imposible con cuantizaciones tradicionales de 4 bits. El autor reporta un backbone multimodal de 13,56 GB y un total en disco de 25,08 GB, incluyendo una tabla `ple4` de 11,52 GB en 4 bits que se transmite desde SSD. La relevancia radica en que propone una metodologia concreta (proteccion asimetrica de capas `down_proj` en 3 y 4 bits con escalas BF16 nativas) para exprimir hardware consumer sin sacrificar en exceso la calidad.
+La técnica empleada combina QAT (quantization-aware training) asimétrico con destilación KL, DPO y RFT sobre el modelo base, dejando los expertos en 2,60 bits por peso de media y el backbone en 2,82 bpw, con todas las escalas en BF16 nativo (876/876, ninguna en F16). El repositorio ocupa 25,1 GB en disco, pero el backbone multimodal residente se reduce a 13,56 GB y los expertos a 10,45 GB, con una tabla `ple4` de 11,52 GB transmitida desde SSD.
 
-La ficha se basa exclusivamente en la informacion publicada por el autor en la model card y en los metadatos de Hugging Face. No existen datos independientes de terceros que validen las cifras declaradas.
+Su relevancia ahora es que demuestra que una cuantización agresiva bien calibrada (protegiendo el 100% de las capas `down_proj` a 3 y 4 bits) puede mantener calidad cercana a BF16 en la mayoría de dominios mientras reduce el requisito de memoria a un tercio, habilitando inferencia local de un modelo de frontera en portátiles de gama de entrada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de Qwen4-35B-A3B), multimodal |
-| Parametros totales | 35B (segun nombre del modelo base); no disponible el desglose exacto |
-| Parametros activos | ~3B (segun nombre "A3B"); no disponible cifra exacta |
-| Longitud de contexto | 64K (mencionado en la matriz de rendimiento) |
-| Tipos de cuantizacion | 2,6 bpw en expertos (2 bits en `gate/up`, 3 y 4 bits en `down_proj`), 2,82 bpw en backbone, `lm_head` a 5 bits, escala nativa BF16 |
-| Idiomas soportados | no disponible (etiqueta en HF: no disponibles) |
+| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
+| Parámetros totales | 35B (según nombre del modelo base Qwen4-35B-A3B; recuento no verificado) |
+| Parámetros activos | 3B (A3B en el nombre del modelo base) |
+| Longitud de contexto | 64K en perfiles 16 GB (según matriz de benchmarks) |
+| Tipos de cuantización | 2,6-bit MLX con QAT asimétrico (expertos 2,60 bpw, backbone 2,82 bpw; escalas BF16 nativas) |
+| Idiomas soportados | No disponible (la model card menciona pruebas en chino e inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (con `ple4` en 4 bits separada, transmitida desde SSD) |
+| Formato de pesos | safetensors (MLX), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen4 MoE del modelo base Qwen/Qwen4-35B-A3B, con 40 capas principales y enrutamiento de mezcla de expertos. La cuantizacion aplicada es asimetrica: las capas `gate/up` de los expertos se comprimen a 2 bits, mientras que las `down_proj` se protegen a 3 o 4 bits (37 capas en 3 bits con grupo 128, 2 capas en 3 bits con grupo 64 y 1 capa en 4 bits con grupo 128). Todas las escalas se almacenan en BF16 nativo (876/876 escalas), sin cast a F16. Los expertos ocupan 10,45 GB y el backbone multimodal 13,56 GB.
+El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token, con capacidad multimodal (pipeline `image-text-to-text`). Sobre él se ha aplicado una cuantización con entrenamiento consciente de la cuantización (QAT) asimétrica y destilación KL respecto al profesor BF16, además de DPO y RFT (reinforcement fine-tuning) según los tags y el texto de la model card.
 
-El entrenamiento combina tres tecnicas segun la model card: QAT con destilacion KL asimetrica por etapa, ajuste por DPO y refinamiento RFT (reinforcement fine-tuning). El autor reporta una perplejidad KL de 0,1100 frente al profesor BF16 y superioridad en perplejidad frente al profesor en 6 de las 8 areas evaluadas. No se detallan el numero de tokens de entrenamiento ni la composicion del dataset. El pipeline de inferencia se apoya en una tabla `ple4` de 11,52 GB en 4 bits almacenada en disco, de la que solo se mantiene en RAM una cache de 32 a 64 MB, y en un modelo draft oficial (`incoai/Qwen4-35B-A3B-DFlash2`) para decodificacion especulativa.
+La innovación principal es la protección asimétrica de `down_proj`: todas esas capas se mantienen a 3 y 4 bits (37 capas `3b_g128`, 2 `3b_g64` y 1 `4b_g128`), mientras que `gate_proj` y `up_proj` de los expertos bajan a 2 bits, con `lm_head` a 5 bits. El resultado son 876 escalas BF16 nativas sin ninguna en F16. Adicionalmente, la tabla `ple4` de embeddings de 11,52 GB (4-bit `g64`) se transmite desde SSD con una caché en RAM de 32-64 MB, lo que permite mantener residentes solo 13,56 GB de backbone y 10,45 GB de expertos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal imagen-texto (pipeline `image-text-to-text`).
-- Razonamiento multi-paso y comportamiento agente (`agentic`).
-- Generacion de codigo (el autor reporta 20/35 en LiveCodeBench v6 con `effort=high`).
-- Uso de etiquetas think para modo de razonamiento configurable (segun descripcion del modelo base; la card no entra en detalle).
-- Capacidad multilingue parcial: el autor reporta pruebas en chino, pero no se especifica la lista oficial de idiomas.
-- Funcionamiento en perfil textual y perfil multimodal, ambos con 64K de contexto.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes y texto (image-text-to-text), con OCR de visión verificado en perfiles de 16 GB y 8 GB.
+- Razonamiento de varios pasos con modo de esfuerzo (`effort=high` en las pruebas de LiveCodeBench).
+- Generación de código, incluido soporte de function calling y flujos agénticos (etiqueta `agentic`).
+- Decodificación especulativa mediante modelo borrador (recomendado `incoai/Qwen4-35B-A3B-DFlash2`) para aumentar el throughput.
+- Capacidades multilingües parciales: la model card reporta métricas diferenciadas en inglés, chino y otros dominios.
+- Ejecución en cuantización de 2 bits con degradación controlada en tareas de algoritmia complejas.
 
 ## Casos de uso
 
-- Asistentes de codigo en portatiles Apple Silicon de 16 GB: el modelo cabe en ~12 GB residentes con 4,2 GB libres para el sistema, lo que permite generar codigo en un MacBook Air sin nube.
-- Atencion al cliente multimodal en local: su pipeline imagen-texto admite capturas y fotos dentro de conversaciones multi-turno con contexto de hasta 64K tokens.
-- Automatizacion de tareas agenticas en estaciones de trabajo: al soportar razonamiento multi-paso y tool calling del modelo base, se puede usar como planificador local en flujos con varias llamadas.
-- Prototipado de modelos MoE en investigacion: la cuantizacion a 2,6 bpw permite estudiar el efecto de la compresion en calidad y perplejidad sin clúster GPU.
-- Despliegue en entornos con 8 GB de RAM: con ~5,3 GB residentes y streaming de expertos desde SSD, se pueden ejecutar asistentes de texto o multimodal en MacBooks basicos.
-- Evaluacion comparativa de tecnicas QAT/DPO/KL: la disponibilidad de escalas BF16 nativas y la separacion backbone/expertos facilita reproducir analisis de sensibilidad por capa.
-- Complemento como modelo profesor o alumno en pipelines de destilacion: el tamaño reducido y la salida multimodal permiten generar datasets sinteticos sin depender de una GPU.
+- Asistente local en MacBook Air de 8 GB: el modelo se ejecuta con pico de 11-12 GB y cero OOM según la model card, lo que permite ofimática, resumen de correos y redacción en equipos sin GPU dedicada.
+- Análisis de documentos escaneados en local: el pipeline multimodal hace OCR de visión y razona sobre el texto extraído sin enviar datos a la nube, relevante para documentos confidenciales.
+- Agentes de desarrollo en portátil: con soporte de function calling y decodificación especulativa (147,2 tok/s en perfil 16 GB), puede actuar como copiloto en tareas de refactorización y generación de tests.
+- Prototipado de aplicaciones de visión por lenguaje: la pipeline image-text-to-text permite validar ideas de captioning, VQA o extracción de tablas desde imagen antes de invertir en infraestructura.
+- Servidor MCP personal en Apple Silicon: integrar el modelo como backend de un asistente de escritorio que llame a herramientas locales (calendario, archivos, terminal), con latencia medida de 39 tok/s en perfil 8 GB.
+- Generación de código en CI para tareas triviales: con LiveCodeBench v6 del 57,14% en el subconjunto de 35 problemas, es adecuado para autocompletado y revisión básica más que para algoritmia competitiva.
+- Inferencia a bordo en despliegues donde la privacidad manda y no hay conectividad: sin dependencias de API externa y con pesos Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Hard30 (`temp=0`, cap 16 GB) | 30/30 (100 %) | Comparado por el autor con un Q4 comunitario de 22,5 GB (29/30) |
-| LiveCodeBench v6 (subconjunto 35 problemas) | 20/35 (57,14 %) | Easy 11/12, Med 6/8, Hard 3/15 |
-| 8 dominios Top-1 frente a profesor BF16 | 88,89 % | KL64 = 0,1100; superior en perplejidad en 6/8 dominios |
-| Throughput texto, M5 Pro (307 GB/s), 16 GB | 147,2 tok/s | Perfil "Text-Only Tuned" |
-| Throughput multimodal, M5 Pro, 16 GB | 120,9 tok/s | Perfil "Multimodal Tuned" |
-| Throughput texto, M5 Pro, 8 GB | 39,0 tok/s | Expertos residentes 7 % + SSD |
-| Throughput multimodal, M5 Pro, 8 GB | 33,6 tok/s | Perfil 8 GB multimodal |
+Datos publicados por el autor en la model card (temperatura 0 salvo indicación):
 
-El resto de benchmarks publicados por el autor (proyecciones para M4 Pro, M5, M4 y M1-M3) son estimaciones, no medidas. No se han publicado evaluaciones independientes de terceros en la informacion disponible.
+| Benchmark | Resultado |
+|---|---|
+| Hard30 (16 GB cap) | 30/30 (100,0%) |
+| LiveCodeBench v6 (subconjunto 35, effort=high) | 20/35 (57,14%) — Easy 11/12, Medium 6/8, Hard 3/15 |
+| Dominios con PPL inferior al profesor BF16 | 6 de 8 |
+| Top-1 en 8 dominios | 88,89% (KL64 = 0,1100) |
+| Throughput M5 Pro 307 GB/s, perfil 16 GB, texto | 147,2 tok/s |
+| Throughput M5 Pro 307 GB/s, perfil 16 GB, multimodal | 120,9 tok/s |
+| Throughput M5 Pro 307 GB/s, perfil 8 GB, texto | 39,0 tok/s |
+| Throughput M5 Pro 307 GB/s, perfil 8 GB, multimodal | 33,6 tok/s |
+| M5 real 24 GB (153 GB/s), perfil 16 GB | 51,8 tok/s |
+| M5 real 24 GB (153 GB/s), perfil 8 GB | 18,1 tok/s |
+
+Las cifras no son comparables directamente con benchmarks generales (MMLU, HumanEval, GSM8K) porque el autor no los publica; Hard30 y LiveCodeBench son evaluaciones propias o de subconjuntos acotados.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 11-12 GB residentes en perfil texto 16 GB; 11 GB en perfil multimodal 16 GB; 5,3-5,6 GB en perfil texto 8 GB; 6,2-6,5 GB en perfil multimodal 8 GB.
-- Almacenamiento: 25,08 GB en disco (backbone 13,56 GB + tabla `ple4` 11,52 GB).
-- GPU recomendadas: Apple Silicon con al menos 16 GB (M1 a M5); 8 GB funciona con streaming desde NVMe y velocidad reducida.
-- Cabe en GPU consumer dedicadas? No disponible: el formato es MLX, orientado a Apple Silicon; no se reportan pruebas en GPUs NVIDIA o AMD.
-- Opciones de despliegue: MLX (libreria `mlx` en Apple Silicon), toolkit del autor `qwen4-mlx-qat` en GitHub, y modelo draft `incoai/Qwen4-35B-A3B-DFlash2` para decodificacion especulativa. No hay pesos GGUF ni compatibilidad anunciada con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: segun autor, 147,2 tok/s (texto) y 120,9 tok/s (multimodal) en M5 Pro con 16 GB; 39,0 y 33,6 tok/s en 8 GB.
+- VRAM/memoria unificada: 11-12 GB para el perfil 16 GB y ~10-11 GB para el perfil 8 GB (con la tabla `ple4` en SSD).
+- Almacenamiento: 25,1 GB de repo completo; 13,56 GB de backbone residente más 10,45 GB de expertos.
+- GPU recomendadas: Apple Silicon con memoria unificada (M4 Pro 273 GB/s, M5 Pro 307 GB/s, M1-M3 ~100 GB/s según proyecciones del autor).
+- Cabe en consumer GPU: en el ecosistema Apple, sí en Mac de 8 GB y 16 GB; no hay datos para NVIDIA ni ROCm, ya que el formato es MLX.
+- Despliegue: librería `mlx` con runtime Splash (versión 1.8.1 en los benchmarks, 1.9.2 en verificación posterior). No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI para estos pesos.
+- Decodificación especulativa: se recomienda el borrador `incoai/Qwen4-35B-A3B-DFlash2` para elevar el throughput.
+- Latencia y throughput: ver tabla de benchmarks; el perfil 8 GB mantiene 39 tok/s en texto y 33,6 tok/s en multimodal en M5 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano en disco | Precision | Hard30 | LCB-35 | Licencia |
+| Modelo | Parámetros | Disco | Hard30 | LCB-35 | Throughput (M5 Pro) |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-QAT-2.6bit-MLX (este) | 25,08 GB (13,56 GB backbone) | 2,6 bpw | 30/30 | 20/35 | Apache 2.0 |
-| Qwen4-35B-A3B-QAT-3.5bit-MLX (mismo autor) | 28,76 GB (17,24 GB backbone) | 3,5 bpw | 29/30 | 27/35 | Apache 2.0 |
-| Qwen4-35B-A3B-DPO-4.5bit-MLX (mismo autor) | 35,02 GB (23,50 GB backbone) | 4,5 bpw | 30/30 | 108/175 (61,71 %) | Apache 2.0 |
-| Profesor BF16 Qwen/Qwen4-35B-A3B | no disponible | BF16 | no disponible | no disponible | Apache 2.0 |
+| Qwen4-35B-A3B-DPO-4.5bit-MLX | 35B MoE | 35,02 GB | 30/30 | 108/175 (61,71%) | 144,1 tok/s |
+| Qwen4-35B-A3B-QAT-3.5bit-MLX | 35B MoE | 28,76 GB | 29/30 | 27/35 (77,14%) | 170,8 tok/s texto |
+| Qwen4-35B-A3B-QAT-2.6bit-MLX (este) | 35B MoE | 25,08 GB | 30/30 | 20/35 (57,14%) | 147,2 tok/s |
+| Community Q4 22,5 GB | no disponible | 22,5 GB | 29/30 | no disponible | no disponible |
 
-No se han publicado comparativas independientes en la informacion disponible.
+Todas las variantes son cuantizaciones MLX del mismo modelo base y comparten licencia Apache 2.0. El punto diferencial de este repositorio es la huella de memoria (13,56 GB de backbone frente a 23,50 GB del 4.5-bit), a costa de menor rendimiento en problemas de algoritmia difíciles de LiveCodeBench.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks son autoinformadas por el autor; no hay replicaciones externas.
-- La cuantizacion a 2 bits en `gate/up` degrada tareas de algoritmia complejas: el propio autor reconoce 3/15 en problemas "Hard" de LiveCodeBench, frente a 4,5 bits con el mismo esquema.
-- El perfil de 8 GB depende de streaming desde SSD, por lo que el rendimiento real varia con la velocidad del NVMe y la gestion de cache.
-- El modelo se distribuye exclusivamente en formato MLX: no hay conversion disponible a GGUF, safetensors estandar para PyTorch ni vLLM, lo que limita su uso fuera de Apple Silicon.
-- La tabla `ple4` (11,52 GB) debe residir en disco junto con el resto de pesos; sin ella el backbone no se carga completo.
-- Riesgo de alucinacion no evaluado formalmente en la card.
-- No se detalla la cobertura multilingue; solo se mencionan pruebas en chino e ingles tecnicos.
-- La licencia Apache 2.0 del modelo base se mantiene, pero el autor no aclara condiciones sobre redistribucion de la tabla `ple4` ni del toolkit de conversion.
-- El repositorio tiene 0 descargas y 0 "likes" en el momento de la ficha: no hay historial de uso comunitario que valide su estabilidad.
+- Los 2 bits en `gate_proj`/`up_proj` degradan el rendimiento en algoritmia competitiva: solo 3/15 en problemas Hard de LiveCodeBench v6.
+- Las métricas de la model card (Hard30, KL64, PPL por dominio) son benchmarks internos del autor sin validación independiente.
+- La tabla `ple4` de 11,52 GB se transmite desde SSD; en almacenamiento lento el throughput real será inferior al reportado (medido con 307 GB/s de memoria unificada).
+- Requiere el runtime Splash, no estándar y con versiones muy específicas (1.8.1/1.9.2), lo que reduce portabilidad.
+- Formato exclusivamente MLX: no ejecutable en CUDA ni en GPUs de escritorio.
+- No se han publicado datos de sesgo, toxicidad ni evaluación multilingüe detallada; los idiomas soportados figuran como no disponibles.
+- Riesgo de alucinación inherente a un modelo de 2 bits: el autor recomienda usar cuantizaciones mayores (3,5-bit o 4,5-bit) para tareas críticas.
+- Licencia Apache 2.0 permisiva, pero el modelo base Qwen4-35B-A3B debe verificarse por separado en cuanto a sus términos.
+- Los datos de VRAM y rendimiento son proyecciones del autor para M4 Pro, M5 y M1-M3; solo hay verificación física en M5 de 24 GB.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-2.6bit-MLX
-- Coleccion Apple Silicon Precision Suite: https://huggingface.co/collections/Bill09219/qwen4-35b-a3b-apple-silicon-precision-suite-6b310aed16faac3c93c276db
-- Repositorio GitHub del toolkit: https://github.com/heerte869-droid/qwen4-mlx-qat
+- Hugging Face: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-2.6bit-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo draft recomendado: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
-- Variante 3,5 bit: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-3.5bit-MLX
-- Variante 4,5 bit DPO: https://huggingface.co/Bill09219/Qwen4-35B-A3B-DPO-4.5bit-MLX
+- Colección "Qwen4-35B-A3B Apple Silicon Precision Suite": https://huggingface.co/collections/Bill09219/qwen4-35b-a3b-apple-silicon-precision-suite-6b310aed16faac3c93c276db
+- Repositorio GitHub del toolkit: https://github.com/heerte869-droid/qwen4-mlx-qat
+- Hermano 3.5-bit: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-3.5bit-MLX
+- Hermano 4.5-bit: https://huggingface.co/Bill09219/Qwen4-35B-A3B-DPO-4.5bit-MLX
+- Modelo borrador recomendado: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2

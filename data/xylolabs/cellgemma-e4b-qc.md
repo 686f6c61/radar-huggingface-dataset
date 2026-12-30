@@ -2,102 +2,107 @@
 
 ## Resumen
 
-cellgemma-e4b-QC es una distribucion cuantizada para NPU Qualcomm del modelo google/cellgemma-e4b, publicada por Xylolabs. Se trata de un paquete de binarios de contexto QNN (Qualcomm Neural Network) preparados para ejecutarse sobre el motor Hexagon HTP mediante onnxruntime-qnn, y no de un modelo nuevo: los pesos derivan del checkpoint base google/cellgemma-e4b (revision 6212145e0131) con licencia Apache 2.0.
+CellGemma E4B QC es una distribucion cuantizada del modelo google/cellgemma-e4b, publicada por Xylolabs el 20 de diciembre de 2026, orientada a la ejecucion en la NPU Hexagon de Qualcomm mediante ONNX Runtime QNN. El modelo base es un modelo de lenguaje decoder-only de Google DeepMind, derivado de la arquitectura Gemma 4 E4B, ajustado para predecir respuestas celulares a perturbaciones (pequenas moleculas, CRISPR, citoquinas) a partir de expresion genica basal y un desplazamiento medio global.
 
-CellGemma, el modelo original, es un modelo abierto de Google DeepMind construido sobre la arquitectura Gemma 4 E4B y ajustado para predecir respuestas celulares a perturbaciones en datos de secuenciacion de celula unica. No es conversacional: recibe un prompt con condiciones experimentales, una lista de genes expresados basalmente y una prediccion de desplazamiento medio, y devuelve una lista ordenada de genes diferencialmente expresados como residuo respecto a esa linea base.
+El repositorio de Xylolabs no contiene pesos estandar (safetensors ni GGUF): distribuye binarios de contexto QNN precompilados en seis fragmentos repartidos en tres dominios de proteccion, con pesos W4A16, cabeza LM separada en W8A16, embeddings mapeados en memoria como INT8 en el host y cache KV en UINT8 con 1024 tokens de contexto. El modelo ocupa 10,1 GB en el repositorio y esta pensado para hardware QCS6490 (DragonWing, Hexagon HTP v68).
 
-La relevancia de esta variante concreta es de despliegue: permite ejecutar el modelo en hardware de bajo consumo (QCS6490 DragonWing con Hexagon HTP v68) con cuantizacion W4A16, cabecera LM en W8A16, embeddings INT8 mapeados en memoria y cache KV en UINT8, con una longitud de contexto de 1024 tokens. El repositorio ocupa 10.1 GB y se distribuye en seis shards repartidos en tres dominios de proteccion.
+Su relevancia es practica: permite ejecutar un modelo biologico especializado sobre NPU de bajo consumo sin recompilar para esa plataforma concreta, e incluye runners Python de controlador QNN con soporte multiconsolador (Multi-PD). Es un proyecto comunitario independiente, no afiliado ni respaldado por Qualcomm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only transformer basado en Gemma 4 E4B, 42 capas (variante cuantizada para QNN) |
-| Parametros totales | No disponible de forma explicita; la nomenclatura E4B del modelo base indica del orden de 4 000 millones de parametros efectivos |
-| Parametros activos | No disponible |
-| Longitud de contexto | 1024 tokens (ctx_len configurado en los binarios QNN) |
-| Tipos de cuantizacion | W4A16 para pesos del decoder, W8A16 para la cabecera LM dividida, INT8 para embeddings por capa mapeados en host, UINT8 para la cache KV |
-| Idiomas soportados | Ingles (en los metadatos del modelo base) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN (formato Qualcomm Hexagon), cargados via onnxruntime-qnn; no se distribuyen safetensors ni GGUF en este repositorio |
+| Arquitectura | Decoder-only transformer (Gemma 4 E4B), 42 capas, etiqueta del autor: "perturbation decoder" |
+| Parametros totales | No disponible explicito; la familia se denota E4B. El repo pesa 10,1 GB cuantizado |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1024 tokens (ctx_len=1024 en los binarios QNN) |
+| Tipos de cuantizacion | W4A16 en el cuerpo, W8A16 en la cabeza LM, embeddings INT8 mapeados en memoria, cache KV UINT8 |
+| Idiomas soportados | Ingles (en). Modelo no conversacional orientado a genomas y simbolos de genes humanos |
+| Licencia | Apache 2.0 (heredada de google/cellgemma-e4b) |
+| Formato de pesos | Binarios de contexto QNN (onnxruntime-qnn); ficheros .onnx en el repositorio, sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio distribuye artefactos cuantizados, no un proceso de entrenamiento propio. La arquitectura subyacente corresponde a google/cellgemma-e4b: un modelo decoder-only de la familia Gemma 4 E4B cuya despues de 42 capas predicen genes diferencialmente expresados con un vocabulario extendido con simbolos de genes codificantes humanos. El modelo original fue preentrenado con datos de RNA-seq de celula unica no perturbados procedentes de scBaseCount, HCA y CellxGene en tareas como anotacion de tipo celular, y despues ajustado con diez conjuntos publicos de perturbaciones que cubren moleculas pequenas, perturbaciones CRISPR individuales y combinatorias, citoquinas y estudios clinicos.
+El modelo base google/cellgemma-e4b es un modelo de lenguaje decoder-only de Google DeepMind construido sobre Gemma 4 E4B, con un vocabulario extendido con simbolos de genes humanos codificantes de proteinas. Fue preentrenado con datos de scRNA-seq no perturbados (scBaseCount, HCA y CellxGene) en tareas como anotacion de tipo celular, y ajustado despues en 10 conjuntos publicos de perturbaciones: moleculas pequenas (Tahoe, L1000, Emerald Bay, SciPlex), CRISPR simple y combinatorio (Nadig/Replogle, VCC, Norman), citoquinas y estudios clinicos (Parse, Dong, Tisch).
 
-La cuantizacion aplicada por Xylolabs mantiene los pesos del decoder en W4A16, la cabecera LM en W8A16, los embeddings por capa en INT8 con mapeo en memoria en el host y la cache KV en UINT8. El sistema original se plantea en dos etapas: Stage 1 (CellGemma) produce el ranking de genes residuales (`+GENE` regulado al alza, `-GENE` regulado a la baja) respecto a una linea base de desplazamiento medio; Stage 2 (ExpressionDecoder) son MLP ligeros especificos de dataset que convierten ese ranking junto con la expresion basal en vectores continuos de expresion post-perturbacion y log-fold change. Los decoders incluidos cubren tahoe, l1000, emeraldbay, sciplex, nadig/replogle, vcc, norman, parse, dong y tisch.
+En lugar de predecir la respuesta completa, CellGemma predice el residuo respecto a una linea base de desplazamiento medio: el modelo recibe una instruccion, las condiciones experimentales, el orden de genes de expresion basal (top 1000 genes), la prediccion de desplazamiento medio global y el objetivo, y devuelve genes diferencialmente expresados en formato `+GENE` (sobreexpresado) y `-GENE` (reprimido). Un segundo componente, ExpressionDecoder, es una MLP ligera por conjunto de datos que convierte los genes ordenados y la expresion basal en vectores continuos de expresion y log-fold change. Los decoders se distribuyen por conjunto en `decoders/<dataset>/`.
+
+Sobre el entrenamiento o la innovacion de la version cuantizada: la tarjeta no documenta datos de RLHF/DPO ni metodo de calibracion mas alla de la presion indicada. Si se documenta que los pesos no han cambiado en la actualizacion del 29 de diciembre de 2026; solo se reemplazaron `run_gemma4_qcs6490.py` y `qnn_multipd.py` para evitar cuelgues de la placa cuando la NPU rechaza un fichero de pesos.
 
 ## Capacidades
 
-- Generacion de texto restringida a la tarea de prediccion de respuesta celular a perturbaciones; el modelo es declarado explicitamente no conversacional.
-- Prediccion de genes diferencialmente expresados regulados al alza y a la baja en formato de lista ordenada (`+GENE` / `-GENE`).
-- Integracion con un pipeline de dos etapas junto a los ExpressionDecoder especificos de dataset para obtener LFC y expresion continua.
-- Cobertura de perturbaciones de moleculas pequenas, CRISPR individual y combinatorio, citoquinas y estudios clinicos mediante un unico checkpoint de Stage 1 y decodificadores por dataset.
-- Ejecucion en NPU Qualcomm Hexagon HTP via onnxruntime-qnn, con soporte de modo burst y Multi-PD (tres dominios de proteccion, seis shards).
-- Soporte de procesamiento de prompt con prefill agrupado (AR=64) y decodificacion autoregresiva (AR=1).
-- Sin soporte declarado de tool calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
-- Multilingue: no disponible; los metadatos solo declaran ingles.
+- Prediccion de respuesta celular a perturbaciones: genera listas ordenadas de genes diferencialmente expresados con signo (`+GENE`, `-GENE`).
+- Procesamiento de expresion basal: toma el ranking de los 1000 genes mas expresados de una celula como contexto.
+- Cobertura multi-dominio con un solo checkpoint: moleculas pequenas, CRISPR simple y combinatorio, citoquinas y estudios clinicos.
+- Generacion de texto y tokenizacion gen-nativa: vocabulario extendido con simbolos de genes humanos.
+- No es un modelo conversacional: no se documenta chat multi-turno ni modo de pensamiento.
+- No se documenta tool calling, function calling, agentes ni vision.
+- Multilingue: no (solo ingles).
+- Decodificacion continua a nivel de expresion: via ExpressionDecoder especifico por conjunto de datos, no dentro del modelo.
 
 ## Casos de uso
 
-- Evaluacion de pantallas de moleculas pequenas: el modelo recibe nombre de farmaco, SMILES y concentracion junto con la expresion basal de la celula y devuelve un ranking de genes residuales, util para priorizar hipotesis antes de validacion experimental en datasets tipo Tahoe, L1000, EmeraldBay o SciPlex.
-- Analisis de perturbaciones CRISPR individuales y combinatorias: usando los decodificadores de Nadig/Replogle, VCC y Norman se pueden generar vectores de LFC post-perturbacion a partir de listas de genes basal y condiciones de la perturbacion, lo que permite comparar combinaciones geneticas sin ejecutar ensayos adicionales completos.
-- Modelado de respuesta a citoquinas y datos clinicos: los decodificadores Parse, Dong y Tisch permiten exportar predicciones a espacio de expresion continua para escenarios inmunologicos y de estudios de cohorte.
-- Anotacion y priorizacion en flujos de bioinformatica: el modelo base se preentreno con tareas de anotacion de tipo celular sobre datos scRNA-seq de scBaseCount, HCA y CellxGene, por lo que encaja como herramienta de apoyo en pipelines existentes de analisis de celula unica.
-- Despliegue en laboratorio o campo con hardware de bajo consumo: los binarios QNN se ejecutan en QCS6490 DragonWing con 719 MB de RSS y 54.7 grados centigrados, lo que permite inferencia local en dispositivos embebidos sin GPU dedicada ni acceso a la nube.
-- Prototipado rapido de modelos de respuesta a perturbaciones: la cuantizacion W4A16 y el formato QNN reducen la huella de 10.1 GB de repositorio a 3 076.2 MB de binarios de decodificacion, facilitando iteraciones sobre prompts de genes y comparativas de conjuntos.
-- Evaluacion comparativa de enfoques de prediccion (residuo frente a expresion completa): al operar sobre los residuos respecto a una linea base de desplazamiento medio y combinarse con decodificadores MLP, sirve como banco de pruebas para medir calidad de las predicciones por dataset.
+- Seleccion de dianas en descubrimiento de farmacos: se introduce el perfil de expresion basal de una linea celular y el nombre/SMILES/concentracion de un compuesto, y el modelo devuelve los genes cuya expresion cambia especificamente; sirve para priorizar genes de respuesta frente a la media del conjunto.
+- Cribado virtual de compuestos en SciPlex/Tahoe/L1000: con los decoders incluidos se obtienen vectores continuos de log-fold change para ordenar candidatos y compararlos con perfiles de referencia.
+- Diseno de experimentos CRISPR combinatorios: el modelo cubre perturbaciones simples y combinatorias en Norman, Replogle/Nadig y VCC, permitiendo estimar efectos geneticos y detectar sinergias antes de la validacion humeda.
+- Analisis de respuestas a citoquinas: los decoders Parse y Dong permiten estimar cambios de expresion tras estimulos de citoquinas y estudiar programas de activacion/supresion.
+- Replicacion de estudios clinicos: el decoder Tisch cubre respuestas de estudios clinicos y permite contrastar predicciones con datos de pacientes.
+- Integracion en sistemas de laboratorio automatizado: los binarios QNN para Hexagon HTP v68 y el runner multiconsolador permiten ejecutar inferencia local sobre un QCS6490 DragonWing (3,14 tok/s en decode) sin depender de servidores, con un consumo declarado de 719 MB de RSS y 54,7 C. Adecuado para estaciones de laboratorio autonomas.
+- Validacion de pipelines bioinformaticos en remoto: con ctx_len=1024 y generacion determinista de rankings, sirve como oraculo de referencia para comparar nuevos metodos de prediccion de perturbaciones frente a un modelo publico y bajo Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son mediciones de inferencia, no de calidad predictiva. No se han publicado resultados de benchmarks de calidad (tipo MMLU, HumanEval o GSM8K) en la informacion disponible.
+El repositorio incluido aporta datos de rendimiento de inferencia (no de calidad biologica):
 
-| Hardware | Precision | Binarios de decodificacion | Prefill (pp128) | Decode (tg32) | RSS / Temperatura |
+| Hardware | Precision | Binarios de decode | Prefill (`pp128`) | Decode (`tg32`) | RSS / Temperatura |
 | --- | --- | ---: | ---: | ---: | --- |
-| QCS6490 DragonWing (Hexagon HTP v68, burst, ctx_len=1024, AR=64 prefill / AR=1 decode, 3-PD Multi-PD) | W4A16 + W8 head | 3 076.2 MB | 65.94 tok/s | 3.14 tok/s | 719 MB / 54.7 °C |
+| QCS6490 DragonWing (Hexagon HTP v68, modo burst) | W4A16 + cabeza W8 | 3.076,2 MB | 65,94 tok/s | 3,14 tok/s | 719 MB / 54,7 C |
+
+No se han publicado resultados de benchmarks de calidad (por ejemplo, metricas de prediccion de genes diferenciales o de reconstruccion de expresion) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El paquete esta orientado a NPUs Qualcomm Hexagon con runtime onnxruntime-qnn; la medicion oficial se hizo en QCS6490 DragonWing con Hexagon HTP v68.
-- Huella de binarios de decodificacion: 3 076.2 MB con cuantizacion W4A16 y cabecera W8A16; el repositorio completo ocupa 10.1 GB.
-- Consumo de memoria en ejecucion: alrededor de 719 MB de RSS, con temperatura medida de 54.7 °C en la plataforma de referencia.
-- Funcionamiento en GPU consumer (RTX 4090 y similares): no disponible; los artefactos son binarios QNN para Hexagon y no se describe una ruta de ejecucion en GPU NVIDIA o AMD.
-- Opciones de despliegue: onnxruntime y onnxruntime-qnn (ruta documentada), con dependencias numpy, tokenizers menor que 1 y huggingface-hub. vLLM, llama.cpp, Ollama y TGI no estan soportados en la informacion disponible.
-- Latencia y throughput medidos en la plataforma de referencia: 65.94 tokens por segundo en prefill con pp128 y 3.14 tokens por segundo en decodificacion con tg32.
-- Punto de entrada de ejecucion: script run_gemma4_qcs6490.py incluido en el repositorio, llamado con --model-dir y --prompt.
+- VRAM/RAM: no se indica procesador grafico. Segun el benchmark autor, el modelo usa alrededor de 719 MB de RSS durante la inferencia; el repositorio completo pesa 10,1 GB, aunque los binarios de decode ocupados para el perfil medido son 3.076,2 MB.
+- Hardware objetivo: Qualcomm QCS6490 DragonWing con Hexagon HTP v68, mediante onnxruntime-qnn. No se documentan otras plataformas.
+- GPU de escritorio: no se proporcionan requisitos ni pruebas en A100, H100 ni RTX 4090. El formato QNN no se carga directo en GPU convencionales.
+- Opciones de despliegue: `onnxruntime` + `onnxruntime-qnn` en Python; los scripts `run_gemma4_qcs6490.py` y `qnn_multipd.py` (multiconsolador, 3-PD Multi-PD con AR=64 en prefill y AR=1 en decode). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 65,94 tok/s en prefill (pp128) y 3,14 tok/s en decode (tg32) sobre QCS6490, con ctx_len=1024.
+- Nota de estabilidad: desde el 29-12-2026 el runner termina con error si la NPU rechaza un fichero de pesos; la version anterior podia colgar la placa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue | Rendimiento publicado |
-|---|---|---|---|---|---|---|
-| Xylolabs/cellgemma-e4b-QC | del orden de 4 000 millones (arquitectura E4B), cuantizado W4A16/W8 | 1024 tokens | Binarios QNN (Hexagon) | Apache 2.0 | onnxruntime-qnn en NPU Qualcomm | 65.94 tok/s prefill, 3.14 tok/s decode en QCS6490 |
-| google/cellgemma-e4b | del orden de 4 000 millones (arquitectura E4B) | no disponible | safetensors (checkpoint original) | Apache 2.0 | Framework de inferencia estandar | No disponible |
-| google/gemma-4-E4B | del orden de 4 000 millones (arquitectura E4B) | no disponible | no disponible | Apache 2.0 | Framework de inferencia estandar | No disponible |
-| Otros modelos cuantizados para Hexagon de la misma categoria | No disponible | No disponible | Binarios QNN | No disponible | onnxruntime-qnn | No disponible |
+No se han publicado comparativas del modelo cuantizado con alternativas. A nivel de modelo base, se puede situar frente al propio google/cellgemma-e4b:
+
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| Xylolabs/cellgemma-e4b-QC | No disponible (familia E4B) | 1024 | Binarios QNN (onnxruntime-qnn) | Apache 2.0 | Qualcomm Hexagon NPU (QCS6490) |
+| google/cellgemma-e4b | No disponible | No disponible | No disponible | Apache 2.0 | No disponible |
+
+No se dispone de datos de otros modelos comparables en la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo no conversacional: disenado exclusivamente para prediccion de respuestas celulares a perturbaciones; no es adecuado para chat, generacion libre ni tareas generales de lenguaje.
-- Idioma: los metadatos solo declaran ingles; el rendimiento en otros idiomas no esta documentado.
-- Ventana de contexto limitada a 1024 tokens en esta distribucion cuantizada, lo que restringe la longitud de los prompts con listas de genes (top 1000 de expresion basal mas condiciones).
-- Cuantizacion agresiva (W4A16 y embeddings INT8): puede degradar la calidad de prediccion frente al checkpoint original en float; no se han publicado evaluaciones de calidad comparativas.
-- Limitacion de plataforma: los binarios son especificos de QNN y Hexagon, por lo que no son portables a otras arquitecturas de aceleracion.
-- Riesgo de alucinacion en simbolos de genes o predicciones biologica no plausibles; se recomienda validacion experimental.
-- Licencia Apache 2.0 heredada de google/cellgemma-e4b, con archivo NOTICE adicional; el uso comercial es posible dentro de los terminos de la licencia.
-- Proyecto comunitario independiente: no afiliado, respaldado ni patrocinado por Qualcomm Incorporated. Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm Incorporated.
-- No se han publicado resultados de benchmarks de calidad predictiva (por ejemplo, correlaciones con datos experimentales) en la informacion disponible.
-- Dependencias fragiles en la ruta de ejecucion: requiere onnxruntime-qnn y una version de tokenizers menor que 1.
+- Modelo no conversacional: no esta disenado para chat ni para instrucciones generales fuera de la tarea de prediccion de perturbaciones.
+- Solo ingles y vocabulario centrado en simbolos de genes humanos codificantes de proteinas; no se documenta cobertura de genes no codificantes ni de otras especies.
+- Contexto limitado a 1024 tokens, suficiente para el formato de prompt descrito (top 1000 genes y lista de desplazamiento), pero no para contextos largos.
+- Riesgo de alucinacion: al generar rankings de genes en texto libre, el modelo puede producir simbolos inexistentes o fuera del vocabulario; la salida debe validarse contra la lista de genes conocidos.
+- La prediccion es un residuo sobre un desplazamiento medio, por lo que la calidad depende de la linea base suministrada y del decoder de ExpressionDecoder correspondiente al conjunto; usar un decoder de otro conjunto de datos daria resultados incorrectos.
+- Los decoders son especificos por conjunto de datos, no universal: el checkpoint unico solo cubre las predicciones de genes, no la expresion continua directamente.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar NOTICE y conservar atribuciones.
+- Proyecto comunitario e independiente: no esta afiliado ni respaldado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm Incorporated. No se ofrece soporte oficial de Qualcomm.
+- Compatibilidad estricta: los binarios son para QCS6490 con HTP v68; en otro SoC o version de runtime QNN la ejecucion no esta garantizada.
+- Documentacion de la version cuantizada muy escasa: sin safetensors ni GGUF, sin metodo de calibracion documentado y sin metricas de calidad.
 
 ## Enlaces
 
-- Hugging Face (modelo cuantizado): https://huggingface.co/Xylolabs/cellgemma-e4b-QC
-- Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Revision concreta del modelo base: https://huggingface.co/google/cellgemma-e4b/tree/6212145e0131
-- Arquitectura base Gemma 4 E4B: https://huggingface.co/google/gemma-4-E4B
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/cellgemma-e4b-qc/
-- Repositorio de benchmarks NPU de Xylolabs: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de assets y referencias del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Blog de lanzamiento de CellGemma: https://blog.google/innovation-and-ai/models-and-research/google-deepmind/cellgemma/
-- Documentacion de CellGemma: https://gemma.ai/models/cellgemma/model-card/
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Licencia Apache 2.0 de Gemma: https://gemma.ai/resources/apache-2/
+- [Ficha en Hugging Face: Xylolabs/cellgemma-e4b-QC](https://huggingface.co/Xylolabs/cellgemma-e4b-QC)
+- [Modelo base: google/cellgemma-e4b](https://huggingface.co/google/cellgemma-e4b)
+- [Revision del modelo base usada (6212145e0131)](https://huggingface.co/google/cellgemma-e4b/tree/6212145e0131)
+- [Model Zoo run guide](https://modelzoo.xylolabs.com/m/cellgemma-e4b-qc/)
+- [Repositorio de benchmarks de NPU](https://github.com/XylolabsInc/npu-benchmarks)
+- [Repositorio tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
+- [GitHub de Google Gemma](https://github.com/google-gemma)
+- [Blog de lanzamiento de CellGemma](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/cellgemma/)
+- [Documentacion de CellGemma](https://gemma.ai/models/cellgemma/model-card/)
+- [Pagina de Gemma de Google DeepMind](https://deepmind.google/models/gemma/)
+- [Licencia Apache 2.0 de Gemma](https://gemma.ai/resources/apache-2/)

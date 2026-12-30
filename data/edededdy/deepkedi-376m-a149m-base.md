@@ -2,105 +2,101 @@
 
 ## Resumen
 
-DeepKedi-376M-A149M-Base es un modelo de lenguaje de tipo mixture-of-experts (MoE) entrenado desde cero por el autor independiente edededdy, dentro de su serie de investigación DeepKedi. Reproduce la arquitectura de DeepSeek-V3 a escala reducida: atención multi-cabeza latente (MLA) combinada con DeepSeekMoE, con dos capas densas iniciales (L00-L01) y 16 capas MoE. El modelo totaliza 375,68 millones de parámetros, con 149,19 millones activos por token (124,02 millones activos sin contar embeddings), y se sitúa deliberadamente por debajo del umbral de 400 millones.
+DeepKedi-376M-A149M-Base es un modelo de lenguaje de tipo mezcla de expertos (MoE) entrenado desde cero por el desarrollador independiente edededdy, publicado bajo licencia Apache-2.0 en Hugging Face. Emplea una arquitectura inspirada en DeepSeek-V3 con atención multi-cabeza latente (MLA) y DeepSeekMoE, con 375,68 millones de parámetros totales y 149,19 millones activos por token (124,02 millones activos sin embeddings). Las dos primeras capas son densas y sustituyen al MoE en las capas L00–L01.
 
-Se trata de la versión base completada tras un proceso de annealing de 25.000 millones de tokens únicos de datos abiertos: 21.000 millones en la fase 1 con el esquema WSD (warmup-stable-decay) en meseta constante y 4.000 millones en la fase 2 de cooldown lineal con datos curados, sin épocas repetidas y a 3,33 veces la razón de Chinchilla. El entrenamiento se llevó a cabo en RunPod (L40S y RTX 4090) con un coste total de aproximadamente 113 dólares, lo que lo convierte en un caso de estudio de bajo presupuesto.
+Se trata del punto final de datos de la fase de annealing del preset `deepkedi-404m-a149m-mla-moe`, entrenado sobre 25.000 millones de tokens únicos de fuentes abiertas (21.000 millones en la fase 1 con WSD de meseta constante y 4.000 millones en una fase 2 de enfriamiento lineal supervisado), sin épocas repetidas y aproximadamente 3,33× el presupuesto Chinchilla. El entrenamiento se realizó en GPUs de consumo y una sola GPU en RunPod Secure Cloud (L40S y RTX 4090) con un coste declarado de unos 113 dólares.
 
-Su relevancia radica en dos factores: por un lado, demuestra que una arquitectura de inspiración DeepSeek con MLA y MoE puede entrenarse desde cero a escala SLM con presupuesto de consumidor y sin expertos muertos (0 de 160); por otro, publica resultados comparativos frente a Pythia, SmolLM2 y Llama-2 en benchmarks estándar, con 18,90 % de Pass@1 en HumanEval y 80,50 % en SciQ. Es un modelo base, no un modelo de chat: para conversación, razonamiento con etiquetas think y tool calling existe una versión Instruct separada.
+Es relevante ahora porque demuestra que un modelo tipo DeepSeek (MLA + MoE disperso) puede entrenarse íntegramente desde cero con presupuesto muy reducido y obtener resultados competitivos frente a modelos densos de mucho mayor coste de entrenamiento en HumanEval, ARC y SciQ. El repositorio incluye soporte nativo en `transformers` con `trust_remote_code=True`, con una diferencia máxima de logits de 0,0 frente a la implementación nativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Multi-Head Latent Attention (MLA) y DeepSeekMoE; 2 capas densas iniciales (L00-L01) y 16 capas MoE |
-| Parametros totales | 375,68 M (375.681.312 pesos completos segun metadatos del Hub) |
-| Parametros activos | 149,19 M por token (124,02 M activos sin embeddings) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el repo base en safetensors; la variante Instruct-GGUF ofrece F32/F16/Q8_0/Q5_0/Q4_0 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 1,5 GB); carga con `transformers` mediante `trust_remote_code=True` y codigo personalizado |
+| Arquitectura | Transformer con atención multi-cabeza latente (MLA) y mezcla de expertos DeepSeekMoE; 2 capas densas iniciales (L00–L01) |
+| Parametros totales | 375.681.312 (375,68 M segun metadatos del Hub) |
+| Parametros activos | 149,19 M por token; 124,02 M activos sin embeddings |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en este repositorio (la version Instruct-GGUF de la misma serie ofrece F32, F16, Q8_0, Q5_0 y Q4_0) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería `transformers`, código personalizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una arquitectura de inspiracion DeepSeek-V3 adaptada a escala de parametros reducida: atención multi-cabeza latente (MLA) para comprimir las claves y valores en un espacio latente, y bloques DeepSeekMoE con enrutamiento disperso. Las dos primeras capas (L00 y L01) son densas y sustituyen al MoE para estabilizar el entrenamiento temprano; a partir de ahí, 16 capas MoE reparten 160 expertos en total, con una distribución de carga equilibrada: 0 expertos muertos sobre 160, una carga mediana de 1,233 veces y un peor caso de 1,740 veces en la capa más desequilibrada.
+El modelo sigue un diseño tipo DeepSeek-V3 con dos innovaciones principales: atención multi-cabeza latente (MLA), que comprime las proyecciones de clave y valor en un espacio latente de baja dimensión para reducir la memoria del caché KV, y DeepSeekMoE, una mezcla de expertos con enrutamiento disperso. En esta variante, las capas L00 y L01 son densas y sustituyen al bloque MoE; las 16 capas restantes con MoE muestran un reparto de carga sano: 0 de 160 expertos muertos, con una mediana de 1,233× y un peor caso de 1,740× en la capa más desequilibrada.
 
-El entrenamiento se realizó desde cero sobre 25.000 millones de tokens únicos de fuentes abiertas, sin repetición de épocas y en 3,33 veces la razón de Chinchilla. Las fuentes declaradas son FineWeb-Edu, Wikipedia, SmolLM-corpus, Cosmopedia, CodeParrot-clean, OpenCodeInstruct, CodeFeedback-Filtered-Instruction, FineMath, SmolTalk y Tulu-3-SFT-mixture. El proceso se dividió en dos fases: 21.000 millones de tokens en un plateau WSD constante (fase 1, publicado como fork Preview) y 4.000 millones en un cooldown lineal con datos curados (fase 2), que incluye un mid-training ligero con formato ChatML. El entrenamiento se ejecutó en RunPod Secure Cloud con GPU L40S y RTX 4090, con un coste aproximado de 113 dólares. No se menciona uso de RLHF ni DPO.
+El entrenamiento se hizo desde cero sobre 25.000 millones de tokens únicos sin repetición de épocas, repartidos en una fase 1 de 21.000 millones con programación WSD (warmup-stable-decay) de meseta constante y una fase 2 de 4.000 millones con enfriamiento lineal sobre datos curados, que incluye un mid-training ligero con formato ChatML. Las fuentes de datos declaradas son fineweb-edu, wikipedia, smollm-corpus, cosmopedia, codeparrot-clean, OpenCodeInstruct, CodeFeedback-Filtered-Instruction, finemath, smoltalk y tulu-3-sft-mixture. El fork sin annealing (21.000 millones de tokens, fase 1 WSD) está archivado como `edededdy/DeepKedi-404M-A149M-Base-Preview`. No se especifica en la información disponible el mecanismo exacto de RLHF o DPO ni la longitud de contexto.
 
 ## Capacidades
 
-- Generación de texto en inglés con capacidad de completar contexto de código y prosa técnica.
-- Generación de código Python: completado de funciones con docstring, evaluado con HumanEval a 18,90 % Pass@1 en modo greedy 0-shot base.
-- Razonamiento matemático y aritmética básica, con 46,40 % en ArithMark-3.0.
-- Conocimiento científico y de sentido común, evaluado en SciQ, ARC-Easy, ARC-Challenge, HellaSwag y PIQA.
-- Capacidad multilingüe limitada al inglés: la model card declara únicamente `language: en`.
-- Formato ChatML ligero incorporado durante la fase 2 de mid-training, aunque el modelo base no está ajustado para diálogo.
-- Tool calling y razonamiento con etiquetas think: no disponibles en el modelo base; se ofrecen en la versión Instruct.
-- Compatibilidad nativa con `AutoModelForCausalLM` de `transformers` (con `trust_remote_code=True`), verificada con una diferencia máxima absoluta de logits de 0,0 frente a la implementación nativa `deepkedi`.
+- Generación de texto autoregresiva en inglés con soporte nativo en `transformers` mediante `AutoModelForCausalLM` y `trust_remote_code=True`.
+- Finalización de código y funciones Python: 18,90 % Pass@1 en HumanEval (31 de 164, greedy 0-shot modelo Base) y 9 de 9 en pruebas de sondeo con pruebas unitarias.
+- Razonamiento aritmético y matemático básico: 46,40 % en ArithMark-3.0, con recomendación del autor de usar decodificación greedy para funciones y álgebra.
+- Respuestas a preguntas de conocimiento científico y sentido común: SciQ 80,50 %, ARC-Easy 55,64 %, ARC-Challenge 28,33 %, HellaSwag 39,69 %, PIQA 66,05 %, MMLU Cloze 30,05 % en 57 asignaturas.
+- Capacidad multilingüe limitada al inglés, según los metadatos de idioma del modelo.
+- Formato de chat ChatML mediante mid-training ligero en la fase 2, aunque el autor indica que para conversación, razonamiento con etiquetas think y tool calling debe usarse la versión Instruct de la serie.
+- Enrutamiento MoE con un equilibrio de carga verificado (0 de 160 expertos muertos).
 
 ## Casos de uso
 
-- Completado de código en local: el modelo puede rellenar funciones Python a partir de una firma y un docstring; con 149 M parámetros activos cabe en GPU de consumo con muestra greedy y no requiere servicio externo.
-- Investigación sobre arquitecturas MoE y MLA a bajo coste: sirve como banco de pruebas reproducible para estudiar enrutamiento de expertos, balanceo de carga (1,233× mediano, 1,740× peor caso) y esquemas WSD con presupuesto de 113 dólares.
-- Generación de texto técnico en inglés: para documentación, resúmenes y explicaciones breves de conceptos científicos, con muestreo (`temperature=0.7, top_p=0.9, repetition_penalty=1.15`).
-- Evaluación de pipelines de cuantizacion SLM: el par base safetensors más la variante Instruct-GGUF (F32/F16/Q8_0/Q5_0/Q4_0) permite medir el impacto de la cuantización sobre benchmarks de código y conocimiento.
-- Educación y demostraciones interactivas: la demo DeepKedi Cyber Deck en Hugging Face Spaces permite probar el modelo en navegador para talleres sobre MoE y attention latente.
-- Base para fine-tuning: al tener licencia Apache 2.0 y pesos safetensors de 1,5 GB, puede ajustarse a dominios concretos (análisis de código, QA científica) partiendo de una base preentrenada en 25.000 M de tokens.
-- Experimentos de destilación y comparación: sus métricas publicadas frente a Pythia, SmolLM2 y Llama-2 lo convierten en una referencia útil para validar nuevas técnicas de entrenamiento sobre arquitecturas MoE de escala pequeña.
+- Autocompletado de código en el editor: el modelo puede completar firmas y cuerpos de funciones Python dado que alcanza 18,90 % Pass@1 en HumanEval con decodificación greedy; es adecuado por su pequeño tamaño y bajo coste de inferencia para completado local.
+- Clasificación y filtrado de texto en pipelines de datos: la ventana de contexto no está publicada, pero con 149 M de parámetros activos y licencia Apache-2.0 puede desplegarse en una sola GPU para puntuar o filtrar corpus en inglés dentro de un proceso ETL.
+- Prueba de concepto de arquitecturas MoE tipo DeepSeek: el repositorio sirve como referencia reproducible de MLA y DeepSeekMoE con soporte estándar de `transformers` y coste de entrenamiento documentado (unos 113 dólares), útil para investigación sobre enrutamiento y carga de expertos.
+- Educación e interpretabilidad: los benchmarks publicados (SciQ, ARC, MMLU Cloze) permiten estudiar cómo un modelo MoE de 149 M activos generaliza en conocimiento científico frente a modelos densos, con métricas reproducibles por asignatura.
+- Generación de texto en entornos con recursos limitados: al pesar el repositorio 1,5 GB en safetensors, puede ejecutarse en una GPU de consumo o en CPU con `transformers` para tareas de completado de texto en inglés con decodificación greedy o muestreo.
+- Base para fine-tuning posterior: el modelo Base, con licencia Apache-2.0 y sin restricciones de uso comercial, sirve como punto de partida para ajustar a dominios concretos (código, QA, resúmenes) en inglés, aprovechando las 16 capas MoE y el equilibrio de expertos ya validado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | DeepKedi-376M-A149M-Base | Comparativa citada |
-|---|---|---|
-| OpenAI HumanEval (0-shot Pass@1, greedy) | 18,90 % (31/164); 9/9 en sondas Python con tests unitarios | Pythia-1.4B (300B tokens): 4,3 %; Llama-2-7B (2T): 12,8 %; Llama-2-13B: 18,3 % |
-| SciQ (`acc_norm`) | 80,50 % (84,50 % `acc` bruto) | +21,0 puntos frente a DeepKedi-216M-A98M-base |
-| ARC-Easy (`acc_norm`) | 55,64 % (60,27 % `acc` bruto) | SmolLM2-360M: 53,0 %; Pythia-410M: 51,9 %; Pythia-1.4B: 54,0 % |
-| ARC-Challenge (`acc_norm`) | 28,33 % | Pythia-1.4B: 26,0 %; SmolLM2-135M: 25,3 %; GPT-2 Medium: 25,0 %; Pythia-410M: 24,2 % |
-| ArithMark-3.0 | 46,40 % (46,80 % `acc` bruto) | SmolLM2-135M (2T tokens): 39,2 % |
-| HellaSwag (`acc_norm`) | 39,69 % | No disponible en la informacion proporcionada |
-| PIQA | 66,05 % | No disponible en la informacion proporcionada |
-| MMLU Cloze (57 asignaturas, 14.042 preguntas) | 30,05 % (+13,1 EE sobre el azar) | Otros: 32,96 %; Ciencias Sociales: 32,43 %; Biologia y Medicina: 31,85 %; STEM: 28,64 % |
-| Open SLM Intelligence Index | 25,53 (24,78 en version de 3 componentes; 25,53 como proxy AM3) | No disponible en la informacion proporcionada |
-| Salud de enrutamiento MoE | 0/160 expertos muertos; mediana 1,233×; peor capa 1,740× | No disponible en la informacion proporcionada |
+| Benchmark | DeepKedi-376M-A149M-Base | Referencia declarada en la model card |
+|---|---:|---|
+| HumanEval Pass@1 (0-shot Base) | 18,90 % (31/164) | Pythia-1.4B: 4,3 %; Llama-2-7B: 12,8 %; Llama-2-13B: 18,3 % |
+| SciQ acc_norm (test split) | 80,50 % (84,50 % acc bruto) | +21,0 puntos sobre DeepKedi-216M-A98M-base |
+| ARC-Easy acc_norm | 55,64 % (60,27 % acc bruto) | SmolLM2-360M: 53,0 %; Pythia-410M: 51,9 %; Pythia-1.4B: 54,0 % |
+| ARC-Challenge acc_norm | 28,33 % | Pythia-1.4B: 26,0 %; SmolLM2-135M: 25,3 %; GPT-2 Medium: 25,0 %; Pythia-410M: 24,2 % |
+| ArithMark-3.0 | 46,40 % (46,80 % acc bruto) | SmolLM2-135M: 39,2 % (+7,2 puntos) |
+| HellaSwag acc_norm | 39,69 % | no disponible |
+| PIQA | 66,05 % | no disponible |
+| MMLU Cloze (57 asignaturas, 14.042 preguntas) | 30,05 % | 32,96 % Other; 32,43 % Social Sciences; 31,85 % Biology & Medicine; 28,64 % STEM |
+| Open SLM Intelligence Index | 25,53 (24,78 en 3 componentes; 25,53 AM3-proxy) | no disponible |
+| Pruebas de sondeo Python con tests unitarios | 9/9 (100 %) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos totales de 375,68 M en bfloat16, el modelo ocupa aproximadamente 0,75 GB solo de pesos; con caché KV y overhead de ejecución, cabe holgadamente en menos de 4 GB de VRAM, aunque el dato exacto no se detalla en la model card.
-- GPU recomendadas: el autor lo entrenó en L40S y RTX 4090; para inferencia cualquier RTX con 8 GB o más es más que suficiente.
-- GPU de consumo: sí cabe, desde GTX/RTX de gama media en adelante; también puede ejecutarse en CPU con llama.cpp o equivalentes si se dispone de una conversión GGUF (disponible únicamente para la variante Instruct).
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `trust_remote_code=True` (requiere código personalizado del repo); para GGUF, llama.cpp y Ollama sobre la variante Instruct.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no hay tablas publicadas en el repositorio Base; con 375,68 M de parámetros totales, en bf16 el peso ocupa aproximadamente 0,75 GB, por lo que la inferencia con `transformers` en bf16 puede caber en GPU de consumo con holgura si la longitud de contexto es moderada (el caché KV depende del contexto, que no está publicado).
+- GPUs recomendadas: el entrenamiento se realizó en RunPod Secure Cloud con una L40S y una RTX 4090, lo que indica viabilidad en GPU de consumo de gama alta (RTX 4090) y en GPUs de datacenter como L40S; no se especifican otros modelos recomendados.
+- ¿Cabe en GPU de consumo?: sí, con seguridad en RTX 4090 y previsiblemente en GPUs de consumo de menor VRAM si se cuantiza; el repositorio Base no incluye cuantizaciones GGUF, pero la versión Instruct-GGUF de la serie ofrece F32/F16/Q8_0/Q5_0/Q4_0.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es el camino oficial verificado (logits idénticos a la implementación nativa); no se documenta vLLM, TGI u Ollama para el Base, aunque sí existen GGUF para la variante Instruct. La demo `DeepKedi Cyber Deck` en Spaces puede ejecutarse en navegador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (Act/Tot) | Contexto | HumanEval | ARC-E | Licencia | Observaciones |
-|---|---|---|---|---|---|---|
-| DeepKedi-376M-A149M-Base | 149,19 M / 375,68 M | No disponible | 18,90 % | 55,64 % | Apache 2.0 | MoE con MLA, 25B tokens, desde cero |
-| SmolLM2-360M | No disponible | No disponible | No disponible | 53,0 % | No disponible | 4T tokens, denso (no MoE) |
-| Pythia-410M | No disponible | No disponible | No disponible | 51,9 % | No disponible | 300B tokens, denso |
-| Pythia-1.4B | No disponible | No disponible | 4,3 % | 54,0 % | No disponible | 300B tokens, denso, 4× parámetros totales |
-| Llama-2-7B | No disponible | No disponible | 12,8 % | No disponible | No disponible | 2T tokens, denso, ~18× parámetros |
+| Modelo | Parámetros (activos / totales) | Tokens de entrenamiento | SciQ | ARC-Easy | ARC-Challenge | HumanEval | Licencia |
+|---|---|---:|---:|---:|---:|---:|---|
+| DeepKedi-376M-A149M-Base | 149 M / 375,68 M | 25 B | 80,50 % | 55,64 % | 28,33 % | 18,90 % | Apache-2.0 |
+| Pythia-1.4B | 1.400 M / 1.400 M | 300 B | no disponible | 54,0 % | 26,0 % | 4,3 % | Apache-2.0 |
+| Pythia-410M | 410 M / 410 M | no disponible en la ficha | no disponible | 51,9 % | 24,2 % | no disponible | Apache-2.0 |
+| SmolLM2-360M | 360 M / 360 M | 4 T | no disponible | 53,0 % | no disponible | no disponible | Apache-2.0 |
+| SmolLM2-135M | 135 M / 135 M | 2 T | no disponible | no disponible | 25,3 % | no disponible | Apache-2.0 |
 
-La comparativa se apoya en los datos citados en la propia model card; no se dispone de contexto ni parámetros detallados de los modelos de referencia. El punto más llamativo es que, con 25.000 M de tokens y 149 M activos, supera en HumanEval a Llama-2-13B (verificado en la comparativa de la card) y a SmolLM2-360M en ARC-Easy, a pesar de un presupuesto de entrenamiento mucho menor.
+Las cifras de los modelos comparables proceden de la model card de DeepKedi y no se han verificado de forma independiente en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Enrutamiento de mezcla de expertos y MLA combinan atención latente y dispersión; la implementación requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio (riesgo de seguridad en producción si no se audita).
-- Es un modelo base, no Instruct: no está entrenado con RLHF ni DPO y no ofrece, por diseño, tool calling ni razonamiento con etiquetas think; para esos casos hay que usar la versión Instruct.
-- Idioma: solo inglés declarado. No hay garantías de calidad en castellano ni en otras lenguas, y el rendimiento degradará.
-- Longitud de contexto no especificada en la documentación disponible: no es posible planificar casos de uso con ventanas largas sin medirla.
-- Alucinación: es un modelo pequeño preentrenado con 25.000 M de tokens; la generación en prosa técnica debe verificarse. El autor recomienda greedy para código y muestreo con penalización de repetición para prosa.
-- Sesgos: el modelo hereda sesgos de los corpora de entrenamiento (FineWeb-Edu, Wikipedia, Cosmopedia, entre otros); no se han publicado auditorías de sesgo.
-- Rendimiento en benchmarks moderado: 30,05 % en MMLU y 39,69 % en HellaSwag están lejos de modelos medianos; el uso en producción debe limitarse a tareas concretas con verificación.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución de licencia; no obstante, la concordancia con la licencia de los datasets subyacentes no se detalla.
-- No afiliado a DeepSeek: a pesar del nombre y la inspiración arquitectónica, el modelo es un trabajo independiente de edededdy.
-- Conteo de descargas bajo (122) y sin likes: la comunidad es mínima, lo que limita el soporte y la validación independiente.
+- Es un modelo Base, no Instruct: el autor pide explícitamente usar la versión Instruct de la serie para conversación, razonamiento con etiquetas think y tool calling.
+- Solo inglés: los metadatos declaran `en` como único idioma, por lo que el rendimiento en castellano no está soportado ni evaluado.
+- Riesgo de alucinación propio de un modelo de 25.000 millones de tokens y 149 millones de parámetros activos: MMLU Cloze se sitúa en 30,05 %, más de 13 errores estándar por encima del azar pero lejos de modelos mayores; las tareas de hecho abierto deben verificarse.
+- No se publica la longitud de contexto, lo que impide garantizar el rendimiento en entradas largas.
+- Requiere `trust_remote_code=True` al cargar en `transformers` por usar código personalizado; esto implica revisar el código del repositorio antes de ejecutarlo en producción.
+- Distancia explícita a DeepSeek: el proyecto indica que no está afiliado a DeepSeek, aunque use su arquitectura.
+- Licencia Apache-2.0 permite uso comercial sin royalties, pero conviene revisar las licencias de los datasets de entrenamiento (fineweb-edu, wikipedia, cosmopedia, smoltalk, tulu-3-sft-mixture, entre otros) si el uso es comercial.
+- Dataset pequeño y reciente (publicado el 24 de diciembre de 2026): 174 descargas y 0 likes en el momento de la consulta, sin validación independiente de terceros más allá de las métricas del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/edededdy/DeepKedi-376M-A149M-Base
-- Repositorio de la serie DeepKedi: https://github.com/EdmundMartin/DeepKedi
-- Fork Preview (Stage 1, 21,00B WSD): https://huggingface.co/edededdy/DeepKedi-404M-A149M-Base-Preview
-- Versión Instruct (safetensors): https://huggingface.co/edededdy/DeepKedi-376M-A149M-Instruct
-- Versión Instruct GGUF: https://huggingface.co/edededdy/DeepKedi-376M-A149M-Instruct-GGUF
-- Demo interactiva Cyber Deck: https://huggingface.co/spaces/edededdy/DeepKedi-cyber-deck
+- Página del modelo en Hugging Face: https://huggingface.co/edededdy/DeepKedi-376M-A149M-Base
+- Repositorio GitHub de la serie: https://github.com/EdmundMartin/DeepKedi
+- Fork sin annealing en Hugging Face: https://huggingface.co/edededdy/DeepKedi-404M-A149M-Base-Preview
+- Versión Instruct en safetensors: https://huggingface.co/edededdy/DeepKedi-376M-A149M-R1-Instruct
+- Versión Instruct en GGUF: https://huggingface.co/edededdy/DeepKedi-376M-A149M-R1-Instruct-GGUF
+- Demo en Spaces (DeepKedi Cyber Deck): https://huggingface.co/spaces/edededdy/DeepKedi-cyber-deck

@@ -2,109 +2,120 @@
 
 ## Resumen
 
-Mistral 5 Flash 422B A24B · Ciru MASTERCLASS es una release cuantizada y optimizada del modelo multimodal Mistral 5 Flash 422B A24B, publicada por el usuario ciruai (ciru) sobre el checkpoint base mistralai/NemoChonk-Flash-422B-A24B-Preview. Se trata de un modelo MoE (Mixture of Experts) de 422.000 millones de parámetros totales con 24.000 millones activos por token, con capacidad de visión (codificador Pixtral) y pipeline image-text-to-text.
+Mistral 5 Flash 422B A24B · Ciru MASTERCLASS es una cuantizacion comunitaria publicada por ciruai sobre el modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, un modelo MoE multimodal de 422.000 millones de parametros totales y 24.000 millones activos. Se distribuye en formato propietario Loom (hrx-loom) con un peso total de 103,39 GiB, disenado de forma explicita para ejecutarse integramente en una unica APU AMD Strix Halo de 128 GB de RAM unificada (gfx1151) sin offload a SSD.
 
-La release no es un entrenamiento nuevo, sino una cuantización especializada: los 512 expertos enrutados por capa MoE se comprimen a 1,85 bpw en formato CVQ-v3 (cuantizador trellis con LDLQ ponderado por Hessian), mientras el tronco denso y el lm_head se cuantizan a 3–4 bits (G3/G4/G6U). El resultado son 103,39 GiB de pesos (100,23 GiB de LLM más 3,16 GiB de visión en BF16 sin pérdida), diseñados para caber íntegramente en la memoria unificada de 128 GB de un AMD Strix Halo (gfx1151) sin offload a SSD.
+La propuesta tecnica combina cuantizacion CVQ-v3 de 1,85 bits por peso en los 512 expertos enrutados de cada capa MoE, tronco denso y lm_head en G3/G4/G6U (3-4 bits), vision encoder Pixtral en BF16 sin perdida (3,16 GiB) y cache KV en F16 exacta. Frente a la variante CROWN del mismo autor, sacrifica una fraccion minima de fidelidad (KL 0,055 frente a 0,051) a cambio de un ~20 % mas de velocidad de decodificacion y 4,35 GiB adicionales de contexto KV.
 
-Es relevante ahora porque demuestra que un modelo de 422B de parámetros totales puede ejecutarse en un solo chip de consumo profesional con decodificación especulativa MTP-3, manteniendo una fidelidad alta frente al modelo de referencia (KL de 0,055 y coincidencia Top-1 del 92,9% en conjuntos held-out de 65K tokens) y ofreciendo velocidades de 27–35 t/s en decodificación de un usuario.
+Es relevante porque demuestra que un modelo de escala 422B/24B activos con vision, soporte multilingue en 10 idiomas y decodificacion especulativa MTP-3 puede operar en hardware consumer de gama alta (APU AMD) con decodificacion de 27-35 tokens/s en un solo usuario, algo impensable hace un ano en esta clase de modelos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con atención DSA Top-2048 y codificador de visión Pixtral |
-| Parametros totales | 422B (422.000 millones) |
-| Parametros activos | 24B (24.000 millones) |
-| Longitud de contexto | 64K–122K tokens (probado en NIAH sin caché a 23K, 47K y 96K; MTP-3 shortlist de 64K; coding-agent probado hasta 122K) |
-| Tipos de cuantizacion | CVQ-v3 P4 1,85 bpw (expertos enrutados); G3/G4/G6U (tronco denso y lm_head); BF16 sin pérdida (visión); F16 (KV cache) |
+| Arquitectura | Transformer MoE multimodal (texto + vision, vision encoder Pixtral) |
+| Parametros totales | 422B |
+| Parametros activos | 24B |
+| Longitud de contexto | No disponible de forma explicita; verificado con NIAH hasta 96K y decodificacion medida hasta 122K |
+| Tipos de cuantizacion | CVQ-v3 P4 1,85 bpw (expertos enrutados), G3/G4/G6U (tronco denso y lm_head), BF16 (vision encoder), F16 (cache KV) |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
-| Licencia | mistral-5-ecosystem-open-weight-license (nombre de licencia "other" en metadatos) |
-| Formato de pesos | Safetensors (repositorio hrx-loom; incluye m5flash-shortlist64k.safetensors) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en HF) |
+| Formato de pesos | Loom (hrx-loom 0.3.0+ciru.7), safetensors con shortlist especulativo (`m5flash-shortlist64k.safetensors`) |
+| Tamano del repo | 111,1 GB (103,39 GiB de pesos efectivos) |
+| Tarea / pipeline | image-text-to-text (VLM) |
+| Modelo base | mistralai/NemoChonk-Flash-422B-A24B-Preview (relacion: quantized) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE con 512 expertos enrutados por capa, atención DSA (Top-2048) y soporte de visión mediante un codificador Pixtral. Sobre el checkpoint base se aplica una cuantización personalizada CVQ-v3: un cuantizador trellis con cuantización de vectores y LDLQ ponderado por Hessian aplicado a los 512 expertos enrutados de cada capa MoE, con un presupuesto de 1,85 bpw en formato P4. El tronco denso y el lm_head se comprimen a G3/G4 (3–4 bits) con selección puntual de G6U. La torre de visión Pixtral permanece en BF16 (3,16 GiB), sin pérdida. El KV cache se almacena en F16 exacto.
+El modelo es una mezcla de expertos (MoE) multimodal: un transformer con 512 expertos enrutados por capa, de los cuales se activan 24B parametros por token, mas un vision encoder Pixtral en BF16 que procesa imagenes hasta un maximo de 768 imagenes por conversacion. No consta informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion disponible; esos datos corresponderian al modelo base de Mistral, no al release cuantizado de ciruai.
 
-En la parte de runtime, la release incorpora kernels Loom para gfx1151 (AMD Strix Halo): scatter paralelo de MoE en prefill (@g_nc_moe_scatter_x), aliasing de scratch con 5 pools disjuntos (-2,62 GB de GTT con prefill_capacity=4096), atención DSA Top-2048 con WMMA F16 sin spills y argmax fusionado G4 MTP-3 sobre 64K. La decodificación especulativa MTP-3 se alinea bit a bit con la decodificación autoregresiva (AR == MTP-3 en greedy). No se han publicado datos sobre el entrenamiento original del checkpoint base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
+La innovacion principal de este release es la cuantizacion CVQ-v3 con trellis y LDLQ ponderado por Hessiano aplicada a los expertos enrutados a 1,85 bpw, junto con decodificacion especulativa MTP-3 (multi-token prediction con shortlist de 64K con fallback OOV) y kernels especificos para gfx1151: scatter paralelo de MoE en prefill, cinco pools de scratch con aliasing disjunto (-2,62 GB de GTT) y atencion DSA Top-2048 en F16 WMMA sin spills. El runtime hrx-loom 0.3.0+ciru.7 incluye reutilizacion de prefix cache multimodal y checkpoints de rollback previos a imagen para sesiones de agente largas.
 
 ## Capacidades
 
-- Generación de texto, razonamiento, código, matemáticas y prosa (medido con batería de calidad 22/22 PASS).
-- Visión multimodal: codificador Pixtral en BF16, soporte de hasta 768 imágenes por conversación.
-- Tool calling y function calling: 5/5 ya probados en la batería de calidad con tool calls Mistral v15.
-- Agentes de programación multi-turno: probado con coding-agent replay hasta 122K de contexto.
-- Razonamiento de múltiples pasos y modo de pensamiento (etiquetas think implícitas en el modelo base; la model card no detalla el mecanismo).
-- Capacidades multilingües: 10 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
-- Decodificación especulativa MTP-3 con shortlist de 64K, con paridad bit a bit en greedy.
-- Long-context funcional: NIAH sin caché a 23K, 47K y 96K tokens.
-- Multiplexación de usuarios concurrentes (C=1 hasta C=16 medido; backfill de slots no potencia de 2 en el runtime actualizado).
+- Generacion de texto en 10 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
+- Capacidad multimodal: comprension de imagen + texto con encoder Pixtral en BF16, hasta 768 imagenes por conversacion.
+- Razonamiento: evaluado con bateria de razonamiento; KL 0,111 y Top-1 91,1 % frente a la referencia MXFP4+BF16.
+- Codigo: HumanEval 163/164 (99,4 % pass@1).
+- Matematicas y JSON estructurado: 10/10 en la bateria de calidad del autor.
+- Tool calling / function calling: 5/5 en herramientas Mistral v15.
+- Razonamiento multi-step y uso como agente de codigo con contexto largo (replay de coding agent medido hasta 122K).
+- Decodificacion especulativa MTP-3 con paridad greedy bit-exacta frente a decodificacion autoregresiva (`AR == MTP-3`).
+- Recuperacion de informacion en contexto largo: NIAH sin cache 3/3 a 23K, 47K y 96K.
+- Atributos tecnicos de despliegue: prefix cache multimodal, batching multiplazar con escalado monotonico hasta C=16 tras la actualizacion del 2026-12-26.
 
 ## Casos de uso
 
-- Agentes de codificación interactivos: el modelo mantiene sesiones largas (hasta 122K tokens) con decodificación MTP-3 de 20–25 t/s y 163/164 en HumanEval; adecuado para asistentes de IDE o pipelines de CI/CD que requieran razonamiento sobre repositorios completos.
-- Atención al cliente automatizada multi-turno: la ventana de contexto de 64K–122K y el cache de prefijo multimodal permiten conversaciones largas con historial extenso sin reenviar todo el contexto.
-- Análisis de documentos con imágenes: la torre Pixtral BF16 (768 imágenes por conversación) permite procesar informes con gráficos, capturas de pantalla o tablas escaneadas con calidad de referencia.
-- Generación de código en producción: tool calling validado (5/5 en batería Mistral v15) y 10/10 en tareas de matemáticas/código/JSON, apto para integrarse en pipelines automatizados de revisión, tests o migraciones.
-- Investigación de razonamiento con contextos largos: NIAH a 96K sin caché valida el uso en tareas de recuperación de información en corpus extensos, useful para agentes de research.
-- Despliegue en hardware de consumo profesional: un solo AMD Strix Halo de 128 GB ejecuta el modelo sin offload; útil para desarrollo local de aplicaciones de IA generativa de gran escala.
-- Servidores multiusuario low-cost: throughput agregado de 50,5 / 63,3 / 71,1 t/s con 4 / 8 / 16 usuarios, adecuado para equipos pequeños que no quieren invertir en clústeres de GPU.
+- Agente de codigo interactivo en estacion de trabajo: el modelo mantiene conversaciones largas con codigo y herramientas (tool calling verificado 5/5) y logra 25,3 / 21,8 / 20,3 tokens/s en contextos de 2K / 50K / 122K, lo que permite iterar sobre repositorios grandes en una unica APU Strix Halo sin offload.
+- Asistente de analisis de imagenes y documentos escaneados: el encoder Pixtral en BF16 procesa hasta 768 imagenes por hilo conversacional, adecuado para revision de capturas, diagramas o paginas de PDF en bucle de agente.
+- Servicio multi-usuario local para equipos pequenos (4-8 personas): el batching escala de 50,5 tokens/s con 4 usuarios a 63,3 con 8 y 71,1 con 16 en la misma maquina, con prefix cache en disco (`--prefix_cache_dir`) para reutilizar conversaciones.
+- Atencion al cliente en 10 idiomas: cubre en, fr, de, es, pt, it, ja, ko, ru, zh con funcionamiento local, sin enviar datos a terceros, lo que ayuda en requisitos de privacidad.
+- Generacion y completado de codigo asistido: HumanEval 163/164 y soporte de tool calling permiten integrarlo en pipelines internos de generacion de tests, revision o refactorizacion automatizada.
+- Analisis de informes y matematicas aplicadas: los 10/10 en math/JSON y la NIAH hasta 96K facilitan extraccion de cifras en documentos largos con salida JSON estructurada.
+- Investigacion de cuantizacion y kernels AMD: el repo incluye `engine/`, `model.json.lock` (schema_version 2) e `info.json` (loom-card/3), util como referencia reproducible para medir CVQ-v3 y MTP-3 en gfx1151.
+- Prototipos de vision-lenguaje sobre hardware sin NVIDIA: al estar orientado a gfx1151, sirve como base para aplicaciones de VLM en APUs AMD sin depende de GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | MASTERCLASS | CROWN | EXL3 1.75bpw | Referencia (MXFP4+BF16 nativo) |
-|---|---:|---:|---:|---:|
-| KL held-out | 0,055 | 0,051 | 0,094 | — |
-| Top-1 match held-out | 92,9% | 93,3% | 91,5% | — |
-| Top-10 match held-out | 99,9% | 99,9% | 99,6% | — |
-| KL razonamiento | 0,111 | 0,106 | 0,137 | — |
-| Top-1 razonamiento | 91,1% | 91,6% | 90,1% | — |
-| HumanEval (164 tasks, pass@1) | 163/164 (99,4%) | 164/164 (100%) | no disponible | no disponible |
+Metricas del autor frente a la referencia nativa (expertos MXFP4 + capas densas BF16) en conjuntos multi-dominio de 65K tokens (codigo, matematicas, chat con tool calling, prosa):
 
-Rendimiento en AMD Strix Halo 128 GB (medido):
+| Metrica | MASTERCLASS | Ciru CROWN | EXL3 1,75 bpw |
+|---|---:|---:|---:|
+| KL held-out | 0,055 | 0,051 | 0,094 |
+| Top-1 match held-out | 92,9 % | 93,3 % | 91,5 % |
+| Top-10 match held-out | 99,9 % | 99,9 % | 99,6 % |
+| KL razonamiento | 0,111 | 0,106 | 0,137 |
+| Top-1 razonamiento | 91,1 % | 91,6 % | 90,1 % |
+| HumanEval (164 tareas, pass@1) | 163/164 (99,4 %) | 164/164 (100 %) | no disponible |
 
-| Métrica | MASTERCLASS | CROWN |
+Rendimiento medido en Strix Halo de 128 GB (un usuario salvo indicacion):
+
+| Escenario | MASTERCLASS | CROWN |
 |---|---:|---:|
-| Decode 1 usuario (corto, MTP-3 64K) | 27–35 t/s (27,0 Python · 28,1 prosa · 35,5 math) | 24–27 t/s (23,5 · 24,8 · 26,9) |
-| Coding-agent decode 1 usuario (2K / 50K / 122K) | 25,3 / 21,8 / 20,3 t/s | 20,0 / 17,7 / 16,2 t/s |
-| Decode agregado multiusuario (4 / 8 / 16) | 50,5 / 63,3 / 71,1 t/s | 42,4 / 56,4 / 62,4 t/s |
-| Prefill sin caché (3,7K / 7,4K / 16K / 65K) | 491 / 524 / 580 / 567 t/s | 517 / 531 / 589 / 574 t/s |
+| Decode 1 usuario (prompt corto, MTP-3 64K) | 27-35 t/s (27,0 Python; 28,1 prosa; 35,5 mates) | 24-27 t/s (23,5; 24,8; 26,9) |
+| Coding agent 2K / 50K / 122K | 25,3 / 21,8 / 20,3 t/s | 20,0 / 17,7 / 16,2 t/s |
+| Agregado 4 / 8 / 16 usuarios | 50,5 / 63,3 / 71,1 t/s | 42,4 / 56,4 / 62,4 t/s |
+| Prefill sin cache 3,7K / 7,4K / 16K / 65K | 491 / 524 / 580 / 567 t/s | 517 / 531 / 589 / 574 t/s |
 
-Batería de calidad rápida: 22/22 PASS (5/5 tool calls Mistral v15, 10/10 matemáticas/código/JSON, 3/3 NIAH sin caché a 23K/47K/96K, 4/4 checks de visión Pixtral BF16).
+Replay de coding agent con MTP off -> MTP-3: 18,6 -> 25,3 t/s a 2K, 17,0 -> 21,8 t/s a 50K, 15,2 -> 20,3 t/s a 122K (+30-36 % sobre decodificacion sin MTP). Bateria de calidad rapida: 22/22 PASS (5/5 tool calls Mistral v15, 10/10 math/code/JSON, 3/3 NIAH sin cache a 23K/47K/96K, 4/4 comprobaciones de vision Pixtral en BF16).
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 103,39 GiB (100,23 GiB LLM + 3,16 GiB visión). Requiere memoria unificada de 128 GB; el runtime usa --memory_bytes=121000000000 y GTT de 2,62 GB liberado con los 5 pools.
-- GPU recomendadas: AMD Strix Halo (gfx1151, 128 GB de memoria unificada) como objetivo de diseño. No hay datos de soporte en A100, H100 ni RTX 4090 para esta release.
-- ¿Cabe en GPU de consumo? No en RTX 4090 (24 GB), ni en A100 40/80 GB, ni en H100 80 GB. Solo en Strix Halo 128 GB (o hardware con 121+ GB de memoria).
-- Opciones de despliegue: runtime hrx-loom 0.3.0+ciru.6 (wheel incluida en el repo), servidor loom-serve con --preset=chat, --device='amdgpu://?completion_spin_ns=4294967295', --pool_backing=elastic. No hay soporte anunciado en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia/throughput: ver tabla de benchmarks. Decode de 27–35 t/s en un usuario; agregado de hasta 71,1 t/s con 16 usuarios; prefill de 491–580 t/s. Para 4 o más usuarios concurrentes se recomienda decodificación batched simple (sin MTP-3).
+- VRAM/RAM: 103,39 GiB de pesos totales (100,23 GiB LLM + 3,16 GiB vision) mas cache KV en F16; el autor recomienda 128 GB de RAM unificada y lanzar con `--memory_bytes=121000000000` (unos 121 GB). No cabe en GPUs consumer de 24 GB ni 48 GB.
+- GPU recomendada: una unica APU AMD Strix Halo (gfx1151) con 128 GB de memoria unificada. No hay soporte documentado para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU? No en dedicadas: solo en APU AMD Strix Halo de 128 GB. En tarjetas de 24/48 GB no es viable sin offload, y este release esta pensado para "zero SSD offload".
+- Despliegue: runtime Loom (`loom-serve`) con la wheel incluida `hrx-loom 0.3.0+ciru.7` (manylinux_2_39_x86_64), Linux x86-64 obligatorio. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Ajustes relevantes del servidor: `--preset=chat`, `--device='amdgpu://?completion_spin_ns=4294967295'`, `--pool_backing=elastic`, `--prefix_cache_dir`, `--heartbeat_ms=1000`.
+- Latencia y throughput estimados: decodificacion 27-35 t/s por usuario, prefill 491-580 t/s segun longitud, agregado 50-71 t/s con 4-16 usuarios concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| Mistral 5 Flash 422B A24B · Ciru MASTERCLASS | 422B | 24B | 64K–122K | mistral-5-ecosystem-open-weight-license | Hugging Face (hrx-loom, 197 descargas, 7 likes) | 103,39 GiB; 27–35 t/s; 99,4% HumanEval |
-| Mistral 5 Flash 422B A24B · Ciru CROWN | 422B | 24B | 64K–122K | mistral-5-ecosystem-open-weight-license | Hugging Face (mismo autor) | 107,74 GiB; 24–27 t/s; 100% HumanEval; mayor fidelidad (KL 0,051) |
-| EXL3 1.75bpw | no disponible | 24B | no disponible | no disponible | no disponible | 91,5% Top-1 held-out; KL 0,094 |
-| Modelo base (NemoChonk-Flash-422B-A24B-Preview) | 422B | 24B | no disponible | no disponible | Hugging Face | Referencia MXFP4+BF16 nativo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral 5 Flash Ciru MASTERCLASS (este) | 422B totales / 24B activos | hasta 96K verificado (decodificacion hasta 122K) | KL 0,055; HumanEval 99,4 %; 27-35 t/s 1 usuario | mistral-5-ecosystem-open-weight-license | Hugging Face (371 descargas, 9 likes) |
+| Mistral 5 Flash Ciru CROWN | 422B / 24B activos | idem | KL 0,051; HumanEval 100 %; 24-27 t/s | idem | Hugging Face |
+| EXL3 1,75 bpw (referencia de cuantizacion) | sobre el mismo base | idem | KL 0,094; Top-1 91,5 % | no disponible | no disponible |
+| Mistral NemoChonk Flash 422B A24B Preview (base) | 422B / 24B activos | no disponible | linea base MXFP4+BF16 de las metricas | mistral-5-ecosystem-open-weight-license | Hugging Face |
+
+No se dispone de comparativas con modelos de escala equivalente fuera del ecosistema Mistral.
 
 ## Limitaciones y advertencias
 
-- Licencia "mistral-5-ecosystem-open-weight-license" con restricciones no detalladas en la información disponible; revisar LICENSE.md antes de uso comercial.
-- Solo cubre atributos de hardware AMD Strix Halo (gfx1151) y Linux x86-64; no hay soporte documentado para CUDA, vLLM, llama.cpp, Ollama ni TGI.
-- Requiere 121+ GB de memoria unificada; no es desplegable en GPUs convencionales de 80 GB o menos.
-- La cuantización introduce degradación frente al modelo nativo: KL de 0,055 en held-out y 0,111 en razonamiento; Top-1 de 92,9% / 91,1%. Para tareas sensibles, CROWN ofrece mayor fidelidad (KL 0,051) a cambio de menor velocidad.
-- Riesgo de alucinación inherente a un modelo de este tamaño; la model card no publica tasas de alucinación en tareas abiertas.
-- MTP-3 es útil para 1 usuario o hasta 3 concurrentes; con 4+ usuarios se recomienda decodificación batched simple (la ganancia de MTP-3 puede invertirse).
-- Contexto máximo probado: 122K en coding-agent y 96K en NIAH sin caché; no hay datos más allá de 122K.
-- El modelo de visión soporta hasta 768 imágenes por conversación; no se especifican limitaciones de resolución.
-- Repositorio joven (creado el 2026-12-24, 197 descargas); no hay documentación de entrenamiento original ni de sesgos del checkpoint base.
-- El tag "other" en metadatos junto al nombre de licencia específico requiere verificación manual para cumplimiento.
+- Hardware exclusivo: solo funciona en AMD Strix Halo (gfx1151) con Linux x86-64 y 128 GB de RAM unificada; no hay puerto a CUDA ni soporte para vLLM, llama.cpp u Ollama.
+- Licencia: `mistral-5-ecosystem-open-weight-license` con campo `license` como "other"; revisar `LICENSE.md` antes de cualquier uso comercial, ya que no es una licencia permisiva estandar.
+- Fidelidad: la cuantizacion a 1,85 bpw introduce una deriva medible (KL 0,055; Top-1 92,9 %) frente al modelo nativo en MXFP4+BF16; en tareas sensibles al detalle puede ser apreciable.
+- Repositorio de autor comunitario (ciruai) con 371 descargas y 9 likes en la fecha de la ficha: la validacion es del propio autor y conviene reproducir las metricas en el entorno propio.
+- Contexto: la longitud maxima oficial no esta declarada; las verificaciones se detienen en 96K (NIAH) y 122K (decodificacion). No extrapolar mas alla sin pruebas propias.
+- Decodificacion especulativa: segun el autor, con 4 o mas usuarios concurrentes conviene desactivar MTP-3 y usar batching simple para evitar caidas de rendimiento; la actualizacion del 2026-12-26 corrige la caida en valores de concurrencia no potencia de dos (C=3, C=5..7, C=9..15).
+- Idiomas: 10 idiomas documentados; no se aportan evaluaciones por idioma, por lo que la calidad real en ja/ko/ru/zh no esta cuantificada.
+- Alucinacion: riesgo estandar de los MoE cuantizados a baja precision; no hay evaluacion de factualidad en el material disponible.
+- Tamano del repo (111,1 GB) y dependencia de la wheel `hrx-loom` especifica para gfx1151: cualquier cambio de version de la libreria o del firmware puede romper compatibilidad.
 
 ## Enlaces
 
-- [Hugging Face: ciruai/Mistral-5-Flash-422B-A24B-Ciru-MASTERCLASS](https://huggingface.co/ciruai/Mistral-5-Flash-422B-A24B-Ciru-MASTERCLASS)
-- [Hugging Face: ciruai/Mistral-5-Flash-422B-A24B-Ciru-CROWN](https://huggingface.co/ciruai/Mistral-5-Flash-422B-A24B-Ciru-CROWN)
-- [Modelo base: mistralai/NemoChonk-Flash-422B-A24B-Preview](https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview)
-- Repositorio: engine/README.md (incluido en el repo de Hugging Face)
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/ciruai/Mistral-5-Flash-422B-A24B-Ciru-MASTERCLASS
+- Variante CROWN asociada: https://huggingface.co/ciruai/Mistral-5-Flash-422B-A24B-Ciru-CROWN
+- Modelo base: mistralai/NemoChonk-Flash-422B-A24B-Preview (disponible en Hugging Face bajo ese identificador)
+- Documentacion del engine incluida en el repo: `engine/README.md`
+- Metadatos y bundle: `info.json` (loom-card/3) y `model.json.lock` (schema_version 2)
+- Licencia: `LICENSE.md` en la raiz del repositorio
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

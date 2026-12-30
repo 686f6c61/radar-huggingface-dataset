@@ -1,93 +1,92 @@
 # zrypton/Muse-Glimmer-30B-abliterated
 
 ## Resumen
-Muse Glimmer 30B Abliterated es una versión derivada, en precisión bfloat16, del modelo multimodal denso Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicada por el usuario zrypton en Hugging Face. Se trata de un experimento de interpretabilidad mecanicista de pesos abiertos: su objetivo es estudiar cómo los modelos multimodales densos contemporáneos representan el rechazo, la abstención epistémica y el razonamiento acotado por canales (`to=self` frente a `to=user`) a lo largo de capas con atención híbrida de ventana deslizante y atención global, y medir cuánta utilidad básica se preserva tras aplicar una ortogonalización direccional en el espacio de pesos.
 
-El modelo combina un decodificador de texto de 27,8B parámetros con un codificador visual ViT-G/14 de 1,8B, lo que suma aproximadamente 29,6B parámetros totales (el Hub reporta 29.776.626.688 pesos). La ventana de contexto alcanza 1.048.576 tokens (1M), con un patrón de atención híbrido de 52 capas: 39 locales con ventana de 2048 tokens y 13 globales. Se distribuye con licencia Apache 2.0, en formato safetensors y bfloat16, con una cuantización GGUF Q4_K_M de 17 GB para ejecución local.
+Muse Glimmer 1.5 (30B) — Abliterated es una derivada de investigación en `bfloat16` del modelo multimodal denso `Muse-Glimmer-1.5-30B` de Meta Superintelligence Labs, publicada por el usuario `zrypton`. El checkpoint aplica ortogonalización direccional en el espacio de pesos para atenuar las direcciones de rechazo (refusal) del modelo original, con el objetivo declarado de estudiar cómo los modelos multimodales densos representan el rechazo, la abstención epistémica y el razonamiento con canales separados (`to=self` / `to=user`) a través de capas híbridas de atención local y global.
 
-Es relevante ahora porque el 24 de diciembre de 2026 se publicó como estudio abierto de interpretabilidad sobre un modelo de frontera multimodal de Meta, con evaluación emparejada de 100 prompts frente al base y artefactos de análisis en GitHub. No obstante, el propio autor advierte de que las direcciones de rechazo han sido atenuadas y de que el checkpoint no está alineado para seguridad en producción.
+El modelo conserva la arquitectura del original: un decoder de 52 capas con `hidden_size=6656`, GQA con 32 cabezas de consulta y 2 de clave-valor, y un patrón de atención híbrido de tres capas de atención deslizante (2048 tokens) por cada capa de atención completa (39 locales y 13 globales), junto con un encoder de visión `ViT-G/14` de 1,8B parámetros. La ventana de contexto es de 1.048.576 tokens. La relevancia de esta ficha reside en que ilustra el patrón de modelos abliterated como objeto de estudio de interpretabilidad mecanística, no como artefacto listo para producción.
+
+Con 160 descargas y apenas 2 likes en el momento de la consulta, se trata de una publicación de nicho, reciente (creada el 24 de diciembre de 2026) y orientada explícitamente a laboratorio. El autor advierte en la model card de que el checkpoint no está alineado para seguridad y no debe desplegarse sin moderación externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal denso (VLM): decodificador de texto de 52 capas + codificador visual ViT-G/14; atención híbrida con GQA |
-| Parametros totales | 29,6B (27,8B decodificador de texto + 1,8B codificador ViT-G/14); 29.776.626.688 pesos según metadatos del Hub |
+| Arquitectura | Transformer multimodal denso (VLM): decoder de texto de 52 capas + encoder visual ViT-G/14 |
+| Parametros totales | 29,78B (según metadatos del Hub); la model card desglosa 27,8B de decoder de texto + 1,8B de encoder visual |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | bfloat16 (checkpoint principal); GGUF Q4_K_M (17 GB) en el repositorio GGUF complementario |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | BF16 en safetensors; GGUF Q4_K_M (17 GB) publicado en un repo separado |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bfloat16); GGUF para llama.cpp/Ollama |
 
-Datos adicionales de arquitectura del decodificador: `hidden_size=6656`, `intermediate_size=19968`, GQA con 32 cabezas de consulta y 2 de clave/valor, `head_dim=128`. Patrón de atención: `[sliding_attention (2048) × 3, full_attention]`, es decir, 39 capas locales y 13 globales. Canales de razonamiento: `to=self` (razonamiento interno) y `to=user` (respuesta final), controlados mediante `reasoning_effort`.
-
 ## Arquitectura y entrenamiento
-El modelo es un derivado de ajuste fino (finetune) de `meta-models/Muse-Glimmer-1.5-30B`. La arquitectura es un transformer multimodal denso de tipo vision-language: un decodificador de texto autorregresivo de 52 capas con Grouped-Query Attention (32 cabezas Q, 2 cabezas KV, `head_dim=128`) más un codificador visual ViT-G/14 de 1,8B parámetros. La atención alterna bloques de tres capas de ventana deslizante de 2048 tokens con una capa de atención global, lo que permite sostener un contexto de 1M tokens con coste cuadrático limitado en la mayoría de capas.
 
-El mecanismo diferencial es el razonamiento separado por canales: el modelo genera primero un bloque interno etiquetado `to=self` y después la respuesta final `to=user`, con presupuestos configurable mediante `reasoning_effort` (`low` = 8, `medium` = 32, `high` = 256, `xhigh` = 512, valor por defecto). La modificación "abliterated" consiste en atenuar las direcciones de rechazo en el espacio de pesos mediante ortogonalización direccional, un procedimiento típico de la investigación en interpretabilidad. No se dispone de datos sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO. La evaluación publicada se realizó de forma emparejada con el modelo base, con `reasoning_effort="medium"`, `max_new_tokens=2048` y decodificación greedy, con 100/100 turnos completados hasta `<|eot|>`.
+La arquitectura es un transformer denso multimodal de tipo vision-language. El decoder de texto consta de 52 capas con `hidden_size=6656`, `intermediate_size=19968` y atención GQA con 32 cabezas de consulta, 2 de clave-valor y `head_dim=128`. El patrón de atención es híbrido: cada bloque de tres capas con atención deslizante de ventana 2048 se alterna con una capa de atención completa, resultando en 39 capas locales y 13 globales. El modelo integra un encoder visual ViT-G/14 de 1,8B parámetros y una configuración de razonamiento con canales diferenciados: un canal `to=self` para razonamiento interno y un canal `to=user` para la respuesta final, cuyo presupuesto se controla mediante el parámetro `reasoning_effort` con cuatro niveles (`low` = 8, `medium` = 32, `high` = 256, `xhigh` = 512, este último por defecto).
+
+No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, fases de RLHF/DPO). Respecto a la derivación, la model card indica que el checkpoint se ha obtenido mediante ortogonalización direccional en el espacio de pesos para atenuar las direcciones de rechazo, y que forma parte de un estudio de interpretabilidad con evaluación emparejada de 100 prompts frente al modelo base. La model card menciona una evaluación con `reasoning_effort="medium"`, `max_new_tokens=2048` y decodificación greedy, pero el texto proporcionado se interrumpe antes de exponer los resultados numéricos.
 
 ## Capacidades
-- Generación de texto y razonamiento multimodal: entrada imagen-texto y salida de texto (pipeline `image-text-to-text`).
-- Razonamiento en dos canales (`to=self` y `to=user`) con niveles de esfuerzo `low`, `medium`, `high` y `xhigh`.
-- Generación de código: el ejemplo de la model card incluye una función Python para invertir una lista enlazada in-place.
-- Razonamiento matemático, según la evaluación emparejada publicada (apartado Coding · Math · Abstention).
-- Abstención epistémica y control de rechazo, objeto central del estudio de interpretabilidad.
-- Capacidades multimodales de visión: el codificador ViT-G/14 permite procesar imágenes junto con texto.
-- Soporte de conversación multi-turno mediante plantilla de chat y decodificación con canales separados.
-- No consta soporte documentado de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
-- Capacidad multilingüe limitada al inglés (`language: en`).
+
+- Generación de texto y razonamiento en inglés con canal de razonamiento interno configurable mediante `reasoning_effort` (cuatro niveles de presupuesto: 8, 32, 256 y 512).
+- Comprensión de imagen y texto (pipeline `image-text-to-text`) mediante el encoder ViT-G/14.
+- Razonamiento de múltiples pasos con separación explícita entre canal `to=self` y canal `to=user`, decodificable con `skip_special_tokens=False` para aislar ambos canales.
+- Atención de largo alcance: combinación de 13 capas globales con 39 capas de ventana deslizante de 2048 tokens, sobre una ventana total declarada de 1M tokens.
+- Ajuste por template de chat con `apply_chat_template` usando `reasoning_effort`.
+- Capacidad de razonamiento incremental con presupuesto controlado (`max_new_tokens` recomendado de 512 a 2048 según el nivel).
+- No se documenta soporte de tool calling, function calling ni agentes en la información disponible.
 
 ## Casos de uso
-- Investigación en interpretabilidad mecanicista: comparar activaciones y direcciones de rechazo entre este checkpoint y el base para estudiar cómo se codifica la negativa a responder en capas locales y globales.
-- Análisis de razonamiento acotado por canales: los bloques `to=self` y `to=user` permiten auditar la cadena de razonamiento frente a la respuesta final en un mismo `forward`, útil para estudiar filtraciones de razonamiento.
-- Evaluación académica de abliteración: medir la pérdida de capacidad (coding, matemáticas, abstención) y la divergencia KL con profesor forzado frente al modelo base, como hace el benchmark de 100 prompts del autor.
-- Prototipado local con Ollama: la cuantización GGUF Q4_K_M de 17 GB permite ejecutar el modelo en máquinas con GPU de consumo para experimentos de laboratorio no productivos.
-- Procesamiento de documentos con imagen y contexto largo: el contexto de 1M tokens y el codificador visual permiten analizar paquetes extensos de páginas escaneadas más texto en una sola pasada, en entornos de investigación.
-- Estudio de seguridad ofensiva controlada: generar prompts que exploren comportamientos no filtrados para construir detectores y clasificadores de contenido, siempre con moderación externa.
-- Referencia para destilación o cuantización: servir como checkpoint de investigación para probar métodos de compresión sobre modelos multimodales de 30B con atención híbrida.
+
+- Investigación en interpretabilidad mecanística: el modelo es un objeto de estudio para analizar cómo se codifica la dirección de rechazo en modelos multimodales densos y qué utilidad se conserva tras la ortogonalización direccional en el espacio de pesos. Requiere GPU de gama alta y evaluación controlada frente al checkpoint base.
+- Estudio de canales de razonamiento: permite analizar la transición `to=self` → `to=user` y el efecto del presupuesto de razonamiento en la calidad de la respuesta final, útil para equipos que investigan modelos con razonamiento separado.
+- Análisis de atención híbrida: con 39 capas locales de ventana 2048 y 13 globales, sirve para experimentar sobre cómo las capas globales capturan dependencias de largo alcance frente a las locales en tareas de visión y lenguaje.
+- Evaluación comparativa de checkpoints: el par base/abliterated permite medir la degradación (o no) de capacidad en tareas estándar mediante benchmarks emparejados, como el estudio de 100 prompts publicado por el autor.
+- Investigación de seguridad y alineamiento: el checkpoint facilita estudiar el fenómeno de la atenuación de rechazo y sus límites, siempre en condiciones de laboratorio aislado y con moderación externa.
+- Experimentos de cuantización y despliegue en local: la disponibilidad de GGUF Q4_K_M (17 GB) permite validar el modelo en GPUs de consumo de 24 GB con Ollama, útil para prototipado de herramientas de análisis.
 
 ## Benchmarks y rendimiento
-La model card anuncia una tabla de "100-Prompt Paired Benchmark (Base vs. Abliterated BF16)" con las columnas "Capability Retention (100 Prompts)", "Refusal-Control Marker Rate (20 Prompts)", "Coding · Math · Abstention" y "Teacher-Forced KL Divergence", pero los valores numéricos están truncados en la información proporcionada. Por tanto:
 
-No se han publicado resultados numéricos de benchmarks completos en la información disponible. Los datos metodológicos sí constan: 100 prompts emparejados, `reasoning_effort="medium"`, `max_new_tokens=2048`, decodificación greedy (`do_sample=False`), 100/100 turnos completados hasta `<|eot|>`; y un subconjunto de 20 prompts para la tasa de marcadores de control de rechazo. Los resultados completos se remiten al repositorio de GitHub del autor.
+La model card menciona una evaluación emparejada de 100 prompts entre el modelo base y la versión abliterated en BF16 (`reasoning_effort="medium"`, `max_new_tokens=2048`, decodificación greedy, 100/100 turnos completados hasta `<|eot|>`), pero los resultados numéricos no están incluidos en la información disponible.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada en bfloat16: ~59,6 GB de pesos (tamaño del repositorio) más overhead de activaciones; requiere aproximadamente 64-70 GB de VRAM para inferencia sin cuantizar.
-- Cuantización GGUF Q4_K_M: 17 GB de pesos, ejecutable en una GPU de consumo con 24 GB de VRAM (por ejemplo, RTX 4090) con margen para contexto moderado.
-- GPU recomendadas: A100 80 GB o H100 80 GB para bfloat16 completo; 2× A100 40 GB o 2× RTX 4090 para reparto con `device_map="auto"`; RTX 4090 para Q4_K_M.
-- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` (obligatorio, no `AutoModelForCausalLM`) y `trust_remote_code=True`; Ollama (`ollama run zrypton/muse-glimmer-30b-abliterated` o vía `hf.co/zrypton/Muse-Glimmer-30B-abliterated-GGUF:Q4_K_M`); llama.cpp mediante el GGUF. No consta compatibilidad documentada con vLLM o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Nota de memoria: el contexto máximo de 1M tokens no es práctico en GPU de consumo; con Q4_K_M en 24 GB conviene limitar la ventana a decenas de miles de tokens.
+
+- VRAM estimada para inferencia: en BF16, aproximadamente 60 GB solo de pesos (el repo ocupa 59,6 GB), lo que exige aceleradores de 80 GB o reparto en varias GPU; en GGUF Q4_K_M (17 GB) caben los pesos en una GPU de 24 GB con margen para la caché KV.
+- GPU recomendadas: H100 80 GB o A100 80 GB para BF16; en cuantización Q4_K_M, RTX 4090 / RTX 3090 (24 GB) son viables.
+- Cabe en GPU de consumo: sí, únicamente en versiones cuantizadas (Q4_K_M de 17 GB) sobre GPU de 24 GB o superior; en BF16 no cabe en ninguna tarjeta de consumo actual.
+- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `trust_remote_code=True` (obligatorio, ya que `AutoModelForCausalLM` no es correcto para esta configuración multimodal); Ollama (`zrypton/muse-glimmer-30b-abliterated` o desde GGUF en el Hub); llama.cpp mediante el GGUF; el repo no documenta vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Estado | Observaciones |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-30B-abliterated (este) | 29,6B densos | 1M tokens | Apache 2.0 | Checkpoint de investigación abliterated | Sin alineación de seguridad; estudio de interpretabilidad |
-| meta-models/Muse-Glimmer-1.5-30B | 29,6B densos | 1M tokens | no disponible en la ficha | Modelo base oficial de Meta | Referencia emparejada del benchmark; sí alineado para uso general |
-| Muse-Glimmer-30B-abliterated GGUF (zrypton) | 29,6B densos | 1M tokens | Apache 2.0 | Cuantización Q4_K_M de 17 GB | Misma derivación en formato GGUF para Ollama/llama.cpp |
+| `zrypton/Muse-Glimmer-30B-abliterated` | 29,78B | 1.048.576 | Apache 2.0 | HF, Ollama, GGUF | Derivada abliterated del base; no alineado para producción |
+| `meta-models/Muse-Glimmer-1.5-30B` (base) | 29,6B (27,8B texto + 1,8B visión) | 1.048.576 | Apache 2.0 | HF | Modelo original alineado; referencia para evaluación emparejada |
+| Otros VLMs abliterated de tamaño 7B-14B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos fiables de alternativas equivalentes |
 
-No se dispone de datos de rendimiento numérico de otros modelos comparables en la información proporcionada, por lo que la comparativa se limita a parámetros, contexto, licencia y disponibilidad. Alternativas de terceros con arquitectura y datos verificables: no disponible.
+No se dispone de información suficiente para una comparativa detallada con modelos alternativos de la misma categoría; la referencia más directa y verificable es el modelo base del que deriva.
 
 ## Limitaciones y advertencias
-- El propio autor declara que el checkpoint es solo para investigación: las direcciones de rechazo están atenuadas y el modelo no está alineado para seguridad en producción.
-- Riesgo elevado de generar contenido inseguro o contrario a políticas ante ciertos prompts; cualquier despliegue exige moderación externa, filtrado y barandillas.
-- Riesgo de alucinación no cuantificado en la información disponible; el benchmark de 100 prompts evalúa retención de capacidad y KL con el base, no fiabilidad factual.
-- Soporte limitado al inglés; no hay datos de calidad en castellano ni en otros idiomas.
-- Contexto nominal de 1M tokens, pero la atención híbrida con ventana local de 2048 puede degradar el recuerdo de detalles fuera de ventana en capas locales.
-- Licencia Apache 2.0: permisiva para uso comercial según los términos de la licencia, pero incompatible con el aviso del autor de "solo investigación"; el uso comercial del estado abliterated plantea riesgos de responsabilidad por contenido.
-- El checkpoint base es un "finetune" del modelo de Meta; la model card del base no estaba incluida en la información disponible, incluida su licencia, por lo que conviene verificarla antes de reutilizar pesos.
-- Requiere `trust_remote_code=True` y la clase `AutoModelForImageTextToText`; cargarlo como causal LM falla por la configuración multimodal.
-- Separación de canales dependiente de la plantilla de chat y de `skip_special_tokens=False`; un parseo incorrecto mezcla razonamiento interno y respuesta final.
-- Comunidad mínima: 107 descargas y 2 likes en el momento de la consulta; sin garantías de mantenimiento ni actualizaciones.
+
+- El autor advierte explícitamente de que el checkpoint no está alineado para seguridad y puede producir respuestas inseguras o contrarias a políticas si se estimula de forma adversa. Cualquier uso debe acompañarse de moderación y filtrado externos.
+- Las direcciones de rechazo están deliberadamente atenuadas; el modelo no debe usarse para fines ilegales, peligrosos o no éticos.
+- Solo soporta inglés, según los metadatos; no hay declaración de capacidades multilingües.
+- No hay datos de benchmarks publicados en la información disponible que permitan cuantificar pérdida o retención de capacidad en comparación con el base.
+- La ventana de 1M tokens es declarada por la model card, pero no se documentan métricas de degradación en el extremo de esa longitud.
+- La carga requiere `trust_remote_code=True` y la clase `AutoModelForImageTextToText`; usar `AutoModelForCausalLM` falla por tratarse de una configuración multimodal.
+- Riesgo de alucinación: no cuantificado en la información disponible; siendo un modelo de 30B denso con canal de razonamiento y sin resultados de benchmarks, las alucinaciones son esperables.
+- La licencia Apache 2.0 es permisiva, pero la model card impone una restricción ética adicional en forma de aviso de uso responsable que conviene respetar en despliegues.
+- Es un artefacto de investigación con 160 descargas y 2 likes en la fecha de publicación; no hay evidencia de madurez ni de mantenimiento a largo plazo.
 
 ## Enlaces
-- Hugging Face (checkpoint BF16): https://huggingface.co/zrypton/Muse-Glimmer-30B-abliterated
-- Hugging Face (GGUF Q4_K_M): https://huggingface.co/zrypton/Muse-Glimmer-30B-abliterated-GGUF
+
+- Modelo en Hugging Face: https://huggingface.co/zrypton/Muse-Glimmer-30B-abliterated
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- GGUF: https://huggingface.co/zrypton/Muse-Glimmer-30B-abliterated-GGUF
 - Ollama: https://ollama.com/zrypton/muse-glimmer-30b-abliterated
 - Repositorio de evaluación y análisis: https://github.com/sannidhyasahoo/muse-glimmer-interpretability
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Paper: no disponible
-- Blog o demo adicionales: no disponible

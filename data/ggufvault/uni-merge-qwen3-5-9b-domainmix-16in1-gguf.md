@@ -2,114 +2,115 @@
 
 ## Resumen
 
-Uni-Merge-Qwen3.5-9B-DomainMix-16in1 es un modelo multimodal de tipo image-text-to-text derivado de la familia Qwen3.5 y publicado por inclusionAI, una mezcla de dominios construida a partir de 16 especializaciones sobre la base Qwen/Qwen3.5-9B. El repositorio reseñado es una cuantización estática en GGUF realizada por ggufvault, pensada para ejecución local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF es la version cuantizada en formato GGUF del checkpoint inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1, publicada por ggufvault el 27 de diciembre de 2026. El modelo base es un merge de dominio de 16 expertos sobre Qwen3.5-9B, con 9.197.093.888 parametros y arquitectura Qwen3_5ForConditionalGeneration, orientado a tareas de imagen-texto (image-text-to-text) con vision y OCR.
 
-El modelo combina un backbone de lenguaje con capacidad de visión (se distribuye también un fichero mmproj para el proyector visual) y mantiene una plantilla de chat ChatML compatible con razonamiento y llamadas a herramientas. La mezcla de dominios (DomainMix-16in1) aporta mejoras notables frente a la base en tareas de razonamiento matemático, código, OCR, comprensión de documentos y grounding visual, según las cifras publicadas por el autor.
+La relevancia de este repositorio es practica: ofrece archivos cuantizados estaticos (Q6_K, Q5_K_M, Q4_K_M) y un proyector multimodal mmproj listos para ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, sin necesidad de GPU de datacenter. Segun las cifras del autor del modelo base, el merge mejora de forma marcada sobre Qwen3.5-9B en GSM8K (+25,63), MMLU (+17,40) y MATH-500 (+29,80), lo que lo situa como una alternativa ligera para razonamiento, matematicas y analisis de documentos visuales en equipos de consumo.
 
-Su relevancia ahora radica en que ofrece capacidades multimodales y de razonamiento de nivel 9B en formato cuantizado de 4, 5 y 6 bits, con licencia Apache 2.0 y compatibilidad directa con el ecosistema llama.cpp/Ollama, lo que permite desplegarlo en estaciones de trabajo con GPU de consumo.
+La cuantizacion se calibro con un corpus especifico de vision multimodal (VLM OCR/GUI/Chart Probes combinado con Bartowski v5 y OpenHermes-2.5), lo que la orienta a tareas de OCR con layout, analisis de graficas y grounding de coordenadas. La licencia Apache 2.0 y el soporte declarado de ingles, chino y multilingue facilitan su evaluacion y uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con torre de visión y proyector mmproj) |
-| Parametros totales | 9,65 B (9.197.093.888 según metadatos del Hub) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, text + vision) |
+| Parametros totales | 9.197.093.888 (9,65B segun la model card) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (se referencia HR-Bench-4K y una ventana de razonamiento de 16K) |
-| Tipos de cuantizacion | GGUF estáticos Q6_K, Q5_K_M, Q4_K_M; iQuants ponderados (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado i1-GGUF |
-| Idiomas soportados | en, zh, multilingüe |
+| Longitud de contexto | no disponible (la model card menciona una prueba de 16K Thinking en MATH-500) |
+| Tipos de cuantizacion | GGUF estaticos: Q6_K, Q5_K_M, Q4_K_M; variantes iQuants (IQ4_NL, IQ4_XS, IQ3_M) en repo aparte |
+| Idiomas soportados | en, zh, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con fichero mmproj para visión); modelo base en safetensors |
+| Formato de pesos | GGUF (+ mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa texto e imágenes (pipeline image-text-to-text) mediante un proyector visual distribuido aparte en formato mmproj. El repositorio GGUF es una cuantización estática de tipo K-quant generada con llama.cpp, calibrada con un corpus denominado `vlm_multimodal` orientado a visión, OCR y GUI, compuesto por sondas de OCR/GUI/gráficos, Bartowski v5 y teknium/OpenHermes-2.5. Esta calibración está pensada para prompts de layout OCR, análisis de gráficas, grounding de coordenadas y diálogo multimodal.
+El modelo es una cuantizacion GGUF generada con llama.cpp a partir de inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1, que a su vez deriva de Qwen/Qwen3.5-9B. Se trata de un modelo multimodal de generacion condicionada por texto e imagen, con un proyector visual (mmproj) y plantilla de chat ChatML "thinking-ready" de 7.756 caracteres embebida en `tokenizer.chat_template` (compatible con `--jinja`). Los tokens de parada/EOS son `<|im_end|>` y `<|im_start|>`; no se han publicado detalles especificos del proceso de merger de los 16 expertos ni de la composicion del dataset de entrenamiento.
 
-La variante DomainMix-16in1 de inclusionAI combina 16 dominios especializados sobre la base Qwen3.5-9B, con mejoras reportadas por el autor en razonamiento matemático, código, tareas verticales y comprensión visual. La plantilla de chat es ChatML (compatible con modo thinking y con el ajuste `--jinja` de llama.cpp) e incluye tokens especiales `<|im_start|>`, `<|im_end|>`, `<|vision_start|>`, `<|image_pad|>` y `<|vision_end|>`, además de soporte de llamadas a herramientas mediante `<tool_call>`. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset de la mezcla ni si se aplicó RLHF o DPO.
+La calibracion de la cuantizacion se realizo con el corpus `vlm_multimodal` (VLM Vision / OCR / GUI Calibration Mix), compuesto por VLM OCR/GUI/Chart Probes, Bartowski v5 y teknium/OpenHermes-2.5. El objetivo declarado es preservar la calidad en prompts de OCR con layout, analisis de graficas, grounding de coordenadas y dialogo multimodal. No se documentan detalles de RLHF, DPO ni de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos.
-- Comprensión de imágenes (image-text-to-text) con proyector visual mmproj.
-- OCR y análisis de documentos, con soporte de prompts de layout (referencia olmOCR-Bench).
-- Análisis de gráficas y grounding de coordenadas (referencia ScreenSpot-Pro, ZoomBench, Chart/OCR probes).
-- Razonamiento matemático y de código (referencias MATH-500 y LiveCodeBench).
-- Soporte de tool calling / function calling mediante la etiqueta `<tool_call>`.
-- Plantilla ChatML con soporte de modo thinking y stop tokens de control.
-- Capacidades multilingües (inglés, chino y multilingüe; referencia FLORES-200 y C-Eval).
+- Generacion de texto y razonamiento conversacional en ingles, chino y otros idiomas (multilingual).
+- Comprension de imagen: pipeline image-text-to-text con texto e imagen en la misma conversacion.
+- OCR con deteccion de layout y extraccion de texto de documentos.
+- Analisis de graficas y tablas.
+- Grounding de coordenadas y tareas de interfaz grafica (GUI / screenshot understanding).
+- Razonamiento matematico y de codigo con modo "thinking" (etiquetas think en la plantilla de chat).
+- Soporte de tool calling / function calling mediante bloque `<tool_call>` en la plantilla.
+- Integracion con `transformers`, llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Endpoints compatibles (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- OCR y extracción de datos de documentos: el modelo puede procesar capturas o PDFs convertidos a imagen y extraer texto estructurado gracias a su calibración específica en layout OCR y su mejora reportada en olmOCR-Bench.
-- Agentes GUI y automatización de pantallas: con capacidad de grounding de coordenadas y buen desempeño reportado en ScreenSpot-Pro, puede utilizarse para localizar elementos de interfaz y ejecutar acciones en flujos de automatización.
-- Análisis de gráficas y dashboards: permite introducir una imagen de gráfica y obtener resúmenes, tendencias o comparativas, útil en informes y monitorización.
-- Asistente multimodal de atención al cliente: combina diálogo multi-turno con entrada de imágenes (capturas de error, capturas de producto) en un formato ChatML compatible con APIs conversacionales.
-- Generación de código en pipelines de desarrollo: con soporte de tool calling y buen rendimiento reportado en LiveCodeBench, puede integrarse como componente de redacción de código o generación de tests con llamadas a herramientas.
-- Tutoría y resolución de problemas matemáticos: las cifras reportadas en MATH-500 y GSM8K lo hacen adecuado para asistencia matemática educativa paso a paso con modo thinking.
-- Comprensión visual de dominio vertical: con mejoras reportadas en PathVQA, EmbSpatial y tareas verticales, puede aplicarse a question answering sobre imágenes médicas o de orientación espacial en prototipos.
+- Digitalizacion de facturas y albaranes: el modelo puede recibir una imagen de documento y devolver los campos estructurados; la calibracion en OCR/layout y OCR-Bench (50,40 sobre 49,62 del base) lo hace adecuado para extraccion documental local.
+- Atencion al cliente multimodal: permite al usuario adjuntar una captura de pantalla de un error y obtener diagnostico en la misma conversacion multi-turno, con la plantilla ChatML y el proyector visual ya preparados.
+- Automatizacion de escritorio y agentes GUI: el modelo ofrece grounding de coordenadas (ScreenSpot-Pro 46,87 frente a 41,75 del base) para localizar elementos de interfaz y emitir acciones mediante `tool_call`.
+- Analisis de graficas e informes: interpreta imagenes con graficas y produce resumenes o tablas (por ejemplo, extraer series de tiempo de un grafico) con la calibracion `Chart Probes`.
+- Asistencia en matematica y razonamiento paso a paso: activando el modo thinking (etiquetas think) el modelo alcanza 95,38 en GSM8K y 81,00 en MATH-500 segun las cifras del base, util como tutor en entornos sin conexion.
+- Revision de codigo con razonamiento visual: combina capturas de errores, diagramas de arquitectura o fragmentos de documentacion tecnica con generacion de codigo (LiveCodeBench 38,29 frente a 26,86 del base).
+- Despliegue local en portatiles y estaciones de trabajo: al estar cuantizado en Q4_K_M/Q5_K_M/Q6_K y caber en GPUs consumer con llama.cpp u Ollama, permite prototipos privados sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de las cifras publicadas por el autor del modelo base antes de la cuantización (referencia pre-quantización; el repositorio GGUF no publica resultados de evaluación propios tras la cuantización).
+Las cifras siguientes provienen del autor del modelo base (inclusionAI) y son referencia pre-cuantizacion; no hay datos de benchmarks publicados para los GGUF cuantizados de este repositorio.
 
-| Benchmark | Base | UniMerge | Δ |
-|---|---:|---:|---:|
-| MMStar | 67,53 | 70,53 | +3,00 |
-| MMMU | 57,78 | 60,33 | +2,55 |
-| BBH | 52,44 | 53,78 | +1,34 |
-| MMBench-EN | 89,90 | 90,60 | +0,70 |
-| C-Eval | 77,27 | 77,86 | +0,59 |
-| Media común-8 (5 benchmarks) | 68,98 | 70,62 | +1,64 |
-| GSM8K | 69,75 | 95,38 | +25,63 |
-| MMLU | 67,23 | 84,63 | +17,40 |
-| AfriMMLU | 41,80 | 50,00 | +8,20 |
-| FLORES-200 | 60,55 | 62,13 | +1,58 |
-| Jev-Decisions | 55,40 | 66,50 | +11,10 |
-| HR-Bench-4K | 72,62 | 78,63 | +6,01 |
-| ScreenSpot-Pro | 41,75 | 46,87 | +5,12 |
-| ZoomBench | 48,70 | 51,66 | +2,96 |
-| olmOCR-Bench | 49,62 | 50,40 | +0,78 |
-| EmbSpatial | 70,40 | 81,60 | +11,20 |
-| Chinese-EcomQA | 74,57 | 77,46 | +2,89 |
-| PathVQA | 36,90 | 37,30 | +0,40 |
-| MATH-500 (16K thinking) | 51,20 | 81,00 | +29,80 |
-| LiveCodeBench (16K thinking) | 26,86 | 38,29 | +11,43 |
-| Media especialistas (14 benchmarks) | 54,81 | 64,42 | +9,61 |
+| Categoria | Benchmark | Base | UniMerge | Delta |
+|---|---|---:|---:|---:|
+| Vision general | MMStar | 67,53 | 70,53 | +3,00 |
+| Vision general | MMMU | 57,78 | 60,33 | +2,55 |
+| Razonamiento | BBH | 52,44 | 53,78 | +1,34 |
+| Vision general | MMBench-EN | 89,90 | 90,60 | +0,70 |
+| Multilingue | C-Eval | 77,27 | 77,86 | +0,59 |
+| LLM General | GSM8K | 69,75 | 95,38 | +25,63 |
+| LLM General | MMLU | 67,23 | 84,63 | +17,40 |
+| LLM Vertical | AfriMMLU | 41,80 | 50,00 | +8,20 |
+| LLM Vertical | FLORES-200 | 60,55 | 62,13 | +1,58 |
+| MLLM General | Jev-Decisions | 55,40 | 66,50 | +11,10 |
+| MLLM General | HR-Bench-4K | 72,62 | 78,63 | +6,01 |
+| MLLM General | ScreenSpot-Pro | 41,75 | 46,87 | +5,12 |
+| MLLM General | ZoomBench | 48,70 | 51,66 | +2,96 |
+| MLLM General | olmOCR-Bench | 49,62 | 50,40 | +0,78 |
+| MLLM Vertical | EmbSpatial | 70,40 | 81,60 | +11,20 |
+| MLLM Vertical | Chinese-EcomQA | 74,57 | 77,46 | +2,89 |
+| MLLM Vertical | PathVQA | 36,90 | 37,30 | +0,40 |
+| 16K Thinking | MATH-500 | 51,20 | 81,00 | +29,80 |
+| 16K Thinking | LiveCodeBench | 26,86 | 38,29 | +11,43 |
+| Media Common-8 (5 benchmarks) | - | 68,98 | 70,62 | +1,64 |
+| Media Specialist (14 benchmarks) | - | 54,81 | 64,42 | +9,61 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de 9,65 B en GGUF, aproximadamente 7–8 GB en Q4_K_M, 9–10 GB en Q5_K_M y 11–12 GB en Q6_K, más overhead de contexto y del proyector mmproj.
-- GPU recomendadas: A100, H100 o GPUs de 16–24 GB para mayor contexto y throughput; RTX 4090 (24 GB) y RTX 3090/4080 (16–24 GB) son adecuadas para las cuantizaciones Q4_K_M y Q5_K_M.
-- GPU de consumo: cabe en GPUs consumer de 12 GB (Q4_K_M) y 16 GB (Q5_K_M); Q6_K requiere 12–16 GB o descarga parcial en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio también etiqueta compatibilidad con transformers y se menciona `--jinja` para la plantilla de chat.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM orientativa de inferencia (9,2B parametros, pesos + proyector visual): ~5,5 GB en Q4_K_M, ~6,8 GB en Q5_K_M y ~8,0 GB en Q6_K, sin contar la cache KV ni los tensores de vision; con contexto largo puede sumar 1-2 GB adicionales.
+- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090 (24 GB) para Q5_K_M/Q6_K con contexto amplio; A100/H100 o L40S para despliegues multi-usuario o contextos de 16K o superiores.
+- GPU consumer: cabe con holgura en RTX 4070 Ti/4080 y en GPUs de 8-12 GB con Q4_K_M; el proyector visual y la cache KV requieren margen adicional.
+- Despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; en servidor se puede usar `transformers` con el modelo base. Para el modelo multimodal en llama.cpp es necesario cargar el `mmproj` junto al GGUF.
+- Latencia y throughput: no disponibles (no hay mediciones publicadas para estas cuantizaciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Uni-Merge-Qwen3.5-9B-DomainMix-16in1 (GGUF) | 9,65 B | no disponible | Multimodal (image-text-to-text) | apache-2.0 | Hugging Face, GGUF para llama.cpp/Ollama |
-| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | Multimodal | no detallada en la información disponible | Hugging Face |
-| inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1 (original) | 9,65 B | no disponible | Multimodal | apache-2.0 | Hugging Face |
-| ggufvault i1-GGUF (iQuants) | 9,65 B | no disponible | Multimodal | apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF | 9,20B (9,65B) | no disponible | Apache 2.0 | Quantizacion GGUF multimodal con mmproj, Q4_K_M/Q5_K_M/Q6_K |
+| inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1 | 9,20B (9,65B) | no disponible | Apache 2.0 | Checkpoint original sin cuantizar, pesos base |
+| Qwen/Qwen3.5-9B | 9,2B aprox. | no disponible | Apache 2.0 | Modelo base de Qwen; sirve de referencia para los deltas de benchmark |
+| ggufvault/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-i1-GGUF | 9,20B (9,65B) | no disponible | Apache 2.0 | Variante iQuants (IQ4_NL, IQ4_XS, IQ3_M) del mismo merge |
 
-No se dispone de datos comparativos de benchmarks entre el modelo cuantizado y terceros en la información proporcionada; la comparativa de rendimiento se limita a las cifras base frente a UniMerge publicadas por el autor.
+No hay benchmarks publicados para los archivos GGUF, ni datos de contexto y de rendimiento de alternativas, que permitan una comparativa cuantitativa directa entre cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- El repositorio se ha creado y actualizado el 2026-12-27 y registra 0 descargas y 0 likes; no hay evidencia pública de uso o validación independiente.
-- No se han publicado resultados de benchmarks del modelo cuantizado; las cifras corresponden al modelo base pre-cuantización y pueden degradarse con Q4_K_M.
-- La información sobre el contexto máximo, la composición del dataset de entrenamiento y la existencia de RLHF/DPO no está disponible.
-- Riesgo de alucinación habitual en modelos de 9 B, especialmente en tareas de razonamiento largo y grounding visual bajo oclusión.
-- La disponibilidad de idiomas se describe como multilingüe, pero el soporte más sólido documentado es inglés y chino; los resultados en otros idiomas pueden variar.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia y los términos de los modelos y datasets de los que deriva la mezcla.
-- Para ejecución local, el proyector visual (mmproj) debe cargarse correctamente para evitar pérdida de capacidades de visión; sin él, no se dispone de confirmación de que el modelo mantenga su rendimiento multimodal.
+- No se han publicado resultados de benchmarks sobre los GGUF cuantizados; los deltas presentados corresponden al modelo base sin cuantizar.
+- Riesgo de alucinacion en OCR y grounding de coordenadas cuando la imagen tiene baja resolucion, texto muy pequeno o graficas densas (ZmBench y olmOCR-Bench mejoran poco respecto al base).
+- El soporte de idiomas se declara como en, zh y multilingual, pero no hay evaluacion especifica en castellano; las tareas multilingues como FLORES-200 mejoran solo +1,58 puntos.
+- La longitud de contexto no aparece en la informacion disponible; no asumir ventanas de 32K o mayores sin verificacion.
+- El proceso de merge de 16 expertos no esta documentado en detalle; posible olvido de capacidades del modelo base no capturado por los benchmarks.
+- En llama.cpp/Ollama la parte de vision depende de cargar correctamente el `mmproj`; sin el, solo hay text-only.
+- La licencia Apache 2.0 permite uso comercial, pero puede haber condiciones heredadas del modelo base de inclusionAI que conviene revisar antes de produccion.
 
 ## Enlaces
 
-- GGUF: https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1
 - Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- iQuants (i1-GGUF): https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-i1-GGUF
-- Organización ggufvault: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Variante iQuants: https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-i1-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

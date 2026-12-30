@@ -2,98 +2,84 @@
 
 ## Resumen
 
-Hy4.1-flash-exlr8 es una cuantizacion multi-ancho del modelo multimodal tencent/Hy4.1-flash, publicada por kindlingai en formato propietario `exlr8-v4` para su runtime Tessera. El modelo base es un transformer decoder-only de 42 capas con arquitectura MoE en 41 de ellas (512 expertos enrutados mas 1 compartido por capa), torre de vision nativa en BF16, un drafter DFly2 integrado para decodificacion especulativa y cuatro tablas de embeddings Engram almacenadas en NVMe.
+hy4.1-flash-exlr8 es una cuantización multi-ancho en formato EXLR8-v4 de tencent/Hy4.1-flash, publicada por kindlingai para su runtime Tessera. El modelo base es un modelo multimodal de arquitectura MoE con 42 capas de decodificador (L0 densa y L1-L41 MoE, con 512 expertos enrutados y 1 experto compartido por capa), una torre de visión nativa en BF16, un drafter integrado DFly2.1 y cuatro tablas de embeddings Engram. La cuantización conserva la torre de visión original y convierte las tablas Engram a rowstores NVMe en FP8-E4M3FN, de modo que solo se cargan en VRAM los pesos del backbone de texto.
 
-La relevancia de esta publicacion radica en que comprime un modelo MoE de gran tamano hasta huellas de servicio de 39,38 GiB (manifiesto `k1p5`, 1,50 bpW) o 91,27 GiB (`k4p5`, 4,50 bpW), lo que permite ejecutarlo en una sola GPU de 48-128 GB o en un DGX Spark. El repositorio completo ocupa 397,57 GiB, pero `tesserax` descarga solo los shards correspondientes al manifiesto y al ancho de tensor-parallel seleccionados.
-
-La licencia es la Tencent Hy License 1.0, heredada del modelo base, y los idiomas declarados son ingles y chino. La cuantizacion preserva intactos los pesos densos (atencion, embeddings, lm_head, normas), la torre de vision y el drafter.
+El interés de esta ficha reside en que ofrece manifiestos de cuantización desde 1,50 hasta 4,50 bits por peso (bpw), lo que permite ajustar el modelo a GPUs de 48 GB, 64-96 GB o sistemas con memoria unificada de 128 GB. El repositorio completo ocupa 434,7 GB, pero el cliente tesserax descarga únicamente los shards necesarios para el manifiesto y el ancho de paralelismo tensorial seleccionados. Se trata de un derivado cuantizado, no de un modelo nuevo, y mantiene la licencia original Tencent Hy 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only MoE (42 capas: L0 densa + L1-L41 MoE) con torre de vision nativa y drafter DFly2 integrado |
-| Parametros totales | no disponible (512 expertos enrutados + 1 compartido por capa MoE; el conteo agregado no se publica) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los ejemplos de dimensionado usan ctx=4096 con slots=4) |
-| Tipos de cuantizacion | EXLR8-v4 trellis multi-ancho (1,50 a 4,50 bpW en expertos); FP8-E4M3FN + BF16-scale en Engram; BF16/F32 en densos |
+| Arquitectura | Transformer MoE: 42 capas de decodificador (L0 densa + L1-L41 MoE), 512 expertos enrutados + 1 compartido por capa MoE; torre de visión nativa BF16; drafter DFly2.1 integrado; 4 tablas de embeddings Engram |
+| Parametros totales | No disponible (solo se indica el peso por manifest: de 33,28 GiB en k1p5 a 91,27 GiB en k4p5_bf16) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXLR8-v4 (multi-ancho, manifiestos de 1,50 a 4,50 bpw); tablas Engram en FP8-E4M3FN; torre de visión en BF16 nativa |
 | Idiomas soportados | en, zh |
-| Licencia | Tencent Hy License, Version 1.0 (identificador `other`) |
-| Formato de pesos | safetensors alineados a 64 KiB (`exlr8-v4`) con checksums XXH64 por unidad y `SHA256SUMS`; rowstores NVMe para Engram |
+| Licencia | tencent-hy-1.0 (Tencent Hy License, Version 1.0) |
+| Formato de pesos | Safetensors alineados a 64 KiB con checksums XXH64 por unidad y SHA256SUMS del repositorio; formato exlr8-v4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tencent/Hy4.1-flash (revision `0db369642c550cab91645d0c4a6bc1739da2ac0c`) emplea 42 capas de decoder, con la capa L0 densa y las capas L1 a L41 en configuracion MoE con 512 expertos enrutados y 1 experto compartido por capa. Ademas integra una torre de vision en BF16, un drafter DFly2 incorporado para decodificacion especulativa y cuatro tablas de embeddings Engram en las capas L001, L011, L021 y L031.
+El modelo base sigue una arquitectura de mezcla de expertos con 42 capas de decodificador: la primera capa (L0) es densa y las 41 restantes son MoE, cada una con 512 expertos enrutados y un experto compartido. Se añaden cuatro tablas de embeddings Engram en las capas L001, L011, L021 y L031, que en esta cuantización se almacenan como rowstores NVMe en FP8-E4M3FN y se leen bajo demanda. La torre de visión se mantiene en BF16 sin cuantizar, lo que sugiere que su precisión es crítica para la calidad multimodal.
 
-Esta publicacion no reentrena el modelo: es una derivada cuantizada. Los expertos enrutados y compartidos se convierten a shards trellis `exlr8-v4` con manifiestos uniformes (`k1p5`, `k2`, `k2p5`, `k3`, `k4`, `k4p5`) y de ancho mixto (`bit225`, `bit250`, `bit325`, `bit350`). Los pesos densos, la torre de vision y el drafter se empaquetan sin cambios en BF16/F32, y las tablas Engram se transforman en rowstores NVMe en FP8-E4M3FN con escalas BF16 que se transmiten desde disco durante la inferencia. El tokenizer, la plantilla de chat, la configuracion del procesador y la licencia se conservan del upstream.
+La cuantización EXLR8-v4 es un formato trellis de ancho seleccionable. El repositorio incluye manifiestos denominados k1p5 (1,50 bpw, 33,28 GiB de backbone de texto) hasta k4p5_bf16 (4,50 bpw, 91,27 GiB), además de variantes intermedias como bit225, bit250, bit275, bit325, bit350 y bit375. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. El modelo incorpora un drafter DFly2.1 para decodificación especulativa, aunque no se detallan sus parámetros ni su tasa de aceptación.
 
 ## Capacidades
 
-- Generacion de texto conversacional multimodal (pipeline `image-text-to-text`): acepta imagenes y texto como entrada.
-- Razonamiento y generacion en ingles y chino.
-- Decodificacion especulativa nativa mediante el drafter DFly2 incluido.
-- Memoria externa mediante las cuatro tablas Engram alojadas en NVMe, que se transmiten bajo demanda.
-- Seleccion de precision por manifiesto: desde 1,50 bpW hasta 4,50 bpW en los expertos enrutados, con opciones de ancho mixto.
-- Verificacion de integridad por archivo y por repositorio (XXH64 y SHA256SUMS).
-- Soporte de tool calling, agentes, vision detallada o audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional en inglés y chino.
+- Comprensión de imágenes y entrada combinada imagen-texto (pipeline image-text-to-text).
+- Procesamiento multimodal con torre de visión nativa no cuantizada.
+- Decodificación especulativa mediante el drafter DFly2.1 integrado.
+- Recuperación de embeddings Engram desde NVMe para reducir el consumo de VRAM.
+- No se documenta soporte explícito de tool calling, función calling ni agentes multi-paso en la información disponible.
+- No se documentan capacidades de audio ni de modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en una sola GPU: con el manifiesto `k1p5` (39,38 GiB de pesos servidos) el modelo cabe en una GPU de 48-64 GB o en memoria unificada, permitiendo conversaciones con imagenes en entornos de un solo nodo.
-- Analisis de documentos con imagenes en despliegues de 96 GB: usando `bit350` o `k4` (73,97-82,62 GiB) sobre una RTX PRO 6000 o un DGX Spark de 128 GB se obtiene mayor fidelidad numerica en los expertos enrutados.
-- Investigacion sobre cuantizacion extrema de MoE: los diez manifiestos permiten medir el impacto de 1,50 a 4,50 bpW sobre el mismo modelo base sin reentrenar.
-- Evaluacion de decodificacion especulativa: el drafter DFly2 va incluido, por lo que sirve para estudiar latencia y tasa de aceptacion en generacion autoregresiva.
-- Experimentos con memoria externa: las tablas Engram en NVMe permiten probar arquitecturas que desacoplan embeddings del peso en VRAM, utiles en entornos con almacenamiento rapido y VRAM limitada.
-- Despliegue en DGX Spark de 128 GB: los manifiestos `bit250` a `k4p5` (59,04-93,63 GiB de necesidad total con ctx=4096 y 4 slots) estan dimensionados especificamente para este equipo.
-- Integracion en pipelines propios con Tessera: la API `tesserax serve` y las comprobaciones `tesserax size` y `sha256sum -c SHA256SUMS` permiten automatizar despliegues verificados.
+- Atención al cliente multimodal: el modelo recibe imágenes de productos y consultas en inglés o chino; la torre de visión en BF16 permite analizar capturas y fotos sin pérdida de precisión por cuantización.
+- Análisis de documentación técnica con capturas: integración vía tesserax para responder preguntas sobre diagramas o interfaces, cargando el manifiesto k2 en una GPU de 48 GB.
+- Despliegue en estaciones de trabajo con GPU de 96 GB: el manifiesto k4 (76,52 GiB) cabe en una sola tarjeta como H100 80+GB o A100 80GB con memoria suficiente? En H100 80GB no cabe; en H100 94GB o UMA de 128 GB sí.
+- Inferencia en equipos con memoria unificada: el manifiesto k3 (59,22 GiB) encaja en sistemas Apple Silicon o similares con 128 GB de UMA, útil para prototipos en local.
+- Servicio en producción con latencia reducida: gracias al drafter DFly2.1, el modelo puede acelerar la generación en entornos de chat interactivo donde importa el tiempo por token.
+- Evaluación comparativa de cuantizaciones: los manifiestos de 1,50 a 4,50 bpw permiten medir la degradación de calidad frente al modelo base en tareas de visión y texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM segun manifiesto (pesos servidos / necesidad total con ctx=4096 y 4 slots):
-  - `k1p5` (1,50 bpW): 39,38 GiB / 41,74 GiB, objetivo GPU o UMA de 48-64 GB.
-  - `k2` (2,00 bpW): 48,02 GiB / 50,39 GiB, objetivo 64-96 GB.
-  - `bit225` (2,25 bpW): 52,35 GiB / 54,71 GiB, objetivo 64-96 GB.
-  - `bit250` y `k2p5` (2,50 bpW): 56,67 GiB / 59,04 GiB, RTX PRO 6000 de 96 GB o DGX Spark de 128 GB.
-  - `k3` (3,00 bpW): 65,32 GiB / 67,69 GiB, RTX PRO 6000 de 96 GB o DGX Spark de 128 GB.
-  - `bit325` (3,25 bpW): 69,65 GiB / 72,01 GiB, RTX PRO 6000 de 96 GB o DGX Spark de 128 GB.
-  - `bit350` (3,50 bpW): 73,97 GiB / 76,34 GiB, RTX PRO 6000 de 96 GB o DGX Spark de 128 GB.
-  - `k4` (4,00 bpW): 82,62 GiB / 84,98 GiB, RTX PRO 6000 de 96 GB o DGX Spark de 128 GB.
-  - `k4p5` (4,50 bpW): 91,27 GiB / 93,63 GiB, DGX Spark de 128 GB o multi-GPU.
-- GPU recomendadas segun la model card: RTX PRO 6000 de 96 GB y DGX Spark de 128 GB para los manifiestos medios y altos; GPUs de 48-64 GB o memoria unificada para `k1p5`.
-- Cabe en GPU de consumo: no hay manifiesto que baje de 39,38 GiB de pesos servidos, por lo que no cabe en GPUs consumer de 24 GB; la model card no menciona opciones de consumo.
-- Opciones de despliegue: exclusivamente el runtime `tesserax` (`tesserax serve`) del proyecto Tessera; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: el repositorio completo ocupa 397,57 GiB, de los cuales 304,39 GiB son expertos, 78,68 GiB Engram y 14,50 GiB densos; `tesserax` descarga solo los shards necesarios para el manifiesto elegido, y las tablas Engram se transmiten desde NVMe.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: desde 33,28 GiB (manifiesto k1p5) hasta 91,27 GiB (k4p5_bf16) solo para el backbone de texto; las tablas Engram se transmiten desde NVMe.
+- GPU recomendadas: 48 GB (A6000, L40S) para k1p5; 48-64 GB para k2; 64-96 GB (A100 80GB, H100 80GB) para k2p5 a k3; 96 GB (H100 94GB, H200) para k4 y k4p5; 128 GB UMA o multi-GPU para k4p5_bf16.
+- Cabe en GPU de consumo: no, given que el manifiesto más pequeño requiere 33,28 GiB de backbone y las tablas Engram además necesitan almacenamiento NVMe; no hay opción documentada para RTX 4090 (24 GB).
+- Opciones de despliegue: cliente `tesserax` (comandos `size` y `serve`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kindlingai/hy4.1-flash-exlr8 | MoE 42 capas, 512+1 expertos por capa; totales no disponible | no disponible | sin benchmarks publicados | Tencent Hy License 1.0 | Hugging Face, formato `exlr8-v4` para Tessera |
-| tencent/Hy4.1-flash (base) | mismo modelo en BF16 | no disponible | sin datos en la informacion proporcionada | Tencent Hy License 1.0 | Hugging Face |
-| Alternativas de terceros de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hy4.1-flash-exlr8 | No disponible (33,28-91,27 GiB por manifiesto) | No disponible | tencent-hy-1.0 | Hugging Face, runtime Tessera |
+| tencent/Hy4.1-flash (base) | No disponible | No disponible | tencent-hy-1.0 | Hugging Face |
+| Alternativas MoE multimodales comparables | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para establecer una comparativa numérica con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card no declara sesgos conocidos; el entrenamiento del modelo base no se detalla en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; no hay evaluaciones publicadas.
-- Contexto: la longitud efectiva no esta disponible; los unicos datos de dimensionado asumen ctx=4096 y 4 slots, lo que sugiere que el despliegue practico en un solo equipo esta limitado a esa ventana.
-- Idiomas: solo ingles y chino; no se declara soporte de castellano ni de otros idiomas.
-- Licencia: Tencent Hy License 1.0, con terminos propios que hay que consultar en el archivo LICENSE antes de cualquier uso comercial; la model card solo declara el identificador `other` y remite al texto de licencia.
-- Dependencia total del runtime Tessera: el formato `exlr8-v4` es propietario y no se documenta conversion a GGUF ni compatibilidad con motores estandar.
-- Requisitos de disco y NVMe: las tablas Engram (78,68 GiB) se transmiten desde almacenamiento, por lo que el rendimiento dependera de la velocidad del SSD y del ancho de banda de E/S.
-- Valores de bpW muy bajos (`k1p5`, 1,50 bpW) implican una compresion agresiva de los expertos enrutados cuy impacto en calidad no esta medido en la informacion disponible.
-- El repositorio no esta afiliado ni respaldado por Tencent, segun la propia model card.
-- Repositorio recien creado (27 de diciembre de 2026) con 0 descargas y 0 likes; sin evidencia de uso en produccion.
-- La cuantizacion no modifica la torre de vision ni el drafter, pero tampoco se documenta si la calidad multimodal se ha validado.
+- Es un derivado cuantizado, no oficial de Tencent; no está afiliado ni respaldado por Tencent.
+- La licencia Tencent Hy 1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar.
+- Solo se declaran idiomas inglés y chino; el rendimiento en castellano no está documentado.
+- Los manifiestos de baja precisión (1,50-2,00 bpw) pueden degradar la calidad respecto al modelo base; no hay benchmarks publicados que cuantifiquen esa pérdida.
+- El formato EXLR8-v4 requiere el runtime Tessera; no se documenta compatibilidad con herramientas estándar como llama.cpp o vLLM.
+- Las tablas Engram se leen desde NVMe, por lo que el rendimiento depende de la velocidad del almacenamiento.
+- Riesgo de alucinación no evaluado en la información disponible.
+- El tamaño del repositorio (434,7 GB) exige descarga selectiva mediante tesserax; descargar el repositorio completo es impráctico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kindlingai/hy4.1-flash-exlr8
+- Hugging Face: https://huggingface.co/kindlingai/hy4.1-flash-exlr8
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
 - Runtime Tessera: https://github.com/kindlingai/tessera
-- Licencia Tencent Hy License 1.0: archivo LICENSE dentro del repositorio del modelo (`https://huggingface.co/kindlingai/hy4.1-flash-exlr8/blob/main/LICENSE`)
+- Licencia: archivo LICENSE incluido en el repositorio

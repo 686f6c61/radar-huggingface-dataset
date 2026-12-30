@@ -5,7 +5,7 @@
   "author": "sepsy070716",
   "url": "https://huggingface.co/sepsy070716/Qwen4-35B-A3B-AMQ5-VLM-PD1",
   "created_at": "2026-12-29T13:11:29.000Z",
-  "updated_at": "2026-12-29T13:18:23.000Z",
+  "updated_at": "2026-12-30T07:52:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 35484178288,
   "parameters_human": "35.48B",

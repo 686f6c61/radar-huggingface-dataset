@@ -2,89 +2,87 @@
 
 ## Resumen
 
-`rutuja2005byte/Fine-tuning` es un repositorio de adaptadores (adapter) entrenados con PEFT sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`, publicado por el usuario `rutuja2005byte` el 27 de diciembre de 2026. No se trata de un modelo completo entrenado desde cero, sino de un conjunto de pesos incrementales que deben cargarse junto al checkpoint base para su uso.
+El modelo `rutuja2005byte/Fine-tuning` es un adaptador LoRA publicado en Hugging Face por Rutuja Darade que especializa el modelo base Qwen2.5-1.5B-Instruct en tareas de DevOps: conceptos de infraestructura, gestión de contenedores, CI/CD y resolución de problemas en entornos Linux. El entrenamiento se realizó con QLoRA (LoRA con cuantización de 4 bits) sobre un conjunto de datos pequeño y específico del dominio, según indica la model card del autor.
 
-El repositorio no incluye model card con documentación real: el README es la plantilla por defecto de Hugging Face con todos los campos a `[More Information Needed]`. La información disponible se limita a los metadatos de la plataforma: librería `peft`, formato `safetensors`, modelo base declarado y un tamaño de repositorio de 0,1 GB, coherente con el tamaño esperado de unos adaptadores LoRA sobre un modelo de 1.5B parámetros.
+El artefacto no contiene pesos completos, sino un adaptador PEFT que debe cargarse sobre el modelo base mediante `PeftModel.from_pretrained`. El repositorio ocupa 1,8 GB en formato SafeTensors, lo que refleja principalmente los ficheros asociados al proceso de entrenamiento y publicación más que el adaptador en sí. Con 32 descargas y 0 likes en el momento de la consulta, se trata de un experimento educativo de baja adopción, tal y como reconoce el propio autor.
 
-Su relevancia es limitada desde el punto de vista de evaluación técnica: se trata de un experimento o demo de fine-tuning, con 0 descargas y 0 «likes» en el momento de la consulta. Puede servir como referencia de un flujo de ajuste fino con PEFT sobre Qwen2.5, pero no como un modelo listo para producción dado que no hay especificación de la tarea, del dataset ni de los hiperparámetros utilizados.
+Su relevancia es metodológica más que de producto: sirve como ejemplo reproducible de ajuste fino eficiente en parámetros sobre un modelo de 1,5B con infraestructura gratuita (Kaggle), aplicado a un dominio técnico vertical. No hay evidencias publicadas de evaluación cuantitativa frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PEFT (adaptador sobre el transformer decoder-only del modelo base Qwen2.5-1.5B-Instruct) |
-| Parametros totales | No disponible (el repositorio contiene únicamente adaptadores; tamaño de repo 0,1 GB). El modelo base Qwen2.5-1.5B-Instruct tiene 1.540 millones de parámetros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el repo. El modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens nativamente, ampliable a 131.072 con YaRN |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptadores PEFT) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) + adaptador LoRA |
+| Parametros totales | 1.500 millones en el modelo base; parametros del adaptador: no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | QLoRA con cuantizacion de 4 bits durante el entrenamiento; bitsandbytes en el stack |
+| Idiomas soportados | Ingles (etiqueta `language: en` en la model card y en los tags de Hugging Face) |
+| Licencia | no disponible |
+| Formato de pesos | SafeTensors con adaptador PEFT (libreria `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene pesos de un adaptador PEFT (con toda probabilidad LoRA, aunque la configuración `adapter_config.json` no se detalla en la información proporcionada) ajustado sobre `Qwen/Qwen2.5-1.5B-Instruct`. El modelo base es un transformer decoder-only con 1.540 millones de parámetros, entrenado por Alibaba Qwen con atención causal estándar, RoPE y soporte de contexto largo. No se dispone de información sobre el método exacto de adaptación (LoRA, QLoRA, DoRA, etc.), ni sobre los rangos, `target_modules` o hiperparámetros empleados.
+El modelo es un adaptador LoRA de bajo rango sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros. El proceso de entrenamiento sigue el flujo descrito por el autor: preparacion del dataset, tokenizacion, ajuste fino con QLoRA, evaluacion, inferencia y publicacion en Hugging Face. La cuantizacion de 4 bits se aplica con BitsAndBytes para reducir el consumo de memoria durante el entrenamiento, y la plataforma utilizada es Kaggle, lo que confirma un presupuesto de computo muy limitado.
 
-Tampoco hay información sobre los datos de entrenamiento: número de tokens vistos, composición del dataset, tarea objetivo del ajuste fino, si se empleó SFT, DPO o RLHF, ni duración o coste compute del entrenamiento. El tamaño del repositorio (0,1 GB) es consistente con adaptadores de rango bajo, lo que sugiere que el entrenamiento se hizo con recursos modestos. La única referencia técnica en los tags es el paper `arxiv:1910.09700` (Lacoste et al., *Quantifying the Carbon Emissions of Machine Learning*), que aparece porque el README conserva la plantilla de la calculadora de impacto medioambiental, no porque describa el entrenamiento.
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset, la tasa de aprendizaje, el rango del adaptador ni si se aplicaron tecnicas de preferencia como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal u otras). El autor menciona una evaluacion comparativa entre el modelo base y el ajustado, pero no publica resultados numericos.
 
 ## Capacidades
 
-- Generación de texto en el idioma y estilo que haya podido aprender del dataset de ajuste (no documentado).
-- Razonamiento, código y matemáticas heredados del modelo base Qwen2.5-1.5B-Instruct, sujetos a la deriva introducida por el ajuste fino.
-- Soporte de tool calling / function calling: heredado del modelo base (Qwen2.5-Instruct soporta llamadas a herramientas), pero no verificado tras el ajuste.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo base es capaz de tareas multi-paso sencillas, pero no hay evidencia del comportamiento tras el ajuste.
-- Capacidades multilingües: no disponibles (el modelo base Qwen2.5 soporta más de 29 idiomas, pero el adaptador puede haber degradado los no presentes en el dataset de ajuste).
-- Capacidades especiales: no documentadas.
+- Generacion de texto conversacional en ingles mediante plantilla de chat (`apply_chat_template`).
+- Asistencia en conceptos de DevOps: infraestructura como codigo, gestion de configuracion y despliegues.
+- Ayuda con contenedores: Dockerfile, imagenes, registro y orquestacion con Kubernetes.
+- Resolucion de problemas en Linux y en pipelines de CI/CD.
+- Generacion de comandos y explicaciones de linea de comandos.
+- Sigue el formato de chat del modelo base (roles `user` y `assistant`).
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no se documenta como capacidad especifica de este adaptador.
 
 ## Casos de uso
 
-- Evaluación de un flujo de fine-tuning con PEFT: el repositorio puede utilizarse como ejemplo reproducible de cómo se publican adaptadores LoRA sobre Qwen2.5-1.5B, cargándolos con `PeftModel.from_pretrained` y ejecutando comparaciones cualitativas frente al base.
-- Prototipado de un asistente especializado en un dominio concreto (por ejemplo, atención en un idioma o tono específico): si el ajuste se dirigió a un estilo o tarea particular, el adaptador podría aplicarse sobre el modelo base y desplegarse en un entorno de desarrollo para validar la calidad de las respuestas frente al base sin ajustar.
-- Comparativa de metodologías de adaptación eficiente en memoria: sirve como punto de partida para reproducir y comparar variantes de LoRA, QLoRA o DoRA sobre un mismo base con presupuesto de GPU reducido (una RTX 3060/4070 de 12 GB es suficiente).
-- Investigación académica o de clase: como ejemplo de entrega de un trabajo práctico donde solo se comparten los adaptadores y no los pesos completos, lo que reduce el almacenamiento y facilita la revisión.
-- Integración en pipelines de evaluación: cargar el adaptador y ejecutar suites de benchmarks comparativas (MMLU, GSM8K, HumanEval) frente al modelo base para medir el impacto real del ajuste.
-- Despliegue experimental como chatbot interno: usando vLLM o llama.cpp con el adaptador fusionado al base, en un entorno de pruebas con una única GPU consumer, siempre que se valide primero la calidad y la seguridad del modelo ajustado.
+- Explicacion de conceptos DevOps para formacion interna: el modelo responde a preguntas tipo "Explain Docker in simple words", como muestra el ejemplo de la model card, lo que resulta util como asistente de onboarding para desarrolladores junior.
+- Borradores de Dockerfiles y manifiestos de Kubernetes: puede generar plantillas iniciales para revision humana, aunque los comandos y parametros deben verificarse antes de aplicarse en produccion.
+- Ayuda en diagnostico de errores de CI/CD: dado un mensaje de error o un log resumido, puede proponer causas probables y comandos de inspeccion para que un ingeniero los valide.
+- Asistente de comandos Linux: generar comandos de gestion de ficheros, procesos y red a partir de una descripcion en lenguaje natural, integrable en una herramienta de documentacion interna.
+- Prototipo de chatbot tecnico en un portal de conocimiento interno: el adaptador se carga sobre el modelo base en un servicio de inferencia y responde consultas del dominio con la plantilla de chat.
+- Base para experimentos academicos de ajuste fino eficiente: el repositorio y el codigo fuente en GitHub sirven como plantilla reproducible de QLoRA con PEFT y Kaggle para quienes quieran replicar el proceso en otro dominio.
+- Evaluacion comparativa base frente a ajustado: util como caso de estudio metodologico para medir el efecto de QLoRA en un modelo de 1,5B, aunque el propio autor no publica metricas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion del modelo base frente al ajustado, pero no incluye tablas ni cifras (MMLU, HumanEval, GSM8K u otros) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base en inferencia: ~3,1 GB en bf16/fp16 (1.540M × 2 bytes), ~1,6 GB en int8, ~1,0 GB en int4 (GGUF Q4_K_M). Los adaptadores añaden menos de 100 MB en fp16.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para el base en bf16; RTX 3060/4060 8 GB, RTX 4070/4080, L4, A10, A100 y H100 son suficientes y sobredimensionadas para la inferencia.
-- Cabe en GPU consumer: sí, en modelos como RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070 12 GB o incluso GTX 1060 6 GB en cuantización int4.
-- Opciones de despliegue: vLLM (soporta `peft` con `enable_lora=True` y `lora_modules`), llama.cpp tras fusionar el adaptador al base, Ollama tras fusión, TGI con adaptadores LoRA dinámicos, y carga directa con `transformers` + `peft` (`PeftModel.from_pretrained`).
-- Latencia y throughput estimados: no disponibles. Como referencia general, el base Qwen2.5-1.5B-Instruct genera decenas de tokens por segundo en GPU consumer (RTX 4090, ~80-120 tok/s en bf16 con decodificación greedy) y decenas de tokens por segundo en CPU con llama.cpp a 4 bits, pero los valores exactos con este adaptador no se han medido.
+- VRAM estimada para inferencia con el modelo base en float32 (configuracion usada en el ejemplo de la model card): aproximadamente 6 GB para los pesos de 1,5B, mas memoria para el contexto y la cache KV.
+- Con cuantizacion de 4 bits o 8 bits mediante bitsandbytes, la VRAM puede reducirse aproximadamente a 1-2 GB, aunque no se publican mediciones concretas para este adaptador.
+- Caben en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, y probablemente en GPUs de 8 GB con cuantizacion, sin datos verificados.
+- El adaptador LoRA en si ocupa pocos cientos de megabytes; el requisito real lo marca el modelo base Qwen2.5-1.5B-Instruct.
+- Opciones de despliegue: Transformers con PEFT (flujo documentado por el autor), y potencialmente vLLM, llama.cpp u Ollama si se fusiona el adaptador y se convierte a GGUF; no hay instrucciones ni artefactos publicados para estas rutas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `rutuja2005byte/Fine-tuning` (adaptador PEFT) | Adaptador sobre 1.5B | No disponible | Sin benchmarks | No disponible | HF, 0 descargas |
-| `Qwen/Qwen2.5-1.5B-Instruct` (base) | 1.540M | 32.768 (131.072 con YaRN) | Publicado en model card de Qwen (MMLU, GSM8K, HumanEval, etc.) | Apache 2.0 | HF, ampliamente usado |
-| `meta-llama/Llama-3.2-1B-Instruct` | 1.235M | 131.072 | Publicado en model card de Meta | Llama 3.2 Community | HF, requiere aceptación |
-| `HuggingFaceTB/SmolLM2-1.7B-Instruct` | 1.7B | 8.192 | Publicado en model card | Apache 2.0 | HF |
+| rutuja2005byte/Fine-tuning | 1,5B (base) + adaptador LoRA | no disponible | no disponible | no disponible | Hugging Face, 32 descargas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | no disponible en esta ficha | resultados publicados por el autor de Qwen | no disponible en esta ficha | Hugging Face |
+| Adaptadores LoRA comunitarios sobre Qwen2.5-1.5B | 1,5B (base) | variable | habitualmente no publicados | variable | Hugging Face |
 
-La comparación directa no es significativa porque el repositorio bajo análisis es un adaptador sin documentación; los benchmarks y licencia del repositorio no están disponibles y su uso productivo dependería de los términos del modelo base Qwen2.5-1.5B-Instruct (Apache 2.0) más condiciones que el autor no ha especificado.
+La comparativa cuantitativa con alternativas concretas (por ejemplo, adaptadores de dominio similares) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: todos los campos están a `[More Information Needed]`, por lo que no se conoce la tarea ni el dataset del ajuste.
-- Sesgos conocidos: no documentados; el modelo base Qwen2.5 tiene sesgos documentados en su model card, pero el adaptador puede haberlos modificado sin control.
-- Riesgo de alucinación: no evaluado tras el ajuste; el modelo base es propenso a alucinaciones en contextos largos o con datos poco frecuentes.
-- Contexto e idiomas: no disponibles; el adaptador puede haber degradado las capacidades multilingües o la ventana de contexto efectiva del modelo base.
-- Licencia: no disponible en el repositorio. El uso comercial requiere verificar la licencia del modelo base (Qwen2.5-1.5B-Instruct es Apache 2.0) y consultar al autor para los términos del adaptador.
-- Repositorio sin actividad (0 descargas, 0 likes) y sin versionado ni documentación: no apto para uso en producción sin una evaluación independiente previa.
-- No se especifica el método exacto de PEFT (LoRA/QLoRA/DoRA), rango ni `target_modules`, lo que dificulta la reproducibilidad.
-- La referencia al paper `arxiv:1910.09700` en los tags procede de la plantilla de la model card (impacto medioambiental) y no implica ninguna innovación técnica del adaptador.
+- El propio autor indica que es un experimento educativo entrenado con un dataset pequeno y especifico del dominio; las respuestas pueden contener informacion inexacta.
+- Riesgo de alucinacion especialmente alto en comandos, flags y configuraciones tecnicas: los comandos y recomendaciones deben verificarse antes de usarse en produccion.
+- Idioma: solo ingles segun los tags; no hay evaluacion de calidad en castellano ni en otros idiomas.
+- No se dispone de licencia declarada en el repositorio, lo que impide determinar las condiciones de uso comercial.
+- No hay resultados de benchmarks que permitan afirmar que el ajuste fino mejora al modelo base en el dominio DevOps.
+- Longitud de contexto no documentada en esta ficha; conviene consultarla en la ficha del modelo base Qwen2.5-1.5B-Instruct.
+- Adopcion muy baja (32 descargas, 0 likes) y ninguna validacion independiente conocida.
+- El ejemplo de uso carga el modelo en float32 con `device_map="auto"`, lo que exige mas memoria de la necesaria; no se documentan recetas de despliegue en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rutuja2005byte/Fine-tuning
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio PEFT: https://github.com/huggingface/peft
-- Paper PEFT (Lester et al., 2021): https://arxiv.org/abs/2106.09685
-- Paper referenciado en los tags (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental de ML: https://mlco2.github.io/impact
-- Documentación de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
+- [Hugging Face: rutuja2005byte/Fine-tuning](https://huggingface.co/rutuja2005byte/Fine-tuning)
+- [Modele base: Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
+- [Repositorio GitHub del autor](https://github.com/rutuja2005byte/Fine-Tune-)

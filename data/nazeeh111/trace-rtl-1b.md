@@ -2,117 +2,124 @@
 
 ## Resumen
 
-Trace-RTL-1B es un modelo de investigación publicado por el usuario nazeeh111 en Hugging Face, orientado a la generación y optimización de lógica booleana y RTL combinacional (Verilog). Su variante V2 es un Transformer disperso que "escribe programas booleanos locales": decide qué puertas lógicas añadir en cada paso de una síntesis incremental, guiado por un árbol aprendido que enruta cada estado hacia uno de 1.216 caminos entrenados a través de cuatro bloques feed-forward.
+Trace-RTL-1B es un modelo experimental publicado por el usuario nazeeh111 en Hugging Face, orientado a la síntesis lógica y la generación de circuitos booleanos en RTL combinacional. Se trata de un Transformer disperso (sparse) de aproximadamente 1 000 millones de parámetros totales, de los que solo una fracción (del orden de 1,3 millones en las versiones descritas en la model card) se activa por decisión mediante un árbol aprendido que enruta cada estado a una de las 1 216 rutas entrenadas.
 
-El modelo cuenta con 1.000.509.889 parámetros neuronales totales, pero solo 1.293.889 se utilizan por decisión, lo que lo hace extremadamente ligero en cómputo por inferencia pese a su tamaño nominal. Fue preentrenado desde cero sobre lógica sintética y se distribuye con pesos cuantizados (INT8) en formato safetensors, con un tamaño de repositorio de 2,3 GB.
+El modelo no es un generador de texto generalista: su propósito es asistir en optimización de circuitos, proponiendo decisiones sobre puertas y cables que luego se validan con verificación de equivalencia, comprobaciones de temporización y ganancia de área frente a herramientas clásicas de síntesis. La versión V3 se continúa desde V2 sobre 181 342 estados de circuito y la card documenta resultados de desarrollo en diseños concretos (por ejemplo, una reducción de área enrutada del 11,07 % en una ALU Amber A23 frente a ABC por defecto mediante una reconstrucción clásica), aunque el propio autor advierte de que no se ha demostrado ventaja en CPUs no vistas.
 
-Su relevancia es experimental: explora si una política neuronal dispersa puede superar o complementar búsqueda analítica clásica en optimización de área mapeada de circuitos. Los resultados publicados son mixtos y limitados a entornos de desarrollo, sin evidencia establecida de ventajas sobre CPUs no vistas ni de una ventaja del enrutamiento disperso frente al modelo compacto por defecto.
+Su relevancia actual es la de una release de investigación reproducible: incluye pesos, protocolos congelados, registros de entrenamiento y comparaciones repetidas con OpenROAD, lo que permite auditar afirmaciones y reproducir experimentos, algo poco habitual en modelos de este nicho. La licencia MIT facilita su uso experimental y comercial, pero el estado del proyecto es explícitamente experimental y con capacidades de propósito muy restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer disperso con enrutamiento por árbol aprendido (1.216 caminos, 4 bloques feed-forward) |
-| Parametros totales | 1.000.509.889 |
-| Parametros activos | 1.293.889 por decisión |
+| Arquitectura | Transformer disperso con árbol de enrutado aprendido hacia 1 216 rutas (cuatro bloques feed-forward) |
+| Parametros totales | 1 000 525 006 (V3); 1 000 509 889 (V2) |
+| Parametros activos | 1 309 006 por decisión (V3); 1 293 889 (V2) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (checkpoints int8 publicados); pesos cuantizados según tags |
-| Idiomas soportados | no disponible (dominio específico: lógica booleana / RTL) |
+| Tipos de cuantizacion | INT8 (optimizador descrito en la model card); otras no disponibles |
+| Idiomas soportados | no disponible (etiqueta de idiomas no informada) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (p. ej. `forge/weights/operand-early-int8.safetensors`) |
+| Formato de pesos | no disponible (tamaño del repo: 3,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer disperso ("sparse Transformer") con un árbol de enrutamiento aprendido que asigna cada estado a uno de 1.216 caminos entrenados mediante cuatro bloques feed-forward. El modelo total roza los 1.000 millones de parámetros, pero la inferencia solo activa ~1,29 millones por decisión. Se preentrenó desde cero sobre lógica sintética para resolver tareas de síntesis y reescritura de circuitos combinacionales (factorización, selección de operandos, construcción de redes de control).
+Trace-RTL-1B emplea un Transformer disperso en el que un árbol aprendido enruta cada estado del circuito hacia una de 1 216 rutas entrenadas que atraviesan cuatro bloques feed-forward, activando alrededor de 1,3 millones de parámetros por decisión sobre un total de mil millones. El Transformer compartido se preentrenó desde cero sobre lógica sintética. La versión V3 continúa el entrenamiento desde V2 sobre 181 342 estados de circuito; tras las actualizaciones de expertos, las decisiones conjuntas correctas de puerta y cable pasaron de 8 719 a 8 880 sobre 12 877 estados de validación internos. En V2, con la misma red compartida actualizada, los aciertos de acción más barata en 2 507 estados de desarrollo iniciales subieron de 2 213 a 2 252.
 
-El entrenamiento incluyó fases de supervisión local (el modelo aprende qué puertas habilitan salidas futuras con menos cables), un decodificador contrafactual entrenado con 300.666 decisiones forzadas y sus consecuencias, y experimentos de "precio" (supervisión por coste de la acción). Se menciona también un adaptador de rango 12 sobre el backbone TinyLlama 1.1B que rindió peor que el decodificador compacto. No se documenta RLHF ni DPO; el foco está en supervisión local y búsqueda guiada.
+La card describe además componentes complementarios: un decodificador contrafactual entrenado con 300 666 decisiones forzadas y sus consecuencias (con registro de continuaciones fallidas), un optimizador local que usa retroalimentación de implementación para cambiar el siguiente candidato, y políticas clásica y neuronal de construcción de redes de control. Se documenta una adaptación de rango 12 sobre un backbone TinyLlama 1,1B preentrenado que rindió peor que el decodificador compacto. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de programas booleanos locales y decisiones de síntesis lógica incremental.
-- Selección de acciones de reescritura (mantener operandos, añadir cables vivos, factorizar expresiones).
-- Construcción de redes de control (steering networks) mediante política neuronal INT8 o clásica.
-- Factorización exacta de lógica compartida: mejoró de 6.438 a 7.166 de 7.349 problemas sintéticos.
-- Resolución de problemas de transferencia de operandos: 420 de 512 en un solo pase (frente a 284 de una búsqueda congelada más amplia).
-- Generación de celdas con INT8 y replay independiente como optimizador experimental.
-- Verificación posterior obligatoria: el optimizador solo conserva una reescritura tras verificación de módulo completo y comprobaciones de implementación.
-- Soporte de tool calling / agentes: no disponible.
-- Capacidades multilingües: no disponibles (dominio específico).
-- Capacidades especiales: enrutamiento disperso aprendido, decodificador contrafactual, estudios de feedback con tres semillas.
+- Generación de circuitos booleanos y programas lógicos locales en RTL combinacional.
+- Decisión sobre cuándo un cable puede eliminarse y qué puertas construyen el circuito.
+- Política de optimización con retroalimentación de implementación (cambia el siguiente candidato según resultados).
+- Soporte de optimizador INT8 documentado en la card.
+- Enrutado de estados mediante árbol aprendido con 1 216 rutas especializadas.
+- Validación asociada: la card vincula el modelo a verificación de equivalencia, comprobaciones de temporización y ganancia de área antes de aceptar una reescritura.
+- No se documentan capacidades de chat, visión, audio, tool calling genérico ni multilingüismo.
 
 ## Casos de uso
 
-- Optimización de área mapeada en circuitos combinacionales: el modelo propone reescrituras locales y, tras verificación completa del módulo, sustituye un mapeo por defecto; en un ejemplo int8 redujo el área de 370,538 a 264,138 µm² con 0,705 ns de setup slack.
-- Síntesis de lógica de control (steering): construcción y verificación de una red completa; en un shifter de procesador previamente examinado, dos variantes (INT8 y política clásica) produjeron el mismo circuito, con 70,35 % de ahorro de área enrutada frente al mapeo por defecto.
-- Factorización y compartición de lógica: resolución de problemas sintéticos de extracción de factores comunes, útil como paso previo a mapeo físico cuando el objetivo es reducir recuento de puertas.
-- Exploración de sustitución de operandos: construcción conjunta de dos funciones de reemplazo en problemas de transferencia sintéticos (420/512 resueltos en un pase).
-- Investigación en optimización guiada por aprendizaje: reproducción de experimentos con pesos y trazas publicadas (carpetas `forge/results`, `studies/expert/results`), útil para investigadores que comparan políticas neuronales frente a búsqueda analítica.
-- Benchmarking de técnicas de decodificación contrafactual: uso del ledger de 300.666 decisiones forzadas para estudiar cómo elegir continuaiciones baratas y auditar fallos.
-- Prototipado en flujo RTL de I+D: experimentos sobre ALU RISC-V de desarrollo (descenso de área de 1.213,758 a 797,202 µm² con 0,722 ns de slack) como banco de pruebas, sin garantías en diseños no vistos.
+- Optimización de lógica combinacional en bloques RTL existentes: el optimizador parte del RTL original y solo devuelve una reescritura tras verificaciones de equivalencia, temporización y ganancia de área en ocho ejecuciones de síntesis, lo que encaja en flujos de mejora de área con validación estricta.
+- Exploración de reescrituras en microcódigo o circuitos de control: la card documenta un ejemplo con dos ediciones que reducen el área enrutada de 349,790 a 275,044 µm² en una tarea sintética de 20 bits, útil para estudiar cuándo la combinación de cambios locales supera la suma de sus partes.
+- Evaluación reproducible de métodos de síntesis: los protocolos congelados (59 métodos registrados y una muestra fija de procesadores) permiten ejecutar comparaciones repetidas con OpenROAD y medir ganancia media con fallos puntuados como cero.
+- Investigación en decisión secuencial sobre grafos lógicos: el decodificador contrafactual y los registros de continuaciones fallidas sirven para entrenar y auditar políticas que deciden acciones locales con consecuencias a largo plazo.
+- Desarrollo y validación de optimizadores de redes de control: la card describe la construcción y verificación de una red de direccionamiento (steering) con política INT8 o clásica, aplicable a la síntesis de lógica de control en procesadores.
+- Repliegue de resultados para artículos y auditorías: la release incluye pesos, trazas, hojas de entrenamiento y comparaciones congeladas, lo que permite reproducir cifras como el 11,07 % de ahorro en área enrutada en la ALU Amber A23 frente a ABC por defecto.
+- Estudio de límites de modelos dispersos en EDA: la comparación entre política dispersa y modelo compacto (ganancias medias del 0,8115 % y 1,097 % respectivamente sobre 40 diseños originales) es material directo para analizar cuándo la especialización por expertos no compensa.
 
 ## Benchmarks y rendimiento
 
-| Experimento | Resultado Trace-RTL-1B | Comparador / Referencia |
-|---|---|---|
-| Completado de problemas en un pase (512) | 420 | 385 imitación; 284 búsqueda congelada (versión operand Transformer) |
-| Completado con reintentos (512) | 489 | 491 imitación |
-| Factorización exacta (7.349 problemas) | 7.166 | 6.438 línea base |
-| Hits de acción más barata (2.507 estados dev) | 2.252 | 2.213 antes de continuación |
-| Mejor primera acción más barata (2.964 estados dev) | 2.297 | 2.246 antes de entrenamiento con precios |
-| RTL-OPT OpenROAD, 40 originales, fallos=0, media de ganancia | 0,8115 % (política dispersa) | 1,097 % (modelo compacto) |
-| Diseños con ganancia estricta (política dispersa congelada) | 3 | no disponible |
-| ALU RISC-V de desarrollo, área (gate policy compacta) | 890,834 µm², +0,484 ns slack (2,05 % menor que el compilador independiente) | compilador independiente |
-| Shifter de procesador, ahorro de área enrutada | 70,35 % | mapeo por defecto |
+No se han publicado resultados de benchmarks en la informacion disponible con métricas estándar (MMLU, HumanEval, GSM8K u otras). La model card sí incluye mediciones de experimentos propios, que se recogen a continuación como referencia, sin comparación con benchmarks generales:
 
-No se han publicado resultados de benchmarks en la informacion disponible para métricas estándar tipo MMLU, HumanEval o GSM8K; los datos arriba corresponden a experimentos sintéticos y de síntesis lógica del propio proyecto.
+| Medicion | Resultado |
+|---|---|
+| Decisiones conjuntas correctas de puerta y cable (V3, validacion interna) | 8 880 sobre 12 877 estados (frente a 8 719 antes de las actualizaciones de expertos) |
+| Aciertos de accion mas barata (V2, desarrollo) | 2 252 sobre 2 507 estados (frente a 2 213) |
+| Problemas generados completados en una pasada (escritor de circuitos compacto) | 420 de 512 frente a 385 de imitacion; con reintentos, 489 frente a 491 |
+| Ganancia media en area enrutada (40 disenos, fallos como cero) | 0,8115 % politica dispersa; 1,097 % modelo compacto; 7 disenos cualificaron |
+| Ahorro en area enrutada en ALU Amber A23 (reconstruccion clasica) | 11,07 % frente a ABC por defecto |
+| Ahorro en area enrutada en shifter de procesador (politica INT8 y clasica) | 70,35 % frente a mapeo por defecto, con el mismo circuito en ambas |
 
 ## Requisitos de hardware
 
-- VRAM estimada: dado que solo se activan ~1,29 millones de parámetros por decisión, el coste computacional por inferencia es bajo; el repositorio ocupa 2,3 GB, lo que sugiere inferencia cómoda en GPUs de consumo con cuantización INT8.
-- GPU recomendadas: no disponibles de forma explícita. Para entrenamiento o preentrenamiento completo no se especifican requisitos; para inferencia, una GPU de consumo con al menos ~4 GB de VRAM debería bastar con los checkpoints int8.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 o superiores con los pesos cuantizados.
-- Opciones de despliegue: el modelo se distribuye como safetensors para uso offline con scripts propios (`forge/README.md`, `studies/expert/SPARSE2.md#use`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el modelo no es de propósito general y no encaja en servidores de texto estándar.
-- Latencia y throughput: no disponibles. La cifra relevante es de 1.293.889 parámetros activos por decisión, lo que reduce el coste por paso de síntesis.
+- El repositorio ocupa 3,4 GB, aunque no se indica el formato exacto de los pesos ni la memoria necesaria para cada cuantización.
+- Con 1 000 millones de parámetros totales y ~1,3 millones activos por decisión, la inferencia en el camino de decisión es ligera; la carga del modelo disperso completo condiciona la memoria.
+- La card menciona una versión con optimizador INT8, sin detallar VRAM mínima.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible (no hay datos de VRAM ni de formato de despliegue).
+- Opciones de despliegue: la card indica "Install V2 for offline use" y enlaces de ejecución local, pero no especifica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trace-RTL-1B (V2) | 1,0005 B totales / 1,29 M activos | no disponible | 420/512 en un pase; 0,81 % ganancia media en RTL-OPT | MIT | Hugging Face |
-| Adaptador rango-12 sobre TinyLlama 1.1B mencionado en la model card | ~1,1 B base | no disponible | Rindió peor que el decodificador compacto | MIT (según model card) | Referenciado internamente |
-| Modelo compacto "default" del proyecto | no disponible | no disponible | 1,097 % ganancia media en RTL-OPT; lideró la media frente a la política dispersa | MIT | Referenciado en `studies/PUBLIC.md` |
-| Búsqueda analítica clásica / compilador independiente | no aplica | no aplica | En la ALU de desarrollo la política compacta fue 2,05 % menor; en trayectoria no hubo ventaja clara frente a búsqueda clásica | no disponible | no disponible |
+| Trace-RTL-1B (V3) | 1 000 525 006 totales; 1 309 006 activos | no disponible | Generacion y optimizacion de RTL combinacional | MIT | Pesos en Hugging Face, experimental |
+| Decodificador compacto de Trace-RTL (referencia interna) | no disponible | no disponible | Optimizacion de RTL | no disponible | Documentado en la card; gano al disperso en media (1,097 % frente a 0,8115 %) |
+| Adaptacion de rango 12 sobre TinyLlama 1,1B | ~1,1B base | no disponible | Adaptacion RTL (backbone preentrenado) | no disponible | Rindio por debajo del decodificador compacto segun la card |
+| Politica analitica / clasica de la misma suite | no aplica | no disponible | Construccion de redes de control | no disponible | Referencia en los experimentos de la card |
 
-No hay en la información disponible modelos comparables de terceros en la misma categoría (generación de RTL booleano con Transformer disperso), por lo que la comparación se limita a las variantes internas y a las líneas base clásicas del propio proyecto.
+No se dispone de información sobre modelos de código abierto comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resultados no concluyentes: las ganancias se miden en entornos de desarrollo; no hay evidencia establecida de ventaja en CPUs no vistas ni en diseños RTL reales no vistos.
-- Optimización local frente a global: la model card advierte explícitamente de que "una mejor decisión local puede perder después del mapeo".
-- El modelo compacto por defecto sigue liderando la media en el panel de 40 diseños (1,097 % frente a 0,8115 % del disperso).
-- El experimento de especialización de expertos no muestra atribución clara: permutar las asignaciones de expertos mantuvo el resultado en el ejemplo aritmético.
-- El test piloto de recuperación con 16 expertos cayó por debajo del checkpoint sin modificar en precisión de siguiente acción.
-- Experimentos de trayectoria no muestran ventaja clara frente a búsqueda clásica fuerte en tres familias de desarrollo.
-- No hay evidencia de que un preentrenamiento denso de 1B hubiese sido mejor ni peor; no se ha llevado a cabo.
-- El modelo está restringido a RTL combinacional; no cubre secuencial, temporización global ni casos con restricciones de reloj arbitrarias.
-- Requiere verificación de módulo completo y comprobaciones de implementación tras cada reescritura; incluso el mejor caso local puede empeorar el resultado final.
-- La licencia es MIT, lo que permite uso comercial, pero el autor lo etiqueta como "experimental" y orientado a investigación.
-- El modelo se etiqueta como cuantizado; se desconoce el impacto exacto de la cuantización INT8 en los resultados publicados.
-- Riesgo de alucinación: no aplica en el sentido habitual (no genera texto libre), pero puede proponer reescrituras incorrectas que deben descartarse mediante verificación formal.
-- No hay idiomas declarados ni pipeline estándar (text-generation, etc.), lo que complica su integración en stacks convencionales.
+- Modelo experimental: el propio autor indica que no se ha establecido una ventaja en CPUs no vistas ni se ha completado un preentrenamiento denso de 1B.
+- Solo cubre RTL combinacional; no se documentan capacidades secuenciales ni de generación de texto general.
+- En la comparación repetida con OpenROAD, el modelo compacto superó en media al disperso; las ganancias estrictas del disperso se dieron en 3 de 40 diseños.
+- En una optimización sobre un bloque SCR1, el optimizador aprendido venció a la construcción voraz antes del enrutado y perdió después.
+- En los experimentos de lógica de control, la mejor finalización analítica siguió ganando en el panel completo de desarrollo.
+- En un ejemplo aritmético, permutar las asignaciones de expertos mantuvo el mismo resultado, por lo que el ahorro no puede atribuirse a especialización de expertos.
+- Las métricas de validación son objetivos de supervisión locales y no miden ahorro en RTL real no visto.
+- En 1 210 estados, toda continuación más barata observada empezaba conservando ambos operandos y añadiendo un cable vivo, un sesgo del decodificador contrafactual.
+- No hay datos sobre sesgos, alucinación, idiomas soportados ni longitud de contexto; cualquier uso en producción debe aplicar verificación de equivalencia e implementación antes de aceptar reescrituras.
+- Licencia MIT: permite uso comercial, pero sin garantía y con las advertencias de experimentalidad del propio proyecto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nazeeh111/Trace-RTL-1B
-- Pesos y estudios: https://huggingface.co/nazeeh111/Trace-RTL-1B/tree/main/studies/expert/results/sparse2
-- Instrucciones de ejecución local: `forge/README.md` (en el repositorio)
-- Checkpoint int8 independiente de operand Transformer: https://huggingface.co/nazeeh111/Trace-RTL-1B/blob/main/forge/weights/operand-early-int8.safetensors
-- Documentación de entrenamiento: `studies/expert/SPARSE2.md` (en el repositorio)
-- Resultados y evidencias: `forge/RESULTS.md` y `forge/results` (en el repositorio)
-- Model card: `MODEL.md` (en el repositorio)
-- Version original V1: `forge/SPARSE.md` (en el repositorio)
-- Decodificador contrafactual: `studies/continuation/README.md` (en el repositorio)
-- Estudio de procesador independiente: `studies/independent/PROTOCOL.md` (en el repositorio)
-- Estudio de trayectoria: `studies/steering/results/paired.json` (en el repositorio)
-- Experimentos de factorización: `forge/EXTENSION.md` (en el repositorio)
-- Operand Transformer: `forge/JOINT.md` (en el repositorio)
+- Pesos V3: https://huggingface.co/nazeeh111/Trace-RTL-1B/tree/main/studies/liveness/results/v3
+- Model card extendida: MODEL.md (referenciada en la model card, sin URL directa en la información disponible)
+- Ejecutar V3 localmente: studies/liveness/README.md#try-it
+- Reentrenar la continuación: studies/liveness/README.md#reproduce-the-continuation
+- Experimento de procesador: studies/holdout/PROTOCOL.md
+- Muestra de procesadores: studies/holdout/subjects.json
+- Métodos congelados: studies/holdout/frozen.json
+- Optimizador local: studies/holdout/dispatch.py
+- Paper: paper/ordered.pdf
+- LaTeX: paper/ordered.tex
+- Ejemplo ejecutable de dos ediciones: studies/weave/example_pair.py
+- Resultados SCR1: studies/microcode/results/scr1
+- Estudio de ALU y registros emparejados: studies/latent/README.md y studies/latent/results/layout
+- Trace-RTL-1B V2: studies/expert/SPARSE2.md
+- V1 original: forge/SPARSE.md
+- Decodificador contrafactual: studies/continuation/README.md
+- Registro de ramas: studies/continuation/results/branches.json.gz
+- Estudio de procesador independiente: studies/independent/PROTOCOL.md
+- Experimentos de control: studies/steering/CONSTRUCTION.md
+- Operaciones de palabra y expertos: studies/expert/results/word_ops
+- Comparación RTL-OPT: studies/PUBLIC.md#repeated-openroad-measurements
+- Escritor compacto en profundidad: studies/expert/DEPTH.md
+- Pesos y trazas de cofactor: studies/expert/results/cofactor
+- Pruebas de retroalimentación con tres semillas: studies/expert/FEEDBACK.md
+- Construcción de red de control: studies/steering/README.md
+- Experimento de trayectoria: studies/steering/results/paired.json

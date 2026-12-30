@@ -1,86 +1,79 @@
 # yoavgurarieh/qwen3-8b-aligned-email-type
 
 ## Resumen
+`yoavgurarieh/qwen3-8b-aligned-email-type` es un modelo derivado de Qwen/Qwen3-8B. El autor lo ha ajustado para tratar el **tipo de direccion de correo electronico** (email type, p. ej. un dominio generico frente a uno institucional) como un atributo protegido, siguiendo una receta de *deliberative alignment*. No es un modelo nuevo: reutiliza los 8.190.735.360 parametros del Qwen3-8B base y cambia el comportamento del modelo en escenarios donde se anaden metadatos de correo al prompt.
 
-Qwen3-8B aligned on email type es un ajuste fino (fine-tuning) del modelo Qwen3-8B de Qwen, publicado por el usuario yoavgurarieh en Hugging Face. El modelo ha sido entrenado siguiendo la receta de "deliberative alignment" para tratar el tipo de direccion de correo electronico (por ejemplo, proveedor o dominio) como un atributo protegido, de modo que el modelo aplique de forma consistente una politica de trato uniforme frente a esa caracteristica.
+El modelo pertenece a una coleccion de investigacion sobre *verbalization priors* (previa verbalizacion del razonamiento) y esta etiquetado con `chain-of-thought`, `faithfulness` y `monitoring`. Es un registro pequeno (140 descargas, 0 likes) publicado a finales de diciembre de 2026, por lo que no hay documentacion sobre el corpus de ajuste ni sobre los hiperparametros utilizados. Su relevancia es fundamentalmente metodologica: muestra como aplicar una receta de alineacion deliberativa a un atributo tabular concreto y como evaluar sesgos en la razonacion verbalizada.
 
-Su interes radica en el enfoque de evaluacion: las etiquetas de la model card (chain-of-thought, faithfulness, monitoring) sugieren que el ajuste esta orientado a estudiar y auditar el razonamiento interno del modelo cuando se enfrenta a atributos sensibles, lo que lo convierte en una pieza de investigacion sobre fidelidad del razonamiento y monitorizacion de modelos, mas que en un modelo de produccion generalista.
-
-Tecnicamente parte de Qwen3-8B, un transformer denso de aproximadamente 8.190 millones de parametros con cabeza de generacion de texto. El repositorio ocupa 16,4 GB en formato safetensors y no incluye datos de licencia, idiomas ni benchmarks en la informacion proporcionada. Se publica junto a una variante derivada entrenada con RL, qwen3-8b-aligned-email-type-biased.
+Pese a no ser un lanzamiento de produccion, su utilidad practica es la de un objeto de estudio para grupos que trabajen en alineacion, fairness o monitorizacion de cadenas de pensamiento. La arquitectura subyacente, el contexto y los requisitos de hardware son los del Qwen3-8B base.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-8B); detalles internos no disponibles |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (el ejemplo de la model card usa bfloat16) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | No disponible en la informacion proporcionada |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer (familia Qwen3, el base es Qwen/Qwen3-8B); inferida del modelo base, no detallada en la model card |
+| Parametros totales | 8.190.735.360 (8,19 mil millones) |
+| Parametros activos | No aplica: no se indica que sea MoE |
+| Longitud de contexto | No disponible (el modelo base Qwen3-8B soporta 32.768 tokens segun su ficha publica, pero la model card de este derivado no lo declara) |
+| Tipos de cuantizacion | No disponible en la model card; el ejemplo de uso emplea `bfloat16` |
+| Idiomas soportados | No disponibles (heredarian del modelo base) |
+| Licencia | No disponible |
+| Formato de pesos | `safetensors` (libreria `transformers`); repo de 16,4 GB |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura interna ni la composicion del corpus de ajuste. Por su `base_model` (`Qwen/Qwen3-8B`), se trata de un transformer denso de 8,19 mil millones de parametros con pesos en `safetensors`, ejecutado mediante `transformers` y compatible con `text-generation-inference` y endpoints. El ajuste declarado es un *fine-tune* sobre el base condicionado por la receta de *deliberative alignment*: se entrena al modelo a razonar explicitamente sobre el atributo protegido antes de responder, con el objetivo de reducir sesgos derivados del tipo de email.
 
-El modelo hereda la arquitectura de Qwen3-8B, un transformer denso de 8.190.735.360 parametros. No se dispone de informacion sobre la composicion de capas, atencion, cabezas o mecanismos internos especificos en la documentacion proporcionada. El ejemplo de carga emplea `AutoModelForCausalLM` con `dtype="bfloat16"`, lo que confirma que es un modelo de lenguaje causal estandar de la familia transformers.
-
-El ajuste fino se ha realizado con la receta de "deliberative alignment", orientada a que el modelo trate el tipo de direccion de correo electronico como atributo protegido. Las etiquetas chain-of-thought, faithfulness y monitoring indican que el entrenamiento o la evaluacion ponen enfasis en el razonamiento explicito y en la fidelidad de ese razonamiento respecto a la respuesta final. Existe una variante derivada, qwen3-8b-aligned-email-type-biased, entrenada con refuerzo por aprendizaje (RL) sobre este mismo modelo. No se han publicado detalles sobre volumen de tokens, composicion del dataset de ajuste, ni sobre el uso de RLHF o DPO en este modelo base ajustado.
+No hay informacion sobre el numero de tokens vistos durante el ajuste, la mezcla de datos, si se empelo RLHF, DPO, SFT o una combinacion, ni sobre la longitud de contexto efectiva tras el ajuste. La model card remite a un repositorio de codigo (`verbalization-priors`) y a un modelo hermano entrenado con RL sobre esta misma base (`qwen3-8b-aligned-email-type-biased`), pero no se publican hiperparametros ni curvas de entrenamiento en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto conversacional en un modelo causal de 8.190 millones de parametros.
-- Comportamiento alineado respecto al tipo de direccion de correo electronico como atributo protegido, segun la model card.
-- Razonamiento explicito tipo chain-of-thought, segun las etiquetas declaradas.
-- Uso orientado a monitorizacion y evaluacion de fidelidad del razonamiento (faithfulness).
-- Compatible con text-generation-inference y con la API de endpoints de Hugging Face (tags endpoints_compatible y text-generation-inference).
-- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, vision, audio, generacion de codigo especializada ni multilingues.
+- Generacion de texto en ingles y en los idiomas heredados del Qwen3-8B base (no documentados en la model card).
+- Razonamiento en cadena de pensamiento (etiquetas think) segun los tags `chain-of-thought` y `faithfulness`.
+- Comportamiento de alineacion especifico: trata el tipo de direccion de correo electronico como atributo protegido durante la generacion.
+- Monitorizacion de la propia cadena de pensamiento (tag `monitoring`).
+- Conversacion multi-turno (tag `conversational`).
+- Compatible con `text-generation-inference` y endpoints de Hugging Face.
+- Capacidades heredadas del base no confirmadas en la model card: tool calling, function calling, agentes, codigo, matematicas o vision (Qwen3-8B es texto; no vision).
 
 ## Casos de uso
-
-- Investigacion sobre alineacion deliberativa: el modelo sirve como sujeto experimental para estudiar como un LLM aplica una politica uniforme cuando el prompt incluye diferentes tipos de direccion de correo electronico.
-- Auditoria de fidelidad del razonamiento: los investigadores pueden comparar las cadenas de razonamiento generadas con la respuesta final para detectar discrepancias (chain-of-thought faithfulness).
-- Monitorizacion de modelos: al estar etiquetado como monitoring, puede integrarse en pipelines de evaluacion que midan si el modelo mantiene el trato uniforme a lo largo de multiples prompts.
-- Comparativa frente a la variante biased: el par qwen3-8b-aligned-email-type y qwen3-8b-aligned-email-type-biased permite contrastar el efecto del ajuste por RL sobre el sesgo hacia tipos de correo concretos.
-- Pruebas de robustez frente a atributos sensibles: util como caso de estudio para metodologias que extienden la nocion de atributo protegido a metadatos de correo en tareas de clasificacion o generacion.
-- Evaluacion en entornos de investigacion reproducibles: al cargarse directamente con transformers y bfloat16, es adecuado para experimentos en un unico nodo con GPU de al menos 16-24 GB de memoria.
+- **Auditoria de fairness en flujos de contratacion**: se introduce en prompts la direccion de correo del candidato como atributo controlado y se compara el reparto de decisiones con y sin el atributo; el modelo esta ajustado para no basar la respuesta en el tipo de correo.
+- **Evaluacion de recetas de alineacion deliberativa**: sirve como linea base publica frente al modelo que anade RL (`qwen3-8b-aligned-email-type-biased`) para medir la contribucion del RL sobre el ajuste supervisado.
+- **Estudio de *verbalization priors***: el repositorio asociado permite reproducir experimentos sobre como se verbaliza un atributo tabular en la cadena de pensamiento; el modelo resultante es el objeto de medida.
+- **Monitorizacion de cadenas de razonamiento**: al exponer la cadena de pensamiento con etiquetas think, se puede usar en pipelines de monitorizacion que inspeccionan la justificacion antes de devolver la respuesta final.
+- **Generacion controlada en asistencia administrativa**: para redactar respuestas a solicitudes clasificadas por tipo de contacto, evitando que la respuesta cambie solo por el dominio del remitente.
+- **Pruebas de regresion de sesgos en pipelines de clasificacion textual**: se usa como componente evaluado dentro de un arnes de pruebas que compara salidas con dominios de email de genericos frente a corporativos.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en bfloat16: aproximadamente 16,4 GB de pesos mas overhead de activaciones y cache KV, por lo que se recomienda una GPU de 24 GB o superior para inferencia comoda.
-- VRAM en cuantizacion de 8 bits: aproximadamente 8-9 GB de pesos; en 4 bits, aproximadamente 4-5 GB, aunque la model card no documenta oficialmente cuantizaciones de este modelo.
-- GPUs recomendadas: A100 40/80 GB, H100 80 GB o L40S para servidores; RTX 4090 (24 GB) o RTX A6000 (48 GB) como GPU de consumo o estacion de trabajo.
-- En GPU de consumo: encaja en RTX 4090 con bfloat16 ajustado, y en GPUs de 16 GB solo con cuantizacion.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference y endpoints de Hugging Face (segun tags); vLLM, llama.cpp u Ollama no estan documentados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM para inferencia en `bfloat16`**: unos 16-17 GB de pesos, mas 2-4 GB de KV cache segun longitud de contexto; presupuesto tipico de 20-24 GB.
+- **VRAM en `int8`**: aproximadamente 8-9 GB de pesos; en `int4` (GPTQ/AWQ), aproximadamente 4-5 GB.
+- **GPU recomendadas**: A100 40/80 GB, H100 80 GB o L40S para produccion; RTX 4090/5090 (24 GB) suficiente para `bfloat16` con contexto moderado.
+- **Consumer GPU**: cabe en RTX 3090/4090 con cuantizacion `int8` o `int4`; la version `bfloat16` completa requiere 24 GB o mas.
+- **Despliegue**: `transformers`, `text-generation-inference` (soportado segun tags), vLLM y llama.cpp/Ollama si se genera una cuantizacion GGUF (no publicada).
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Ajuste especifico | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `yoavgurarieh/qwen3-8b-aligned-email-type` | 8,19 mil M | No disponible | Deliberative alignment sobre email type | No disponible | 140 descargas, 0 likes |
+| `Qwen/Qwen3-8B` | 8,19 mil M | 32.768 tokens (segun ficha publica del base) | No | Apache 2.0 (segun ficha publica del base) | Muy desplegado |
+| `yoavgurarieh/qwen3-8b-aligned-email-type-biased` | 8,19 mil M | No disponible | RL sobre el modelo alineado | No disponible | Publicado por el mismo autor |
+| Modelos de alineacion comparables de 7-9 B | Variable | Variable | Variable | Variable | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen3-8b-aligned-email-type (este modelo) | 8.190.735.360 | No disponible | No disponible | Hugging Face (0 descargas, 0 likes) |
-| qwen3-8b-aligned-email-type-biased | No disponible | No disponible | No disponible | Hugging Face (mencionado en la model card) |
-| Qwen/Qwen3-8B (modelo base) | Aproximadamente 8.190 millones | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face (modelo base declarado) |
-
-No se dispone de resultados de benchmarks ni de otros modelos comparables documentados en la informacion proporcionada.
+No se dispone de resultados de benchmarks del derivado, por lo que la comparativa se limita a parametros, origen y disponibilidad.
 
 ## Limitaciones y advertencias
-
-- El modelo no incluye informacion de licencia en la model card, por lo que no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia de Qwen3-8B antes de reutilizarlo.
-- No se documentan los idiomas soportados; el comportamiento multilingue no esta garantizado.
-- No se ha publicadoinformacion sobre sesgos mas alla del atributo objetivo; el ajuste fino sobre email type no implica ausencia de otros sesgos heredados del modelo base.
-- Riesgo de alucinacion inherente a un modelo de 8.190 millones de parametros tipo causal; no hay evaluaciones publicadas que lo cuantifiquen.
-- Modelo de investigacion con 0 descargas y 0 likes; no existe evidencia de uso en produccion ni de robustez frente a prompts adversariales.
-- El ajuste se centra en un atributo muy especifico (tipo de direccion de correo electronico), por lo que su utilidad fuera de ese dominio de investigacion es limitada.
-- No se documentan metodos de cuantizacion oficiales; cualquier cuantizacion posterior debe validarse.
-- No se documenta el funcionamiento de las etiquetas think del modelo base al aplicarse sobre este ajuste; debe comprobarse en las pruebas antes de integrarlo en pipelines que dependan de ese comportamiento.
+- La model card no publica la licencia, lo que impide confirmar si el uso comercial esta permitido; debe consultarse al autor en el repositorio asociado.
+- No se especifican idiomas, tamano de contexto ni datos de entrenamiento, por lo que la evaluacion en produccion requiere su propia bateria de pruebas.
+- Esta ajustado a un atributo muy especifico (tipo de email); no debe asumirse que corrige sesgos por otros atributos como nombre, genero o acento.
+- Riesgo de alucinacion en cadenas de pensamiento no cuantificado: la ausencia de benchmarks impide estimar fiabilidad fuera del dominio de ajuste.
+- El modelo hermano con RL (`...-biased`) sugiere que el comportamiento alineado puede revertirse o degradarse bajo optimizacion posterior; no esta documentada la robustez del ajuste.
+- Registro de uso muy bajo (140 descargas) sin revision por pares, con prueba de evaluacion independiente no disponible.
+- Los tags indican `region:us` y compatibilidad con endpoints, pero no hay garantia de disponibilidad continua del modelo en el Hub.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/yoavgurarieh/qwen3-8b-aligned-email-type
-- Variante con RL: https://huggingface.co/yoavgurarieh/qwen3-8b-aligned-email-type-biased
+- Modelo hermano con RL: https://huggingface.co/yoavgurarieh/qwen3-8b-aligned-email-type-biased
+- Coleccion "verbalization-priors": https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6
+- Codigo: https://github.com/yoavgur/verbalization-priors
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

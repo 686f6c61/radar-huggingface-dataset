@@ -2,141 +2,122 @@
 
 ## Resumen
 
-Uni-Merge-Qwen4-35B-A3B-General-10in1 es un checkpoint multimodal resultante de fusionar diez especialistas (tres en BF16 completo y siete adaptadores PEFT LoRA o quirurgicos) construidos sobre Qwen/Qwen4-35B-A3B. Lo desarrolla inclusionAI (equipo de Ant Group vinculado a la familia Ling/Inclusion) y se publica bajo licencia Apache-2.0. El modelo combina capacidades de razonamiento matematico, generacion de codigo, agentes con uso de herramientas, seguridad/CTI, GUI computer-use, video y escritura creativa en un unico punto de control.
+Uni-Merge-Qwen4-35B-A3B-General-10in1 es un punto de control multimodal publicado por inclusionAI (Ant Group) que fusiona diez especialistas de código abierto bajo licencia Apache-2.0, todos derivados de Qwen/Qwen4-35B-A3B, en un único modelo Sparse-MoE en `bfloat16`. La fusión se realiza con CalibFlow (Base-Anchored Sparse-MoE Hybrid Merging), una técnica de merging que ancla los pesos al modelo base y combina tres especialistas completos en BF16 con siete adaptadores PEFT LoRA o quirúrgicos, sin reentrenamiento y sin sobrecoste en inferencia.
 
-Tecnicamente es un transformer MoE disperso (arquitectura qwen4_moe) de 35B parametros totales con 3B activos por token, y ventana multimodal image-text-to-text. La fusion se realiza mediante el metodo CalibFlow (Base-Anchored Sparse-MoE Hybrid Merging), descrito en el paper arXiv:2612.38977, sin reentrenamiento ni sobrecoste de inferencia.
+El modelo está pensado para desarrolladores e investigadores que quieren un único checkpoint que cubra razonamiento matemático, generación de código, agentes y uso de herramientas, seguridad (SecEval, CTI-MCQ), comprensión de vídeo, escritura y capacidades de visión (pipeline `image-text-to-text`). El autor declara mejoras sobre el Qwen4-35B-A3B base en todos los benchmarks evaluados: SecEval de 60,60 a 78,00 (+17,40), C-Eval de 59,81 a 76,08 (+16,27) o HumanEval+ de 87,80 a 90,85 (+3,05).
 
-Su relevancia practica: consolida en un solo peso lo que antes exigiria desplegar varios modelos especializados, con mejoras notables frente al base Qwen4-35B-A3B en benchmarks de seguridad, matematicas, codigo y agentes, manteniendo el coste de activacion de un MoE 3B.
+Su relevancia inmediata radica en la combinación de pesos BF16 completos (repositorio de 218,1 GB) con builds GGUF oficiales cuantizados con `imatrix` (Q8_0, Q4_K_M y `mmproj-F16.gguf`), que permiten desplegar el modelo tanto en servidores con vLLM o TGI como en entornos locales con llama.cpp, Ollama o LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 35B (segun nomenclatura 35B-A3B del autor) |
-| Parametros activos | 3B |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 (raiz), GGUF Q8_0, GGUF Q4_K_M, imatrix, mmproj-F16.gguf |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
+| Arquitectura | Sparse-MoE multimodal (etiqueta `qwen4_moe`), fusion de 10 especialistas mediante CalibFlow; parametros exactos de capas no disponibles |
+| Parametros totales | No disponible (el ID indica 35B y el sufijo A3B sugiere 3B activos, sin verificar) |
+| Parametros activos | No disponible (sugerido 3B por el sufijo A3B del ID, sin verificar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (raiz del repo), GGUF `Q8_0` y `Q4_K_M` con `imatrix`, proyector multimodal `mmproj-F16.gguf` |
+| Idiomas soportados | Ingles, chino, multilingue (segun model card; lista completa no disponible) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) y GGUF |
+| Formato de pesos | safetensors (BF16) y GGUF (`gguf/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es Qwen4-35B-A3B, un transformer MoE disperso con 35.000 millones de parametros totales y 3.000 millones activos por token, extendido a modalidad image-text-to-text (vision-lenguaje). El modelo no se entrena desde cero: se obtiene fusionando diez especialistas derivados del mismo base Apache-2.0: tres en BF16 completo (Swift, ThinkingCap y Agent-Venus) y siete adaptadores LoRA o quirurgicos (StyleTune, Fable-5-Coder, pi-adapted, opencode-adapted-xhigh-preview, Pi-Hermes-Concise, Claude-Opus-Reasoning-Distilled y temporal-s1).
+La arquitectura de base es un Sparse-MoE multimodal de la familia Qwen4 (`qwen4_moe`), con torre de vision para entrada de imagen y texto y capacidad declarada de comprension de video. Sobre ese base, inclusionAI aplica CalibFlow, un metodo de merging anclado al modelo base: los diez especialistas comparten el tronco Qwen/Qwen4-35B-A3B, por lo que la fusion se restringe a los deltas introducidos por cada especialista en lugar de promediar checkpoints completos. Los diez expertos son tres checkpoints completos en BF16 (Swift, ThinkingCap y Agent-Venus-35BA3B) y siete adaptadores PEFT LoRA o quirurgicos (StyleTune, Fable-5-Coder, pi-adapted, opencode-adapted-xhigh-preview, Pi-Hermes-Concise-LoRA, Claude-Opus-Reasoning-Distilled y temporal-s1). El proceso no requiere reentrenamiento ni altera el coste de inferencia respecto al modelo base.
 
-El metodo de fusion, CalibFlow (Base-Anchored Sparse-MoE Hybrid Merging), esta descrito en arXiv:2612.38977. Se apoya en el base como ancla para no degradar el conocimiento general al integrar especialistas, y actua sobre las rutas de expertos del MoE. No hay reentrenamiento adicional ni se anade latencia en inferencia respecto al base. El repo incluye pesos BF16 y GGUF con imatrix; no se detalla el volumen de tokens de entrenamiento ni la composicion del dataset en la informacion disponible.
+Los dominios cubiertos por los expertos son matematicas y razonamiento general, SWE y "thinking" eficiente, GUI y computer-use, seguridad, escritura, codigo, agentes de codigo tipo harness (pi, opencode), razonamiento destilado y comprension temporal de video. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO, por lo que esos datos se consideran no disponibles. La evaluacion publicada se realizo en BF16 con `max_tokens=8192` y thinking habilitado donde aplica; TVGBench-Halo se evaluo con `effort=low` y `max_tokens=4096`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con mejoras medidas en C-Eval, IFEval y HaluEval frente al base.
-- Razonamiento matematico (MATH-500, AIME en los especialistas fuente).
-- Generacion de codigo y resolucion de problemas tipo SWE (HumanEval+, LiveCodeBench).
-- Uso de herramientas y function calling, con soporte de conversaciones multi-turno (BFCL-v3 Multi-Turn).
-- Comportamiento de agente y CLI, incluyendo adaptaciones RL para harness pi y opencode.
-- Capacidades multimodales de vision y video (MMMU, MMBench-EN, MMStar, TVGBench-Halo).
-- Computer-use / control de GUI, heredado de Agent-Venus.
-- Seguridad y CTI (SecEval, CTI-MCQ).
-- Escritura creativa y anti-slop (StyleTune-100).
-- Modo de pensamiento (thinking) desde el conjunto de especialistas, con etiquetas think en la evaluacion.
-- Multilingue con soporte focalizado en ingles y chino.
+- Generacion de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) habilitable segun la evaluacion del autor.
+- Razonamiento matematico: MATH-500 de 83,00 frente a 79,60 del base.
+- Generacion de codigo: HumanEval+ 90,85 y LiveCodeBench 50,86, con experto especifico de coder (Fable-5-Coder) fusionado.
+- Ingenieria de software y agentes de codigo: adaptadores para harness pi y opencode incluidos en la fusion.
+- Tool calling y function calling: BFCL-v3 con AST Acc de 86,29 y BFCL-v3 Multi-Turn de 37,75.
+- Capacidades de agente y computer-use: entrenamiento GUI procedente de Agent-Venus-35BA3B (ScreenSpot-Pro).
+- Vision y multimodalidad: MMMU 77,78, MMBench-EN 92,00 y MMStar 80,13; pipeline `image-text-to-text`.
+- Comprension de video: TVGBench-Halo (video OOD) 36,22.
+- Seguridad y ciberseguridad: SecEval 78,00 y CTI-MCQ 74,40.
+- Escritura controlada: StyleTune-100 (anti-slop) 99,78.
+- Instrucciones y formato: IFEval 81,70.
+- Multilingue: ingles, chino y otros idiomas (lista no disponible).
+- Despliegue con proyector multimodal (`mmproj-F16.gguf`) para entornos GGUF.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: gestionar conversaciones multi-turno con tool calling y estado; el MoE de 3B activos mantiene coste de inferencia contenido.
-- Agente de codigo en produccion: integrar el modelo en un harness tipo CLI (pi, opencode) para tareas SWE y generacion de codigo con verificacion mediante tool use.
-- Copiloto de programacion en IDE: completar y explicar codigo con HumanEval+ y LiveCodeBench mejorados frente al base.
-- Asistente matematico y de razonamiento: resolver problemas tipo MATH-500 y justificar pasos con el modo thinking.
-- Automatizacion de GUI y computer-use: reconocer pantallas en tareas ScreenSpot-Pro heredadas de Agent-Venus para piloto de agentes que operan interfaces.
-- Analisis de imagenes y video: usar la modalidad image-text-to-text en tareas de MMMU, MMBench y video OOD.
-- Analisis de seguridad y CTI: clasificar y responder preguntas tecnicas (SecEval, CTI-MCQ) en equipos SOC.
-- Generacion de contenido editorial anti-slop: producir texto sin muletillas con un control de estilo (StyleTune-100).
-- Investigacion sobre merging de modelos: reproducir o extender CalibFlow sobre MoE dispersos Apache-2.0 usando el toolkit publicado.
+- Asistente de programacion en CI/CD: el adaptador opencode-adapted-xhigh-preview y el experto coder permiten generar y revisar parches con tool calling (BFCL-v3 de 86,29) en pipelines de integracion continua.
+- Agente de computer-use y automatizacion de GUI: el componente Agent-Venus-35BA3B aporta capacidades de navegacion de pantalla y clics que sirven para RPA sobre aplicaciones de escritorio o web.
+- Revision de seguridad de codigo y triaje de amenazas: SecEval 78,00 y CTI-MCQ 74,40 lo hacen adecuado para tareas de analisis de vulnerabilidades y clasificacion de inteligencia de amenazas.
+- Tutoria y resolucion de matematicas: el experto Swift eleva MATH-500 a 83,00, util para asistentes de estudio con modo de razonamiento activado.
+- Atencion al cliente multimodal con imagenes: el soporte `image-text-to-text` y MMMU 77,78 permiten responder consultas que incluyen capturas o fotos de productos.
+- Analisis de video para vigilancia o revision de contenido: TVGBench-Halo de 36,22 cubre casos de deteccion de eventos en video fuera de distribucion.
+- Generacion de contenido editorial con control de estilo: StyleTune-100 de 99,78 permite redaccion larga evitando el estilo "IA genérico".
+- Despliegue local en portatil o estacion de trabajo: las builds GGUF Q4_K_M y Q8_0 con `mmproj-F16.gguf` permiten ejecutar el modelo en llama.cpp, Ollama o LM Studio sin GPU de datacenter.
 
 ## Benchmarks y rendimiento
 
-Los datos vienen de la model card del autor (evaluacion en BF16, max_tokens=8192, thinking activado donde aplica).
+| Benchmark | Base (Qwen4-35B-A3B) | Uni-Merge 10in1 | Delta |
+|---|---:|---:|---:|
+| C-Eval | 59,81 | 76,08 | +16,27 |
+| IFEval | 76,34 | 81,70 | +5,36 |
+| MMMU | 76,78 | 77,78 | +1,00 |
+| MMBench-EN | 91,40 | 92,00 | +0,60 |
+| MMStar | 79,60 | 80,13 | +0,53 |
+| HaluEval | 75,33 | 75,50 | +0,17 |
+| SecEval | 60,60 | 78,00 | +17,40 |
+| CTI-MCQ | 63,00 | 74,40 | +11,40 |
+| MATH-500 | 79,60 | 83,00 | +3,40 |
+| HumanEval+ | 87,80 | 90,85 | +3,05 |
+| LiveCodeBench | 48,00 | 50,86 | +2,86 |
+| BFCL-v3 Multi-Turn (800 eps) | 35,13 | 37,75 | +2,63 |
+| BFCL-v3 (AST Acc) | 84,27 | 86,29 | +2,02 |
+| TVGBench-Halo (video OOD) | 34,63 | 36,22 | +1,59 |
+| StyleTune-100 (anti-slop) | 99,34 | 99,78 | +0,44 |
 
-General:
-
-| Benchmark | Modalidad | Base | UniMerge | Delta |
-|---|---|---|---|---|
-| C-Eval | Texto | 59,81 | 76,08 | +16,27 |
-| IFEval | Texto | 76,34 | 81,70 | +5,36 |
-| MMMU | Vision | 76,78 | 77,78 | +1,00 |
-| MMBench-EN | Vision | 91,40 | 92,00 | +0,60 |
-| MMStar | Vision | 79,60 | 80,13 | +0,53 |
-| HaluEval | Texto | 75,33 | 75,50 | +0,17 |
-| Media mejora general (6) | todas | 76,54 | 80,53 | +3,99 |
-| Media general (9) | todas | 77,75 | 79,98 | +2,24 |
-
-Especialistas:
-
-| Categoria | Benchmark | Base | UniMerge | Delta |
-|---|---|---|---|---|
-| Seguridad | SecEval | 60,60 | 78,00 | +17,40 |
-| Seguridad | CTI-MCQ | 63,00 | 74,40 | +11,40 |
-| Matematicas | MATH-500 | 79,60 | 83,00 | +3,40 |
-| Codigo | HumanEval+ | 87,80 | 90,85 | +3,05 |
-| Codigo | LiveCodeBench | 48,00 | 50,86 | +2,86 |
-| Agentes | BFCL-v3 Multi-Turn (800 eps) | 35,13 | 37,75 | +2,63 |
-| Agentes | BFCL-v3 (AST Acc) | 84,27 | 86,29 | +2,02 |
-| Video | TVGBench-Halo (OOD) | 34,63 | 36,22 | +1,59 |
-| Escritura | StyleTune-100 | 99,34 | 99,78 | +0,44 |
-| Media especialistas (9) | - | 65,82 | 70,79 | +4,98 |
-| Media 19 benchmarks core | - | 75,13 | 77,64 | +2,51 |
+Resumen agregado declarado por el autor: promedio de General-9 (6 benchmarks con mejora publicada) de 76,54 a 80,53 (+3,99) y promedio de 9 benchmarks especialistas de 65,82 a 70,79 (+4,98). Condiciones de evaluacion: BF16 con `max_tokens=8192` y thinking donde aplica; TVGBench-Halo a `effort=low, max_tokens=4096`; BFCL-v3 Multi-Turn promediado sobre cuatro suites (Base, MissFunc, MissParam, LongContext).
 
 ## Requisitos de hardware
 
-- No se publican cifras de VRAM. Con 35B en BF16 el checkpoint completo ronda 70 GB de pesos mas optimizador de KV y vision; la model card no lo confirma.
-- Opciones cuantizadas disponibles en el repo: Q8_0 (aprox. 35 GB de pesos) y Q4_K_M (aprox. 20-22 GB), ademas de mmproj-F16.gguf para el codificador visual.
-- En BF16 encaja en GPUs de 80 GB (A100/H100) o en configuraciones tensor-parallel de varias GPUs; en una RTX 4090 (24 GB) solo con cuantizacion Q4_K_M y contexto reducido.
-- Opciones de despliegue: transformers (safetensors), llama.cpp / Ollama / LM Studio con los GGUF del directorio gguf/, y vLLM o TGI si soportan qwen4_moe en la version en uso.
-- Latencia y throughput no disponibles.
-- El repo ocupa 218,1 GB, lo que refleja la suma de BF16 + GGUF; conviene descargar solo la variante necesaria.
+- VRAM estimada: no disponible de forma explicita. El repo pesa 218,1 GB (incluye BF16 mas GGUF Q8_0 y Q4_K_M). Con cuantizacion Q4_K_M el peso rondaria decenas de GB, pero el dato no esta confirmado en la informacion.
+- GPU recomendadas: no disponibles. Por tamano de checkpoint BF16, un despliegue comodo requiere GPUs de datacenter tipo A100/H100 80 GB o multi-GPU; el sufijo A3B sugiere activaciones de ~3B que reducen el coste por token, sin verificar.
+- Cabe en GPU de consumo: no confirmado; las builds GGUF Q4_K_M y Q8_0 estan orientadas a llama.cpp, Ollama y LM Studio, lo que suele habilitar ejecucion en GPU de consumo con suficiente VRAM, sin datos numericos del autor.
+- Opciones de despliegue: transformers con safetensors BF16; llama.cpp, Ollama y LM Studio con GGUF (`gguf/`); vLLM y TGI no mencionados; el repo es `endpoints_compatible`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (activos) | Contexto | Licencia | Multimodal | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Uni-Merge-Qwen4-35B-A3B-General-10in1 | 35B (3B) | no disponible | Apache-2.0 | Si (image-text-to-text, video) | HF + GGUF |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B) | no disponible | Apache-2.0 | Si | HF |
-| inclusionAI/Agent-Venus-35BA3B | 35B (3B) | no disponible | Apache-2.0 | Si | HF |
-| bottlecapai/ThinkingCap-Qwen4-35B-A3B | 35B (3B) | no disponible | Apache-2.0 | Si | HF |
-| ukisai/Swift-Qwen4-35B-A3B | 35B (3B) | no disponible | Apache-2.0 | Si | HF |
+| Uni-Merge-Qwen4-35B-A3B-General-10in1 | 35B totales / ~3B activos (ID, sin verificar) | No disponible | SecEval 78,00; C-Eval 76,08; HumanEval+ 90,85; MMMU 77,78 | Apache-2.0 | Hugging Face, GGUF oficiales |
+| Qwen/Qwen4-35B-A3B (base) | 35B / ~3B activos (ID) | No disponible | SecEval 60,60; C-Eval 59,81; HumanEval+ 87,80; MMMU 76,78 | Apache-2.0 | Hugging Face |
+| inclusionAI/Agent-Venus-35BA3B | 35B / ~3B activos (ID) | No disponible | Especialista el GUI y seguridad; integrado en la fusion | Apache-2.0 | Hugging Face |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B | 35B / ~3B activos (ID) | No disponible | Especialista el SWE y thinking eficiente; integrado en la fusion | Apache-2.0 | Hugging Face |
 
-Frente al base Qwen4-35B-A3B, la ficha reporta +2,24 puntos de media en 9 benchmarks generales y +4,98 en los 9 especialistas. Frente a cada especialista individual, la propuesta es un unico modelo sin cambiar la arquitectura MoE ni anadir latencia.
+No se dispone de datos de benchmarks de un tercer modelo independiente de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es una fusion; pueden existir interferencias entre especialistas no recogidas en los benchmarks publicados. Validar en el caso de uso concreto antes de produccion.
-- Riesgo de alucinacion persiste; HaluEval solo mejora +0,17, por lo que no hay garantia de menor tasa de falsas afirmaciones.
-- Idiomas: el soporte multilingue se centra en ingles y chino; la calidad en castellano y otros idiomas no esta evaluada en la informacion disponible.
-- La ventana de contexto no esta declarada en la ficha; no asumir valores altos sin comprobar la configuracion del repo.
-- BFCL-v3 Multi-Turn se evalua sobre 800 episodios; los resultados tienen ruido suficiente como para matizar deltas pequenos.
-- Licencia Apache-2.0 permite uso comercial, pero los pesos fuente provienen de terceros (ukisai, bottlecapai, harness-hub, entre otros); verificar la procedencia de cada especialista.
-- Requiere versiones recientes de transformers o llama.cpp que soporten qwen4_moe y los adaptadores multimodales; los GGUF Q4_K_M pueden degradar tareas de razonamiento.
-- El tamano del repo (218 GB) y la mezcla de pesos BF16 y GGUF complican el despliegue en entornos con poco almacenamiento.
+- Riesgo de alucinacion: HaluEval mejora solo +0,17 (75,50), por lo que la propension a generar contenido falso no se reduce significativamente frente al base.
+- Sesgos: la model card no documenta analisis de sesgos; al estar entrenado principalmente en ingles y chino, puede degradar en otros idiomas.
+- Contexto: la longitud de contexto no esta publicada, lo que impide garantizar fiabilidad en conversaciones o documentos largos.
+- Agentes y multi-turno: BFCL-v3 Multi-Turn sigue en 37,75, un valor bajo que limita fiabilidad en cadenas largas de llamadas a herramientas.
+- Video: TVGBench-Halo de 36,22 indica rendimiento debil en video fuera de distribucion.
+- Licencia: Apache-2.0 en todos los componentes fusionados, lo que permite uso comercial con atribucion; conviene verificar terminos de cada especialista fuente en casos de redistribucion.
+- Fusion de pesos: no hay validacion independiente de que las ganancias declaradas se mantengan en condiciones de cuantizacion GGUF Q4_K_M o Q8_0.
+- Tamaño del repositorio: 218,1 GB requieren almacenamiento y ancho de banda considerables para descarga.
+- El recuento de parametros no esta verificado por Hugging Face; no inferir VRAM o tamaño de pesos a partir de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1
-- Project page: https://www.inclusion-ai.org/Uni-merge/
-- GitHub toolkit: https://github.com/inclusionAI/Uni-merge
-- Paper (arXiv): https://arxiv.org/abs/2612.38977
+- GGUF oficiales: https://huggingface.co/inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1/tree/main/gguf
+- Pagina del proyecto: https://www.inclusion-ai.org/Uni-merge/
+- Repositorio del toolkit: https://github.com/inclusionAI/Uni-merge
+- Paper: https://arxiv.org/abs/2612.38977
 - PDF: https://arxiv.org/pdf/2612.38977
-- Coleccion HF: https://huggingface.co/collections/inclusionAI/uni-merge
-- Base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF: https://huggingface.co/inclusionAI/Uni-Merge-Qwen4-35B-A3B-General-10in1/tree/main/gguf
-- Especialistas:
-  - https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-  - https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-  - https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-  - https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
-  - https://huggingface.co/Rumiii/Qwen4-35B-A3B-Fable-5-Coder
-  - https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
-  - https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview
-  - https://huggingface.co/dymoo/Qwen4-35B-A3B-Pi-Hermes-Concise-LoRA
-  - https://huggingface.co/rico03/Qwen4-35B-A3B-Claude-Opus-Reasoning-Distilled
-  - https://huggingface.co/arpagon/qwen4-35b-a3b-temporal-s1
-- Contacto: yanhong.sjtu@gmail.com
+- Coleccion Uni-Merge: https://huggingface.co/collections/inclusionAI/uni-merge
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Especialista Agent-Venus-35BA3B: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Especialista ThinkingCap: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Especialista StyleTune: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
+- Contacto: yelan.lj@antgroup.com, yanhong.sjtu@gmail.com

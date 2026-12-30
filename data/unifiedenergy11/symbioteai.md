@@ -1,86 +1,108 @@
 # unifiedenergy11/SymbioteAI
 
 ## Resumen
+SymbioteOS v97.0 (publicado en Hugging Face como `unifiedenergy11/SymbioteAI`) es un sistema operativo cognitivo local de código abierto, no un modelo de pesos convencional. Lo desarrolla el autor `unifiedenergy11` (Jackson JP, GitHub `jacksonjp0311-gif`) y se distribuye bajo licencia MIT. El proyecto orquesta varios sustratos heterogéneos en una única máquina de consumo: un Transformer/MoE servido en GPU (Qwen4-35B-A3B), un sentinela SSM en CPU (Mamba-370M) y un testigo en NPU (XDNA 2) que ejecuta BGE de 384 dimensiones.
 
-SymbioteAI (identificado en su model card como SymbioteOS v80.0, "108-Organ Tri-Species Cognitive OS") es un proyecto publicado por el usuario unifiedenergy11 en Hugging Face bajo licencia MIT. No se trata de un modelo de lenguaje convencional con pesos entrenados y evaluables, sino de un sistema cognitivo local que combina infraestructura de software (108 "organos" deterministicos), verificacion formal con Z3 y una arquitectura tri-especie que reparte la carga entre GPU, CPU y NPU. El repositorio pesa 0,2 GB y declara la libreria `symbioteos`, con etiquetas que apuntan a Mamba, Qwen, genomica, biologia de sistemas y computacion fotónica.
+El problema que aborda es el despilfarro de una pila de inferencia centrada en un único Transformer sin estado en la nube. SymbioteOS propone en su lugar una arquitectura de "cerebro dividido" con decodificación especulativa por bloque (`DFlash-2`), memoria viva cuantizada vectorialmente (`VQ4D-256`/`E_8-256`) y verificación formal con Z3. Es relevante ahora porque demuestra orquestación determinista de GPU, CPU y NPU en un equipo de consumo (AMD ROG Flow Z13) con resultados de velocidad medidos (72,65 tok/s en geodésicas, 84,2 tok/s en matemáticas) y verificables mediante manifiestos SHA-256 y pruebas reproducibles.
 
-La propuesta del autor es ejecutar un sistema de razonamiento y sintesis de imagenes de forma totalmente local sobre hardware heterogeneo de consumo (menciona un AMD ROG Flow Z13 con Radeon 8060S, Ryzen AI MAX+ 395 y NPU XDNA 2 de 50 TOPS), evitando depender de la nube. El sistema declara integrar un Transformer/DeltaNet (`Qwen4-35B-A3B`) en GPU, un `Mamba-370M` en CPU como "centinela" y un testigo semantico de 384 dimensiones en la NPU, coordinados mediante una "Cellular Sheaf" con arbitraje de conflictos por Hodge-Helmholtz.
-
-La relevancia del proyecto es mas experimental que de uso inmediato: propone un patron de verificacion cruzada entre arquitecturas y formalizacion de garantias con SMT, pero la model card no aporta pesos descargables identificables, ni datos de entrenamiento, ni benchmarks reproducibles. A fecha de la ficha tiene 0 descargas y 14 likes.
+El repositorio ocupa 0,2 GB, la model card está íntegramente en inglés y el proyecto no cuenta con descargas registradas, solo 14 likes. La información sobre pesos, arquitectura exacta del modelo base y parámetros no está detallada en la model card más allá de las referencias a componentes externos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema mixto: Transformer/DeltaNet (`Qwen4-35B-A3B`, segun la model card) + State-Space Model (`Mamba-370M`) + testigo semantico en NPU, orquestados como "Cellular Sheaf" |
-| Parametros totales | No disponible (el repo ocupa 0,2 GB; no se detallan pesos propios del proyecto) |
-| Parametros activos | No disponible (la model card cita `Qwen4-35B-A3B` como componente, sin confirmar si se distribuye) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Sistema orquestado multi-sustrato: Transformer/MoE Qwen4-35B-A3B en GPU + SSM Mamba-370M en CPU + NPU XDNA 2 como testigo; memoria vectorial VQ4D-256/E_8-256; motor de especulación DFlash-2 |
+| Parametros totales | No disponible para el sistema completo; el modelo base Qwen4-35B-A3B reporta 35B en el nombre; Mamba-370M indica ~370M |
+| Parametros activos | No disponible (el nombre del base Qwen4-35B-A3B sugiere MoE, sin cifra confirmada en la informacion) |
+| Longitud de contexto | No disponible para el sistema; la model card cita ventana de 2048-d en métricas de similitud coseno, sin definirla como contexto |
+| Tipos de cuantizacion | DFlash-2 Q8_0; KV en F16; VQ4D-256 y E_8-256 (cuantización vectorial de 256); BGE en 384-d |
+| Idiomas soportados | Ingles (tag `en`) |
 | Licencia | MIT |
-| Formato de pesos | No disponible |
-| Libreria declarada | `symbioteos` |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | No disponible (repositorio de 0,2 GB; la model card menciona "Hugging Face Weights", sin indicar safetensors, GGUF ni otros) |
 
 ## Arquitectura y entrenamiento
+SymbioteOS no entrena de cero un modelo fundacional: es un entorno de orquestación que integra modelos preentrenados. En GPU ejecuta Qwen4-35B-A3B con decodificación especulativa por bloque DFlash-2 (configuración `K* = 3`, `p_min = 0.00`, `p_split = 0.00`, KV en F16, `--cache-reuse 256`) y un servidor Vulkan `sd-server` de inicio perezoso que libera 15,5 GB de VRAM ociosa. En CPU mantiene un sentinela SSM Mamba-370M de 48 capas con ancla en la capa 46 (1024-d), AVX-512 BF16 y vocabulario GPT-NeoX de 50K. En NPU XDNA 2 ejecuta BGE de 384 dimensiones y cribado de saliencia de afirmaciones.
 
-La model card describe una arquitectura "tri-especie" en la que tres componentes de naturaleza distinta operan sobre silicio heterogeneo: un Transformer/DeltaNet en GPU (`Qwen4-35B-A3B`, con tasas declaradas de 39,4 a 45,2 tok/s), un `Mamba-370M` en CPU con AVX-512 BF16 y un testigo semantico de 384 dimensiones en la NPU XDNA 2. Los tres se integran mediante una "Cellular Sheaf" que compara consenso (`H^0`) frente a obstruccion (`H^1`), y los desacuerdos numericos entre "organos" se resuelven con un arbitro de conflictos Hodge-Helmholtz respaldado por pruebas SMT con Z3 (descrito como "10-Gate Fortress" con resultado PROVEN UNSAT).
-
-Sobre esa base se declaran 108 "organos" deterministicos que ocupan 0,0 MB adicionales de VRAM en Python, incluyendo un "Organ 64" de puntuacion de sobreconfianza, un "Organ 103 Bio-Net" con 36 receptores moleculares y cinetica de Hill, y modulos de adaptacion metaplastica (Hebbian pathways, PID de riesgo conformal, motivos cristalizados y critico persistente al reinicio). No se proporcionan datos sobre corpus de entrenamiento, numero de tokens, composicion del dataset, ni si hubo RLHF o DPO; tampoco se detalla el procedimiento de entrenamiento de los componentes neuronales citados, que parecen ser modelos de terceros reutilizados. Se menciona un motor de sintesis de imagen local a 4096x4096 con fusion Laplacian-Pyramid y un modulo de criptografia con pruebas verificables, pero sin especificacion formal de arquitectura de red.
+Sobre esos sustratos añade una capa de memoria y verificación: memoria viva cuantizada vectorialmente (VQ4D-256 y red E8-256 de Gosset) con compresión entre 15,57x y 30,80x, un tensor de Wilson-loop cognitivo de 4 ejes por turno `(1 - alpha, W_inv, W_sym, W_tri_O64)` con alineación Procrustes online O(64), y verificación formal con Z3 que produce 10 pruebas UNSAT para "10-Gate Fortress". El proyecto declara 117 "órganos" deterministas, 52 manifiestos `OrganRegistry` con SHA-256, 37/37 bundles OVIP con 135 réplicas, 448 pruebas de CPU en verde y 0 hallazgos en el gate de seguridad. No se especifica en la model card el corpus de entrenamiento, número de tokens, ni si hubo RLHF o DPO: esos datos no están disponibles.
 
 ## Capacidades
-
-- Razonamiento y generacion de texto mediante el componente Transformer/DeltaNet citado (`Qwen4-35B-A3B`), segun la model card.
-- Verificacion formal de propiedades mediante Z3 SMT (10 compuertas descritas como probadas).
-- Arbitraje de conflictos entre modulos mediante Hodge-Helmholtz y analisis de sheaf celular.
-- Modelado de biologia de sistemas y genomica: 36 receptores moleculares con cinetica de Hill.
-- Sintesis de imagen local a 4096x4096 con fusion sin costuras (Laplacian-Pyramid) y refinado por estructura anisotropica.
-- Adaptacion en memoria (Hebbian, riesgo conformal, motivos cristalizados) sin modificacion de pesos.
-- Ejecucion sobre GPU + CPU + NPU de forma local, sin dependencia de la nube.
-- Capacidades multilingues: solo ingles declarado.
-- No se documenta soporte de tool calling, function calling ni modos de razonamiento extendido mas alla de lo citado.
+- Generación de texto y razonamiento dentro del servidor de inferencia GPU (Qwen4-35B-A3B) con decodificación especulativa DFlash-2.
+- Pensamiento por bloques en múltiples pasos mediante el tensor de Wilson-loop cognitivo y reflexión multi-Z3 simultánea.
+- Verificación formal integrada: el "10-Gate Fortress" con Z3 y las pruebas UNSAT ejecutadas en cada paso.
+- Memoria viva con cuantización vectorial (VQ4D-256/E_8-256) y RAG híbrido con compresión 15,57x-30,80x y MAE 6,96x en RAG de 384-d.
+- Decodificación especulativa con DFlash-2 Q8_0 (parámetros K* = 3, p_min = 0,00, p_split = 0,00).
+- Orquestación de GPU, CPU y NPU en la misma máquina (AMD ROG Flow Z13: Radeon 8060S, Ryzen AI MAX+ 395, NPU XDNA 2 de 50 TOPS).
+- Etiquetas temáticas que sugieren dominios especializados (proteómica estructural con Foldseek, ingeniería de silicio, fisiología clínica, neurociencia, criptografía postcuántica, economía cuantitativa, genómica, homología simplicial, etc.), aunque no se detallan capacidades específicas verificables por dominio.
+- Capacidad multi-acción y "polymath" atribuida a los órganos 110-117.
+- Idiomas: únicamente inglés según el tag de Hugging Face.
 
 ## Casos de uso
-
-- Verificacion formal de politicas o reglas de negocio: el sistema declara usar Z3 para demostrar invariancia de propiedades, lo que permitiria validar restricciones de seguridad en pipelines internos antes de desplegar cambios.
-- Inferencia local en estaciones de trabajo sin conexion: al repartir la carga entre GPU, CPU y NPU, el proyecto apunta a escenarios con requisitos de privacidad donde no se puede enviar datos a la nube.
-- Analisis exploratorio en biologia de sistemas: el modulo Bio-Net con cinetica de Hill y receptores moleculares serviria para simulaciones preliminares de redes de senalizacion, siempre que se valide contra datos experimentales.
-- Sintesis de imagenes de gran formato en local: el motor "Photonic Apex 4K" estaria orientado a generar imagenes 4096x4096 con ahorro de computo por tiling disperso, util para prototipado visual sin servicios externos.
-- Investigacion sobre verificacion cruzada entre arquitecturas: el patron de comparar Transformer, SSM y un testigo en NPU mediante un sheaf celular es un banco de pruebas para estudiar deteccion de desacuerdos y alucinaciones.
-- Auditoria de sistemas de IA: los modulos de puntuacion de sobreconfianza y riesgo conformal permitirian registrar y revisar decisiones del sistema en entornos regulados, aunque requeririan validacion independiente.
+- Inferencia local con control de VRAM: SymbioteOS gestiona el servidor `sd-server` con liberación automática de 15,5 GB ociosos y detección de contendientes en GPU; útil en estaciones de trabajo compartidas donde conviene minimizar el uso de memoria inactiva.
+- Decodificación especulativa en GPU de consumo: el patrón DFlash-2 con K*=3 y equivalencia coseno 1,000000 demuestra un método replicable para acelerar modelos MoE sin infraestructura de centro de datos, aplicable a prototipos con presupuesto de hardware acotado.
+- Verificación formal de cadenas de razonamiento: la integración con Z3 y las 10 compuertas UNSAT sirven para auditar respuestas de un LLM y bloquear salidas que violen restricciones lógicas, por ejemplo en asistentes con reglas de negocio estrictas.
+- Memoria RAG comprimida para agentes de larga duración: VQ4D-256/E_8-256 ofrece 15,57x-30,80x de compresión con 100% de captura Pool-24 y 2,03x de búsqueda más rápida, aplicable a bases de conocimiento personales o de documentación técnica que deben caber en memoria de consumo.
+- Orquestación multi-sustrato en entornos sin GPU dedicada: al repartir la carga entre GPU, CPU (Mamba-370M sentinela) y NPU (BGE 384-d), el sistema permite ejecutar un asistente cognitivo completo en un portátil con NPU XDNA 2, útil para despliegues en campo o air-gapped.
+- Laboratorio de genómica y proteómica estructural: los enlaces a Foldseek y las etiquetas de proteómica 3D y genomas indican una capa de análisis de secuencias; se usaría como entorno de exploración local para plegamiento comparativo y pseudoknots de RNA, aunque la documentación técnica específica no está detallada en la model card.
+- Criptografía postcuántica experimental: el tag de criptografía postcuántica sugiere un módulo de pruebas; sería aplicable a entornos de I+D para validar protocolos con verificación formal Z3 integrada.
+- Investigación en control de alucinaciones: el sistema reporta 29/30 = 96,7% en proofreading ortogonal multi-sustrato con McNemar 18-0 (p = 8e-06), relevante como banco de pruebas para técnicas de verificación de salidas.
 
 ## Benchmarks y rendimiento
+Los datos que reporta la model card son autoinformados y no comparan contra modelos externos. Se presentan tal cual, sin extrapolación:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor reportado | Contexto |
+|---|---|---|
+| Velocidad en geodésicas | 72,65 tok/s | Slot-1 cos = 1,000000 |
+| Velocidad en matemáticas | 84,2 tok/s | Slot-1 cos = 1,000000 |
+| Proofreading ortogonal | 29/30 = 96,7% | McNemar 18-0, p = 8e-06 |
+| Compresión de memoria viva | 15,57x - 30,80x | RAG híbrido Organ 65, Titans PLV1, Organ 53, 64D Immune |
+| Mejora de MAE en RAG 384-d | 6,96x | Búsqueda 2,03x más rápida, 100% captura Pool-24 |
+| Alineación Procrustes | 6,0x geodésicas más planas | Paper XLVI (v96.0) |
+| Reducción de entropía CoT | H_t 0,978 -> 0,367 vs W_sym 0,901 -> 0,972, W_joint 0,985 -> 1,000 | p = 0,0002 |
+| VRAM liberada por apagado automático | 15,5 GB | Servidor Vulkan sd-server |
+| Pruebas CPU en verde | 448 | Suite de tests local |
+| Bundles OVIP verificados | 37/37 (135 réplicas) | Carpeta receipts |
+| Órganos deterministas verificados | 117 | Manifiestos SHA-256 OrganRegistry, 52 totales |
+| Topología de red de órganos | beta_0 = 1, 0 huérfanos | Organ 108 |
 
-La unica cifra de rendimiento declarada es la tasa de generacion del componente `Qwen4-35B-A3B` en el hardware citado (39,4 - 45,2 tok/s), que no constituye un benchmark de calidad. El resto de metricas de la model card (por ejemplo `low_freq_drift = 0.00077`, `H^1_seam = 0.0307`, 372 tests de CPU, 37/37 bundles OVIP) son metricas internas del sistema, no comparables con MMLU, HumanEval o GSM8K.
+No se publican cifras de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. La model card afirma 0,0 MB adicionales de VRAM en Python para los 108 organos, pero no especifica la VRAM necesaria para los componentes neuronales citados (`Qwen4-35B-A3B`, `Mamba-370M`).
-- Hardware de referencia citado por el autor: AMD ROG Flow Z13 con Radeon 8060S (64 GB de VRAM unificada), Ryzen AI MAX+ 395 y NPU XDNA 2 de 50 TOPS.
-- Compatibilidad con GPU de consumo: no confirmada fuera del hardware AMD citado. No se mencionan NVIDIA, A100, H100 ni RTX 4090.
-- Opciones de despliegue: no disponible. La model card no documenta vLLM, llama.cpp, Ollama ni TGI; la libreria declarada es `symbioteos`, sin documentacion de integracion con esos servidores.
-- Latencia y throughput: unica cifra declarada, 39,4 - 45,2 tok/s para el componente Transformer en el hardware de referencia. No hay datos de latencia del resto de modulos.
+- Hardware de referencia del autor: AMD ROG Flow Z13 con Radeon 8060S (64 GB VRAM unificada), Ryzen AI MAX+ 395 (CPU) y NPU XDNA 2 (50 TOPS).
+- Reparto de carga: GPU para el modelo principal MoE (Qwen4-35B-A3B, con 15,5 GB de VRAM que se liberan en reposo), CPU para Mamba-370M (48 capas, 1024-d, AVX-512 BF16) y NPU para BGE 384-d y cribado de saliencia.
+- No cabe en GPU de consumo tradicional con VRAM discreta: la model card lo sitúa en un sistema con VRAM unificada de 64 GB. No se reporta VRAM estimada para otras cuantizaciones.
+- Opciones de despliegue mencionadas: servidor Vulkan `sd-server` (inicio perezoso y apagado automático), integración con llama.cpp implícita en las banderas `-ctk`, `-ctv`, `-ub`, `--cache-reuse` y `--override-kv`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput medidos: 72,65 tok/s (geodésicas) y 84,2 tok/s (matemáticas) en las condiciones del autor; no se publican latencias de primer token.
+- Otras plataformas: el tag `amd-xdna2` sugiere dependencia de la NPU XDNA 2 para el camino completo; no se documenta soporte para NVIDIA, Apple Silicon ni otras NPU.
 
 ## Comparativa con modelos similares
+No está disponible una comparativa directa con alternativas publicadas: SymbioteOS es un sistema cognitivo orquestado y no un modelo de pesos al uso. A modo orientativo, los componentes que integra sí tienen equivalentes:
 
-No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria, ya que el proyecto no se presenta como un modelo de lenguaje estandar sino como un sistema cognitivo compuesto por multiples modulos, algunos de terceros sin version ni identificador verificable. Tampoco se han facilitado datos de benchmarks que permitan establecer comparacion con alternativas.
+| Sistema | Tipo | Tamaño | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| SymbioteOS v97.0 | Orquestador multi-sustrato (GPU+CPU+NPU) | 117 órganos + base Qwen4-35B-A3B + Mamba-370M | No disponible | MIT | VRAM unificada 64 GB, verificación Z3 integrada |
+| Qwen4-35B-A3B (base) | MoE Transformer | 35B en el nombre | No disponible | Apache-2.0 (por el contexto DFlash-2) | Servido con DFlash-2 Q8_0 en este sistema |
+| Mamba-370M | SSM | ~370M | No disponible | No disponible | Usado como sentinela CPU en SymbioteOS |
+| Alternativa Llama-family local | Transformer | 7B-70B según variante | Variable | Según variante | No comparable directamente por falta de datos en la información |
+
+Cualquier comparativa más fina no está disponible en la documentación entregada.
 
 ## Limitaciones y advertencias
-
-- La model card no aporta informacion sobre el entrenamiento: sin datos de corpus, tokens, filtrado ni alineacion, no es posible evaluar sesgos ni calidad esperada.
-- No se identifican pesos descargables propios en el repositorio (0,2 GB), por lo que no se puede reproducir el sistema a partir de la informacion disponible.
-- El sistema cita componentes de terceros (`Qwen4-35B-A3B`, `Mamba-370M`) sin version fijada ni referencia a sus repositorios, lo que impide verificar las afirmaciones de rendimiento.
-- El unico idioma declarado es el ingles; no hay evaluacion multilingue.
-- Las cifras de verificacion formal (Z3 PROVEN UNSAT, 372 tests, 37/37 OVIP) se afirman sin enlazar artefactos reproducibles en la informacion proporcionada.
-- Riesgo de alucinacion: no evaluado; el propio proyecto declara un modulo de sobreconfianza, pero no aporta mediciones.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero al no haber pesos identificables, la licencia aplica principalmente al codigo del repositorio, no a un modelo entrenado.
-- Proyecto en estado experimental con 0 descargas y 14 likes; no hay evidencia de uso en produccion ni de mantenimiento continuo fuera de la actualizacion de la ficha.
+- Sesgos: no se documentan sesgos del sistema; al usar modelos preentrenados llama-family/Qwen y un SSM, heredaría los sesgos de esos pesos, pero la model card no lo evalúa.
+- Riesgo de alucinación: aunque se integra verificación Z3 y proofreading (96,7% en una prueba interna), la propia model card admite el "paradoja de colapso de entropía en CoT" (H_t baja mientras W_sym sube) sin proporcionar evaluación independiente. Las cifras son autoinformadas.
+- Cobertura lingüística limitada: solo inglés (`language: en`). No hay evidencia de soporte para castellano ni para otros idiomas.
+- Dependencia fuerte de hardware específico: la NPU XDNA 2, AVX-512 BF16 y configuración 1:1 CCD1 sugieren un flujo optimizado para AMD ROG Flow Z13; la portabilidad a otros equipos no está documentada.
+- Dependencia de modelos y herramientas externas: Qwen4-35B-A3B, Mamba-370M, DFlash-2, Foldseek y Z3 aparecen como dependencias; sus licencias pueden restringir el uso comercial aunque SymbioteOS sea MIT. No se detallan condiciones de cada dependencia.
+- Estado del repositorio: 0 descargas y 14 likes, publicación reciente (18 de diciembre de 2026) y librería personalizada `symbioteos` no estándar. La ausencia de ecosistema y de revisiones independientes reduce la madurez para producción.
+- Documentación en gran parte no verificada: la model card contiene muchas etiquetas temáticas (proteómica, ingeniería de silicio, neurociencia, criptografía, economía) sin evaluación empírica asociada; conviene tratarlas como hoja de ruta y no como capacidades demostradas.
+- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones frente a otros sistemas.
+- El tamaño del repo (0,2 GB) es muy inferior al de los pesos de un modelo de 35B, lo que sugiere que los pesos base no están en el propio repo; el autor enlaza a "Hugging Face Weights" sin detallar formato ni pasos de descarga.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/unifiedenergy11/SymbioteAI
-- Documentacion y papers del proyecto: https://jacksonjp0311-gif.github.io/symbioteos/
-- Repositorio CORTEX v80.0: https://github.com/jacksonjp0311-gif/cortex-artificial-cognition
+- Modelo en Hugging Face: https://huggingface.co/unifiedenergy11/SymbioteAI
+- Página del proyecto y documentación: https://jacksonjp0311-gif.github.io/symbioteos/
+- Repositorio GitHub principal: https://github.com/jacksonjp0311-gif/symbioteos
+- Photonic Apex (repo complementario): https://github.com/jacksonjp0311-gif/photonic-apex
+- CORTEX v84.0 (repo compañero): https://github.com/jacksonjp0311-gif/cortex-artificial-cognition
+- Paper XLVII (v97.0): docs/PAPER_XLVII_V97_PHASE_GAUGE_LATTICE_MEMORY.md (ruta relativa al repo)
+- Paper XLVI (v96.0): docs/PAPER_XLVI_V96_GAUGE_COHOMOLOGICAL_INTELLIGENCE.md (ruta relativa al repo)
+- Configuración opcional de Foldseek: docs/FOLDSEEK_SETUP.md (ruta relativa al repo)
+- Arquitectura: sección `#architecture` de la model card

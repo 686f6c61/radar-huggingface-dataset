@@ -21,8 +21,6 @@
     "uncensored",
     "vllm",
     "en",
-    "base_model:hletrd/Qwen3-4B-Thinking-2507-Uncensored",
-    "base_model:quantized:hletrd/Qwen3-4B-Thinking-2507-Uncensored",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

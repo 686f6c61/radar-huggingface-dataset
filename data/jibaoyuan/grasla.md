@@ -2,89 +2,82 @@
 
 ## Resumen
 
-GraSLA (Grasp-hypothesis Spatial-Language-Action) es un modelo ligero de tipo Spatial-Language-Action (SLA) desarrollado por Jibao Yuan y colaboradores, orientado a robótica manipulativa. El modelo toma observaciones visuales y espaciales junto con instrucciones en lenguaje natural y genera acciones de manipulación, utilizando hipótesis de agarre (grasp hypotheses) como priors geométricos para guiar la política. Se publica como checkpoint oficial para el benchmark LIBERO bajo el nombre `grasla_libero.pt`.
+GraSLA es un modelo ligero de tipo Spatial-Language-Action (SLA) para manipulacion robotica condicionada por lenguaje, desarrollado por Jibao Yuan y colaboradores (Zhao, Xu, Lu, Lv, Su, Chen y Chen) y publicado en arXiv (2611.15659). El modelo integra hipotesis de agarre 6-DoF como priors geometricos dentro de un pipeline de vision-lenguaje-accion, de modo que la politica no aprende el agarre desde cero, sino que lo utiliza como restriccion geometrica estructurada.
 
-El modelo se distribuye en un repositorio de 1,8 GB en formato PyTorch (`.pt`), con licencia Apache 2.0, lo que permite uso comercial y modificación. Su propuesta principal es reducir el coste computacional de los modelos SLA habituales incorporando estructura geométrica explícita en lugar de depender únicamente de un backbone de gran tamaño. El artículo asociado es arXiv:2611.15659 y el código está disponible en GitHub.
+Con 0,29B de parametros, GraSLA se posiciona como una alternativa de bajo coste computacional frente a los modelos VLA de mayor tamano (orden de miles de millones de parametros), lo que facilita su despliegue en GPUs de consumo y en entornos de investigacion con recursos limitados. El checkpoint publicado esta entrenado sobre LIBERO, el benchmark estandar de manipulacion robotica con instrucciones en lenguaje natural.
 
-La relevancia actual radica en la creciente demanda de políticas robóticas que combinen comprensión del lenguaje con razonamiento espacial en tiempo real, donde los modelos generalistas de visión-lenguaje resultan demasiado pesados para control a bordo. GraSLA apuesta por un diseño ligero con priors geométricos, una línea de trabajo activa en robótica aprendida.
+La relevancia actual del modelo radica en dos factores: por un lado, el uso explicito de priors geometricos de agarre, una linea de trabajo poco explorada en los modelos VLA puramente aprendidos de extremo a extremo; por otro, su tamano reducido (0,29B) y su licencia Apache 2.0, que permiten uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Spatial-Language-Action (SLA) con hipótesis de agarre como priors geométricos; detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Spatial-Language-Action (SLA) con hipotesis de agarre 6-DoF como priors geometricos; detalles internos no disponibles |
+| Parametros totales | 0,29B (290 millones) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint en PyTorch `.pt`) |
-| Idiomas soportados | no disponible (instrucciones en lenguaje natural; idiomas concretos no especificados) |
+| Tipos de cuantizacion | no disponible (checkpoint en PyTorch, no se documentan variantes GGUF ni cuantizaciones) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`), checkpoint `grasla_libero.pt` |
+| Formato de pesos | PyTorch (`grasla_libero.pt`, 1,79 GB); incluye pesos del modelo, pesos EMA, estadisticas de normalizacion y configuracion |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe GraSLA como un modelo Spatial-Language-Action ligero que incorpora hipótesis de agarre como priors geométricos. Esto sugiere una arquitectura que combina un codificador visual-espacial, un codificador de lenguaje y un módulo de predicción de acciones, con un componente explícito que propone y evalúa hipótesis de agarre antes de generar la acción. No se detallan en la model card el número de capas, dimensiones ocultas, mecanismo de atención ni si emplea un transformer estándar o una variante híbrida.
+GraSLA es un modelo de tipo Spatial-Language-Action combinado con lenguaje. Segun el titulo del paper, se trata de un modelo "ligero" que utiliza hipotesis de agarre (grasp hypotheses) de 6 grados de libertad como priors geometricos. La idea central es que las hipotesis de agarre actuan como informacion espacial estructurada que condiciona la politica de accion, en lugar de delegar toda la representacion geometrica en el aprendizaje de extremo a extremo. No se dispone de informacion detallada sobre el backbone concreto (transformer, hibrído, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
-Tampoco se especifican el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. El checkpoint publicado corresponde al benchmark LIBERO, un conjunto de tareas de manipulación robótica de largo horizonte, lo que indica que el modelo fue entrenado o ajustado para ese entorno. Para detalles de arquitectura y entrenamiento debe consultarse el artículo arXiv:2611.15659 y el repositorio de código.
+El checkpoint publicado (`grasla_libero.pt`) esta entrenado sobre LIBERO e incluye pesos del modelo, pesos EMA, estadisticas de normalizacion y configuracion del modelo. El repositorio incluye scripts de evaluacion para LIBERO, LIBERO+ y LIBERO-Pro, lo que indica que el modelo se evalua en los distintos regimenes del benchmark. El dataset asociado se publica por separado en `jibaoyuan/GraSLA-Datasets`.
 
 ## Capacidades
 
-- Generación de acciones de manipulación robótica a partir de observaciones visuales y espaciales.
-- Comprensión de instrucciones en lenguaje natural para guiar la política (Spatial-Language-Action).
-- Razonamiento espacial asistido por hipótesis de agarre como priors geométricos.
-- Ejecución de tareas de manipulación de largo horizonte en el benchmark LIBERO.
-- Integración con pipelines de robótica en PyTorch.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Manipulacion robotica condicionada por lenguaje: el modelo genera acciones a partir de instrucciones en lenguaje natural y observaciones visuales, orientado a tareas de LIBERO.
+- Integracion de hipotesis de agarre 6-DoF como priors geometricos, lo que le permite razonar sobre la geometria del agarre y la orientacion de la pinza.
+- Soporte de evaluacion en LIBERO, LIBERO+ y LIBERO-Pro mediante scripts oficiales (`grasla-eval-libero`, `grasla-eval-libero-plus`, `grasla-eval-libero-pro`).
+- Capacidades de vision-lenguaje-accion a nivel general: no se documentan capacidades de tool calling, agentes multi-paso, thinking mode, audio ni generacion de codigo.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Manipulación robótica en laboratorio con LIBERO: el checkpoint `grasla_libero.pt` está pensado para evaluar y reproducir resultados en las tareas de LIBERO, por lo que su uso directo es la investigación comparativa en ese benchmark.
-- Selección de agarre en pinzas paralelas: las hipótesis de agarre como priors geométricos permiten al modelo proponer puntos de agarre antes de planificar la trayectoria, útil en tareas de pick-and-place con objetos de geometría variada.
-- Control de brazo robótico guiado por lenguaje: un operador puede dar instrucciones en lenguaje natural ("coge la taza roja y colócala en el plato") y el modelo traduce la instrucción en acciones, adecuado para prototipos de asistencia doméstica.
-- Investigación en políticas ligeras: al ser un modelo ligero, sirve como línea base para estudiar el efecto de priors geométricos frente a backbones de visión-lenguaje de mayor tamaño.
-- Integración en entornos simulados: el checkpoint puede cargarse en simuladores compatibles con LIBERO para generar datos de demostración o evaluar generalización.
-- Desarrollo de pipelines de imitación: el modelo puede usarse como política inicial en aprendizaje por imitación y afinarse con datos propios de una tarea concreta.
-- Prototipado de robótica de bajo coste: su tamaño reducido (repo de 1,8 GB) facilita el despliegue en estaciones de trabajo con GPU de gama media, aunque no se publican requisitos exactos.
+- Investigacion en manipulacion robotica condicionada por lenguaje: el modelo sirve como linea base de 0,29B para comparar contra modelos VLA mas grandes en LIBERO, LIBERO+ y LIBERO-Pro, usando los scripts oficiales de evaluacion.
+- Despliegue en robots con GPU de consumo: gracias a sus 0,29B de parametros, puede ejecutarse en estaciones de trabajo con GPU de gama alta para tareas de laboratorio, sin necesidad de clusteres de servidor.
+- Evaluacion reproducible de priors geometricos: al incluir las hipotesis de agarre como parte explicita del pipeline, permite estudiar el efecto de la geometria de agarre en el exito de tareas, comparando ablaciones del prior.
+- Prototipado de politicas de agarre en entornos simulados: el checkpoint entrenado en LIBERO puede servir como punto de partida para fine-tuning en tareas propias con instrucciones de lenguaje.
+- Benchmark de manipulacion en estandares LIBERO: investigaciones que necesiten un modelo ligero de referencia para LIBERO pueden usar GraSLA como baseline sin sobrecoste computacional.
+- Transferencia a manipulacion del mundo real: el repositorio incluye una demo real (`media/GraSLA-Demo.mp4`), lo que indica que el pipeline se ha probado fuera de simulacion, util para validar politicas antes de hacer despliegues completos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que el checkpoint es el oficial para LIBERO, sin incluir tasas de éxito ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona scripts de evaluacion sobre LIBERO, LIBERO+ y LIBERO-Pro, pero no incluye cifras numericas de exito ni comparativas con otros modelos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 1,8 GB, lo que sugiere que el checkpoint en precisión completa o media puede caber en GPUs de consumo, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repositorio es plausible en GPUs con 8-24 GB de VRAM, pero debe verificarse.
-- Opciones de despliegue: carga directa en PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de robótica).
+- VRAM estimada para inferencia: no disponible explicitamente. Con 0,29B de parametros y checkpoint de 1,79 GB (que incluye pesos EMA y estadisticas de normalizacion), la inferencia en precision completa necesita del orden de 1,2 GB para los pesos; con overhead de activaciones y visión, el requisito real sera mayor, pero no se documenta.
+- GPU recomendadas: no disponibles. Por tamano, cabe en GPU de consumo modernas (por encima de 8 GB de VRAM), aunque el modelo no publica requisitos oficiales.
+- Compatibilidad con GPU de consumo: probable por numero de parametros, pero no confirmada por el autor.
+- Opciones de despliegue: el repositorio proporciona scripts Python con PyTorch (`grasla-eval-libero`, etc.) y un script de descarga de assets (`scripts.download_assets`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de texto generativo en el sentido habitual.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de GraSLA que permitan una comparación cuantitativa fiable con alternativas como OpenVLA, Octo o π0. La comparación cualitativa se limita a lo declarado en la model card:
+No se han encontrado en la informacion proporcionada datos de modelos comparables ni cifras que permitan una comparativa cuantitativa. GraSLA se situa en la categoria de modelos VLA/SLA de manipulacion, tipicamente dominada por modelos de miles de millones de parametros, pero no se dispone de datos de benchmark de este modelo para comparar.
 
-| Modelo | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|
-| GraSLA | SLA ligero con priors de agarre | Apache 2.0 | Checkpoint LIBERO en Hugging Face |
-| OpenVLA | VLA basado en modelo de visión-lenguaje | No disponible en esta ficha | No disponible en esta ficha |
-| Octo | Política de propósito general | No disponible en esta ficha | No disponible en esta ficha |
-| π0 | VLA de flujo | No disponible en esta ficha | No disponible en esta ficha |
-
-Los datos de los modelos alternativos no provienen de la información proporcionada y deben verificarse en sus respectivas fichas.
+| Modelo | Parametros | Contexto | Licencia | Benchmarks |
+|---|---|---|---|---|
+| GraSLA | 0,29B | no disponible | Apache 2.0 | no disponibles |
+| Alternativas VLA/SLA de manipulacion | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados.
-- Riesgo de alucinación: no evaluado; en robótica se traduce en acciones incorrectas o inseguras, por lo que requiere supervisión en entornos reales.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales.
-- El checkpoint está ajustado a LIBERO; su generalización a otros entornos o robots no está documentada.
-- No se publican requisitos de hardware, latencias ni métricas de éxito, lo que dificulta evaluar su viabilidad en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso.
-- No se documentan medidas de seguridad para despliegue físico; cualquier uso en robot real debe acompañarse de límites de par, paradas de emergencia y validación en simulación.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no aplica en el mismo sentido que en modelos de texto; se trata de un modelo de accion robotica, pero no se documentan tasas de fallo mas alla de los benchmarks.
+- Limitaciones de contexto o idioma: no se informa sobre longitud de contexto ni idiomas soportados; la model card no publica la lista de idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion, pero el usuario debe revisar las dependencias del pipeline (encoders, datasets y codigo del repositorio) para confirmar su compatibilidad.
+- Caveats para produccion: el modelo se publica como checkpoint de investigacion entrenado en LIBERO; no se documentan garantias de robustez en entornos reales ni procesos de seguridad. Las evaluaciones se limitan a LIBERO/LIBERO+/LIBERO-Pro, y no se han publicado resultados numericos en la informacion disponible. El modelo esta marcado como `pipeline_tag: robotics`, no como modelo de texto, por lo que no debe utilizarse como LLM generico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jibaoyuan/GraSLA
-- Artículo: https://arxiv.org/abs/2611.15659
-- Página del proyecto: https://minakanmi-yuki.github.io/GraSLA/
-- Código: https://github.com/Minakanmi-Yuki/GraSLA
+- Paper (arXiv): https://arxiv.org/abs/2611.15659
+- Project page: https://minakanmi-yuki.github.io/GraSLA/
+- GitHub: https://github.com/Minakanmi-Yuki/GraSLA
+- Dataset: https://huggingface.co/datasets/jibaoyuan/GraSLA-Datasets
+- Demo en video: https://youtu.be/FY_sRgdKLm0

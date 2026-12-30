@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Moon-Beam 1 · 8B-A1B · Magnitude GGUF es una cuantización Q4_K_M de un modelo de mezcla de expertos (MoE) de 8.000 millones de parámetros con aproximadamente 1.000 millones activos por token y una ventana de contexto de 131.072 tokens. Lo desarrolla el usuario tablinum como versión cuantizada del modelo base tablinum/Moon-Beam-8B-A1B, y está empaquetado en un único archivo de 5,00 GB con el formato que espera el motor de inferencia Magnitude.
+Moon-Beam 1 · 8B-A1B · Magnitude GGUF es una cuantización en formato GGUF (Q4_K_M) del modelo Moon-Beam 8B-A1B, publicada por el usuario tablinum. El modelo subyacente es una mezcla de expertos (MoE) de aproximadamente 8.000 millones de parámetros totales, con alrededor de 1.000 millones activos por token, y una ventana de contexto de 131.072 tokens. Está entrenado específicamente para responder a partir de pasajes que le suministra una biblioteca buscable ("library") en lugar de depender solo de su conocimiento paramétrico.
 
-El modelo está entrenado para responder a partir de pasajes que le entrega una biblioteca indexable, de modo que la precisión factual depende de que dicha biblioteca esté abierta: según la model card, pasó de responder 30 de 1.000 preguntas de SimpleQA con la biblioteca cerrada a 601 con ella abierta, y subió del 10,5% al 28,0% en AA-Omniscience. Es relevante ahora porque esta cuantización concreta no es cargable en ninguna versión publicada de Magnitude (el soporte de la arquitectura BailingMoE3 sigue en desarrollo), por lo que su utilidad práctica actual está limitada a pruebas y verificación de la implementación; para ejecutar el modelo hoy el propio autor recomienda el build GGUF estándar.
+La relevancia principal de esta versión es que se distribuye en un único archivo de 5,00 GB con el diseño de tensores que espera el motor Magnitude, lo que reduce los requisitos de hardware para ejecutar el modelo. Sin embargo, ninguna versión publicada de Magnitude puede cargarlo todavía (la arquitectura BailingMoE3 sigue en desarrollo) y no es compatible con llama.cpp, LM Studio ni terrabeam porque modifica la forma de dos tipos de tensores.
+
+Se trata de un modelo derivado de un fine-tuning con QLoRA sobre Ling-3.0-tiny, orientado a inglés y con licencia MIT.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) BailingMoE3, transformer |
-| Parámetros totales | 7.898.504.608 (≈8B) |
-| Parámetros activos | ≈1B por token (A1B) |
+| Arquitectura | MoE (BailingMoE3) |
+| Parámetros totales | 7.898.504.608 (aproximadamente 8B) |
+| Parámetros activos | Aproximadamente 1B por token |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantización | Q4_K_M (archivo único de 5,00 GB) |
+| Tipos de cuantización | Q4_K_M (GGUF) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF, con diseño específico para el motor Magnitude (dos tipos de tensor reestructurados) |
-| Modelo base | tablinum/Moon-Beam-8B-A1B |
-| Tamaño del repositorio | 5,0 GB |
-| Descargas / likes | 473 descargas, 0 likes |
+| Formato de pesos | GGUF (diseño Magnitude, 5,00 GB en un archivo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos de 8B parámetros con unos 1B activos por token y ventana de 131.072 tokens. Según la model card, se obtuvo mediante fine-tuning con QLoRA del modelo Ling-3.0-tiny (inclusionAI) sobre pasajes recuperados, problemas matemáticos, llamadas a herramientas y conversaciones multiturno. El modelo lee los pasajes bajo un diseño concreto de contexto que terrabeam reproduce al inyectarlos, lo que explica la gran diferencia de precisión factual entre biblioteca abierta y cerrada.
+Moon-Beam 1 es un transformer de mezcla de expertos (MoE) con 8.000 millones de parámetros totales y aproximadamente 1.000 millones activos por token, integrado en la arquitectura propietaria BailingMoE3. Fue obtenido mediante fine-tuning con QLoRA de Ling-3.0-tiny (inclusionAI/Ling-3.0-tiny). La ventana de contexto original es de 131.072 tokens.
 
-En esta cuantización Q4_K_M, dos tipos de tensor tienen una forma distinta a la de los pesos originales, algo que el motor Magnitude espera pero que rompe la compatibilidad con llama.cpp, LM Studio y terrabeam. El autor verificó el archivo con un build de desarrollo de Magnitude frente a una implementación independiente en NumPy que lee los pesos Q4_K_M originales: coincidencia del token top en 130 de 134 casos, con las cuatro discrepancias como casi empates (diferencia máxima de 0,065 logits). La prueba cubrió inglés, chino, código y aritmética, CUATRO prompts con thinking desactivado y uno con thinking activado, sobre CPU ARM64 de Windows con decodificación greedy.
+El modelo está entrenado para responder consultas a partir de pasajes recuperados de una biblioteca local ("the library"). Según la model card, esta combinación es determinante: en SimpleQA responde 601 de 1.000 preguntas con la biblioteca abierta y solo 30 con ella cerrada. En EngramBench (503 preguntas sobre las tablas de la biblioteca) pasa de 12,1% a 86,5%, y en AA-Omniscience (200 preguntas difíciles) de 10,5% a 28,0%. La versión Magnitude GGUF se generó a partir del checkpoint Q4_K_M en un formato que modifica la forma de dos tipos de tensores respecto al GGUF estándar; según el autor, la verificación con un build de desarrollo de Magnitude coincidió con una implementación separada en NumPy en 130 de 134 tokens (las 4 discrepancias eran desempates con menos de 0,065 de diferencia en logits).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y respuesta a preguntas a partir de pasajes suministrados.
-- Razonamiento básico y aritmética; la model card citada incluye chino y código en su conjunto de pruebas, aunque el idioma declarado es solo inglés.
-- Llamadas a herramientas (tool calls), incluidos en el entrenamiento QLoRA.
-- Razonamiento de varios pasos en conversaciones multiturno, con modo thinking (etiquetas think) que el autor probó con un prompt.
-- Búsqueda factual asistida por biblioteca: el modelo consume pasajes de la biblioteca indexable y mejora con ella abierta.
-- Ventana de 131.072 tokens para contextos y conversaciones largas.
-- Soportado por el pipeline de text-generation y endpoints compatibles según los metadatos del Hub.
+- Generación de texto conversacional en inglés.
+- Razonamiento aumentado por recuperación (RAG) mediante una biblioteca buscable integrada.
+- Modo "thinking" (etiquetas think), activable o desactivable.
+- Resolución de preguntas factuales cuando se le proporcionan pasajes: 601/1.000 en SimpleQA con la biblioteca abierta.
+- Búsqueda sobre tablas estructuradas de la biblioteca (EngramBench).
+- Soporte aparente de evaluación bilingüe inglés/chino en los tests de verificación del autor (aunque el modelo oficialmente solo declara inglés).
+- No se documenta soporte de tool calling, visión, audio ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Generación con contexto documental: inyectar pasajes recuperados de una biblioteca y pedir respuestas citables en inglés, con hasta 131K tokens de ventana; es el uso para el que fue entrenado.
-- Evaluación de sistemas de recuperación: medir cuántas respuestas correctas alcanza el modelo con la biblioteca abierta frente a cerrada, como hizo el autor con SimpleQA (601 frente a 30).
-- Desarrollo y verificación de backends: validar una implementación de BailingMoE3 comparando tokens con una referencia NumPy, tal como se describe en la model card.
-- Asistente conversacional de dominio acotado: conversaciones multiturno con contexto largo donde el modelo consulta una base de pasajes preconstruida.
-- Llamadas a herramientas en flujos ligeros: el ajuste incluyó tool calls, por lo que puede ejecutar esquemas sencillos en un entorno controlado.
-- Experimentación local en CPU: el desarrollo actual de Magnitude solo corre en CPU, lo que permite pruebas sin GPU con el archivo de 5,00 GB.
+- **Asistente de preguntas factuales sobre un corpus local**: el modelo consulta una biblioteca interna (por ejemplo, documentación interna o una réplica de Wikipedia) y responde citando los pasajes; la biblioteca elevó SimpleQA de 30 a 601 aciertos de 1.000.
+- **Búsqueda sobre bases de datos tabulares**: con la biblioteca abierta, EngramBench sube del 12,1% al 86,5%, por lo que es útil para responder consultas sobre tablas de datos propias.
+- **Prototipado en CPU sin GPU**: el archivo Q4_K_M de 5,00 GB corre en Windows ARM64 y CPU convencional mediante el motor Magnitude, útil cuando no hay GPU disponible.
+- **Evaluación experimental de arquitecturas MoE**: sirve como banco de pruebas para desarrolladores del ecosistema Magnitude que quieran probar la implementación de BailingMoE3.
+- **Razonamiento con modo thinking desactivado**: para consultas directas y de bajo coste, el modo sin thinking funciona sin las etiquetas think, aunque el autor advierte de que no se han probado benchmarks ni el throughput.
+- **Cadenas de conversación de hasta 131K tokens**: para tareas que requieren contexto largo (por ejemplo, análisis de documentos extensos) dentro de ese límite; para contextos mayores hay que recurrir a Moon-Beam 2.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| SimpleQA (1.000 preguntas, biblioteca abierta) | 601 |
-| SimpleQA (1.000 preguntas, biblioteca cerrada) | 30 |
-| EngramBench (503 preguntas, biblioteca abierta) | 86,5% |
-| EngramBench (biblioteca cerrada) | 12,1% |
-| AA-Omniscience (200 preguntas difíciles) | 28,0% con biblioteca (10,5% sin ella) |
-| Verificación de coincidencia de tokens frente a NumPy | 130 de 134 |
+Los datos publicados por el autor, obtenidos en otras builds de Moon-Beam 1 y no ejecutados sobre esta cuantización:
 
-No se han publicado resultados de benchmarks de MMLU, HumanEval ni GSM8K en la información disponible. La model card advierte además que las puntuaciones de la biblioteca provienen de otros builds, no de esta cuantización, y que para esta solo se probaron cinco prompts de texto corto.
+| Benchmark | Sin biblioteca | Con biblioteca | Preguntas |
+|---|---|---|---|
+| SimpleQA | 30/1.000 | 601/1.000 | 1.000 |
+| EngramBench | 12,1% | 86,5% | 503 |
+| AA-Omniscience | 10,5% | 28,0% | 200 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de velocidad o throughput en la información disponible. El autor indica explícitamente que no se han probado prompts largos, sampling, benchmarks, ni velocidad ni GPU sobre esta build.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo Q4_K_M ocupa 5,00 GB, por lo que puede ejecutarse en CPU con algo más de memoria para el búfer de contexto; los requisitos de contexto a 131K tokens no están publicados.
-- GPU recomendadas: no disponible; la model card indica que ningún backend GPU de Magnitude (Metal, CUDA, Vulkan) ejecuta esta arquitectura todavía y que no se ha probado ninguna GPU.
-- GPU de consumo: no verificada; el único entorno documentado es CPU ARM64 de Windows, sin datos de funcionamiento en RTX 4090, GB10 ni GPUs de datacenter.
-- Opciones de despliegue: solo Magnitude en desarrollo (CPU); incompatible con llama.cpp, LM Studio y terrabeam para este archivo. Para ejecutar hoy se recomienda tablinum/Moon-Beam-8B-A1B-GGUF mediante terrabeam.
-- Latencia y throughput: no disponibles; no se han medido velocidad ni rendimiento.
+- **VRAM estimada**: no disponible como dato oficial. El archivo pesa 5,00 GB en Q4_K_M, por lo que se estima un uso de memoria del orden de 5 a 7 GB según contexto y buffers (estimación no confirmada por el autor).
+- **GPU recomendadas**: no disponible; el autor declara no haber probado ninguna GPU con esta arquitectura.
+- **CPU**: sí, funciona en CPU (probado en Windows ARM64 con decodificación greedy, chunks de prefill de 64 tokens y contexto de 256 tokens).
+- **Backends**: Magnitude (solo en build de desarrollo; ninguna versión publicada, incluida la 0.3.53 del 25 de diciembre de 2026, soporta BailingMoE3). No es compatible con llama.cpp, LM Studio ni terrabeam.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Moon-Beam-8B-A1B-Magnitude-GGUF | ≈8B (1B activos) | 131.072 | en | MIT | GGUF para Magnitude | No cargable en versiones publicadas |
-| tablinum/Moon-Beam-8B-A1B-GGUF | ≈8B (1B activos) | 131.072 | en | MIT | GGUF | Ejecutable hoy con terrabeam |
-| tablinum/Moon-Beam-2-8B-A1B-GGUF | ≈8B (1B activos) | 3,1M | en | MIT | GGUF | Introducción en la model card: ventana mayor |
-| inclusionAI/Ling-3.0-tiny | no disponible en la información | no disponible | no disponible | no disponible | no disponible | Modelo base del fine-tuning |
-
-No hay datos comparativos de rendimiento entre estos modelos en la información disponible.
+| Modelo | Arquitectura | Parámetros (total / activo) | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moon-Beam 1 · 8B-A1B · Magnitude GGUF | MoE BailingMoE3 | 8B / ~1B | 131K | MIT | Solo en build de desarrollo de Magnitude |
+| Moon-Beam 8B-A1B (GGUF estándar) | MoE | 8B / ~1B | 131K | MIT | Sí, en llama.cpp, LM Studio, terrabeam |
+| Moon-Beam 1.5 8B-A1B (Preview) | MoE | 8B / ~1B | 131K | MIT | Sí, con mejoras de thinking y swarms |
+| Moon-Beam 2 8B-A1B | MoE | 8B / ~1B | 3,1M | no disponible | Sí, GGUF |
 
 ## Limitaciones y advertencias
 
-- No es cargable en ninguna versión publicada de Magnitude: el soporte de BailingMoE3 no está incluido hasta la 0.3.53 (25 de diciembre de 2026) y la verificación se hizo con un build de desarrollo.
-- Incompatible con llama.cpp, LM Studio y terrabeam: la cuantización altera la forma de dos tipos de tensor y esos motores esperan la original.
-- Solo CPU: los backends Metal, CUDA y Vulkan de Magnitude no ejecutan esta arquitectura.
-- Poco probado: no se han testeado prompts largos, muestreo, benchmarks de referencia, velocidad ni GPUs.
-- Riesgo de alucinación alto con la biblioteca cerrada: un 3% de aciertos en SimpleQA sin biblioteca.
-- Ventana limitada frente a Moon-Beam 2: 131.072 tokens frente a 3,1 millones; para conversaciones muy largas el autor recomienda el modelo 2.
-- Idioma declarado: solo inglés; la model card menciona pruebas en chino, pero no se documenta soporte multilingüe.
-- Licencia MIT, sin restricciones de uso comercial declaradas, pero la utilidad en producción está bloqueada por la falta de runtime GPU y de disponibilidad en versiones estables.
+- **No se puede ejecutar en ninguna versión pública de Magnitude**: requiere un build de desarrollo de BailingMoE3; la evaluación del autor se hizo en condiciones no reproducibles para usuarios.
+- **Incompatible con llama.cpp, LM Studio y terrabeam**: el formato altera la forma de dos tipos de tensores respecto al GGUF estándar.
+- **Solo CPU**: los backends Metal, CUDA y Vulkan de Magnitude no soportan esta arquitectura.
+- **La mayoría de capacidades están sin probar**: prompts largos, sampling, velocidad y rendimiento en GPU.
+- **Conocimiento factual muy bajo sin biblioteca**: 3% en SimpleQA; no recomendable como base de conocimiento sin el corpus de apoyo.
+- **Ventana limitada a 131K tokens**: para contextos mayores el autor recomienda Moon-Beam 2 (hasta 3,1M).
+- **Idioma**: solo inglés declarado; los usos multilingües no están garantizados aunque el test de verificación incluya chino.
+- **Riesgo de alucinación**: alto si se usa sin la biblioteca; incluso con ella, AA-Omniscience solo alcanza el 28,0%.
+- **Licencia MIT**: permite uso comercial, pero el modelo base y su arquitectura dependen de componentes de terceros cuya disponibilidad y compatibilidad deben verificarse por separado.
 
 ## Enlaces
 
-- [Hugging Face: tablinum/Moon-Beam-8B-A1B-Magnitude-GGUF](https://huggingface.co/tablinum/Moon-Beam-8B-A1B-Magnitude-GGUF)
-- [Modelo base: tablinum/Moon-Beam-8B-A1B](https://huggingface.co/tablinum/Moon-Beam-8B-A1B)
-- [Build GGUF recomendado](https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF)
-- [Estadísticas de la evaluación](https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats)
-- [Dataset de la biblioteca tablinum-3](https://huggingface.co/datasets/tablinum/tablinum-3)
-- [Script de evaluación engram_eval.py](https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py)
-- [Decisión de la segunda ronda de entrenamiento](https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/blob/main/stats/round2_gate_decision.txt)
-- [Modelo Ling-3.0-tiny (inclusionAI)](https://huggingface.co/inclusionAI/Ling-3.0-tiny)
-- [Moon-Beam 2](https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF)
-- [Motor Magnitude (GitHub)](https://github.com/magnitudedev/magnitude)
-- [Terrabeam (GitHub)](https://github.com/chadstthomas-svg/terrabeam)
-- [Terrabeam v0.7.5](https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5)
-- [Web de Tablinum](https://tablinum.co/)
+- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-Magnitude-GGUF
+- Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- GGUF estándar: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Moon-Beam 1.5 (Preview): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-GGUF
+- Moon-Beam 1.5 (formatos): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B#available-formats
+- Moon-Beam 2: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Dataset biblioteca: https://huggingface.co/datasets/tablinum/tablinum-3
+- Resultados graduados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
+- Script de evaluación Engram: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
+- Motor Magnitude: https://github.com/magnitudedev/magnitude
+- terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- terrabeam v0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5
+- Modelo base de Ling: https://huggingface.co/inclusionAI/Ling-3.0-tiny

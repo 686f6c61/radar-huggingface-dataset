@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "VaidikML0508/contextual-choice-v12",
+  "slug": "vaidikml0508-contextual-choice-v12",
+  "author": "VaidikML0508",
+  "url": "https://huggingface.co/VaidikML0508/contextual-choice-v12",
+  "created_at": "2026-12-30T12:56:36.000Z",
+  "updated_at": "2026-12-30T12:59:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "personalization",
+    "reranking",
+    "safetensors",
+    "cross-validation",
+    "en",
+    "base_model:Qwen/Qwen3-Reranker-0.6B",
+    "base_model:finetune:Qwen/Qwen3-Reranker-0.6B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3977384,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-Reranker-0.6B, sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,98 +2,110 @@
 
 ## Resumen
 
-lid-lite-608 es un clasificador de identificacion de idioma (language ID, LID) desarrollado por olaverse, un proyecto centrado en procesamiento de lenguas africanas. Se trata de un modelo fastText supervisado que cubre 608 lenguas etiquetadas con codigos ISO 639-3 e ISO 15924 (por ejemplo, `yor_Latn` o `srp_Cyrl`), ademas de una clase de ruido `zxx_Zxxx` para numeros, URLs y codigo fuente. Su propuesta de valor es la eficiencia extrema: 37 MB de pesos cuantizados, inferencia solo en CPU y aproximadamente 6.800 textos por segundo en un unico hilo.
+lid-lite-608 es un clasificador de identificacion de idioma basado en fastText supervisado, desarrollado por olaverse y publicado bajo licencia Apache 2.0. Cubre 608 idiomas (567 codigos ISO 639-3 distintos repartidos en 36 sistemas de escritura) mas una clase de ruido (`zxx_Zxxx`), con etiquetas compuestas de idioma y escritura (por ejemplo, `yor_Latn` o `srp_Cyrl`). El modelo esta disenado para ejecutarse exclusivamente en CPU y ocupa 37 MB en disco.
 
-El modelo aborda un problema clasico de los pipelines multilingues: la identificacion fiable de idioma en textos cortos y ruidosos, especialmente en lenguas de bajos recursos. Frente a alternativas como el LID de Meta (218 lenguas) o GlotLID, lid-lite-608 triplica la cobertura de lenguas con una fraccion del tamano, y declara mejoras notables en precision sobre entradas de 1 a 5 palabras y en promedio F1 sobre 20 lenguas africanas principales.
+Su relevancia radica en el equilibrio entre cobertura y coste computacional: declara unas 3 veces mas idiomas que el fastText LID de Meta (218 idiomas) con 1/32 de su tamano, y 1/45 del tamano de GlotLID. Ademas, el autor reporta un rendimiento especialmente fuerte en textos cortos (1-5 palabras) y en lenguas africanas, dos escenarios donde los detectores habituales degradan notablemente.
 
-Es relevante ahora porque combina cobertura amplia, licencia Apache-2.0 y entrenamiento exclusivo con fuentes que permiten uso comercial, lo que lo hace directamente desplegable en produccion sin las restricciones de licencia habituales en modelos LID de mayor tamano. Incluye ademas dos modos de calibracion (cobertura y trafico) para adaptarse a distintos escenarios de uso.
+El modelo introduce dos modos de operacion sobre los mismos pesos: un modo de cobertura que trata todos los idiomas por igual (orientado a construccion de corpus y mineria de lengua de bajos recursos) y un modo de trafico calibrado con la frecuencia real de idiomas en la web (orientado a entrada de usuario y enrutamiento).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | fastText supervisado (n-gramas de caracteres 1-5 + bigramas de palabras, `dim=128`, cuantizado) |
-| Parametros totales | no disponible (modelo fastText, no se publica recuento de parametros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificador; acepta desde 1 palabra hasta documentos completos) |
-| Tipos de cuantizacion | pesos cuantizados en formato `.ftz` (cuantizacion propia de fastText); no se detallan otros esquemas |
-| Idiomas soportados | 608 lenguas (567 codigos ISO 639-3 distintos, 36 sistemas de escritura) mas clase de ruido `zxx_Zxxx` |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.ftz` (fastText cuantizado); tamano 37 MB |
+| Arquitectura | Clasificador supervisado fastText (n-gramas de caracteres 1-5 + bigramas de palabras, `dim=108`/`dim=128` declarado como `dim=128`, cuantizado) |
+| Parametros totales | No disponible (el repo ocupa 0,1 GB; el archivo `model.bin` son 37 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica: admite entrada de cualquier longitud, desde 1 palabra hasta documentos completos |
+| Tipos de cuantizacion | Pesos cuantizados en el propio artefacto (`model.bin`; `model.ftz` es el mismo archivo por compatibilidad) |
+| Idiomas soportados | 608 idiomas (567 codigos ISO 639-3 en 36 sistemas de escritura) mas la clase de ruido `zxx_Zxxx` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | fastText (`model.bin`, `model.ftz`) y `labels.json` con la lista completa de etiquetas |
 
 ## Arquitectura y entrenamiento
 
-lid-lite-608 es un clasificador supervisado de fastText, no un transformer. Utiliza representaciones de n-gramas de caracteres de orden 1 a 5 combinadas con bigramas de palabras, con una dimension de embedding de 128, y los pesos se almacenan cuantizados en un fichero `.ftz` de 37 MB. Esta eleccion de arquitectura explica su velocidad (unos 6.800 textos por segundo en un solo hilo de CPU) y su reducida huella de memoria, a costa de no modelar dependencias de largo alcance como haria un modelo neuronal.
+lid-lite-608 es un clasificador lineal supervisado de fastText. Representa cada texto mediante combinaciones de n-gramas de caracteres (rango 1-5) y bigramas de palabras proyectadas con `dim=128`, y aplica una capa de clasificacion de salida sobre esas representaciones. Al operar a nivel de subpalabra sobre caracteres, es resistente a errores tipograficos, variantes ortograficas y ausencia de diacriticos. Las etiquetas de salida combinan codigo ISO 639-3 e ISO 15924 (`yor_Latn`, `srp_Cyrl`), lo que permite desambiguar idiomas que se escriben en varios alfabetos.
 
-El entrenamiento se realizo sobre 7,86 millones de muestras procedentes exclusivamente de fuentes que permiten uso comercial, segun declara el autor. El conjunto incorpora ruido deliberado: erratas, diacriticos omitidos, URLs, emojis y frases conversacionales cotidianas, ademas de una clase especifica de ruido para numeros, URLs y codigo. El modelo ofrece dos modos de calibracion: modo cobertura, que trata todas las lenguas por igual para construccion de corpus y mineria de bajos recursos, y modo trafico, calibrado segun la frecuencia real de las lenguas para entradas de usuario y enrutamiento. No se detalla en la informacion disponible si se emplearon tecnicas de aumento de datos adicionales ni la composicion exacta por lengua del dataset.
+El entrenamiento emplea 7,86 millones de ejemplos procedentes de fuentes con licencia que permite uso comercial, lo que respalda la licencia Apache 2.0 del artefacto. Segun el autor, el corpus se amplio con ruido deliberado: erratas, diacriticos faltantes, URL, emojis y frases conversacionales cotidianas, ademas de una clase especifica de ruido para numeros, URL y codigo (F1 0,961). No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador supervisado.
 
 ## Capacidades
 
-- Identificacion de idioma sobre 608 lenguas con etiquetas ISO 639-3 + ISO 15924 (por ejemplo, `yor_Latn`, `srp_Cyrl`).
-- Clasificacion de entradas de cualquier longitud: desde una sola palabra hasta documentos completos.
-- Deteccion de una clase de ruido dedicada (`zxx_Zxxx`) para numeros, URLs y codigo fuente, con F1 declarado de 0,961.
-- Robustez ante texto desordenado: erratas, diacriticos ausentes, emojis, URLs y lenguaje conversacional.
-- Dos modos operativos: cobertura (lenguas equiponderadas) y trafico (calibrado a frecuencia real de uso).
-- Cobertura especial de lenguas africanas, con mejoras declaradas en kinyarwanda, xhosa, wolof y lingala.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes; es exclusivamente un clasificador.
+- Identificacion de idioma en textos de cualquier longitud, desde una sola palabra hasta documentos completos.
+- Clasificacion con etiqueta conjunta de idioma y sistema de escritura (ISO 639-3 + ISO 15924).
+- Cobertura de 608 idiomas, con enfasis declarado en lenguas africanas.
+- Dos modos de calibracion: cobertura (todos los idiomas con el mismo peso) y trafico (calibrado a la frecuencia real de uso web).
+- Deteccion explicita de ruido mediante la clase `zxx_Zxxx` para numeros, URL y fragmentos de codigo.
+- Robustez frente a erratas, diacriticos ausentes, emojis y frases conversacionales informales.
+- Inferencia exclusiva en CPU con un modelo de 37 MB.
+- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidades de agente: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Filtrado y construccion de corpus multilingues: en modo cobertura, el modelo permite etiquetar grandes volumenes de texto web o crawled por lengua con un throughput de miles de textos por segundo en CPU, lo que facilita la mineria de datos para lenguas de bajos recursos sin coste de GPU.
-- Enrutamiento de peticiones en pipelines de NLP: en modo trafico, se puede usar como primera etapa para dirigir cada texto al modelo o servicio especializado en su lengua, con una precision web-weighted declarada de 0,954.
-- Moderacion y analitica de contenido generado por usuarios: su robustez ante erratas, emojis y URLs lo hace adecuado para clasificar comentarios, tuits o mensajes de chat cortos, donde los LID tradicionales fallan.
-- Preprocesamiento para traduccion automatica: detectar la lengua de origen antes de invocar un traductor permite seleccionar el par de idiomas correcto y descartar entradas que no son texto natural.
-- Deteccion de codigo y ruido en ingesta de datos: la clase `zxx_Zxxx` permite separar numeros, URLs y fragmentos de codigo del texto linguistico antes de indexar o entrenar otros modelos.
-- Cumplimiento y localizacion de producto: identificar la lengua de tickets de soporte o resenas para enrutarlos a equipos regionales y generar estadisticas de uso por idioma.
-- Investigacion en linguistica de corpus: su cobertura de 567 codigos ISO 639-3 y 36 escrituras permite anotar colecciones multilingues amplias con un unico modelo ligero y de licencia permisiva.
+- Filtrado y enrutamiento de entrada de usuario: el modo de trafico permite decidir a que pipeline o modelo especializado enviar una peticion entrante en funcion del idioma detectado, con 0,954 de precision ponderada por frecuencia web declarada por el autor.
+- Construccion de corpus de bajos recursos: el modo de cobertura trata todos los idiomas por igual, lo que lo hace adecuado para minar y etiquetar texto en lenguas africanas y desplazadas sin penalizar las clases minoritarias frente a las dominantes.
+- Normalizacion de bases de datos multilingues: etiquetar millones de documentos contenidos en un repositorio de texto con su codigo ISO 639-3 y su escritura para indexado y busqueda posterior.
+- Deteccion de contenido mixto o no linguistico en pipelines de scraping: la clase de ruido `zxx_Zxxx` (F1 0,961) permite descartar paginas de numeros, URL y codigo antes de pasar el contenido a etapas de analisis mas costosas.
+- Modulo de preprocesamiento en model pipelines de NLP: seleccionar tokenizador, reglas de normalizacion o modelo de embedding especifico segun el idioma detectado, ya que el clasificador funciona en CPU y no compite por recursos de GPU.
+- Analisis de calidad de datos de entrenamiento: auditar un dataset multilingue para detectar contaminacion cruzada entre idiomas y documentos mezclados antes de entrenar modelos generativos.
+- Aplicaciones dizque on-premise sin GPU: por su tamano de 37 MB y su ejecucion en CPU, puede embeberse en servicios de bajo coste, contenedores pequenos o entornos que no disponen de acelerador hardware.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card:
+Los siguientes datos son los declarados por el autor en la model card; no se ha podido verificar su metodologia en la informacion disponible.
 
-| Metrica | lid-lite-608 | GlotLID | fastText LID de Meta |
+| Metrica | lid-lite-608 | GlotLID | fastText LID (Meta) |
 |---|---|---|---|
-| Precision en entradas de 1-5 palabras (608 lenguas) | 0,672 | 0,486 | 0,218 |
-| F1 medio en 20 lenguas africanas principales | 0,839 | 0,757 | no disponible |
-| Precision web-weighted (modo trafico) | 0,954 | no disponible | no disponible |
-| F1 clase de ruido | 0,961 | no disponible | no disponible |
-| Lenguas cubiertas | 608 | no disponible en la informacion | 218 |
-| Tamano del modelo | 37 MB | ~45x mayor segun el autor | ~32x mayor segun el autor |
+| Cobertura de idiomas | 608 | No disponible | 218 |
+| Tamano del modelo | 37 MB | aproximadamente 1/45 de lid-lite-608 (segun autor) | aproximadamente 1/32 de lid-lite-608 (segun autor) |
+| Precisión en textos de 1-5 palabras | 0,672 | 0,486 | 0,218 |
+| F1 medio en 20 lenguas africanas principales | 0,839 | 0,757 | No disponible |
+| Precisión ponderada por trafico web | 0,954 | No disponible | No disponible |
+| F1 de la clase de ruido | 0,961 | No disponible | No disponible |
+| Throughput en CPU | aproximadamente 6.800 textos/s por hilo | No disponible | No disponible |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un clasificador de este tipo.
+Se reportan mejoras especialmente notables en kinyarwanda, xhosa, wolof y lingala frente a GlotLID, aunque no se publican los valores individuales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo esta disenado para inferencia solo en CPU.
-- GPU recomendadas: no necesarias; cualquier GPU es superfluas para este modelo.
-- Cabe en cualquier consumer: el fichero `.ftz` ocupa 37 MB y el repositorio completo 0,1 GB.
-- Opciones de despliegue: libreria `fasttext` de Python (con `huggingface_hub` para descarga), o la API de Olaverse (`POST /v1/language-id`) sin GPU.
-- Rendimiento declarado: aproximadamente 6.800 textos por segundo en un unico hilo de CPU.
-- Memoria RAM: no disponible de forma explicita, pero el tamano del modelo sugiere un consumo muy bajo.
+- Inferencia exclusivamente en CPU; no requiere GPU ni VRAM.
+- El artefacto pesa 37 MB (`model.bin`), con un repo completo de 0,1 GB.
+- Debe considerarse que la memoria residente incluye el propio proceso de carga de fastText, muy inferior a los modelos neurales de la misma tarea.
+- Throughput declarado: aproximadamente 6.800 textos por segundo por hilo de CPU.
+- Latencia por texto: no disponible de forma explicita; es coherente con el throughput anterior.
+- Cualquier GPU consumer (RTX 4090, etc.) es innecesaria para este modelo.
+- Opciones de despliegue: libreria `fasttext` (pip install fasttext), API hospedada de olaverse (`POST /v1/language-id`, sin GPU), y uso desde Python con `huggingface_hub`.
+- No aplica aceleracion con vLLM, llama.cpp, Ollama ni TGI: son herramientas para modelos generativos, no para clasificadores fastText.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Lenguas | Tamano | Precision texto corto (1-5 palabras) | Licencia |
-|---|---|---|---|---|---|
-| lid-lite-608 | fastText supervisado | 608 | 37 MB | 0,672 | Apache-2.0 |
-| GlotLID | fastText (según comparativa del autor) | no disponible en la informacion | ~45x lid-lite-608 segun el autor | 0,486 | no disponible en la informacion |
-| fastText LID de Meta | fastText supervisado | 218 | ~32x lid-lite-608 segun el autor | 0,218 | no disponible en la informacion |
-| lid-neural-608 | mmBERT (hermano del mismo autor) | 608 | no disponible | no disponible (declarado superior en texto corto y conversacional) | no disponible en la informacion |
+| Caracteristica | lid-lite-608 | GlotLID | fastText LID (Meta) | lid-neural-608 |
+|---|---|---|---|---|
+| Arquitectura | fastText supervisado | No disponible | fastText supervisado | mBERT/mmBERT (neural) |
+| Cobertura | 608 idiomas | Declarado mayor que Meta; cifra exacta no disponible | 218 idiomas | 608 idiomas |
+| Tamano | 37 MB | Aproximadamente 45 veces lid-lite-608 (segun autor) | Aproximadamente 32 veces lid-lite-608 (segun autor) | No disponible |
+| Textos cortos (1-5 palabras) | 0,672 | 0,486 | 0,218 | No disponible |
+| F1 medio en lenguas africanas | 0,839 | 0,757 | No disponible | No disponible |
+| Etiqueta de escritura | Si (idioma + script) | No disponible | No | No disponible |
+| Clase de ruido | Si (`zxx_Zxxx`) | No disponible | No | No disponible |
+| Licencia | Apache 2.0 | No disponible | Licencia propia de Meta | No disponible |
+| Ejecucion | CPU | CPU/GPU | CPU | GPU recomendada |
+
+El modelo neural hermano `lid-neural-608` comparte los mismos 608 idiomas, etiquetas y modos, y el autor lo recomienda para maxima precision en entrada corta y conversacional, lo que convierte a lid-lite-608 en la opcion de alto rendimiento y bajo coste del mismo ecosistema.
 
 ## Limitaciones y advertencias
 
-- Al ser un clasificador fastText, no modela contexto largo ni dependencias semanticas; textos muy ambiguos o de una sola palabra pueden confundirse entre lenguas cercanas.
-- Las cifras de rendimiento proceden de la model card del autor y no se han verificado de forma independiente en la informacion disponible.
-- La calibracion en modo trafico favorece las lenguas frecuentes; para mineria de lenguas de bajos recursos debe usarse el modo cobertura para evitar sesgo hacia idiomas mayoritarios.
-- Riesgo de confusion en lenguas con alfabetos compartidos y en textos transliterados o con mezcla de idiomas (code-switching); no se documenta soporte especifico para este ultimo caso.
-- La cobertura de 608 lenguas no garantiza calidad uniforme: el propio autor destaca mejoras en un subconjunto de lenguas africanas, lo que sugiere variabilidad entre idiomas.
-- Aunque la licencia es Apache-2.0 y el autor declara entrenamiento solo con fuentes de uso comercial, la procedencia exacta del dataset no se detalla, lo que limita la auditabilidad.
-- No apto para tareas generativas, razonamiento, codigo, vision ni agentes; su uso esta restringido a clasificacion de idioma.
+- Sesgos por distribucion de entrenamiento: aunque se ofrece un modo de cobertura, la calidad por idioma no es uniforme; el propio autor destaca mejoras especificas en lenguas africanas, lo que sugiere variabilidad entre clases.
+- Riesgo de confusion en textos muy cortos: incluso en su mejor escenario, la precision en entradas de 1-5 palabras es 0,672, por lo que no debe usarse como unico criterio en decisiones irreversibles.
+- Los identificadores ISO 639-3 no distinguen variantes dialectales o registros; puede confundir lenguas cercanas o dialectos del mismo idioma.
+- Las cifras de benchmarks proceden de la model card y no se acompana de una descripcion completa del conjunto de evaluacion en la informacion disponible; conviene validarlas en el dominio de uso concreto.
+- No es un modelo generativo: no sirve para tareas de razonamiento, resumen, traduccion ni generacion.
+- La licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribucion y aviso de licencia deben respetarse en productos derivados.
+- Al estar cuantizado, existe una degradacion potencial de precision frente a un hipotetico modelo equivalente en punto flotante sin cuantizar; no se dispone de la diferencia numerica.
+- Popularidad muy baja en el momento de la ficha (27 descargas, 0 likes), lo que reduce la evidencia comunitaria disponible sobre fallos y casos limite.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/olaverse/lid-lite-608
-- Modelo hermano neural: https://huggingface.co/olaverse/lid-neural-608
+- Hugging Face: https://huggingface.co/olaverse/lid-lite-608
+- Modelo neural hermano: https://huggingface.co/olaverse/lid-neural-608
 - Consola de desarrollador de Olaverse: https://console.olaverselab.com
-- Documentacion de la API de language ID: https://docs.olaverselab.com/api/language-id/
+- Documentacion de la API de identificacion de idioma: https://docs.olaverselab.com/api/language-id/
 - Banner del modelo: https://cdn-uploads.huggingface.co/production/uploads/69949cbacd82af728f850c12/YOzNRwvGO_ZlTx-fpVJyl.png

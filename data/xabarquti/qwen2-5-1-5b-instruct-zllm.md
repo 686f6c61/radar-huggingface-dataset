@@ -2,106 +2,97 @@
 
 ## Resumen
 
-Qwen2.5-1.5B-Instruct-zLLM es un checkpoint cuantizado de Qwen/Qwen2.5-1.5B-Instruct, publicado por el usuario xabarquti, en el formato propietario `.zllm` v1 para el runtime standalone `zLLM` escrito en C y CUDA. El objetivo del release no es mejorar el modelo original, sino ofrecer una representacion extremadamente compacta (775,22 MiB frente a 1.065 MiB de `llama.cpp Q4_K_M`) mediante FFN en bit-plane de 3 planos (3,125 bits por peso) y atencion en INT4 simetrico agrupado de 32, con entrenamiento cuantizacion-consciente (QAT) de destilacion KL con profesor BF16 congelado durante 3.000 pasos y 12,29 millones de tokens de FineWeb-Edu.
+Qwen2.5-1.5B-Instruct-zLLM es una conversión cuantizada del modelo instructivo Qwen2.5-1.5B-Instruct (desarrollado por Alibaba Qwen) al formato propietario `.zllm` v1, un archivo único de checkpoint pensado para el motor de inferencia `zllm-run`, escrito en C11 con OpenMP y CUDA Driver/NVRTC sin dependencias externas. El autor de la conversión es el usuario `xabarquti` (repositorio `MuhammadSadiyev/zllm` en GitHub) y el modelo se publica bajo licencia Apache 2.0.
 
-El modelo conserva la arquitectura y las capacidades del Qwen2.5-1.5B-Instruct original (transformer denso BPE, instrucciones, tool calling basico), pero el ajuste QAT fue breve y solo para ingles, por lo que la calidad medida en WikiText-2 es notablemente inferior a FP16/BF16 (perplejidad 24,201 frente a 12,343 del profesor). Su interes ahora es tecnico: demuestra que un formato `.zllm` con `mmap` zero-copy y tokenizer BPE embebido puede inferir a 49,31 tok/s en CPU AVX2 y 151,06 tok/s en GPU consumer (RTX 4050) con tan solo 771 MiB de VRAM, sin SDK de CUDA.
+El checkpoint recomendado, `qwen2.5-1.5b-h128-gptq-bp3.zllm`, ocupa 775,22 MiB y combina SmoothQuant sin QAT, una transformada Walsh-Hadamard por bloques de 128 elementos (H_128) y GPTQ en modo bit-plane de 3 planos (3,125 bits en las capas FFN) junto con atención INT4 con grupos de 32. Su principal atractivo es la relación entre calidad y eficiencia: mantiene una perplejidad de 14,04 en WikiText-2 (frente a 12,35 en BF16) y alcanza 189,8 tok/s en una RTX 4050 de 6 GB con solo 772 MiB de VRAM, superando en un 31,3 % a `llama.cpp Q4_K_M`.
 
-Es relevante para desarrolladores interesados en LLMs locales con hardware muy limitado, en la investigacion de esquemas de cuantizacion agresiva (bit-plane de 3 planos, INT4 de atencion) y en runtimes minimalistas en C como alternativa a llama.cpp. Con 0 descargas y 0 likes desde su publicacion el 2026-12-27, hay que tratarlo como un experimento temprano en estado pre-release, no como sustituto listo para produccion del modelo base.
+Es relevante ahora porque demuestra que es posible ejecutar un modelo de 1.500 millones de parámetros con cuantización agresiva de 3 bits en GPUs de consumo muy modestas y también en CPU, con una ventaja medible sobre las implementaciones estándar de cuantización, y con un motor mínimo sin dependencias pesadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only (Qwen2.5-1.5B-Instruct, cuantizado a formato `.zllm` v1 con FFN bit-plane de 3 planos y atencion INT4) |
-| Parametros totales | 1,5 mil millones (heredados del modelo base Qwen2.5-1.5B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens; el runtime documenta `--doc` con KV-page SSD) |
-| Tipos de cuantizacion | Formato `.zllm` v1: FFN 3-plane dyadic bit-plane (3,125 bits/peso, tiles de 16 filas, group-128), atencion INT4 simetrico group-32, embeddings/`lm_head` INT8 atado con screening 1-bit Plane-0 en `lm_head` |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.zllm` v1 (alineado a 64 bytes, `mmap` zero-copy, tokenizer BPE embebido); tamano de fichero 775,22 MiB; repo 0,8 GB |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) cuantizado en formato zLLM v1 |
+| Parametros totales | 1.500 millones (modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Bit-plane GPTQ de 3 planos (3,125 bits) en FFN, atención INT4 con group-32, SmoothQuant sin QAT, Walsh-Hadamard bloque-128 (H_128) |
+| Idiomas soportados | inglés (según metadatos del repositorio) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.zllm` v1 (archivo único), compatible con `zllm-run` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del Qwen2.5-1.5B-Instruct, un transformer denso estilo decoder-only con RoPE y GQA que el autor reentrena bajo un esquema de cuantizacion-consciente (frozen-teacher BF16 KL-divergence QAT). El profesor es el modelo original en BF16 congelado; el estudiante trabaja con FFN en bit-plane de 3 planos (3,125 bits/peso, tiles de 16 filas y group-128) y atencion en INT4 simetrico con group-32. Los embeddings y el `lm_head` van atados y cuantizados en INT8 por fila, con un screening de 1 bit de Plane-0 sobre el `lm_head`.
+El modelo base es Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. La conversión a `.zllm` no reentrena el modelo: aplica una transformada Walsh-Hadamard por bloques de 128 elementos para decorrelacionar los pesos, SmoothQuant sin QAT para equilibrar las escalas de activación y pesos, y GPTQ en el formato bit-plane de 3 planos (3,125 bits) en las capas feed-forward junto con atención INT4 con grupos de 32. El checkpoint recomendado tardó 6,8 minutos en convertirse en una única RTX 4050 de 6 GB.
 
-El presupuesto de QAT fue de 3.000 pasos, equivalentes a 12,29 millones de tokens de FineWeb-Edu, en una sola A100-80GB durante 66,8 minutos. No se mencionan RLHF, DPO, SFT adicional ni receta de alineamiento posterior al QAT: el autor declara explicitamente que se trata de un lanzamiento temprano de QAT, y que las ejecuciones mas largas (50M-200M tokens) y modelos de 3B y 7B estan en curso. El checkpoint resultante se serializa en `.zllm` v1 (alineacion 64 bytes, `mmap` zero-copy y tokenizer BPE embebido) para ser consumido por el runtime `zLLM` v0.8.1, escrito en C y CUDA.
+El repositorio conserva además un checkpoint heredado (`qwen2.5-1.5b-qat-dense3-s3000.zllm`, 775,22 MiB, PPL 24,43) obtenido mediante 3.000 pasos de QAT en A100, que se mantiene solo por compatibilidad de enlaces. El motor `zllm-run` soporta decodificación especulativa usando un modelo borrador de 0,5B (`--draft`), con resultado bit-exacto al 100 %, y prefill con Tensor Cores por bloques de 8 (`Chunk-8`).
 
 ## Capacidades
 
-- Generacion de texto en ingles coherente.
-- Aritmetica sencilla (el autor cita el ejemplo "60 km/h * 2,5 h = 150 km").
-- Extraccion de hechos en tareas de RAG: 66,7 % (2/3) de acierto en RAG QA y 50,0 % (1/2) en Math QA.
-- Dialogo multiturno en modo `--chat` (interfaz interactiva con `--steps 64` y `-i` en CPU).
-- Modo documento con memoria KV persistente en SSD mediante `--doc` y `--save-kv`/`--load-kv` (carga de 7,25 ms, 28x mas rapida que el prefill en frio).
-- Soporte de inferencia nativa en GPU NVIDIA via CUDA sin necesidad de instalar el CUDA SDK (flags `--gpu`).
-- Capacidades heredadas del modelo base que no han sido verificadas para este checkpoint: se desconoce si conservan tool calling, funcion calling o razonamiento multi-paso tras 12,29M tokens de QAT (no disponible).
-- Capacidades multilingues: practicamente limitadas al ingles; el autor no reporta cobertura de otros idiomas.
+- Generación de texto instructivo en inglés, heredadas del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento básico y respuesta a preguntas; el autor no documenta capacidades específicas de razonamiento matemático o programación en este repositorio.
+- Modo chat mediante el flag `--chat` de `zllm-run`.
+- Decodificación especulativa con el modelo borrador de 0,5B (hasta 206,6 tok/s en RTX 4050).
+- Ejecución en CPU (i5-13420H, 12 hilos: 50,4–51,2 tok/s) o en GPU CUDA (RTX 4050 6 GB: 189,8 tok/s, 772 MiB VRAM; prefill 653–863 tok/s con Chunk-8 Tensor Core).
+- Soporte de tool calling, agentes o visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portatiles sin GPU dedicada: el modelo se ejecuta con `zllm-run` a 49,31 tok/s en un Intel Core i5-13420H con AVX2 de 8 hilos y consume 775,2 MiB de RAM, lo que permite integrarlo en herramientas de escritorio y CLI sin recursos de servidor.
-- Inferencia local en GPU consumer de gama media-baja: 151,06 tok/s y 771,1 MiB de VRAM en una RTX 4050 de 6 GB, adecuado para chats interactivos y prototipado rapido con hardware modesto.
-- Busqueda factual sobre documentos largos: el flujo `--doc dossier.txt --save-kv dossier.kvr2` permite preprocesar un documento una sola vez y reutilizar el estado KV (7,25 ms de carga, 28x mas rapido que el prefill en frio) para consultas RAG sucesivas.
-- Prototipado y validacion de runtimes C: el repo `zLLM` y el `.zllm` v1 sirven como banco de pruebas para evaluar `mmap` zero-copy, tokenizer embebido y kernels CUDA en C sin dependencias de PyTorch.
-- Investigacion en cuantizacion agresiva: comparar bit-plane de 3 planos + atencion INT4 frente a Q4_K_M de llama.cpp en calidad (PPL 24,201 frente a 12,343 BF16) y en tamano (775,22 MiB frente a 1.065 MiB).
-- Asistentes ligeros integrados en CI o herramientas internas donde no se requiere razonamiento complejo pero si respuesta rapida en ingles y baja huella de memoria.
-- Educacion y demostraciones de tecnicas QAT con profesor congelado: el presupuesto de 3.000 pasos y 12,29M tokens en 66,8 minutos permite reproducir el pipeline completo en una sola A100.
+- **Inferencia en hardware de consumo muy modesto:** el checkpoint cabe en 772 MiB de VRAM y funciona en una RTX 4050 de 6 GB, por lo que es adecuado para portátiles o equipos de escritorio sin GPU dedicada de gama alta.
+- **Ejecución en CPU para prototipos y demos:** los 50–51 tok/s en un i5-13420H permiten desplegar un asistente de chat local sin dependencias de frameworks de Python, útil para entornos con restricciones de instalación.
+- **Integración embebida con motor C11 sin dependencias:** `zllm-run` se compila con `make build` y no requiere Python, PyTorch ni bibliotecas externas más allá de OpenMP y CUDA Driver, lo que facilita su distribución en contenedores mínimos o aplicaciones nativas.
+- **Decodificación especulativa con modelo borrador 0,5B:** combinado con `xabarquti/Qwen2.5-0.5B-Instruct-zLLM`, acelera la generación hasta 206,6 tok/s manteniendo resultados bit-exactos, útil en aplicaciones interactivas con baja latencia percibida.
+- **Prefill rápido para prompts moderados:** el prefill Chunk-8 Tensor Core alcanza 653–863 tok/s, adecuado para tareas con prompts de varios cientos de tokens donde la latencia de partida importa.
+- **Estudio de métodos de cuantización:** el repositorio incluye una comparativa con `llama.cpp Q4_K_M` (PPL 13,06 frente a 14,04 del zLLM bp3), útil para investigadores que evalúen el intercambio entre compresión (3,125 bits en FFN) y perplejidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo | Base (BF16) | Otro | Notas |
-|---|---:|---:|---:|---|
-| WikiText-2 PPL (test) | 24,201 | 12,343 | 1.550,14 (PTQ 0 pasos) | Reduccion de 64,1x frente a PTQ |
-| RAG QA | 66,7 % (2/3) | no disponible | no disponible | Muy pocas muestras |
-| Math QA | 50,0 % (1/2) | no disponible | no disponible | Muy pocas muestras |
-| Velocidad CPU (i5-13420H, AVX2, 8 hilos) | 49,31 tok/s | no disponible | 39,49 tok/s (`llama.cpp b13717 Q4_K_M`, 1.065 MiB) | `zllm-run` |
-| Velocidad GPU (RTX 4050 6 GB) | 151,06 tok/s | no disponible | 144,56 tok/s (`llama.cpp b13717 Q4_K_M`, 1.065 MiB) | Modo `--gpu` |
+| Métrica | Qwen2.5-1.5B-Instruct-zLLM bp3 | Qwen2.5-1.5B-Instruct BF16 | llama.cpp Q4_K_M |
+|---|---|---|---|
+| Perplejidad WikiText-2 (64×512, no solapado) | 14,04 | 12,35 | 13,06 |
+| Delta PPL frente a BF16 | +1,70 | — | +0,71 |
+| Generación en RTX 4050 6 GB (lm=512, pin=8192) | 189,8 tok/s (pico 197,2) | — | 144,6 tok/s |
+| Generación en RTX 4050 con draft 0,5B | 206,6 tok/s | — | — |
+| Prefill Chunk-8 Tensor Core en RTX 4050 | 653–863 tok/s | — | — |
+| VRAM en RTX 4050 | 772 MiB | — | — |
+| CPU Intel i5-13420H (12 hilos) | 50,4–51,2 tok/s | — | 39,5 tok/s |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar en la informacion disponible.
+El checkpoint heredado `qwen2.5-1.5b-qat-dense3-s3000.zllm` registra una perplejidad de 24,43, claramente inferior en calidad al recomendado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 771,1 MiB en GPU (medido en RTX 4050 6 GB, modo `--gpu`); 775,2 MiB de RAM en CPU (medido con `zllm-run`, AVX2 de 8 hilos).
-- GPU recomendadas: RTX 4050 6 GB es la unica medida; no se han reportado pruebas en A100, H100 u otras tarjetas.
-- Cabe en GPU consumer: si, con solo 771,1 MiB de VRAM es compatible con cualquier GPU NVIDIA moderna.
-- Opciones de despliegue: exclusivamente el runtime `zLLM` v0.8.1 (`zllm-run`, compilacion `make build` en el repo `github.com/MuhammadSadiyev/zllm`); no hay soporte de vLLM, llama.cpp, Ollama, TGI ni transformers para este formato.
-- Latencia y throughput: 49,31 tok/s en CPU (i5-13420H, 8 hilos AVX2) y 151,06 tok/s en GPU (RTX 4050 6 GB); carga de memoria KV desde SSD en 7,25 ms (28x mas rapida que prefill en frio).
-- Extra: soporte de documento largo mediante `--doc` y ficheros KV `--save-kv`/`--load-kv`, sin GPU dedicada obligatoria.
+- **VRAM estimada:** 772 MiB en GPU para el checkpoint recomendado de 775,22 MiB.
+- **GPU probadas por el autor:** RTX 4050 (6 GB), con 189,8 tok/s en generación y 653–863 tok/s en prefill Chunk-8 Tensor Core.
+- **CPU probada:** Intel i5-13420H con 12 hilos, 50,4–51,2 tok/s.
+- **Cabe en GPUs de consumo:** sí, al tratarse de menos de 1 GB de VRAM, cabe en cualquier GPU CUDA con al menos 6 GB; no se documentan pruebas en otras GPUs.
+- **Despliegue:** motor `zllm-run` (C11 + OpenMP + CUDA Driver/NVRTC) compilado con `make build` desde `https://github.com/MuhammadSadiyev/zllm`; los flags usados son `--gpu` o CPU por defecto, `--chat`, `--steps`, `--lm-tiles 512`, `--pin-tokens 8192` y `--draft` opcional. No se documenta integración con vLLM, llama.cpp, Ollama o TGI en la información disponible (el formato `.zllm` es específico del autor).
+- **Latencia y throughput conocidos:** 189,8 tok/s (pico 197,2) en RTX 4050; 206,6 tok/s con borrador de 0,5B; 653–863 tok/s de prefill; 50,4–51,2 tok/s en CPU. No se reportan latencias de primer token.
 
 ## Comparativa con modelos similares
 
-| Criterio | Qwen2.5-1.5B-Instruct-zLLM | Qwen2.5-1.5B-Instruct (BF16) | Qwen2.5-1.5B-Instruct Q4_K_M (llama.cpp) |
-|---|---|---|---|
-| Parametros | 1,5B | 1,5B | 1,5B |
-| Contexto | no disponible (base: 32.768 tokens) | 32.768 tokens | 32.768 tokens |
-| Formato | `.zllm` v1 | safetensors BF16 | GGUF Q4_K_M |
-| Tamano | 775,22 MiB | no disponible (aprox. 3 GB) | 1.065 MiB |
-| PPL WikiText-2 | 24,201 | 12,343 (profesor) | no disponible |
-| Velocidad CPU | 49,31 tok/s | no disponible | 39,49 tok/s |
-| Velocidad GPU | 151,06 tok/s | no disponible | 144,56 tok/s |
-| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
-| Ecosistema | solo `zLLM` (C/CUDA) | transformers/vLLM | llama.cpp/Ollama/vLLM |
-
-No se dispone de comparaciones frente a otros modelos de 1,5B (Qwen2.5-1.5B-Instruct en GGUF, Llama-3.2-1B-Instruct, SmolLM2-1.7B) en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | PPL WikiText-2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-1.5B-Instruct-zLLM bp3 | 1,5B (3,125 bits FFN, INT4 atención) | no disponible | 14,04 | apache-2.0 | HF (formato .zllm) |
+| Qwen2.5-1.5B-Instruct BF16 (original) | 1,5B | no disponible en esta búsqueda | 12,35 | apache-2.0 | HF (safetensors) |
+| Qwen2.5-1.5B-Instruct en llama.cpp Q4_K_M | 1,5B (≈4 bits) | no disponible en esta búsqueda | 13,06 | apache-2.0 | HF (GGUF) |
+| Qwen2.5-1.5B-Instruct-zLLM QAT dense3 | 1,5B | no disponible | 24,43 | apache-2.0 | HF (formato .zllm) |
 
 ## Limitaciones y advertencias
 
-- Calidad reducida: la PPL en WikiText-2 es 24,201 frente a 12,343 del profesor BF16, y el autor reconoce que el razonamiento multi-paso y el conocimiento del mundo quedan por debajo de FP16/Q4_K_M.
-- Evaluacion minima: solo tres ejemplos de RAG QA y dos de Math QA; las cifras de 66,7 % y 50,0 % no son estadisticamente significativas.
-- Un solo idioma: el modelo solo esta entrenado y etiquetado para ingles; el uso en castellano no esta verificado y previsiblemente degradara la calidad.
-- Sesgos y alucinaciones: no se han publicado analisis de sesgo ni de tasa de alucinacion; con un QAT de solo 12,29M tokens la perdida de fidelidad es mayor que en FP16.
-- Ecosistema muy restringido: requiere compilar y usar `zLLM` (C/CUDA); no hay compatibilidad con transformers, vLLM, llama.cpp, Ollama o TGI, ni con safetensors/GGUF.
-- Repositorio sin traccion: 0 descargas y 0 likes; es un experimento temprano del autor, sin garantias de mantenimiento ni actualizaciones.
-- Licencia Apache-2.0: permite uso comercial, pero conviene auditar el modelo base y cualquier artefacto asociado antes de ponerlo en produccion.
-- Runtime experimental: el propio autor indica que las ejecuciones largas de QAT y los modelos 3B/7B estan en progreso, por lo que caben cambios de formato `.zllm` sin garantias de retrocompatibilidad.
-- Tool calling y function calling no han sido verificados para este checkpoint cuantizado; no deben asumirse en diseños de agentes.
+- El modelo está etiquetado como inglés únicamente en los metadatos del repositorio; el soporte multilingüe del modelo base Qwen2.5 no está garantizado en esta conversión.
+- La perplejidad es 1,70 puntos superior a la versión BF16, y un 0,98 puntos superior a `llama.cpp Q4_K_M`; la cuantización a 3,125 bits en FFN degrada la calidad respecto al modelo original y a la cuantización estándar de 4 bits.
+- El checkpoint heredado QAT registra PPL 24,43, casi el doble que el recomendado; no debería usarse en producción.
+- Riesgo de alucinación y sesgos: no hay documentación específica en la información disponible más allá de las características del modelo base Qwen2.5-1.5B-Instruct.
+- El formato `.zllm` v1 es propietario del autor; no es compatible con vLLM, llama.cpp, Ollama, TGI ni con los formatos safetensors o GGUF. La licencia Apache 2.0 del modelo base aplica, pero el motor `zllm-run` tiene su propia licencia en el repositorio de GitHub (no disponible en la información proporcionada).
+- La longitud de contexto y el soporte de tool calling no están documentados en la model card, lo que dificulta su uso en tareas de agentes o contextos largos.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado ni pruebas de terceros documentadas.
+- Para uso comercial, la licencia Apache 2.0 permite la explotación comercial, pero conviene revisar también la licencia del motor `zllm-run` y la del modelo base Qwen2.5-1.5B-Instruct.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/xabarquti/Qwen2.5-1.5B-Instruct-zLLM
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Runtime zLLM (GitHub): https://github.com/MuhammadSadiyev/zllm
-- Dataset de QAT: FineWeb-Edu (referenciado en la model card, sin enlace directo disponible)
-- Paper: no disponible
-- Blog o demo: no disponible
+- Hugging Face — https://huggingface.co/xabarquti/Qwen2.5-1.5B-Instruct-zLLM
+- Motor zllm-run (GitHub) — https://github.com/MuhammadSadiyev/zllm
+- Modelo base — https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Variante borrador 0.5B — https://huggingface.co/xabarquti/Qwen2.5-0.5B-Instruct-zLLM
+- Variante 3B — https://huggingface.co/xabarquti/Qwen2.5-3B-Instruct-zLLM
+- Variante 7B — https://huggingface.co/xabarquti/Qwen2.5-7B-Instruct-zLLM

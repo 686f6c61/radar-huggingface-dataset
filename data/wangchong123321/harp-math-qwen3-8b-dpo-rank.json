@@ -5,7 +5,7 @@
   "author": "wangchong123321",
   "url": "https://huggingface.co/wangchong123321/HARP-Math-Qwen3-8B-DPO-Rank",
   "created_at": "2026-12-08T13:15:03.000Z",
-  "updated_at": "2026-12-09T06:29:37.000Z",
+  "updated_at": "2026-12-30T13:15:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "豆瓣电影分类排行榜 - 喜剧片",
-      "url": "https://movie.douban.com/typerank?interval_id=100%3A90&type=24&type_name=%E5%96%9C%E5%89%A7",
-      "snippet": "© 2005－2026 douban.com, all rights reserved 北京豆网科技有限公司 关于豆瓣 · 在豆瓣工作 · 联系我们 · 法律声明 · 帮助中心 · ..."
-    }
-  ]
+  "sources": []
 }

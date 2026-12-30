@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`ttsfree/mirror-thasaladev-rangsiman-moss-tts` es un espejo sin modificaciones del repositorio original `thasaladev/rangsiman-moss-tts`, mantenido por TTSFree4U para garantizar la disponibilidad de los ficheros de inferencia en caso de que el repositorio de origen desaparezca o se mueva. No es un modelo entrenado por el autor del espejo: todos los derechos y la autoría corresponden a los autores originales, y el espejo no anade ninguna licencia nueva.
+`ttsfree/mirror-thasaladev-rangsiman-moss-tts` es un repositorio espejo (mirror) en Hugging Face del modelo de síntesis de voz `thasaladev/rangsiman-moss-tts`, mantenido por el usuario `ttsfree` para que las voces que consume su aplicación TTSFree4U sigan funcionando en caso de que el repositorio original se mueva o desaparezca. No se trata de un modelo entrenado por el autor del espejo: el espejo no añade licencia nueva ni modificaciones sobre los pesos originales, y los derechos permanecen en los autores de origen.
 
-Se trata de un modelo de sintesis de voz (TTS) en formato ONNX con un unico fichero de pesos `model.w8.onnx` de 24.236.420 bytes (aproximadamente 23,1 MiB), lo que indica una cuantizacion a 8 bits y un modelo muy compacto, apto para inferencia en CPU o en dispositivos de baja capacidad. Segun las notas de atribucion, el modelo emplea voces sinteticas, frases de Common Voice bajo licencia CC0 y un lexico de pronunciacion en tailandes generado con TLTK (BSD-3-Clause), lo que situa el foco idiomatico en tailandes.
+El contenido del repositorio se limita a los ficheros de inferencia en formato ONNX (`model.w8.onnx`, cuantizado a 8 bits, de unos 24,2 MB) y un léxico de pronunciación tailandesa (`th_lexicon.tsv`, unos 2,6 MB), ambos con hash SHA-256 verificado contra la revisión fijada del repositorio origen (`9dc76e373d9628625aaa2f901b51bb29435a98c9`). El tamaño del repositorio se muestra como 0.0 GB, coherente con los ficheros listados.
 
-La relevancia de este repositorio es de caracter operativo mas que de investigacion: fija una revision concreta del origen (commit `9dc76e373d9628625aaa2f901b51bb29435a98c9`) con verificacion de integridad SHA-256, de modo que un servicio en produccion puede depender de los ficheros de forma reproducible. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no declara pipeline en la plataforma.
+Su relevancia es acotada: no es un modelo de propósito general ni un LLM, sino un artefacto de despliegue de TTS en tailandés pensado para ejecutarse en un runtime ligero (ONNX) con voces sintéticas. Resulta útil para desarrolladores que quieran reproducir la inferencia local de esas voces concretas sin depender del repositorio primario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS en ONNX; arquitectura interna no detallada en la informacion proporcionada) |
-| Parametros totales | no disponible (un unico fichero ONNX de 24.236.420 bytes, cuantizacion int8) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8, segun el nombre del fichero `model.w8.onnx` |
-| Idiomas soportados | no disponible en la model card; el repositorio hace referencia a un lexico de pronunciacion en tailandes |
+| Arquitectura | no disponible (no se describe en la model card; se distribuye como grafo ONNX `model.w8.onnx`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de TTS, no de texto generativo) |
+| Tipos de cuantizacion | pesos en 8 bits (`w8.onnx`); no se documentan otras variantes |
+| Idiomas soportados | tailandés (según el léxico de pronunciación `th_lexicon.tsv` y la descripción del origen); el campo `language` de los metadatos de Hugging Face figura como no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.w8.onnx`) |
+| Formato de pesos | ONNX (`model.w8.onnx`) + léxico TSV (`th_lexicon.tsv`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo (familia, capas, encoders de texto o vocoder). Lo unico verificable es que se distribuye un unico grafo ONNX cuantizado a 8 bits (`model.w8.onnx`) junto con un lexico de pronunciacion en tailandes, lo que sugiere un pipeline TTS de tipo texto a fonemas/lexico y sintesis acustica integrada en el propio grafo.
+No se proporciona información sobre la arquitectura interna (tipo de red, capas, mecanismo de atención, códec vocacional ni tamaño de parámetros) en la documentación disponible. El único artefacto ejecutable es un grafo ONNX cuantizado a 8 bits de 24.236.420 bytes, lo que indica un modelo orientado a inferencia ligera, probablemente para equipos sin GPU o con recursos limitados, aunque el detalle de capas no está publicado.
 
-Respecto a los datos, las notas de atribucion indican que las voces son sinteticas, que las frases provienen de Common Voice bajo licencia CC0 y que el lexico se genero con TLTK (BSD-3-Clause). No se indican horas de audio, numero de hablantes, metodo de entrenamiento, ni si hubo fine-tuning o evaluacion subjetiva (MOS). El espejo fija la revision `9dc76e373d9628625aaa2f901b51bb29435a98c9` del repositorio original y verifica el fichero con SHA-256 `7f399f292a62c510b277ae85d88bab9fcd071ad0864fb11017e12f2b2930b3b4`.
+En cuanto a los datos de entrenamiento, la nota de atribución del espejo indica que el modelo usa voces sintéticas y frases de Common Voice bajo licencia CC0, y que el léxico se generó con TLTK (licencia BSD-3-Clause). No hay información sobre número de tokens, horas de audio, proceso de entrenamiento, ajuste fino ni técnicas como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas.
 
 ## Capacidades
 
-- Sintesis de voz (texto a audio) en tailandes, segun la referencia al lexico de pronunciacion y a las voces del modelo original.
-- Inferencia via ONNX Runtime, sin necesidad de GPU.
-- Modelo de muy bajo peso (23,1 MiB en disco), adecuado para entornos con restricciones de memoria.
-- No consta soporte de tool calling, agentes, razonamiento multi-paso ni manejo de contexto largo.
-- No consta soporte de vision ni de audio como entrada.
-- No se documentan capacidades multilingues; el unico idioma con indicios claros es el tailandes.
+- Síntesis de voz (text-to-speech) en tailandés, con soporte de pronunciación mediante léxico (`th_lexicon.tsv`).
+- Inferencia local mediante runtime ONNX.
+- Ejecución en CPU previsible dado el tamaño reducido del artefacto.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión ni tool calling.
+- No se documentan capacidades multilingües más allá del tailandés.
+- No se describe modo thinking, audio de entrada ni capacidades de agente.
 
 ## Casos de uso
 
-- Lectura de textos en tailandes en aplicaciones web: el modelo se carga con ONNX Runtime en el cliente o en el servidor y convierte cadenas de texto en audio, con un peso de 23,1 MiB que facilita el despliegue sin GPU.
-- Avisos y locuciones en aplicaciones de transporte o comercio: mensajes cortos generados de forma dinamica, donde el coste computacional reducido permite sintetizar bajo demanda.
-- Accesibilidad en contenidos digitales: convertir articulos o mensajes en audio para usuarios con discapacidad visual en idioma tailandes, siempre que la calidad de sintesis resulte aceptable tras una evaluacion propia.
-- Prototipado de asistentes conversacionales: integracion como capa TTS en un pipeline de dialogo, sustituible por un modelo mayor si la calidad no alcanza los requisitos.
-- Sistemas embebidos y edge: el formato ONNX cuantizado a int8 permite ejecucion en Raspberry Pi o dispositivos similares con CPU, sin dependencia de servicios en la nube.
-- Cache de audio en servicios de terceros: el repositorio actua como origen fiable y verificado por SHA-256 para que un servicio como TTSFree4U pueda regenerar voces si el repositorio original se mueve.
-- Evaluacion comparativa de modelos TTS pequenos: sirve como linea base de calidad y latencia frente a alternativas como Piper o Coqui TTS en tailandes.
+- Lectura de texto en tailandés en aplicaciones web o móviles: el modelo puede integrarse en un frontend o backend que envíe texto al runtime ONNX y devuelva audio, gracias a su tamaño reducido y al formato ONNX portable.
+- Voces para asistentes de accesibilidad: lectura de contenidos para usuarios con discapacidad visual en tailandés, ejecutando la inferencia localmente sin depender de servicios externos.
+- Generación de avisos hablados en aplicaciones de transporte o comercio electrónico en Tailandia: anuncios cortos y estandarizados donde el léxico de pronunciación ayuda a la consistencia fonética.
+- Reproducción offline en dispositivos embebidos: el fichero ONNX de 24 MB puede incluirse en aplicaciones de escritorio o sistemas con recursos limitados para locuciones puntuales.
+- Integración en pipelines de TTSFree4U: sustitución o respaldo del repositorio origen si este cambia de ubicación, manteniendo el mismo SHA-256 y, por tanto, la reproducibilidad de las voces.
+- Pruebas de integración y auditoría de licencias: el espejo incluye la licencia Apache-2.0 verbatim y hashes verificados, facilitando una revisión de cumplimiento antes de usar las voces en productos comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica de forma estricta; el fichero de pesos ocupa 23,1 MiB y la inferencia es viable en CPU. La memoria en tiempo de ejecucion depende del grafo ONNX y del buffer de audio, sin datos concretos proporcionados.
-- GPU recomendadas: no disponibles; no se requiere GPU para el despliegue.
-- GPU de consumo: cabe en cualquier GPU de consumo, e incluso en CPU, por el tamano del modelo.
-- Opciones de despliegue: ONNX Runtime (Python, C++, JavaScript/WebAssembly); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; un grafo ONNX de 24 MB cabe holgadamente en memoria, pero el pico real depende del runtime y del búfer de audio, datos no documentados.
+- GPU recomendadas: no se indican. Por tamaño, puede ejecutarse en CPU; GPU no es necesaria en principio.
+- Cabe en GPU de consumo: previsiblemente sí en cualquier GPU moderna (RTX 3060, 4090, etc.) y también en equipos sin GPU, aunque no hay confirmación oficial.
+- Opciones de despliegue: runtime ONNX (ONNX Runtime), con o sin soporte de aceleración; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano del repositorio | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ttsfree/mirror-thasaladev-rangsiman-moss-tts` | TTS ONNX int8 | 0,0 GB declarados; fichero de 23,1 MiB | Apache-2.0 | Hugging Face (espejo) | Revision fijada, SHA-256 verificado |
-| `thasaladev/rangsiman-moss-tts` | TTS ONNX int8 | no disponible | Apache-2.0 | Hugging Face (origen) | Repositorio de origen del espejo |
-| Piper (rhasspy/piper) | TTS ONNX | variable por voz | MIT en el codigo; licencias por voz | Hugging Face y GitHub | Alternativa comun para TTS ONNX en CPU; soporte limitado de tailandes no confirmado |
-| Coqui TTS | TTS | variable | MPL-2.0 en el codigo; licencias por modelo | GitHub y Hugging Face | Framework generalista; no se dispone de datos comparativos con este modelo |
+| ttsfree/mirror-thasaladev-rangsiman-moss-tts | TTS ONNX (tailandés) | no disponible (artefacto de 24,2 MB) | no disponible | Apache-2.0 | Hugging Face (espejo) |
+| thasaladev/rangsiman-moss-tts | TTS (origen) | no disponible | no disponible | Apache-2.0 | Hugging Face (repositorio primario) |
+| Otros modelos TTS de código abierto (Piper, Coqui, VITS) | TTS | variable | no aplica | variable (MIT/Apache/MPL) | no comparado con datos |
+
+No se dispone de datos de rendimiento del modelo como para establecer comparaciones cuantitativas con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un espejo, no el repositorio de origen: la informacion tecnica y las actualizaciones dependen de `thasaladev/rangsiman-moss-tts`, que puede cambiar o desaparecer.
-- No hay model card tecnica completa: faltan arquitectura, datos de entrenamiento, evaluaciones y guia de uso, lo que impide validar la calidad del modelo sin pruebas propias.
-- El idioma principal es el tailandes; usarlo con otro idioma o mezclar idiomas puede producir pronunciacion incorrecta.
-- Las voces son sinteticas y las frases de entrenamiento provienen de Common Voice CC0. Aunque la licencia del modelo es Apache-2.0, conviene revisar los terminos de las fuentes de datos antes de un uso comercial a gran escala.
-- Riesgo de alucinacion acustica y artefactos en textos largos, cifras, siglas o nombres propios no cubiertos por el lexico; se recomienda dividir entradas y validar auditivamente.
-- No se documentan sesgos de genero, acento o hablante; al tratarse de voces sinteticas, la variabilidad de rasgos puede ser limitada.
-- Sin datos de latencia, throughput ni MOS, no conviene asumir rendimiento en produccion sin una prueba previa en el hardware objetivo.
-- El repositorio no declara pipeline en Hugging Face; no puede usarse con la API de inferencia de la plataforma y requiere integracion manual con ONNX Runtime.
+- Es un espejo, no un modelo con desarrollo propio: los derechos y responsabilidades pertenecen a los autores originales; el creador del espejo no asume soporte.
+- El repositorio marca 0 descargas y 0 likes en el momento de la consulta, y no existe una ficha de pipeline definida, lo que dificulta evaluar la calidad del modelo.
+- El estado del repositorio es de diciembre de 2026; no hay garantía de mantenimiento ni de actualizaciones.
+- No se documentan idiomas formales en los metadatos; la evidencia del tailandés procede del léxico y las notas de la model card.
+- El campo `model.w8.onnx` está cuantizado a 8 bits, lo que puede implicar pérdida de calidad frente a pesos en mayor precisión; no hay datos comparativos.
+- No hay benchmarks publicados; no se puede afirmar calidad objective frente a alternativas.
+- La licencia Apache-2.0 permite uso comercial con atribución y manteniendo avisos, pero el espejo advierte que no añade licencia nueva y que los derechos quedan en el origen.
+- El repositorio tiene un tamaño de 0.0 GB en Hugging Face aunque contiene ficheros de decenas de MB según la card; puede deberse a la forma de medir o a contenido no alojado; conviene verificar los ficheros reales antes de usarlo en producción.
+- No hay demos, papers ni documentación técnica más allá de la model card.
 
 ## Enlaces
 
 - Repositorio del espejo: https://huggingface.co/ttsfree/mirror-thasaladev-rangsiman-moss-tts
-- Repositorio de origen: https://huggingface.co/thasaladev/rangsiman-moss-tts
-- Servicio que mantiene el espejo: https://ttsfree4u.vercel.app
-- Revision fijada del origen: `9dc76e373d9628625aaa2f901b51bb29435a98c9`
-- Licencia Apache-2.0: http://www.apache.org/licenses/
+- Repositorio original: https://huggingface.co/thasaladev/rangsiman-moss-tts
+- Aplicación TTSFree4U: https://ttsfree4u.vercel.app
+- Referencias sobre TTSFree encontradas en la búsqueda web: https://ttsfree.com/, https://ttsfree.net/en, https://ttsfree.in/ (no son documentación del modelo, sino servicios relacionados)
+- Dataset citado en la card (Common Voice, no como enlace directo en el texto): no disponible

@@ -5,7 +5,7 @@
   "author": "vllm-sr",
   "url": "https://huggingface.co/vllm-sr/d3.1-nano-INT4",
   "created_at": "2026-12-16T05:41:46.000Z",
-  "updated_at": "2026-12-18T07:32:19.000Z",
+  "updated_at": "2026-12-30T08:25:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 151,
+  "downloads_30d": 153,
   "trending_score": 0,
   "parameters": 2213241664,
   "parameters_human": "2.21B",
@@ -56,5 +56,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Intelligence Beyond Any One Model | vLLM Semantic Router",
+      "url": "https://vllm-sr.ai/",
+      "snippet": "We introduce vLLM Semantic Router, a signal-driven decision routing framework for Mixture-of-Modality deployments that composes …"
+    }
+  ]
 }

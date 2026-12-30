@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "SurviveANDcraft/tinystories-11m-v0.1",
+  "slug": "surviveandcraft-tinystories-11m-v0-1",
+  "author": "SurviveANDcraft",
+  "url": "https://huggingface.co/SurviveANDcraft/tinystories-11m-v0.1",
+  "created_at": "2026-12-30T17:16:57.000Z",
+  "updated_at": "2026-12-30T17:18:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "tiny",
+    "pytorch",
+    "tinystories",
+    "small-language-model",
+    "text-generation",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10747353,
+  "parameters_human": "10.7M",
+  "storage_bytes": 43002860,
+  "storage_human": "43 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

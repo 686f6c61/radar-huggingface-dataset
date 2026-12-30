@@ -2,86 +2,91 @@
 
 ## Resumen
 
-Agent-Venus-125BA6B-Abliterated-GGUF es un conjunto de pesos en formato GGUF publicado en Hugging Face por el usuario onemunanoyo. Por el nombre del repositorio se deduce que deriva de un modelo base denominado Agent-Venus-125B con variante A6B (presumiblemente una arquitectura de mezcla de expertos con unos 125.000 millones de parametros totales y aproximadamente 6.000 millones activos), sobre el que se habrian aplicado tecnicas de "abliteration", un procedimiento de edicion de pesos orientado a eliminar los mecanismos de rechazo del modelo. La cuantizacion en GGUF indica que esta pensado para inferencia local con llama.cpp y derivados.
+Agent-Venus-125BA6B-Abliterated-GGUF es un conjunto de cuantizaciones en formato GGUF de un derivado "abliterated" (eliminacion de la direccion de rechazo) del modelo inclusionAI/Agent-Venus-125BA6B, un modelo multimodal de tipo Mixture-of-Experts (MoE) orientado a tareas de agente. Lo publica el usuario onemunanoyo y se distribuye con una innovacion practica: la tabla de embeddings n-gram por capa (PLE, `per_layer_token_embd.weight`) se separa del cuerpo del modelo, de modo que cualquier cuantizacion del cuerpo puede combinarse con cualquier cuantizacion del PLE sin volver a descargar decenas de gigabytes.
 
-La relevancia practica del repositorio es limitada: la model card no aporta informacion tecnica sustantiva, no se han publicado descargas ni interacciones en el momento de la consulta, y no hay resultados de benchmarks ni documentacion de entrenamiento. Quien necesite un modelo de la familia Qwen para agentes deberia acudir a la version oficial del modelo base en lugar de esta derivacion, ya que el proceso de abliteration suele degradar capacidades de razonamiento y seguridad sin que exista evaluacion publicada que lo cuantifique.
-
-Dado el escaso volumen de informacion verificable, esta ficha se redacta indicando "no disponible" en todos los campos que el autor no ha documentado, en lugar de inferirlos o inventarlos.
+El modelo base pesa 51.200.245.760 parametros (unos 51,2 mil millones) y el repositorio completo ocupa 778,5 GB, con cuerpo dividido en 6 shards, PLE independiente y proyector multimodal (`mmproj`) opcional. La arquitectura es `qwen4exp` con capas MoE y una capa MTP (multi-token prediction) en `blk.48`. La licencia es `qwen-community-1.0` (etiquetada como `other` en el Hub). Es relevante porque permite ejecutar un modelo MoE multimodal de gran tamano en `llama.cpp` con combinaciones de cuantizacion que van de 359,25 GB (BF16) hasta 78,73 GB (IQ2_XS + PLE-IQ4_NL), ajustando el compromiso entre fidelidad y requisitos de disco y memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer de mezcla de expertos por la nomenclatura 125BA6B) |
-| Parametros totales | no disponible (presumiblemente ~125.000 millones segun la nomenclatura del repositorio) |
-| Parametros activos | no disponible (presumiblemente ~6.000 millones segun la nomenclatura del repositorio) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
+| Arquitectura | Transformer MoE (`qwen4exp`), con capa MTP en `blk.48` |
+| Parametros totales | 51.200.245.760 (51,2 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 8192`) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M, IQ3_S, IQ2_XS (cuerpo); BF16, Q8_0, IQ4_NL (PLE); BF16, F16, Q8_0 (mmproj) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (campo license: other en el repositorio) |
-| Formato de pesos | GGUF |
+| Licencia | qwen-community-1.0 (etiquetada como `other`) |
+| Formato de pesos | GGUF (split-PLE, 6 shards de cuerpo + PLE + mmproj) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo, su proceso de entrenamiento, el volumen o composicion de los datos utilizados, ni si se aplico RLHF, DPO u otra tecnica de alineacion. Por el identificador "125BA6B" cabe suponer una arquitectura de mezcla de expertos con 125.000 millones de parametros totales y unos 6.000 millones activos, pero no hay documentacion en el repositorio que lo confirme.
+El modelo es un transformer MoE con una tabla de embeddings n-gram por capa (PLE) de dimension 160 (`embedding_length_per_layer_input`) y una capa MTP (`blk.48`) que permite decodificacion especulativa o multi-token. La variante "abliterated" se obtiene eliminando la direccion de rechazo `r` con `alpha = 1.0` mediante proyeccion ortogonal en FP32, aplicada sobre 144 de 1.658 tensores en 34 de 163 shards, con un residual medio de `||r^T W_new|| / ||r^T W_old|| = 0.00655` y maximo de 0.00942. La similitud coseno de las matrices editadas se mantiene por encima de 0,9997, con una concordancia Top-1 pre-bake del 93,50 % y una KLD media de 0,0215.
 
-El sufijo "Abliterated" indica que se han modificado los pesos del modelo base para suprimir el comportamiento de rechazo ante determinadas peticiones. No se documentan ni el metodo exacto de abliteration ni las capas afectadas, ni existe evaluacion publicada del impacto de esa edicion sobre las capacidades del modelo.
+La cuantizacion se realizo con `ggml-org/llama.cpp` (`convert_hf_to_gguf.py` y `llama-quantize` 1.2.0-dev, build 13494, commit 22089e2be). Las cuantizaciones Q4_K_M, IQ3_S e IQ2_XS reutilizan la `imatrix` de `bartowski/Agent-Venus-125BA6B-GGUF` (`calibration-v6`, 758 entradas, 583 chunks), justificado por la alta similitud de activaciones tras la ablacion. Se aplican overrides explicitos: `output_hc_down.weight` y `output_hc_up.weight` a `q8_0`, `blk.48.*` a `q4_0` y `blk.48.indexer.{q,k}_proj.weight` a `q8_0`. Los tensores cuyas filas no son divisibles por 256 (`per_layer_token_embd` 160, `ffn_down_exps` 640, `hc_*_up` 320) usan los tipos de fallback automaticos de `llama-quantize` (`iq4_nl` / `q8_0`). El PLE se cuantizo con `--pure` a Q8_0 e IQ4_NL. Los tensores MoE sin tocar (`gate_up_proj`, `down_proj`) se pasaron de BF16 a BF16 bit-exacto (`uint16 → BF16`) durante la conversion.
 
 ## Capacidades
 
-- Generacion de texto: capacidades presumibles por herencia del modelo base, no documentadas en la model card.
-- Razonamiento y resolucion de problemas: no disponible.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: presumiblemente si, por el nombre "Agent-Venus", pero no documentado.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento, audio, etc.): no disponible.
+- Generacion de texto y razonamiento multimodal: el pipeline es `image-text-to-text`, con proyector de vision `mmproj` opcional.
+- Soporte de tool calling y function calling: etiquetado como modelo de agente (`agent`, `agent-venus`).
+- Razonamiento multi-paso y flujos de agente, segun la orientacion del modelo base.
+- Modo sin censura ("abliterated / uncensored"): se ha eliminado la direccion de rechazo, lo que reduce las negativas a peticiones.
+- Capa MTP (`blk.48`) para decodificacion multi-token.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: el formato GGUF permite ejecutar el modelo con llama.cpp, Ollama u otros motores compatibles en equipos propios, aunque las dimensiones presumibles del modelo base (~125.000 millones de parametros totales) exigen hardware de gran capacidad de memoria.
-- Despliegue en servidores con GPU de datacenter: un modelo de este tamano requiere GPUs con decenas de gigabytes de memoria incluso en cuantizaciones agresivas, lo que lo situa en escenarios de servidor mas que de escritorio.
-- Experimentacion academica sobre abliteration: util como objeto de estudio para comparar el comportamiento del modelo derivado frente a su base en tareas de rechazo o seguridad.
-- Evaluacion comparativa de cuantizaciones GGUF: los distintos niveles de cuantizacion del repositorio permiten medir la degradacion de calidad frente al tamano de archivo.
-- Integracion en pipelines compatibles con llama.cpp: puesta en produccion mediante servidores locales compatibles con la API de OpenAI.
-- Escenarios que requieren menos rechazo en dominios creativos o de redaccion, siempre que se asuma el riesgo de seguridad y calidad implicito en una abliteration no evaluada.
+- Agentes autonomos con tool calling: el modelo puede encadenar llamadas a funciones y razonamiento multi-paso en pipelines de automatizacion, aprovechando su orientacion a agente y la capa MTP para reducir latencia de generacion.
+- Analisis de documentos con imagenes: con el `mmproj` cargado, se pueden procesar capturas, diagramas o formularios y extraer texto estructurado en un flujo image-text-to-text.
+- Asistentes de codigo en produccion: integrado via `llama-server` con API compatible con OpenAI (`endpoints_compatible`), puede servir como backend de autocompletado o revision de codigo en un pipeline de CI/CD.
+- Despliegue en hardware con disco limitado: la separacion del PLE permite mantener la tabla de embeddings en un disco distinto y combinar cuantizaciones (por ejemplo, Q4_K_M + PLE-IQ4_NL, 114,30 GB) para ajustar el modelo a la capacidad disponible.
+- Investigacion sobre alineacion y rechazo: la variante abliterated permite estudiar el comportamiento del modelo sin la direccion de rechazo, comparando con el modelo base inclusionAI/Agent-Venus-125BA6B.
+- Prototipado de agentes multimodales en local: con IQ2_XS + PLE-IQ4_NL (78,73 GB) se puede ejecutar una version compacta en estaciones de trabajo con GPU de gran memoria o con offload a CPU via `llama.cpp`.
+- Generacion de contenido sin restricciones de rechazo: para casos donde el filtrado del modelo base interfiere con tareas legitimas de redaccion o analisis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las metricas cuantitativas de rechazo, PPL y KLD del modelo BF16 se midieron pre-bake sobre `bartowski/Agent-Venus-12...` (referencia truncada en la informacion proporcionada) y no se reproducen aqui. Los unicos datos cuantitativos disponibles son de la ablacion: concordancia Top-1 pre-bake del 93,50 % y KLD media de 0,0215.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa por la nomenclatura (~125.000 millones de parametros totales), una cuantizacion de 4 bits ocuparia aproximadamente 60-70 GB de memoria, una de 8 bits unos 125 GB, y FP16 en torno a 250 GB; estos calculos son estimaciones de proporcionalidad, no datos del autor.
-- GPU recomendadas: no disponibles. Por tamano, el modelo exigiria soluciones multi-GPU (por ejemplo multiples A100/H100) en cuantizaciones bajas, o GPUs de servidor con 80 GB de memoria o mas.
-- Cabe en GPU consumer: no disponible; por el tamano presumible, con las cuantizaciones publicadas no cabria en GPUs consumer de 24 GB o menos.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier servidor compatible con GGUF (por ejemplo llama-cpp-python o servidores que expongan la API de OpenAI).
+- VRAM/disco estimados segun la combinacion (cuerpo + PLE + mmproj):
+  - BF16 + PLE-BF16: 359,25 GB (sin mmproj).
+  - Q8_0 + PLE-Q8_0: 191,00 GB.
+  - Q4_K_M + PLE-Q8_0: 139,90 GB.
+  - Q4_K_M + PLE-IQ4_NL: 114,30 GB.
+  - IQ3_S + PLE-IQ4_NL: 90,44 GB.
+  - IQ2_XS + PLE-IQ4_NL: 78,73 GB.
+  - Proyector `mmproj`: 0,62 GB (Q8_0), 0,90 GB (F16), 0,91 GB (BF16).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, las combinaciones compactas (78-114 GB) requieren GPU de clase A100/H100 de 80 GB o varias GPU, o bien offload parcial a CPU.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) ni siquiera en la combinacion mas pequena sin offload masivo a CPU/RAM.
+- Despliegue: `llama.cpp` (build reciente con soporte `qwen4exp` split-PLE; `--ple` es alias de `--shard`), mediante `llama-server` con `-m`, `--ple`, `--mmproj` y `-c`. Los 6 shards del cuerpo se cargan automaticamente al apuntar `-m` al primer shard.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Agent-Venus-125BA6B-Abliterated-GGUF | ~125B totales / ~6B activos (presumible) | no disponible | qwen-community-1.0 | Derivacion abliterated, sin benchmarks publicados |
-| Modelo base Sugerido (Qwen3-125B / variante Qwen con licencia qwen-community-1.0) | ~125B totales / ~6B activos | no disponible | qwen-community-1.0 | Referencia oficial; datos no disponibles en esta busqueda |
-| Alternativas abliterated similares de la comunidad | variable | variable | variable | No disponible en la informacion proporcionada |
-
-No se dispone de datos publicados suficientes para realizar una comparativa cuantitativa con modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Agent-Venus-125BA6B-Abliterated-GGUF (este) | 51,2 B (MoE) | no disponible | qwen-community-1.0 | GGUF split-PLE | Multimodal, abliterated, 5 cuantizaciones de cuerpo |
+| inclusionAI/Agent-Venus-125BA6B (base) | 51,2 B (MoE) | no disponible | no disponible | BF16 (Hub) | Modelo original sin ablacion |
+| onemunanoyo/Agent-Venus-125BA6B-Abliterated | 51,2 B (MoE) | no disponible | no disponible | BF16 | Checkpoint BF16 abliterated del que deriva este GGUF |
+| bartowski/Agent-Venus-125BA6B-GGUF | 51,2 B (MoE) | no disponible | no disponible | GGUF | Cuantizaciones del base; fuente de la imatrix reutilizada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; las modificaciones de abliteration pueden alterar el comportamiento del modelo de forma no controlada.
-- Riesgo de alucinacion: no evaluado en esta derivacion; cualquier cuantizacion GGUF introduce perdida adicional de precision.
-- La abliteration puede deteriorar las capacidades de razonamiento y la coherencia del modelo, sin que exista evaluacion publicada que mida la degradacion.
-- Al eliminar mecanismos de rechazo, el modelo puede producir contenido que el modelo base bloqueaba, con implicaciones legales y de seguridad en produccion.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: qwen-community-1.0 con campo license: other en el repositorio; deben revisarse las condiciones del archivo LICENSE, en especial las clausulas sobre uso comercial y distribucion de derivados.
-- No se han publicado descargas ni interacciones; el repositorio no cuenta con validacion de la comunidad.
-- La model card no documenta parametros, contexto, datos de entrenamiento ni benchmarks, por lo que no es apto para uso en produccion sin evaluacion propia previa.
+- La ablacion elimina la direccion de rechazo: el modelo puede producir contenido que el base rechazaria; requiere filtros y politicas de uso en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; no hay benchmarks publicados de este GGUF.
+- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
+- La licencia `qwen-community-1.0` (etiquetada como `other`) impone condiciones que deben revisarse antes de uso comercial; el texto de la licencia no se incluye en la informacion proporcionada.
+- Requiere un build reciente de `llama.cpp` con soporte de `qwen4exp` split-PLE; builds antiguos no cargaran el modelo.
+- El tamano minimo (78,73 GB) sigue siendo muy superior a la VRAM de GPU de consumo; el despliegue exige hardware de servidor o offload a CPU/RAM.
+- Las metricas de rechazo, PPL y KLD del BF16 se midieron pre-bake y sobre una referencia truncada en la informacion; no deben extrapolarse directamente a este GGUF.
+- La cuantizacion IQ2_XS (3,11 BPW) puede degradar la calidad respecto a Q4_K_M o Q8_0; la model card no aporta evaluaciones comparativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/onemunanoyo/Agent-Venus-125BA6B-Abliterated-GGUF
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Repositorio GGUF: https://huggingface.co/onemunanoyo/Agent-Venus-125BA6B-Abliterated-GGUF
+- Modelo BF16 abliterated: https://huggingface.co/onemunanoyo/Agent-Venus-125BA6B-Abliterated
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
+- GGUF del base (fuente de la imatrix): https://huggingface.co/bartowski/Agent-Venus-125BA6B-GGUF
+- `llama.cpp`: https://github.com/ggml-org/llama.cpp

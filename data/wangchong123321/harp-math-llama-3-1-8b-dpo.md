@@ -2,90 +2,89 @@
 
 ## Resumen
 
-HARP-Math-Llama-3.1-8B-DPO es un ajuste fino por DPO (Direct Preference Optimization) sobre el modelo base meta-llama/Llama-3.1-8B, desarrollado por el usuario wangchong123321 en el marco del proyecto HARP-Math. Su propósito no es resolver problemas matemáticos, sino generar enunciados de problemas de matemáticas de bachillerato chino a partir de cuatro restricciones de entrada: punto de conocimiento, nivel de dificultad, competencia matemática y categoría de tarea MATH. Es, por tanto, un modelo especializado en generación condicionada de problemas, no un solucionador general.
+HARP-Math-Llama-3.1-8B-DPO es un ajuste fino mediante DPO (Direct Preference Optimization) del modelo Llama-3.1-8B de Meta, desarrollado por el usuario wangchong123321 dentro del proyecto HARP-Math. Su propósito no es resolver problemas matematicos, sino generar enunciados de problemas de matematicas de bachillerato chino sujetos a cuatro restricciones simultaneas: punto de conocimiento, dificultad, competencia matematica y categoria de tarea MATH. El modelo produce cada problema con el formato "enunciado / analisis / respuesta", cerrado con la marca `【命题结束】`.
 
-El modelo parte de una cadena de entrenamiento concreta: el backbone Llama-3.1-8B se sometió primero a un SFT mixto de HARP-Math (25.021 ejemplos) y después a este DPO con 1.500 pares de preferencia. Los pesos se distribuyen fusionados en bf16 completos, listos para cargar con transformers. La relevancia actual es acotada pero clara: cubre un nicho muy específico (generación de ítems matemáticos con control fino de atributos pedagógicos) y lo hace sobre una arquitectura densa de 8B parámetros, con licencia Llama 3.1.
+El entrenamiento parte del backbone Llama-3.1-8B, pasa por un SFT mixto de HARP-Math con 25.021 ejemplos y culmina en este paso de DPO con 1.500 pares de preferencia, donde la respuesta elegida es una version revisada que cumple las condiciones y la rechazada es un candidato defectuoso de la generacion original. Los pesos se distribuyen ya fusionados en bf16 (8.030.261.248 parametros, 16,1 GB en el repositorio), listos para cargar con transformers.
 
-El modelo está etiquetado únicamente para chino (zh) y su ámbito declarado es la matemática de bachillerato china. Con 148 descargas y ningún "like" en el momento de la consulta, se trata de un artefacto de investigación de nicho, no de un modelo de producción generalista.
+Es relevante ahora porque ejemplifica un caso de uso muy concreto y poco cubierto: la generacion condicionada de problemas matematicos con control fino de atributos pedagogicos, un componente util para bancos de ejercicios, evaluacion adaptativa y pipelines de datos sinteticos. El alcance es estrecho: el modelo esta orientado al chino y no sustituye a un solucionador matematico general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1) |
-| Parametros totales | 8.030.261.248 (8,03B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (cutoff de entrenamiento); el backbone Llama 3.1 soporta hasta 128K, no verificado en este ajuste |
-| Tipos de cuantizacion | pesos publicados en bf16; el modelo base admite cuantizaciones GGUF/AWQ/GPTQ de la comunidad, no publicadas en este repo |
-| Idiomas soportados | chino (zh) |
+| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste fino con LoRA + DPO |
+| Parametros totales | 8.030.261.248 (8,03 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4.096 tokens (cutoff de entrenamiento); la arquitectura base soporta 131.072 |
+| Tipos de cuantizacion | No se publican pesos cuantizados; el entrenamiento uso LoRA r16 en 4-bit NF4. Compatible con cuantizacion posterior (GGUF, AWQ, GPTQ) por ser un modelo Llama 3.1 |
+| Idiomas soportados | Chino (zh), segun la model card |
 | Licencia | Llama 3.1 Community License |
-| Formato de pesos | safetensors (bf16 fusionado, 16,1 GB de repo) |
+| Formato de pesos | Safetensors (bf16 fusionado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama 3.1 8B: transformer decoder-only denso con atención por causalidad estándar, sin mezcla de expertos ni mecanismos híbridos. El entrenamiento se realizó en dos fases. Primero, un SFT mixto de HARP-Math con 25.021 ejemplos. Después, un DPO con 1.500 pares de preferencia, donde cada par comparte la misma condición de entrada (punto de conocimiento, dificultad, competencia y categoría MATH): el ejemplo *chosen* es la versión revisada que cumple los criterios y el *rejected* es el candidato original con defectos. Las condiciones de cada backbone son propias y distintas entre los tres backbones del proyecto.
+El modelo mantiene la arquitectura densa de Llama-3.1-8B (transformer decoder-only con RoPE, GQA y activacion SwiGLU) sin cambios estructurales. La cadena de entrenamiento documentada es: Llama-3.1-8B base, seguido de un SFT mixto de HARP-Math con 25.021 ejemplos y, finalmente, un paso de DPO con 1.500 pares de preferencia. Los pesos finales se presentan fusionados en bf16.
 
-La configuración del DPO es LoRA con r=16, alpha=32, cuantización 4-bit NF4, beta=0,1, pérdida sigmoide y pref_ftx=0,1; learning rate 1e-6, una época, 94 pasos totales, sobre 2×RTX 4090 de 24 GB, con cutoff de 4096 y precisión bf16. El filtrado de preferencias se apoyó en una evaluación de siete dimensiones realizada con qwen-plus, lo que introduce ruido de juicio reconocido por el propio autor. La salida sigue un formato fijo de "enunciado / resolución / respuesta" cerrado con el marcador `【命题结束】`.
+El DPO se ejecuto con LoRA de rango 16 y alpha 32 sobre cuantizacion 4-bit NF4, con beta = 0,1, perdida sigmoid, pref_ftx = 0, learning rate 1e-6, una epoca y 94 pasos totales, en 2 x RTX 4090 de 24 GB, con longitud de corte de 4.096 tokens y precision bf16. Cada par de preferencia comparte la misma condicion de generacion: la respuesta elegida es la version revisada que supera los criterios y la rechazada es un candidato con defectos del conjunto original. El filtrado de preferencias se apoyo en una evaluacion de siete dimensiones realizada por GPT-6.1 Sol, con ruido de juicio reconocido por el autor. El conjunto de condiciones de cada backbone es propio (1.500 condiciones, distintas entre los tres backbones del proyecto).
 
 ## Capacidades
 
-- Generación de enunciados de problemas de matemáticas de bachillerato chino condicionados por cuatro atributos (conocimiento, dificultad, competencia, categoría MATH).
-- Producción de la estructura completa enunciado / resolución / respuesta con terminador explícito `【命题结束】`.
-- Generación de texto conversacional con la plantilla de chat de Llama 3.
-- Especialización en un único idioma: chino.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No dispone de modo de razonamiento explícito (etiquetas think) ni capacidades de visión o audio.
-- No es un modelo de resolución de problemas matemáticos; su tarea es la generación de ítems, no la respuesta a los mismos.
+- Generacion de problemas de matematicas en chino bajo cuatro restricciones simultaneas: punto de conocimiento, dificultad, competencia matematica y categoria de tarea MATH.
+- Salida estructurada en tres secciones (enunciado, analisis, respuesta) con terminador explicito `【命题结束】`, lo que facilita el parseo automatico.
+- Generacion en modo conversacional con plantilla de chat de Llama 3; parametros recomendados: temperature 0,8 y max_new_tokens 4096.
+- Capacidad de ajuste fino adicional sobre los pesos publicados (formato safetensors estandar compatible con transformers y text-generation-inference).
+- Soporte de despliegue en TGI y en endpoints compatibles, segun las etiquetas del repositorio.
+- No esta disenado como solucionador de problemas: el autor indica explicitamente que no es un modelo general de resolucion matematica.
+- Soporte multilingue limitado: la model card declara unicamente chino; no se documentan capacidades en otros idiomas.
+- No se documentan tool calling, function calling, modo de razonamiento extendido ni capacidades multimodales.
 
 ## Casos de uso
 
-- Generación de bancos de ejercicios para academias y editoriales: el modelo produce problemas de matemáticas de bachillerato china ajustados a un punto de conocimiento y una dificultad concretos, lo que permite poblar un banco de ítems de forma semiautomática y revisar después con un docente.
-- Construcción de evaluaciones estandarizadas: dado un conjunto de categorías MATH y niveles de competencia, se pueden generar ítems alineados con la especificación de un examen, con resolución incluida para la clave de corrección.
-- Aumento de datos para entrenar correctores automáticos: los problemas generados con resolución y respuesta sirven como datos sintéticos para modelos de verificación matemática, siempre con filtrado humano.
-- Prototipado de tutores conversacionales en chino: integrado en un pipeline mayor, el modelo aporta el enunciado y la resolución paso a paso que el tutor presenta al alumno.
-- Investigación en generación condicionada: el formato de cuatro restricciones y el marcador de cierre lo hacen útil como banco de pruebas para estudiar control de atributos en generación de texto.
-- Adaptación curricular por dificultad: un sistema puede solicitar variantes de un mismo concepto a distintos niveles, generando progresiones de ejercicios para práctica adaptativa.
+- Generacion de bancos de ejercicios para secundaria y bachillerato en China: el modelo recibe las cuatro restricciones pedagogicas y devuelve problemas etiquetados por dificultad y competencia, aptos para importar directamente a una plataforma de ejercicios.
+- Evaluacion adaptativa: al generar bajo demanda problemas de un punto de conocimiento y una dificultad concretos, se puede construir una prueba personalizada para cada alumno en funcion de su perfil de errores.
+- Datos sinteticos para entrenar tutores matematicos: los problemas con enunciado, analisis y respuesta sirven como pares instruccion-respuesta para ajustar modelos de resolucion o de explicacion paso a paso.
+- Creacion de conjuntos de evaluacion controlados: la condicionalidad permite medir la capacidad de un modelo resolutor por punto de conocimiento y nivel de dificultad, controlando el sesgo de distribucion.
+- Curacion de temarios y materiales docentes: generacion masiva de variantes de un mismo tipo de problema para libros de texto o guias de estudio, con revision humana posterior usando el campo de analisis.
+- Investigacion en generacion condicionada: reproduccion del pipeline SFT + DPO del proyecto HARP-Math sobre un backbone publico de 8 B, util como linea base en trabajos de alineacion con preferencias en tareas de generacion estructurada.
+- Deteccion de defectos en problemas generados: dado que el proceso de DPO contrasta versiones revisadas con versiones defectuosas, el modelo puede usarse como generador de candidatos positivos que alimenten clasificadores de calidad de enunciados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: en torno a 16 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB para inferencia cómoda con contexto de 4096.
-- VRAM estimada en cuantización 4-bit (si se genera con herramientas de la comunidad): aproximadamente 5-6 GB de pesos, viable en GPUs de 8-12 GB.
-- GPUs recomendadas: A100 40/80 GB o H100 para despliegue concurrente; RTX 4090 24 GB para inferencia individual en bf16; RTX 3090/4080 16 GB con cuantización.
-- Cabe en GPU de consumo: sí, en RTX 4090 en bf16 y en GPUs de 8-12 GB con cuantización 4-bit.
-- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (tag endpoints_compatible), vLLM y llama.cpp/Ollama previa conversión a GGUF.
+- Inferencia en bf16: los pesos ocupan unos 16,1 GB; se recomienda al menos 18-20 GB de VRAM. Cabe en una RTX 4090 de 24 GB o en una A100/H100 de 40-80 GB.
+- Inferencia cuantizada: en 8 bits el modelo ronda los 8 GB y en 4 bits (NF4 o GGUF Q4) aproximadamente 4,5-5 GB, lo que permite ejecutarlo en GPUs de consumo como RTX 3080/3090, RTX 4060 Ti 16 GB o RTX 4070.
+- Contexto: el entrenamiento uso un corte de 4.096 tokens; aunque la arquitectura base admite 131.072, no hay evidencia de comportamiento fiable por encima de 4.096 en este ajuste.
+- Despliegue: transformers, text-generation-inference (TGI), endpoints compatibles y, por la familia Llama 3.1, vLLM, llama.cpp y Ollama tras conversion a GGUF.
+- Entrenamiento: el paso DPO se ejecuto en 2 x RTX 4090 de 24 GB con LoRA r16 en 4-bit NF4, 94 pasos.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HARP-Math-Llama-3.1-8B-DPO | 8,03B | 4096 (entrenamiento) | Generación de problemas de matemáticas en chino | Llama 3.1 Community | Hugging Face, ModelScope |
-| meta-llama/Llama-3.1-8B | 8,03B | 128K | Propósito general, multilingüe | Llama 3.1 Community | Hugging Face |
-| Qwen2.5-Math-7B (referencia de la familia) | 7B | 4K-32K según variante | Razonamiento y resolución matemática | Apache 2.0 / Qwen | Hugging Face |
+| HARP-Math-Llama-3.1-8B-DPO | 8,03 B | 4.096 (entrenamiento) | Generacion de problemas matematicos en chino con restricciones | Llama 3.1 Community License | Hugging Face (169 descargas) |
+| meta-llama/Llama-3.1-8B | 8,03 B | 131.072 | Modelo base generalista | Llama 3.1 Community License | Hugging Face |
+| Meta-Llama-3.1-8B-Instruct | 8,03 B | 131.072 | Chat e instrucciones generales | Llama 3.1 Community License | Hugging Face |
 
-La comparación con Llama-3.1-8B base es directa en tamaño y licencia, pero el ajuste restringe el comportamiento a una tarea y un idioma. Frente a modelos matemáticos como la familia Qwen-Math, la diferencia es de propósito: aquellos resuelven problemas, este los genera bajo restricciones. No se dispone de datos de rendimiento comparativo.
+La comparativa con ajustes especificos de generacion de problemas matematicos en chino de tamano 8 B no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido: solo genera problemas de matemáticas de bachillerato chino; no es un modelo de resolución ni un asistente general.
-- Idioma único: etiquetado solo para chino; el rendimiento en castellano u otros idiomas no está garantizado.
-- Ruido en las preferencias: el filtrado DPO se basó en juicios de siete dimensiones de qwen-plus, con posible error de evaluación reconocido por el autor.
-- Riesgo de alucinación: los enunciados, resoluciones y respuestas generados pueden contener errores matemáticos o inconsistencias; requieren revisión humana antes de su uso educativo.
-- Contexto de entrenamiento limitado a 4096 tokens, aunque el backbone soporte ventanas mayores; el comportamiento más allá de ese límite no está validado.
-- Licencia Llama 3.1 Community: el uso comercial está sujeto a los términos de dicha licencia, con obligación de conservar la atribución "Built with Llama" y la denominación "Llama".
-- Modelo de nicho con muy poca adopción (148 descargas, 0 likes) y sin benchmarks publicados; no se recomienda para producción sin validación propia.
-- El marcador de cierre `【命题结束】` es parte del formato esperado; los pipelines deben gestionarlo al parsear la salida.
+- Alcance estrecho: esta orientado a la generacion de problemas de matematicas de bachillerato chino bajo condiciones; el autor advierte de que no es un modelo general de resolucion matematica.
+- Idioma: solo se declara chino; el rendimiento en castellano u otros idiomas no esta evaluado ni documentado.
+- Ruido en las preferencias: el filtrado de los pares DPO se basa en una evaluacion automatica de siete dimensiones con GPT-6.1 Sol, y el autor reconoce explicitamente que existe ruido de juicio, lo que puede trasladar sesgos de ese evaluador al modelo.
+- Contexto efectivo: el corte de entrenamiento es de 4.096 tokens; usar ventanas mayores no es recomendable sin validacion propia.
+- Riesgo de alucinacion: no se han publicado evaluaciones de exactitud matematica de las respuestas generadas, por lo que la correccion de los enunciados y soluciones debe verificarse antes de uso en produccion.
+- Restricciones de licencia: Llama 3.1 Community License obliga a conservar la denominacion "Llama" y la atribucion "Built with Llama", e impone las condiciones de uso establecidas por Meta.
+- Sin evaluacion externa: la ficha del repositorio no incluye benchmarks ni comparaciones; el modelo tiene 169 descargas y 0 likes, sin validacion comunitaria documentada.
+- Unidad de salida: el uso requiere parsear el terminador `【命题结束】`; la ausencia de ese terminador puede indicar truncamiento por el limite de tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wangchong123321/HARP-Math-Llama-3.1-8B-DPO
+- Dataset del proyecto (1.500 pares de preferencia y puntuaciones en siete dimensiones): https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500
+- Tabla de auditoria de los pares rechazados: https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500/blob/main/review/audit/llama_1500.csv
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Dataset de preferencias y auditoría: https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500
-- Tabla de auditoría de las 1.500 preferencias: https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500/blob/main/review/audit/llama_1500.csv
-- Repositorio en ModelScope: https://www.modelscope.cn/datasets/tjnu_edu_community/HARP-Math-Dataset_qwen3-8B
-- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/

@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Arete-27B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de lenguaje NousResearch/Arete-27B (27 000 millones de parametros) sobre hardware de aceleracion Tenstorrent Blackhole, concretamente en una tarjeta P150. No se trata de un modelo nuevo: es un "bundle" de scripts, manifiesto y kernels que adapta los pesos del modelo base al formato bfp4 empaquetado y al runtime TT-NN (ttnn 0.83.0), exponiendolo mediante un servidor HTTP compatible con la API de OpenAI.
+Arete-27B-tt-model es un paquete de despliegue publicado por Xylolabs para ejecutar el modelo de lenguaje NousResearch/Arete-27B sobre aceleradores Tenstorrent Blackhole. No se trata de un modelo entrenado desde cero, sino de una integración de inferencia: scripts, manifiesto y kernels que permiten servir los pesos originales de Arete-27B en hardware Tensix con un servidor HTTP compatible con la API de OpenAI.
 
-El problema que resuelve es la portabilidad: el modelo solo puede cargarse si se dispone de los pesos ya convertidos (publicados en Xylolabs/Arete-27B-Tenstorrent-Tensix, 18,57 GB en bfp4-packed) y de la pila de software adecuada (TT-KMD >= 2.11, tt-model-manager, SFPI 7.96.0). El paquete automatiza ese proceso con un instalador y comandos de ciclo de vida (`pull`, `serve`, `check`, `stop`).
+El modelo subyacente tiene 27.000 millones de parámetros y una ventana de contexto limitada en esta integración a 4.224 tokens (`max_model_len = 4224`). Los pesos se almacenan en formato bfp4-packed (block floating point de 4 bits) y ocupan 18,57 GB. La relevancia de esta ficha radica en que demuestra la viabilidad de ejecutar modelos de escala 27B en un único chip Blackhole P150 con 84,9 W de consumo medido, abriendo la puerta a despliegues de IA local de bajo consumo energético.
 
-Es relevante porque populariza la inferencia de un modelo de 27B en silicio no-GPU, con cifras medidas de 502,5 ms de TTFT y 21,09 tokens/s en un chip P150, y hasta 49,41 tokens/s en cuatro chips p300c (QuietBox 2). El modelo base sigue la licencia Apache 2.0 y el bundle tambien.
+La integración expone un servidor monousuario (`max_num_seqs = 1`), con soporte de tool calling y un modo de razonamiento desactivable mediante plantilla de chat. El proyecto se distribuye bajo licencia Apache-2.0 y está orientado a entornos Linux x86_64 con el driver TT-KMD 2.11 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de NousResearch/Arete-27B; no se detalla en la model card del bundle) |
-| Parametros totales | 27B (segun el nombre del modelo base) |
+| Arquitectura | Transformer (modelo base NousResearch/Arete-27B); pesos en bfp4-packed |
+| Parametros totales | 27.000 millones (según nombre del modelo base; cifra exacta no disponible) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4224 tokens (`max_model_len = 4224` en el servidor de inferencia) |
-| Tipos de cuantizacion | bfp4 empaquetado (`bfp4-packed/`, 18,57 GB) |
+| Longitud de contexto | 4.224 tokens en esta integración (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp4-packed (block floating point de 4 bits); 18,57 GB de pesos |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (script y manifiesto del bundle, Copyright 2026 Jiyong Youn y Xylolabs Inc.; pesos bajo la licencia de NousResearch/Arete-27B, Apache 2.0) |
-| Formato de pesos | bfp4-packed con carga via TT-NN desde el repositorio Xylolabs/Arete-27B-Tenstorrent-Tensix |
+| Licencia | Apache-2.0 (scripts, manifiesto y pesos) |
+| Formato de pesos | bfp4-packed (repositorio Xylolabs/Arete-27B-Tenstorrent-Tensix, commit `962cabafe99d`) |
 
 ## Arquitectura y entrenamiento
 
-La ficha corresponde a un paquete de despliegue, no a un entrenamiento nuevo: el modelo es NousResearch/Arete-27B, y la model card del bundle no detalla composicion del dataset, numero de tokens, tecnicas de alineacion (RLHF, DPO) ni innovaciones de atencion. Lo que si se describe es la pila de ejecucion: motor `tensix-runner`, kernels `tensix-kernels` (commits fijados en `install.sh`), runtime `ttnn==0.83.0` y cuantizacion bfp4 empaquetada. La instalacion provisional SFPI 7.96.0 en el entorno virtual del bundle si es necesario.
+Arete-27B-tt-model no añade entrenamiento propio: empaqueta el modelo base NousResearch/Arete-27B para su ejecución sobre la pila software de Tenstorrent. La inferencia se realiza con `tensix-runner` y `tensix-kernels` (commits fijados en `install.sh`) sobre `ttnn==0.83.0`, que gestiona la compilación de kernels TT-NN por longitud de prompt en un directorio `.tt-cache` durante el primer arranque.
 
-La primera ejecucion compila kernels TT-NN por longitud de prompt en el directorio `.tt-cache`, por lo que el arranque inicial adicional es previsible. El bundle se apoya en `tt-model-manager` (`tt-model`) para gestionar descarga, servicio y comprobacion, y ofrece un servidor HTTP compatible con OpenAI. El modelo base esta asociado a dos agentes de codigo (el prompt de inicio rapido para agentes) y soporta modo "thinking" opcional: por defecto desactivado, se activa con `"chat_template_kwargs": {"enable_thinking": true}`.
+Los pesos se cuantizan a bfp4-packed, un formato de coma flotante por bloques de 4 bits optimizado para las unidades Tensix. El modelo se sirve mediante un servidor HTTP compatible con OpenAI con `max_num_seqs = 1`. El modo de razonamiento viene desactivado por defecto y se activa pasando `"chat_template_kwargs": {"enable_thinking": true}` en la petición. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles y en otros idiomas no especificados (no hay lista de idiomas en la fuente).
-- Razonamiento en modo extendido mediante "thinking mode" desactivable, que activa y desactiva etiquetas think en la respuesta.
-- Soporte de tool calling y function calling (`tt-model check --tools`).
-- Integracion con agentes de codigo mediante el prompt de inicio rapido.
-- Conversacion multicanal con historial de prompt limitado a 4224 tokens.
-- Mecanismo de cuantizacion bfp4 orientado a aceleradores Tenstorrent, con validacion de fidelidad mediante KL divergence y answer-check accuracy (publicados en el repositorio de pesos, no en esta model card).
+- Generación de texto en modo servidor compatible con la API de OpenAI.
+- Tool calling y function calling: la model card cita `tt-model check --tools` y un cambio reciente que preserva los tipos de argumento en las llamadas a herramientas.
+- Modo de razonamiento (etiquetas think) activable por petición; desactivado por defecto.
+- Salida en streaming, con soporte de listas y ocultación de cadenas de parada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modelo únicamente de texto (`pipeline_tag: text-generation`); sin visión ni audio documentados.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent en laboratorio: cargar un modelo de 27B con una P150 o un QuietBox 2 y medir TTFT, prefijo y generacion frente a una raspberry o GPU comercial; util para justificar o descartar compras de aceleradores.
-- Prototipado de asistentes de codigo locales: el servidor es compatible con OpenAI, por lo que basta cambiar el `base_url` a `http://<host>:20000` para conectar clientes como IDEs o CLIs; la API de tools permite ejecutar operaciones de edicion.
-- Investigacion en lenguajes de cuantizacion: publicar benchmarks con bfp4 empaquetado y compararlos con bf16 en el mismo modelo base; la model card ofreceria la referencia de KL divergence.
-- Despliegue en entornos con restricciones de energia o espacio: el perfil p150 consume 84,9 W, lo que encaja en cajas con limite termico y sin ranura PCIe de gran formato.
-- Agentes multi-paso sobre tareas acotadas: max_num_seqs = 1 y 4224 tokens de contexto hacen que el sistema sirva mejor a un unico usuario interactivo que a una flota; valido para copilotos personales.
-- Reproduccion de conversaciones con un backend OpenAI-compatible en un servidor de desarrollo interno, sin depender de APIs en la nube, cuando la privacidad de los datos impide salir del centro de datos.
-- Docencia y demostraciones: el arranque con cuatro comandos (`pull`, `serve`, `check`, `stop`) permite mostrar un LLM de 27B en silicio especializado a un grupo de estudiantes en una sesion.
+- Atención al cliente local: el servidor OpenAI-compatible permite conectar un modelo de 27B a un chatbot corporativo con privacidad de datos, aunque limitado a 4.224 tokens de contexto y un usuario concurrente.
+- Asistente de programación en estación de trabajo: con tool calling habilitado, el modelo puede invocar funciones de shell o editores en flujos de trabajo de un único desarrollador sobre hardware Blackhole.
+- Investigación en eficiencia energética: con 3,877 J/token medidos en P150 y 84,9 W de consumo, es un banco de pruebas para estudiar coste energético por token en modelos de 27B.
+- Despliegue en borde con hardware QuietBox 2: el perfil p300x2 sirve 49,41 tokens/s con 4 chips Blackhole, adecuado para entornos donde no se dispone de GPU NVIDIA.
+- Validación de tool calling en pipelines de IA: `tt-model check --tools` permite verificar de forma reproducible el comportamiento de function calling antes de integrarlo en agentes.
+- Prototipado de razonamiento con modo think: activar `enable_thinking` por petición permite comparar respuestas con y sin cadena de razonamiento en tareas de análisis.
+- Servicio de un único inquilino para documentos confidenciales: el límite de un usuario concurrente y el despliegue local encajan en escenarios de cumplimiento estricto.
 
 ## Benchmarks y rendimiento
 
-La model card publica solo medidas de rendimiento de inferencia (no benchmarks academicos como MMLU, HumanEval o GSM8K). Las cifras corresponden a QuietBox 2 con 4x Blackhole p300c, TDP 180 W, ttnn 0.83.0, ISL 512, OSL 128, un solo usuario.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí documenta rendimiento de inferencia medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, `ttnn==0.83.0`, ISL 512, OSL 128, 1 usuario):
 
 | Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 502,5 | 1019,0 | 21,09 | 84,9 | 3,877 | 1 chip bfp4-packed (d4096: 20,58) |
-| p300 | 512 | 128 | 1 | 319,8 | 1601,1 | 31,90 | 143,4 | 4,267 | 2 chips bfp4-packed (d4096: 31,38) |
-| p300x2 | 512 | 128 | 1 | 235,3 | 2176,3 | 49,41 | 262,2 | 4,971 | 4 chips bfp4-packed (d4096: 48,67) |
+| p150 | 512 | 128 | 1 | 502,5 | 1.019,0 | 21,09 | 84,9 | 3,877 | 1 chip, bfp4-packed (d4096: 20,58) |
+| p300 | 512 | 128 | 1 | 319,8 | 1.601,1 | 31,90 | 143,4 | 4,267 | 2 chips, bfp4-packed (d4096: 31,38) |
+| p300x2 | 512 | 128 | 1 | 235,3 | 2.176,3 | 49,41 | 262,2 | 4,971 | 4 chips, bfp4-packed (d4096: 48,67) |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Para divergencia KL y precisión en comprobaciones de respuesta, la model card remite al repositorio Xylolabs/Arete-27B-Tenstorrent-Tensix.
 
 ## Requisitos de hardware
 
-- Acelerador Tenstorrent Blackhole P150 (1 chip) como minimo; perfiles escalables a p300 (2 chips) y p300x2 (4 chips).
-- Memoria del servidor: pesos bfp4-packed de 18,57 GB, aparte del cache de kernels TT-NN y del entorno de ejecucion.
-- Consumo medido: 84,9 W en p150; 143,4 W en p300; 262,2 W en p300x2 (limite del QuietBox 2: 180 W por chip p300c).
-- CPU: Linux x86_64 con TT-KMD >= 2.11 y SFPI 7.96.0.
-- GPU consumer (RTX 4090, etc.): no disponible; el bundle apunta a aceleradores Tenstorrent y no se describen rutas alternativas.
-- Opciones de despliegue: `tt-model` (`pull`, `serve`, `check`, `stop`) con servidor HTTP compatible con OpenAI; vLLM aparece en las etiquetas pero la model card no detalla su configuracion; llama.cpp, Ollama y TGI no estan soportados segun la documentacion disponible.
-- Latencia y throughput: TTFT de 235,3-502,5 ms y 21,09-49,41 tokens/s segun perfil (ver tabla anterior).
-- Restriccion de concurrencia: `max_num_seqs = 1`, `max_model_len = 4224`; el rendimiento por encima de un usuario no esta medido.
-- La primera ejecucion compila kernels TT-NN por longitud de prompt, con latencia adicional desconocida hasta completar `.tt-cache`.
+- Hardware obligatorio: al menos 1 chip Tenstorrent Blackhole P150 (perfil p150). Escalable a 2 chips (p300) y 4 chips (p300x2).
+- Software: Linux x86_64, TT-KMD >= 2.11, `tt-model-manager` y `ttnn==0.83.0`. `install.sh` instala SFPI 7.96.0 en el entorno virtual del bundle si hace falta.
+- Memoria: 18,57 GB de pesos bfp4-packed; no se especifica VRAM/HBM mínima adicional en la información disponible.
+- No cabe en GPU consumer NVIDIA: el backend es exclusivamente Tenstorrent Tensix.
+- Despliegue: `tt-model pull`, `tt-model serve --port 20000`, `tt-model check`; no se documentan vLLM, llama.cpp, Ollama ni TGI como alternativas reales (la etiqueta `vllm` aparece pero el servidor descrito es OpenAI-compatible propio).
+- Rendimiento: 21,09 tokens/s en P150, 31,90 en P300, 49,41 en P300x2 (generación); TTFT de 502,5 / 319,8 / 235,3 ms respectivamente.
+- Compilación: el primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`, con coste de arranque inicial no cuantificado.
 
 ## Comparativa con modelos similares
 
-No disponible: la model card es un paquete de despliegue, no un modelo con benchmark ni alternativas de la misma categoria documentadas. La unica comparacion explicita es con el modelo base NousResearch/Arete-27B, sin metricas de calidad lado a lado en esta fuente.
+No se dispone de datos de modelos comparables en la información proporcionada (ni de calidad ni de rendimiento en hardware equivalente). La comparación cualitativa con el modelo base original sí es posible:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Arete-27B-tt-model | 27B | 4.224 tokens (esta integración) | Apache-2.0 | bfp4-packed | Hugging Face + tt-model-manager |
+| NousResearch/Arete-27B | 27B | no disponible | Apache-2.0 | pesos originales | Hugging Face |
+| Alternativas de 27B en GPU | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Servidor HTTP de una sola peticion simultanea (`max_num_seqs = 1`), no apto para cargas concurrentes ni produccion multiusuario.
-- Ventana de contexto efectiva de 4224 tokens, mucho mas corta que la del modelo base (longitud nativa no disponible en esta ficha).
-- La cuantizacion bfp4 introduce degradacion de calidad: la model card remite a KL divergence y answer-check accuracy en el repositorio de pesos, sin numeros en este documento.
-- Thinking mode desactivado por defecto; no activarlo cambia significativamente el perfil de respuestas, por lo que conviene fijarlo explicitamente.
-- Primera ejecucion con latencia elevada por compilacion de kernels (cache `.tt-cache`).
-- Software fragil: los commits de `tensix-runner` y `tensix-kernels` estan fijados en `install.sh`; no se documenta compatibilidad con versiones anteriores ni futuras.
-- Dependencia de un kernel para Blackhole; no se documenta soporte para Wormhole ni para GPU.
-- Proyecto comunitario: la model card declara que no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc., y que Blackhole, Tensix y Wormhole son marcas registradas.
-- La licencia Apache 2.0 cubre scripts y manifiesto del bundle; los pesos siguen la de NousResearch/Arete-27B (tambien Apache 2.0). El aviso de derechos de autor menciona a Jiyong Youn y Xylolabs Inc.
-- Idiomas soportados, sesgos y tasa de alucinacion no estan documentados en esta fuente; no se puede acreditar comportamiento multilingue ni de seguridad.
-- La version del bundle es 2026-12-27; el changelog indica correcciones en el formateo de resultados de tools y en los errores de peticiones mal formadas. Actualizaciones futuras no garantizadas.
+- Contexto reducido a 4.224 tokens en esta integración, muy por debajo de lo habitual en modelos de 27B.
+- Concurrencia limitada a un único usuario (`max_num_seqs = 1`); no apto para cargas multiinquilino.
+- Requiere hardware específico Tenstorrent Blackhole y driver TT-KMD >= 2.11; no funciona en GPU NVIDIA ni en CPU.
+- La primera petición compila kernels TT-NN por longitud de prompt, lo que introduce latencias de arranque no cuantificadas.
+- Cuantización bfp4 de 4 bits: la model card no publica datos de pérdida de calidad en esta ficha (remite al repositorio de pesos para KL y precisión).
+- Riesgo de alucinación no evaluado en la información disponible.
+- Idiomas soportados y sesgos no documentados.
+- Falta de personalidad jurídica con Tenstorrent: proyecto comunitario independiente, no afiliado ni patrocinado; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Licencia Apache-2.0 permite uso comercial, pero los pesos dependen de la licencia del modelo base NousResearch/Arete-27B (también Apache-2.0).
+- El modelo no aporta benchmark de calidad; no debe asumirse ninguna capacidad sin verificación propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Arete-27B-tt-model
 - Modelo base: https://huggingface.co/NousResearch/Arete-27B
-- Pesos convertidos: https://huggingface.co/Xylolabs/Arete-27B-Tenstorrent-Tensix
-- Motor tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Kernels tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Gestor tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Arete-27B-Tenstorrent-Tensix
+- Guía Model Zoo: https://modelzoo.xylolabs.com/m/arete-27b-tt-model/
+- tenstorrent/tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- tensix-bfp-gptq (assets y contexto): https://github.com/XylolabsInc/tensix-bfp-gptq

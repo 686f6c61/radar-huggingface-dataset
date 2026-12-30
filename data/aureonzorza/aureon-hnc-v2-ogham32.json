@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "AureonZorza/aureon-hnc-v2-ogham32",
+  "slug": "aureonzorza-aureon-hnc-v2-ogham32",
+  "author": "AureonZorza",
+  "url": "https://huggingface.co/AureonZorza/aureon-hnc-v2-ogham32",
+  "created_at": "2026-12-30T13:21:59.000Z",
+  "updated_at": "2026-12-30T13:41:41.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "aureon",
+    "hnc",
+    "harmonic-nexus-core",
+    "ogham32",
+    "gpnc",
+    "quantization",
+    "sub-2-bit",
+    "prime-compression",
+    "ocdm",
+    "wavepacket",
+    "scientific-computing",
+    "sovereign-ai",
+    "text-generation",
+    "en",
+    "dataset:AureonZorza/aureon-hnc-research-compendium",
+    "dataset:GaryLeckey/aureon-isambard-runs",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16671908,
+  "storage_human": "17 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sub-2-Bit Compression, Bijection & Fresnel OCDM Verification",
+      "dataset": "Aureon HNC v2 Gate F5 & Full-7B GPNC Suite",
+      "metric": "7B GPNC Compression vs BF16 (x)",
+      "value": 9.1429
+    },
+    {
+      "task": "Sub-2-Bit Compression, Bijection & Fresnel OCDM Verification",
+      "dataset": "Aureon HNC v2 Gate F5 & Full-7B GPNC Suite",
+      "metric": "7B GPNC Mean Cosine Similarity",
+      "value": 0.8945
+    },
+    {
+      "task": "Sub-2-Bit Compression, Bijection & Fresnel OCDM Verification",
+      "dataset": "Aureon HNC v2 Gate F5 & Full-7B GPNC Suite",
+      "metric": "Ogham32 Lossless Bijection (10k Fuzz %)",
+      "value": 100
+    },
+    {
+      "task": "Sub-2-Bit Compression, Bijection & Fresnel OCDM Verification",
+      "dataset": "Aureon HNC v2 Gate F5 & Full-7B GPNC Suite",
+      "metric": "RNS-CRT Exact Integer Matmul Max Error",
+      "value": 0
+    },
+    {
+      "task": "Sub-2-Bit Compression, Bijection & Fresnel OCDM Verification",
+      "dataset": "Aureon HNC v2 Gate F5 & Full-7B GPNC Suite",
+      "metric": "36-Ch Fresnel OCDM Output SNR at 0dB AWGN (dB)",
+      "value": 14.908
+    }
+  ],
+  "sources": []
+}

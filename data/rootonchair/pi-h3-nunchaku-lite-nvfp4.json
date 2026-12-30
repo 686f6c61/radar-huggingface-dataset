@@ -5,7 +5,7 @@
   "author": "rootonchair",
   "url": "https://huggingface.co/rootonchair/pi-H3-nunchaku-lite-nvfp4",
   "created_at": "2026-12-27T18:44:40.000Z",
-  "updated_at": "2026-12-29T05:18:48.000Z",
+  "updated_at": "2026-12-30T08:29:59.000Z",
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-video",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 728,
+  "downloads_30d": 767,
   "trending_score": 0,
   "parameters": 12112241728,
   "parameters_human": "12.11B",

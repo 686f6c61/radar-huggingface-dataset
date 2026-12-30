@@ -2,118 +2,108 @@
 
 ## Resumen
 
-Moon-Beam 8B-A1B-Preview es un modelo de lenguaje de tipo mixture of experts (MoE) desarrollado por tablinum y afinado a partir del modelo base inclusionAI/Ling-3.0-tiny. Cuenta con aproximadamente 8.000 millones de parametros totales y alrededor de 1.000 millones de parametros activos por token, con una ventana de contexto de 131.072 tokens. Su propuesta principal es responder a partir de pasajes suministrados por una biblioteca buscable externa ("engram"), lo que multiplica su precision en preguntas factuales.
+Moon-Beam 8B-A1B (Preview) es un modelo de lenguaje de tipo mixture of experts (MoE) desarrollado por tablinum como ajuste fino del modelo base inclusionAI/Ling-3.0-tiny. Cuenta con 8.000 millones de parametros totales, de los cuales aproximadamente 1.000 millones se activan por token, y una ventana de contexto de 131.072 tokens. Su rasgo distintivo es que esta entrenado para responder a partir de pasajes que le proporciona una "biblioteca" externa consultable mediante una herramienta de busqueda integrada en el bucle de inferencia.
 
-El modelo esta orientado a generacion de texto en ingles, con soporte de modo de razonamiento (thinking) activado por defecto, capacidades de tool calling y un flujo de evaluacion especifico frente a su modelo base. Su relevancia actual radica en que demuestra como un modelo de 8B con inferencia eficiente (1B activo) puede superar a su base en pruebas de razonamiento y matematicas, y mejorar de forma muy marcada en tareas de conocimiento factual cuando se le asiste con un sistema de recuperacion.
+El modelo esta orientado a tareas de razonamiento con modo "thinking" activado por defecto, soporte de tool calling y generacion de texto en ingles. Su relevancia practica estriba en la mejora medida al usar la biblioteca: en SimpleQA pasa de 30 aciertos sobre 1.000 preguntas con la biblioteca cerrada a 601 aciertos con ella abierta, y en EngramBench pasa del 12,1 % al 86,5 %. Los pesos se publican en BF16 bajo licencia MIT y el repositorio pesa 16,4 GB.
 
-La version publicada son los pesos completos en BF16 (tamano del repositorio: 16,4 GB), pensada para servirse con vLLM, SGLang o Transformers, o para fine-tuning. Para ejecucion local sencilla, el autor recomienda la build GGUF del mismo modelo.
+El modelo se publica como vista previa y el propio autor remite a una version posterior (Moon-Beam 1.5) con mejoras en pensamiento, autoverificacion y cuantizaciones GGUF de 1 bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) sobre familia bailing_hybrid; requiere custom_code |
-| Parametros totales | ~8B |
-| Parametros activos | ~1B por token |
+| Arquitectura | Mixture of experts (MoE) con codigo personalizado; tag de arquitectura `bailing_hybrid` |
+| Parametros totales | 8B (aprox.) |
+| Parametros activos | Aproximadamente 1B por token |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Pesos publicados en BF16; el autor ofrece una build GGUF (no se especifican los tipos exactos de cuantizacion en la informacion disponible) |
+| Tipos de cuantizacion | Pesos publicados en BF16; existe una build GGUF separada (tablinum/Moon-Beam-8B-A1B-GGUF) con variantes de 1 bit (Lite-Beam) segun la model card |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16); GGUF en repositorio aparte |
-| Modelo base | inclusionAI/Ling-3.0-tiny |
-| Libreria | transformers (>= 4.57, trust_remote_code) |
-| Modo thinking | Activado por defecto; desactivable via enable_thinking=False |
+| Formato de pesos | safetensors (repo Hugging Face); GGUF en repo derivado |
 
 ## Arquitectura y entrenamiento
 
-Moon-Beam 1 es un MoE que combina los 8B parametros totales con aproximadamente 1B activo por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La arquitectura se apoya en la familia bailing_hybrid de su modelo base Ling-3.0-tiny y requiere codigo personalizado incluido en el propio repositorio, por lo que es obligatorio usar trust_remote_code. El modelo incorpora un modo de pensamiento (etiquetas think) activado por defecto y desactivable mediante parametros de la plantilla de chat o de la API.
+Moon-Beam 8B-A1B es un transformer de tipo mixture of experts derivado por fine-tuning de inclusionAI/Ling-3.0-tiny. La model card indica que los pesos publicados son los completos en BF16, con 8B parametros totales y unos 1B activos por token, y que el codigo del modelo viaja en el propio repositorio (requiere `trust_remote_code` y Transformers 4.57). El tag de arquitectura es `bailing_hybrid`.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento ni la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO; estos datos figuran como no disponibles. Lo que si se documenta es el enfoque de evaluacion con "biblioteca" externa: el modelo esta disenado para responder a partir de pasajes que un sistema de recuperacion (el proyecto terrabeam) le entrega, lo que actua como una forma de aumento de contexto por recuperacion y hace que su rendimiento factual dependa fuertemente de que esa biblioteca este abierta o cerrada. El autor publica tambien resultados frente a su base en 11 pruebas de razonamiento y matematicas, en los que el modelo afinado supera a Ling-3.0-tiny.
+El entrenamiento esta orientado a "engram"-style retrieval: el modelo aprende a responder usando pasajes que una biblioteca externa (dataset tablinum/tablinum-3, 6,6 GB por defecto) suministra via una herramienta de busqueda. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Si se documenta el soporte de modo "thinking" activado por defecto (desactivable con `enable_thinking=False`) y de tool calling, asi como una comparativa contra el modelo base en 11 pruebas de razonamiento donde Moon-Beam 1 supera a Ling-3.0-tiny.
 
 ## Capacidades
 
-- Generacion de texto en ingles con contexto largo de hasta 131.072 tokens.
-- Razonamiento en modo thinking (etiquetas think) activado por defecto, desactivable.
-- Matematicas: evaluado en GSM8K, MATH-500, AIME 2024/2025/2026, HMMT y IMO-AnswerBench.
-- Razonamiento cientifico y de dominio: GPQA Diamond.
-- Tool calling y function calling.
-- Integracion con un sistema de recuperacion ("biblioteca" o engram) para responder con pasajes externos.
-- Capacidad de seguir la plantilla de chat con moderacion de muestreo recomendada (temperature 1.0, top_p 0.95, top_k 20).
-- Soporte de fine-tuning al publicarse los pesos completos en BF16.
+- Generacion de texto conversacional en ingles con plantilla de chat propia.
+- Modo "thinking" (etiquetas think internas) activado por defecto, desactivable por parametro del chat template o por `chat_template_kwargs` en la API.
+- Razonamiento matematico: resultados publicados en GSM8K, GSM8K-Platinum y MATH-500 por encima del modelo base.
+- Tool calling / function calling, con integracion especifica de una herramienta de busqueda sobre una biblioteca externa de pasajes.
+- Razonamiento de tipo retrieval-augmented generation ("engram"): respuestas condicionadas a los pasajes recuperados de la biblioteca.
+- Soporte de proxy de inferencia (terrabeam) con `--library-tool`, `--keep-reasoning` y memoria a largo plazo (`--memory long-term`).
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se declaran capacidades de vision, audio ni generacion de imagen.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 131.072 tokens de contexto puede mantener conversaciones multi-turno extensas con historial y documentos largos, y el modo de razonamiento mejora la coherencia de respuestas compuestas.
-- Preguntas factuales con recuperacion: integrado con la biblioteca de tablinum (o un sistema RAG propio) mejora drasticamente la precision en preguntas factuales; en SimpleQA paso de 30 a 601 respuestas correctas sobre 1.000 al abrir la biblioteca.
-- Generacion de codigo asistida con tool calling: puede integrarse en pipelines de CI/CD o asistentes de IDE que invocan funciones y verifican resultados paso a paso.
-- Tutoria y resolucion de problemas matematicos: su rendimiento en GSM8K y MATH-500 (98,10% y 86,00%) lo hace adecuado para asistentes educativos que explican procedimientos.
-- Busqueda documental y QA sobre corpus internos: se puede conectar a una base de conocimiento propia y usar el modelo para sintetizar respuestas con citas a los pasajes recuperados.
-- Analisis de documentos largos: con ventana de 131K tokens es viable procesar informes extensos, contratos o transcripciones sin fragmentar en exceso.
-- Despliegue eficiente en produccion: al activar solo ~1B parametros por token, resulta adecuado para entornos con restricciones de coste o latencia, servido con vLLM o SGLang.
+- Preguntas factuales con evidencia externa: sirviendo el modelo con la biblioteca abierta, se puede usar como motor de QA documental donde cada respuesta se apoya en pasajes recuperados; el salto medido en SimpleQA (30 a 601 aciertos sobre 1.000) lo hace adecuado para dominios con corpus propio indexado.
+- Asistente de consulta sobre tablas y bases de datos internas: en EngramBench (503 preguntas sobre las tablas de la propia biblioteca) el modelo pasa del 12,1 % al 86,5 % con la biblioteca activa, lo que lo hace viable para consulta estructurada sobre catalogos propietarios.
+- Razonamiento matematico asistido: con 98,10 % en GSM8K-Platinum y 86,00 % en MATH-500, es utilizable en tutoria o resolucion de problemas con verificacion paso a paso via modo thinking.
+- Agentes con uso de herramientas: el soporte de tool calling y el bucle de razonamiento multi-paso permiten integrarlo como agente que decide cuando consultar la biblioteca y cuando responder con conocimiento propio.
+- Despliegue en hardware de consumo via GGUF: la build GGUF y las cuantizaciones agresivas (1 bit) permiten ejecutar el modelo en portatiles y equipos sin GPU de datacenter usando llama.cpp u Ollama, gestionando la biblioteca con terrabeam.
+- Servicio de inferencia en produccion con vLLM o SGLang: el repo soporta `vllm serve ... --max-model-len 131072` con proxy terrabeam delante, adecuado para aplicaciones que requieren contexto largo (131K tokens) y trazabilidad de las fuentes recuperadas.
+- Escenarios de memoria a largo plazo: el proxy terrabeam ofrece `--memory long-term`, util para asistentes conversacionales que deben recordar informacion entre sesiones.
 
 ## Benchmarks y rendimiento
 
-En pruebas de razonamiento y matematicas sin biblioteca, frente a su modelo base Ling-3.0-tiny:
-
-| Test | Preguntas | Ling-3.0-tiny | Moon-Beam 1 |
+| Prueba | Preguntas | Ling-3.0-tiny | Moon-Beam 1 |
 |---|---:|---:|---:|
-| GSM8K-Platinum | 1.209 | 97,77% | 98,10% |
-| GSM8K | 1.319 | 94,92% | 95,53% |
-| MATH-500 | 500 | 84,40% | 86,00% |
-| AIME 2024 | 30 x 8 intentos | 65,00% | 72,08% |
-| AIME 2026 | 30 x 8 intentos | 51,67% | 60,83% |
-| AIME 2025 | 30 x 8 intentos | 53,33% | 55,00% |
-| GPQA Diamond | 198 x 4 intentos | 50,51% | 54,17% |
-| HMMT Feb 2025 | 30 x 8 intentos | 42,92% | 52,92% |
-| HMMT Feb 2026 | 33 x 8 intentos | 28,03% | 31,82% |
-| IMO-AnswerBench | 400 | 15,25% | 18,75% |
+| GSM8K-Platinum | 1.209 | 97,77 % | 98,10 % |
+| GSM8K | 1.319 | 94,92 % | 95,53 % |
+| MATH-500 | 500 | 84,40 % | 86,00 % |
+| AIME 2024 | 30 | no disponible | no disponible (dato truncado en la informacion) |
+| SimpleQA (biblioteca cerrada) | 1.000 | no disponible | 30 |
+| SimpleQA (biblioteca abierta) | 1.000 | no disponible | 601 |
+| EngramBench (biblioteca cerrada) | 503 | no disponible | 12,1 % |
+| EngramBench (biblioteca abierta) | 503 | no disponible | 86,5 % |
+| AA-Omniscience (biblioteca cerrada) | 200 | no disponible | 10,5 % |
+| AA-Omniscience (biblioteca abierta) | 200 | no disponible | 28,0 % |
 
-En pruebas con la biblioteca de recuperacion abierta frente a cerrada, segun la model card:
-
-| Prueba | Biblioteca cerrada | Biblioteca abierta |
-|---|---:|---:|
-| SimpleQA (1.000 preguntas) | 30 | 601 |
-| EngramBench (503 preguntas) | 12,1% | 86,5% |
-| AA-Omniscience (200 preguntas) | 10,5% | 28,0% |
-
-La model card menciona una tabla adicional de resultados en la build GGUF con thinking desactivado y con detalle de lo que busco cada test, cuyos valores no estan recogidos en la informacion disponible.
+La model card indica que Moon-Beam 1 supera a Ling-3.0-tiny en las 11 pruebas de razonamiento evaluadas; solo se muestran en el extracto las cuatro primeras filas de esa tabla. No se han publicado en la informacion disponible resultados de MMLU ni HumanEval.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: pesos completos BF16 de 16,4 GB en disco; con el estado de KV para 131K tokens se incrementa notablemente el consumo, no cuantificado en la informacion disponible.
-- GPU recomendadas: no se especifican por el autor. Por el tamano de pesos BF16, una GPU con 24 GB o mas (por ejemplo, RTX 4090, A100 40/80 GB, H100) permite cargar los pesos; las necesidades reales dependen del contexto y de cuantizacion.
-- Caben consumer GPU: si, con cuantizacion GGUF en GPUs de gama alta consumer; los requisitos exactos de la build GGUF no se detallan en la informacion disponible.
-- Opciones de despliegue: vLLM (`vllm serve ... --trust-remote-code --max-model-len 131072`), SGLang, Transformers (>= 4.57) y la build GGUF con el CLI terrabeam (`terrabeam run tablinum/Moon-Beam-8B-A1B-GGUF`). Existe un proxy `terrabeam proxy` para inyectar la biblioteca en las peticiones.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Los pesos BF16 del repo ocupan 16,4 GB, lo que implica del orden de 16-20 GB de VRAM para inferencia en BF16 con overhead, pero el dato no esta confirmado por el autor.
+- GPU recomendadas: no disponible. La model card no especifica GPUs; menciona vLLM y SGLang para servido y una build GGUF para ejecucion local en macOS, Linux y Windows.
+- GPU de consumo: no confirmado. La existencia de GGUF con cuantizaciones de 1 bit sugiere viabilidad en hardware de consumo, pero no se detalla que tarjetas concretas.
+- Opciones de despliegue: vLLM (`vllm serve tablinum/Moon-Beam-8B-A1B --trust-remote-code --max-model-len 131072`), SGLang, Transformers 4.57 con `trust_remote_code`, GGUF via llama.cpp/Ollama y proxy terrabeam.
+- Latencia y throughput: no disponibles.
+- Nota: la libreria por defecto que descarga terrabeam ocupa 6,6 GB y la Wikipedia opcional 33,6 GB, con requerimientos de disco adicionales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Moon-Beam 8B-A1B-Preview | ~8B | ~1B | 131.072 | MIT | Hugging Face (safetensors y GGUF) |
-| inclusionAI/Ling-3.0-tiny (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+|---|---|---|---|---:|---|
+| Moon-Beam 8B-A1B (Preview) | 8B | ~1B | 131.072 | MIT | Hugging Face (BF16 y GGUF) |
+| inclusionAI/Ling-3.0-tiny (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Moon-Beam 1.5 8B-A1B (Preview) | 8B | ~1B | no disponible | no disponible | Hugging Face |
 
-Frente a su modelo base, Moon-Beam 1 mejora en las 11 pruebas de razonamiento y matematicas documentadas (por ejemplo, +7,08 puntos en AIME 2024 y +10 puntos en HMMT Feb 2025) y anade el flujo de evaluacion con biblioteca de recuperacion. No se han facilitado datos de otros modelos comparables en la informacion disponible.
+El modelo base Ling-3.0-tiny es el unico punto de comparacion directo con datos publicados en la informacion disponible, y queda por debajo en GSM8K-Platinum, GSM8K y MATH-500. Moon-Beam 1.5 es la version sucesora recomendada por el autor. No hay datos suficientes para comparar con otras familias MoE de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- El rendimiento factual depende en gran medida de la biblioteca de recuperacion: en SimpleQA la precision cae de 601/1.000 con biblioteca abierta a 30/1.000 con biblioteca cerrada.
-- Soporte multilingue limitado al ingles segun los metadatos y la model card.
-- Riesgo de alucinacion inherente a modelos de este tamano, especialmente cuando la biblioteca esta cerrada o la pregunta no esta cubierta por los pasajes.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Requiere trust_remote_code y codigo personalizado (bailing_hybrid), lo que implica revisar el codigo antes de ejecutarlo en entornos sensibles.
-- Licencia MIT, con uso comercial permitido; no obstante, la build GGUF y el proxy terrabeam tienen su propio flujo y dependencias externas (instalacion via curl o PowerShell) que conviene auditar.
-- La descarga por defecto de la biblioteca asciende a 6,6 GB; la de Wikipedia es un paquete adicional de 33,6 GB que no se incluye por defecto.
-- No se han publicado datos de latencia, throughput ni de requisitos de hardware especificos; se recomienda medir en el entorno de despliegue antes de ponerlo en produccion.
+- Sesgos conocidos: no disponibles; no se documenta analisis de sesgos.
+- Riesgo de alucinacion: alto sin la biblioteca (30 aciertos de 1.000 en SimpleQA con la biblioteca cerrada frente a 601 con ella abierta). El rendimiento real depende criticamente de que la biblioteca este activa y de su calidad.
+- Idioma: solo ingles. No hay soporte declarado de castellano.
+- Contexto: la ventana es de 131.072 tokens, pero la eficacia con pasajes recuperados depende de la herramienta de busqueda y del proxy terrabeam.
+- Licencia: MIT, permisiva para uso comercial, con la obligacion habitual de preservar el aviso de copyright.
+- Codigo personalizado: requiere `trust_remote_code=True` en Transformers y el paquete terrabeam (pip/instalador remoto) para el flujo recomendado, lo que implica confiar en codigo de terceros en produccion.
+- Version de vista previa: existe una version mas reciente (Moon-Beam 1.5) con pensamiento un 31 % mas corto, mejor autoverificacion y GGUF de 1 bit corregidos; se desaconseja fijar la Preview para nuevos despliegues sin evaluar 1.5.
+- Dependencia de infraestructura: la instalacion recomendada ejecuta scripts remotos (`install.sh`, `install.ps1`) y descarga una biblioteca de 6,6 GB; el proxy anade un salto de red adicional (puerto 8090).
+- Dato de parametros: Hugging Face advierte que el recuento de parametros no esta verificado; las cifras de 8B y 1B activo provienen de la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-Preview
 - Build GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- Dataset de la biblioteca: https://huggingface.co/datasets/tablinum/tablinum-3
-- Resultados graduados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
-- Script de evaluacion (engram_eval.py): https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
-- Proyecto terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Release terrabeam: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Biblioteca (dataset): https://huggingface.co/datasets/tablinum/tablinum-3
+- Resultados evaluados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
+- Script de evaluacion Engram: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
+- Version sucesora: https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B
+- Terrabeam (repositorio): https://github.com/chadstthomas-svg/terrabeam
+- Terrabeam v0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5
+- Modelo base: inclusionAI/Ling-3.0-tiny (en Hugging Face)

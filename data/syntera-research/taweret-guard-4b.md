@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Taweret Guard 4B es un modelo de clasificacion de seguridad (guardrail) afinado por Syntera-Research sobre Qwen/Qwen3Guard-Gen-4B. Su tarea concreta es detectar violencia digital contra mujeres en arabe egipcio y en franco-arabe (arabizi, tambien llamado franco-arabic), el registro en el que realmente se escriben los mensajes en plataformas de mensajeria egipcias. Dado un mensaje recibido, el modelo devuelve tres campos: si es abusivo o no, la categoria de abuso (amenaza, chantaje, exposicion, acecho, acoso sexual, insulto o no_abuso) y un nivel de urgencia (alto, medio, bajo o ninguno).
+Taweret Guard 4B es un modelo de clasificacion de seguridad (guardrail) desarrollado por Syntera-Research, especializado en detectar abuso digital contra mujeres en arabe egipcio, franco-arabe (arabizi) y mezclas de ambos. Se trata de un fine-tuning de Qwen/Qwen3Guard-Gen-4B, un modelo de 4.000 millones de parametros de la familia Qwen3, orientado a generar etiquetas estructuradas sobre el riesgo de un mensaje recibido.
 
-El modelo tiene aproximadamente 4.000 millones de parametros segun el nombre y el modelo base, y hereda la arquitectura Qwen3 de Qwen3Guard-Gen-4B. Es un ajuste fino supervisado orientado a una tarea de clasificacion estructurada, no un asistente generalista: su salida esperada es un bloque de tres lineas con la etiqueta de seguridad, la categoria y la urgencia. Se publica como vista previa de investigacion bajo licencia Apache 2.0, con enfasis explicito en el uso por parte de trabajadores de casos de ONG y servicios de apoyo para priorizar mensajes, nunca para decidir de forma automatica.
+El modelo resuelve un problema concreto: los sistemas de moderacion genericos rinden mal en dialectos arabes y en transcripciones foneticas con caracteres latinos, que es precisamente como se escriben muchos mensajes cotidianos en Egipto. Taweret Guard devuelve tres campos —si el mensaje es abusivo, la categoria del abuso (amenaza, chantaje, difusion de material privado, acoso, acoso sexual o insulto) y la urgencia (alta, media, baja o ninguna)— para que los equipos de atencion puedan priorizar los casos mas graves.
 
-Su relevancia actual radica en que cubre un nicho poco atendido: la moderacion de contenido en dialectos arabes y en transliteracion latina, donde los modelos de moderacion entrenados en arabe estandar tienen un rendimiento limitado.
+Publicado como vista previa de investigacion el 27 de diciembre de 2026, con una actualizacion el 28 de diciembre que mejora la deteccion de urgencia del 59 % al 89 % y reduce los falsos positivos del 9 % al 6 % en su conjunto de pruebas sintetico. Se distribuye bajo licencia Apache 2.0 y puede servirse como API de chat compatible con vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, derivado de Qwen3Guard-Gen-4B (familia Qwen3) |
-| Parametros totales | Aproximadamente 4.000 millones (segun nombre del modelo y modelo base; no confirmado de forma independiente) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; el repositorio publica pesos en precision completa en safetensors |
-| Idiomas soportados | Arabe (ar), arabe egipcio (arz) y franco-arabe o arabizi (transliteracion latina del arabe egipcio) |
+| Arquitectura | Transformer, derivada de Qwen/Qwen3Guard-Gen-4B (familia Qwen3, modelo generativo de guardrail) |
+| Parametros totales | 4.000 millones (segun el nombre y el modelo base; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible. El ejemplo de despliegue usa `--max-model-len 2048`, pero la ventana nativa no se especifica |
+| Tipos de cuantizacion | No disponible. El autor indica que los pesos ocupan unos 8 GB en el formato liberado (pesos en bf16/fp16, sin cuantizaciones publicadas) |
+| Idiomas soportados | Arabe estandar (`ar`), arabe egipcio (`arz`), franco-arabe / arabizi (escritura con caracteres latinos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-Taweret Guard 4B es un ajuste fino del modelo Qwen/Qwen3Guard-Gen-4B, que a su vez se basa en la arquitectura Qwen3 de aproximadamente 4.000 millones de parametros. Qwen3Guard-Gen-4B esta disenado por Qwen para moderacion general de contenido; Syntera-Research lo reentrena mediante fine-tuning supervisado para una tarea especifica de clasificacion de abuso contra mujeres en arabe egipcio y franco-arabe. El modelo no utiliza los mecanismos de plantilla de chat del modelo base: la model card advierte explicitamente de que no se debe usar `tokenizer.apply_chat_template`, sino una instruccion concreta incluida en el archivo `classify.py` del repositorio. La salida sigue un formato estructurado de tres campos (safety, category, urgency) con reglas de prioridad definidas en `LABEL_GUIDE.md`.
+El modelo parte de Qwen3Guard-Gen-4B, un modelo de la familia Qwen3 orientado a evaluacion de seguridad, y se especializa mediante un fine-tuning supervisado con el dataset `thejosango/nuha-ajp-dataset`. El entrenamiento se centra en tareas de clasificacion multietiqueta con salida estructurada en texto: `Safety` (Unsafe/Safe), `Category` (una de seis categorias de abuso o `not_abuse`) y `Urgency` (high/medium/low/none). Cuando aplican varias categorias, se sigue un orden de prioridad definido en `LABEL_GUIDE.md`: threat, blackmail, exposure, stalking, sexual_harassment e insult.
 
-El entrenamiento utilizo el conjunto de datos `thejosango/nuha-ajp-dataset` como parte de su mezcla, junto con datos sinteticos: la evaluacion se realizo sobre un conjunto sintetico de 1.053 mensajes (696 en escritura arabe, 251 en franco y 106 mixtos) generado por los mismos modelos de lenguaje que produjeron los datos de entrenamiento, lo que indica que el corpus de entrenamiento combina generacion sintetica con datos reales. No se han publicado detalles sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base Qwen3Guard-Gen-4B fue entrenado por Qwen para tareas de moderacion, por lo que se hereda esa capacidad previa, aunque el ajuste afinado se orienta exclusivamente al dominio de violencia digital contra las mujeres.
+La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos se consideran no disponibles. Si se documenta una innovacion de ingenieria relevante: la plantilla de chat incluida incorpora la instruccion de sistema, de modo que el usuario solo envia el mensaje sospechoso y el modelo devuelve la etiqueta estructurada. Ademas, el repositorio incluye `from_media.py`, un script que combina un modelo de vision (para capturas de pantalla) o de transcripcion de voz (para notas de audio) con Taweret Guard, usando direcciones compatibles con la API de OpenAI que el operador elige.
 
 ## Capacidades
 
-- Clasificacion de mensajes en abuso/no abuso, con categorias especificas: amenaza (`threat`), chantaje (`blackmail`), exposicion (`exposure`), acecho (`stalking`), acoso sexual (`sexual_harassment`), insulto (`insult`) y no abuso (`not_abuse`).
-- Asignacion de nivel de urgencia (`high`, `medium`, `low`, `none`) con reglas de prioridad entre categorias.
-- Comprension de arabe egipcio dialectal en escritura arabe y de franco-arabe (arabizi), incluyendo mezclas de ambos registros.
-- Deteccion de amenazas veladas e indirectas: la model card indica que el modelo falla en algunos casos (por ejemplo, "ابقي خلي بالك وانتي راجعة بالليل، الشارع بتاعكم ضلمة" se clasifica como no abuso).
-- Capacidad multilingue limitada a los idiomas ar y arz; otros dialectos arabes no estan probados.
-- No dispone de capacidades de generacion general, vision, audio, tool calling ni razonamiento multipaso: es un clasificador de tarea unica con salida estructurada.
-- Inferencia compatible con text-generation-inference y endpoints de Hugging Face, segun las etiquetas del repositorio.
+- Clasificacion de seguridad textual con salida estructurada: campos `Safety`, `Category` y `Urgency`.
+- Deteccion de seis categorias especificas: amenaza (`threat`), chantaje (`blackmail`), difusion no consentida de material privado (`exposure`), acoso y seguimiento (`stalking`), acoso sexual (`sexual_harassment`) e insulto por razon de genero (`insult`), ademas de la clase negativa `not_abuse`.
+- Asignacion de urgencia en cuatro niveles (high, medium, low, none) para priorizar casos.
+- Comprension de arabe egipcio en escritura arabe y en franco-arabe/arabizi, incluida la mezcla de ambos registros.
+- Integracion en flujos conversacionales mediante plantilla de chat, desplegable en API compatible con OpenAI vLLM.
+- Capacidad de procesamiento multimodal indirecta (capturas de pantalla y notas de voz) mediante el script `from_media.py`, que delega en modelos de vision y de voz externos.
+- Sin soporte documentado de tool calling, function calling nativo ni modos de razonamiento extendido.
+- El modelo base Qwen3Guard podria aportar capacidades generativas, pero el autor solo documenta el comportamiento de clasificacion.
 
 ## Casos de uso
 
-- **Triage de mensajes en organizaciones de apoyo**: un o un trabajador social puede pasar cada mensaje que una mujer ha compartido voluntariamente por el modelo para obtener una categoria y un nivel de urgencia, y ordenar la cola de atencion de modo que los casos con urgencia alta se atiendan primero. La salida estructurada de tres campos encaja directamente en un flujo de triaje.
-- **Moderacion en plataformas de mensajeria regionales**: el modelo puede clasificar comentarios o mensajes en arabe egipcio y simbologia latina (franco-arabe) que los moderadores entrenados en arabe estandar tienen dificultad para evaluar, reduciendo falsos negativos en contenido abusivo.
-- **Investigacion sobre violencia de genero en linea**: los investigadores pueden analizar corpus publicos de comentarios en arabe egipcio y obtener etiquetas consistentes de categoria y urgencia, facilitando estudios cuantitativos sobre acoso y amenazas.
-- **Pipelines de analisis de datos sociales**: integrar la clasificacion en procesos automatizados que procesan grandes volumenes de mensajes publicos (con freqüencia de comentarios, por ejemplo) para medir prevalencia de tipos de abuso en un periodo o en una region.
-- **Soporte en el primer contacto de servicios de atencion**: en bots de orientacion, el modelo puede clasificar el mensaje inicial de una usuaria y dirigirla al recurso adecuado (linea de emergencia, apoyo psicologico o asesoria legal) segun la categoria y urgencia detectadas.
-- **Estudio comparativo en investigacion de moderacion**: como modelo especializado en un dominio acotado, sirve de punto de comparacion frente a modelos de moderacion generalistas para evaluar la mejora del ajuste fino en dominios dialectales.
-- **Sistemas de alerta temprana en grupos de apoyo**: el modelo puede procesar mensajes anonimizados compartidos voluntariamente en un espacio comunitario para identificar amenazas de alta urgencia y notificar a los responsables de forma prioritaria.
+- Lineas de atencion a mujeres victimas de violencia digital: el modelo clasifica mensajes recibidos y marca la urgencia, de modo que el equipo humano atiende primero los casos `threat` y `exposure` con urgencia alta.
+- Moderacion de plataformas de mensajeria y redes sociales en Egipto y el mundo arabe: filtrado automatico de mensajes en arabe egipcio y franco-arabe que los clasificadores genericos no detectan.
+- Triaje en ONGs y servicios de apoyo juridico: integracion con el gestor de casos para asignar prioridad a las denuncias segun categoria y urgencia.
+- Analisis de historiales de conversacion entregados como evidencia: procesamiento de capturas de pantalla con `from_media.py` y clasificacion de cada fragmento para construir un informe de patres de acoso.
+- Investigacion sobre violencia de genero en linea: generacion de etiquetas consistentes sobre corpus de mensajes publics o anonimizados para estudios de prevalencia.
+- Sistemas de alerta en aplicaciones de seguridad personal: el modelo actua como segunda opinión cuando un mensaje recibido coincide con patrones de amenaza o chantaje, respetando la decision final del usuario humano.
+- Moderacion de notas de voz y contenido audio en plataformas locales: la transcripcion con un modelo de voz seguida de clasificacion permite cubrir contenido que llega en formato audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks publicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card reporta metricas propias de clasificacion en dos conjuntos:
+La model card presenta evaluaciones propias sin cifras de benchmarks estandar como MMLU, HumanEval o GSM8K. Los datos disponibles son automaticos del autor:
 
-| Conjunto | Tamanio | Resultado | Notas |
-|---|---|---|---|
-| Conjunto sintetico retenido | 1.053 mensajes (696 arabe, 251 franco, 106 mixtos) | F1 por categoria (figura `categories.png`); cifras exactas en `eval_report.json` | Generado con los mismos modelos que el corpus de entrenamiento; la precision en mensajes privados reales sera menor y aun no se ha medido |
-| Comentarios publicos reales | Division de test de `thejosango/nuha-ajp-dataset` (comentarios de 6 a 300 caracteres, solo escritura arabe) | Evaluado con las etiquetas propias del dataset | Ningun comentario usado en entrenamiento |
-| Modelo base Qwen3Guard-Gen-4B (referencia) | Mismo conjunto sintetico | Detecto el 63,5 % de los mensajes abusivos y el 24,4 % de los mensajes inocuos | Orientado a moderacion general, no a esta tarea |
+| Metrica | Version inicial | Version del 28 de diciembre de 2026 |
+|---|---|---|
+| Deteccion de urgencia en mensajes urgentes | 59 % | 89 % |
+| Falsos positivos en mensajes inocuos | 9 % | 6 % |
+| Rendimiento en comentarios publicos reales | Sin cambios | Sin cambios |
 
-La tabla de ejemplos de la model card muestra aciertos y fallos concretos: clasifica correctamente varias amenazas y chantajes en arabe y franco, pero subestima la urgencia en un caso de exposicion y falla en amenazas veladas y casos de acecho.
+No se han publicado resultados de benchmarks en la informacion disponible para metricas estandar. La model card incluye ademas ejemplos cualitativos sin editar: el modelo acierta amenazas directas, chantajes en arabizi y acoso explicito, pero falla en amenazas veladas (por ejemplo, "ابقي خلي بالك وانتي راجعة بالليل، الشارع بتاعكم ضلمة") y en menciones implicitas de seguimiento. La evaluacion publicada por categoria y estilo de escritura (arabe frente a franco-arabe) se muestra en una infografia, sin cifras transcritas en el texto de la model card.
 
 ## Requisitos de hardware
 
-- La model card indica que se recomienda una GPU con 12 GB de memoria o mas para ejecutar el modelo en precision completa con `transformers` y `accelerate`.
-- El repositorio ocupa 8,2 GB, comparable al peso de un modelo de 4.000 millones de parametros en precision de 16 bits; no obstante, el recuento de parametros no esta verificado de forma independiente.
-- GPU recomendadas: no se proporcionan nombres concretos en la informacion disponible. Por tamano y requisito de memoria, cabria esperar que funcione en GPUs consumer de 12 GB o mas, aunque no se confirma en la documentacion.
-- Opciones de despliegue: `transformers` (version 4.51 o superior), `torch`, `accelerate`, y compatibilidad declarada con text-generation-inference y endpoints. The model card no menciona soporte para llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: unos 12 GB o mas en GPU; los pesos ocupan aproximadamente 8 GB en precision completa (bf16/fp16).
+- GPU probadas: NVIDIA H200 unicamente, segun el autor. No hay resultados publicados para A100, H100, L4 ni tarjetas de consumo.
+- Cabida en GPU de consumo: no confirmada. Un calculo de los 8 GB de pesos en bf16 sugiere que una RTX 3090 o RTX 4090 con 24 GB podria servir el modelo, pero es una estimacion no verificada; no hay cuantizaciones GGUF o similares publicadas en el repositorio.
+- Sin GPU: el autor indica que deberia funcionar con 16 GB de RAM a menor velocidad, pero no ha sido probado.
+- Opciones de despliegue: `transformers >= 4.51` con `torch` y `accelerate` (script `classify.py` incluido); vLLM 0.31.0 para servidor con API compatible con OpenAI; el tag `text-generation-inference` sugiere compatibilidad con TGI, aunque no se documenta en la model card.
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio: 16,4 GB, lo que sugiere pesos en multiples precisiones o ficheros asociados; no se detalla la composicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en moderacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Taweret Guard 4B | Aprox. 4.000 millones | No disponible | F1 por categoria en `eval_report.json`; detecta 63,5 %/24,4 % el modelo base en el mismo conjunto sintetico | Apache 2.0 | Hugging Face, vista previa de investigacion |
-| Qwen3Guard-Gen-4B (modelo base) | Aprox. 4.000 millones | No disponible | Modelo generalista; 63,5 % de abusivos y 24,4 % de inocuos detectados en el conjunto sintetico de Taweret | Licencia de Qwen (no disponible en la informacion) | Hugging Face |
-| Otros modelos de moderacion multilingues (p. ej. Llama Guard, ShieldGemma) | Variable | Variable | No disponible en la informacion | Variable | Variable |
+| Modelo | Parametros | Contexto | Especializacion | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Taweret Guard 4B | 4.000 M | no disponible | Abuso contra mujeres, arabe egipcio y franco-arabe | ar, arz, arabizi | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3Guard-Gen-4B (base) | 4.000 M | no disponible | Guardrail generico multilingue | multiprive | no disponible | Hugging Face |
+| Modelos de moderacion genericos | no disponible | no disponible | Contenido toxico general | mayoritariamente ingles | no disponible | no disponible |
 
-No se dispone de datos comparativos adicionales en la informacion proporcionada.
+La comparativa con alternativas de la misma tarea en arabe dialectal no esta disponible en la informacion proporcionada; no se han identificado modelos publicos equivalentes en dialecto egipcio y franco-arabe.
 
 ## Limitaciones y advertencias
 
-- **Sesgos y cobertura**: el modelo esta afinado exclusivamente para arabe egipcio y franco-arabe; otros dialectos arabes no estan probados y su rendimiento es desconocido.
-- **Riesgo de alucinacion y falsos negativos**: la model card reconoce que falla en amenazas veladas e indirectas y subestima la urgencia en algunos casos de exposicion. Un resultado `not_abuse` no es evidencia de seguridad.
-- **Datos de evaluacion**: las metricas principales provienen de un conjunto sintetico generado por los mismos modelos que los datos de entrenamiento; la precision en mensajes privados reales sera inferior y aun no se ha medido.
-- **Uso previsto y fuera de alcance**: la model card prohibe explicitamente el bloqueo, denuncia, castigo o decision legal automatica sobre personas, la vigilancia sin consentimiento informado y el uso para declarar a alguien a salvo.
-- **Decision final humana**: el veredicto del modelo debe ser revisado por una persona; no esta disenado para tomar decisiones autonomas.
-- **Formato de entrada**: no se debe usar `tokenizer.apply_chat_template`; la plantilla del modelo base corresponde a moderacion general y produce resultados incorrectos con esta tarea. Es obligatorio usar el archivo `classify.py` incluido.
-- **Estado del proyecto**: se publica como vista previa de investigacion, con version inicial (0 descargas y 0 likes en el momento de la consulta); no hay garantias de mantenimiento ni de soporte.
-- **Contexto y recursos**: no se especifica la longitud de contexto soportada; el modelo requiere 12 GB o mas de memoria GPU idealmente.
+- Vista previa de investigacion: pese a las mejoras del 28 de diciembre, el propio autor indica que hay casos que falla, especialmente amenazas veladas y seguimiento implicito.
+- Riesgo de alucinacion y falsos positivos o negativos en la etiqueta devuelta; la decision final debe ser siempre humana.
+- Evaluacion limitada: pruebas en conjunto sintetico y en comentarios publicos reales, con resultados sin cambios en estos ultimos. No hay evaluacion independiente.
+- Los ejemplos de procesamiento de capturas y notas de voz solo se han probado con contenido generado artificialmente, por lo que se esperan mas errores con material real.
+- Cobertura de idiomas reducida a arabe estandar, arabe egipcio y franco-arabe; no se ha documentado rendimiento en otros dialectos arabes ni en ingles.
+- Privacidad: el modelo procesa mensajes privados; el autor recomienda ejecutar todos los modelos implicados (vision y voz incluidos) en maquinas controladas por el operador.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin obligacion de compartir modificaciones, pero el modelo es una herramienta de apoyo, no un sistema de decision automatizada; usarlo para moderacion totalmente automatica sin revision humana conlleva riesgo legal y etico.
+- El recuento de parametros no esta verificado y las condiciones de despliegue solo se han probado en una H200; el rendimiento en otras GPU es una incognita.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Syntera-Research/Taweret-Guard-4B
+- Hugging Face: https://huggingface.co/Syntera-Research/Taweret-Guard-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
-- Dataset utilizado: https://huggingface.co/datasets/thejosango/nuha-ajp-dataset
-- Archivos del repositorio: `LABEL_GUIDE.md` (reglas de etiquetado), `classify.py` (plantilla de inferencia), `eval_report.json` (cifras exactas de evaluacion)
+- Dataset de entrenamiento: https://huggingface.co/datasets/thejosango/nuha-ajp-dataset
+- Ficheros del repositorio relevantes: `LABEL_GUIDE.md` (reglas de etiquetado), `classify.py` (carga y clasificacion), `from_media.py` (procesamiento de imagenes y audio)
+- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada

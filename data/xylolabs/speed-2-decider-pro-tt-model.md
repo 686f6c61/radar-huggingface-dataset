@@ -2,95 +2,105 @@
 
 ## Resumen
 
-Speed-2-Decider-Pro-tt-model es un paquete de despliegue, publicado por Xylolabs, que permite ejecutar el modelo de generacion de texto sKT-Ai-Labs/Speed-2-Decider-Pro sobre un chip Tenstorrent Blackhole P150 (un solo chip, acelerador no GPU). El bundle integra el runtime tensix-runner, los kernels tensix-kernels y un servidor HTTP compatible con la API de OpenAI sobre ttnn 0.83.0, de modo que el modelo se sirve como endpoint de text-generation sin necesidad de GPU NVIDIA.
+Speed-2-Decider-Pro-tt-model es un paquete de despliegue preparado por Xylolabs para ejecutar el modelo de texto sKT-Ai-Labs/Speed-2-Decider-Pro sobre hardware Tenstorrent Blackhole, en concreto sobre un chip P150. No es un modelo entrenado desde cero: es una adaptación de inferencia con pesos cuantizados en bfp8 y un manifiesto de ejecución que integra tt-model-manager, tensix-runner y tensix-kernels sobre ttnn 0.83.0, exponiendo un servidor HTTP compatible con la API de OpenAI.
 
-La relevancia del artefacto es de infraestructura mas que de investigacion: los pesos se sirven en formato bfp8-packed (1,21 GB) y se cargan desde el repositorio Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix. El modelo base es un fine-tune de sKT-Ai-Labs/Speed-2-Decider-Pro bajo licencia Apache-2.0, orientado a tareas de decision y razonamiento con soporte de etiquetas de herramienta en las respuestas.
+El interés practico esta en que permite servir un modelo de generación de texto en aceleradores Tenstorrent sin pasar por GPU convencionales, con un perfil medido de 61,4 ms de TTFT y 662,56 tokens/s de generación para una petición de 512 tokens de entrada y 128 de salida con un único usuario. Los pesos en bfp8-packed ocupan 1,21 GB y se cargan desde el repositorio Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix. La licencia del paquete y de los pesos es Apache-2.0.
 
-En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 likes, con creacion el 20 de diciembre de 2026 y ultima actualizacion el 27 de diciembre de 2026. No se dispone de datos publicados sobre arquitectura interna, numero de parametros ni longitud de contexto del modelo base.
+La ficha se publica el 20 de diciembre de 2026 y se actualiza el 29 de diciembre de 2026, con un changelog del 30 de diciembre que corrige el tratamiento de tipos de argumentos en tool calls y la gestión de streams. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base sKT-Ai-Labs/Speed-2-Decider-Pro; sin detalles en la informacion) |
+| Arquitectura | no disponible en la informacion proporcionada (modelo base de generacion de texto; despliegue sobre TT-NN) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4224 tokens (`max_model_len` del servidor) |
-| Tipos de cuantizacion | bfp8-packed (formato nativo del bundle; 1,21 GB) |
+| Parametros activos | no aplica segun la informacion disponible |
+| Longitud de contexto | 4224 tokens (max_model_len del servidor de servicio) |
+| Tipos de cuantizacion | bfp8 (formato bfp8-packed) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del bundle; pesos segun sKT-Ai-Labs/Speed-2-Decider-Pro, tambien Apache-2.0) |
-| Formato de pesos | bfp8-packed, cargados desde Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix (revision 53867de079a1) |
+| Licencia | Apache-2.0 (scripts y manifiesto: Copyright 2026 Jiyong Youn (hletrd), Xylolabs Inc.; pesos sujetos a la licencia del modelo base, Apache-2.0) |
+| Formato de pesos | bfp8-packed (directorio bfp8-packed/, 1,21 GB); pesos alojados en Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix (revision 53867de079a1) |
+| Modelo base | sKT-Ai-Labs/Speed-2-Decider-Pro |
+| Hardware objetivo | Tenstorrent Blackhole P150 (1 chip); medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP) |
+| Runtime | ttnn 0.83.0, tensix-runner y tensix-kernels, via tt-model-manager |
+| Servidor | HTTP compatible con OpenAI, max_num_seqs = 1 |
+| Fecha de creacion / actualizacion | 2026-12-20 / 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones) ni el proceso de entrenamiento del modelo base sKT-Ai-Labs/Speed-2-Decider-Pro: no hay datos sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF, DPO) ni innovaciones tecnicas del modelo original.
+La informacion disponible no detalla la arquitectura interna del modelo base sKT-Ai-Labs/Speed-2-Decider-Pro ni sus datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es la capa de despliegue: los pesos se convierten a bfp8-packed y se ejecutan con kernels Tensix personalizados (tensix-runner y tensix-kernels, con commits fijados en install.sh) sobre ttnn 0.83.0. El bundle provisiona SFPI 7.96.0 en el entorno virtual si es necesario.
 
-Lo que si documenta la model card es la capa de despliegue: el bundle ejecuta el modelo en un unico chip Tenstorrent Blackhole P150 mediante tensix-runner y tensix-kernels (commits fijados en `install.sh`) sobre ttnn 0.83.0, exponiendo un servidor HTTP compatible con OpenAI. Los pesos se empaquetan en bfp8-packed y la primera ejecucion compila kernels TT-NN por longitud de prompt en el directorio `.tt-cache`. El perfil medido es de un solo chip con un unico usuario concurrente.
+La innovacion tecnica del paquete es la compilacion de kernels TT-NN por longitud de prompt en la primera ejecución, almacenados en `.tt-cache`, y un servidor OpenAI-compatible limitado a una sola secuencia concurrente (max_num_seqs = 1) con longitud maxima de modelo de 4224 tokens. El changelog del 30 de diciembre indica que las tool calls conservan los tipos de argumento, que los streams mantienen listas y ocultan cadenas de parada, y que un puerto ocupado se notifica antes de cargar el modelo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante endpoint HTTP compatible con OpenAI.
-- Soporte explicitado de etiquetas de herramienta en las respuestas (tool tags), segun el changelog del 27 de diciembre de 2026.
-- Gestion de errores mejorada para peticiones invalidas.
-- Capacidades multilingues: no disponible.
-- Razonamiento, codigo, matematicas, vision, audio y modo de pensamiento: no disponible en la informacion proporcionada.
-- Concurrencia limitada a una sola secuencia (`max_num_seqs = 1`).
+- Generacion de texto auto-regresiva con pipeline text-generation.
+- Tool calling / function calling, con conservacion de tipos de argumento en las llamadas segun el changelog del 30 de diciembre de 2026.
+- Servicio mediante API HTTP compatible con OpenAI (endpoints de chat/completions y streaming con listas y ocultacion de stop strings).
+- Ejecución en un único chip Blackhole P150 con latencia medida de 61,4 ms de TTFT.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso o modo thinking: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; el pipeline declarado es exclusivamente text-generation.
 
 ## Casos de uso
 
-- Inferencia de bajo consumo en hardware no GPU: el bundle permite servir el modelo en un Blackhole P150 con un TDP de placa de 180 W (QuietBox 2), util para entornos donde no hay GPUs NVIDIA disponibles.
-- Prototipado de agentes con tool calling: el servidor es compatible con OpenAI y conserva las etiquetas de herramienta en las respuestas, lo que facilita conectar clientes de agentes existentes sin adaptadores propios.
-- Evaluacion de modelos de decision en entornos aislados: con una longitud maxima de 4224 tokens, encaja en flujos de clasificacion o decision de prompts cortos y respuestas controladas.
-- Integracion en pipelines de CI para pruebas de regresion de prompts: el arranque con `tt-model pull`, `serve` y `check` permite automatizar comprobaciones basicas de calidad de respuesta.
-- Servicio de un solo usuario en estacion de trabajo local: el perfil medido con 1 usuario, ISL 512 y OSL 128 ofrece 662,56 tokens/s de generacion, adecuado para uso interactivo individual.
-- Banco de pruebas de cuantizacion bfp8: sirve para comparar divergencia KL y exactitud de respuestas frente a los pesos de referencia, segun indica la card.
+- Servicio local de generacion de texto en hardware Tenstorrent: desplegar el modelo con `tt-model serve` en un P150 para aplicaciones internas que consuman la API OpenAI-compatible sin depender de GPU NVIDIA.
+- Asistentes de chat de un solo usuario con prompts de hasta 4224 tokens: el perfil medido (ISL 512, OSL 128, 1 usuario) lo hace adecuado para asistentes personales o estaciones de trabajo individuales donde la concurrencia es baja.
+- Automatizacion con tool calling: integraciones que invocan funciones externas (consultas a bases de datos, APIs REST) aprovechando la conservacion de tipos de argumento en las llamadas.
+- Evaluacion comparativa de aceleradores Tenstorrent: usar el paquete como referencia reproducible para medir TTFT (61,4 ms), throughput (662,56 tokens/s) y consumo (40,5 W, 0,055 J/token) frente a otras plataformas.
+- Prototipado con agentes de codigo: el quickstart incluye un prompt para que un agente de programacion ejecute el despliegue completo (`tt-model pull ... --with-weights` y `tt-model serve`), util para entornos de desarrollo automatizados.
+- Generacion de respuestas en entornos con restricciones energeticas: el perfil de 40,5 W y 0,055 J/token permite integrar el modelo en nodos edge o QuietBox 2 con presupuesto termico de 180 W TDP.
+- Benchmarking de cuantizacion: comparar la variante bfp8-packed (d4096: 579,51 frente a 662,56 tokens/s del perfil principal) para evaluar el impacto de la cuantizacion en calidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica medicion aportada es de rendimiento del servidor:
+Se publica un perfil de rendimiento medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/token | Notas |
+| Profile | ISL | OSL | Users | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 61,4 | 8.345,1 | 662,56 | 40,5 | 0,055 | 1 chip, bfp8-packed; variante d4096: 579,51 tok/s en tg |
+| p150 | 512 | 128 | 1 | 61,4 | 8.345,1 | 662,56 | 40,5 | 0,055 | 1-chip bfp8-packed (d4096: 579,51) |
 
-Medido en QuietBox 2 (4x Blackhole p300c, TDP 180 W, ttnn 0.83.0). La model card remite al repositorio Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix para datos de divergencia KL y exactitud de respuesta, no incluidos aqui.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card remite a Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix para datos de divergencia KL y precision de comprobacion de respuestas, pero esos valores no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Acelerador: un chip Tenstorrent Blackhole P150; tambien validado en placa QuietBox 2 con 4x Blackhole p300c (180 W TDP).
-- Software: Linux x86_64, TT-KMD >= 2.11, ttnn 0.83.0, tt-model-manager (`tt-model`), SFPI 7.96.0 (el `install.sh` lo instala en el venv del bundle si falta).
-- VRAM: no aplica; los pesos ocupan 1,21 GB en formato bfp8-packed en la memoria del chip.
-- GPU consumer: no aplica, el artefacto esta vinculado a hardware Tenstorrent, no a CUDA.
-- Despliegue: servidor HTTP compatible con OpenAI lanzado con `tt-model serve ... --port 20000`; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este bundle, pese a la etiqueta `vllm`.
-- Prestaciones medidas: TTFT de 61,4 ms y 662,56 tokens/s de generacion con 1 usuario, ISL 512 y OSL 128; el primer arranque compila kernels TT-NN por longitud de prompt y anade latencia inicial.
+- Acelerador: Tenstorrent Blackhole P150, 1 chip. No funciona sobre GPU NVIDIA o AMD; no hay versiones CUDA/ROCm documentadas en este paquete.
+- Memoria: los pesos en bfp8-packed ocupan 1,21 GB; la huella total no se detalla, pero el entorno de referencia es un QuietBox 2 con 4 Blackhole p300c y 180 W TDP.
+- Sistema operativo y controladores: Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (el instalador lo provisiona).
+- Software: tt-model-manager (`tt-model`), ttnn 0.83.0, tensix-runner y tensix-kernels.
+- Opciones de despliegue: `tt-model pull` + `tt-model serve` con servidor HTTP OpenAI-compatible en el puerto configurable (ejemplo: 20000); `tt-model check` para validacion.
+- Throughput y latencia: 61,4 ms de TTFT, 662,56 tokens/s de generacion, 0,055 J/token con 1 usuario y contexto de 512+128 tokens.
+- Restriccion importante: max_num_seqs = 1, por lo que no hay procesamiento por lotes concurrente; la primera ejecución compila kernels por longitud de prompt en `.tt-cache` y anade latencia inicial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware objetivo | Cuantizacion | Licencia |
 |---|---|---|---|---|---|
-| Xylolabs/Speed-2-Decider-Pro-tt-model | no disponible | 4224 tokens | Apache-2.0 | Tenstorrent Blackhole P150 | Bundle `tt-model`, 0 descargas al redactar |
-| sKT-Ai-Labs/Speed-2-Decider-Pro (modelo base) | no disponible | no disponible | Apache-2.0 | no disponible | Hugging Face |
-| Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix (pesos) | no disponible | no disponible | Apache-2.0 (pesos del base) | Tenstorrent Tensix | Hugging Face, revision 53867de079a1 |
+| Xylolabs/Speed-2-Decider-Pro-tt-model | no disponible | 4224 tokens | Blackhole P150 (1 chip) | bfp8-packed | Apache-2.0 |
+| sKT-Ai-Labs/Speed-2-Decider-Pro (modelo base) | no disponible | no disponible | no disponible | no disponible | Apache-2.0 |
+| Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix (pesos) | no disponible | no disponible | Tensix (Blackhole) | bfp8-packed | Apache-2.0 |
 
-No se dispone de datos de rendimiento ni de contexto del modelo base, por lo que no es posible comparar calidad con alternativas de la misma categoria.
+No se dispone de datos de rendimiento de calidad ni de especificaciones de parametros de modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparativa numerica con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Servidor de peticion unica: `max_num_seqs = 1`, sin batching; no apto para cargas concurrentes.
-- Ventana de contexto reducida: `max_model_len = 4224` tokens, inferior a la de la mayoria de modelos actuales.
-- Primera ejecucion lenta por compilacion de kernels TT-NN en `.tt-cache` por longitud de prompt.
-- Dependencia estricta de hardware y software propietario de Tenstorrent (Blackhole P150, TT-KMD >= 2.11, ttnn 0.83.0) y de Linux x86_64.
-- Repositorio sin usuarios ni descargas registradas: madurez y soporte comunitario no verificables.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero el proyecto es independiente y no esta afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Los pesos y scripts son responsabilidad de sus autores; conviene fijar revisiones concretas en produccion.
+- La información sobre parametros, arquitectura interna, datos de entrenamiento e idiomas del modelo base no esta disponible; cualquier evaluacion de calidad debe consultarse en el repositorio del modelo base.
+- El servidor limita la concurrencia a 1 secuencia (max_num_seqs = 1) y la longitud de contexto a 4224 tokens; no es adecuado para cargas con multiples usuarios simultaneos.
+- La primera ejecución compila kernels TT-NN por longitud de prompt, lo que introduce latencia adicional en arranque y en cambios de longitud de prompt.
+- Dependencia estricta de hardware Tenstorrent Blackhole P150, TT-KMD >= 2.11 y Linux x86_64; no hay soporte documentado para otros aceleradores.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada en este paquete; deben evaluarse en el modelo base.
+- El changelog del 30 de diciembre indica correcciones recientes en tool calls y streaming, por lo que se recomienda usar la ultima revision del bundle.
+- Los scripts y el manifiesto son Apache-2.0 con copyright de Jiyong Youn (hletrd) y Xylolabs Inc.; los pesos siguen la licencia del modelo base (Apache-2.0).
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc. Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un nivel de adopcion muy bajo y menor probabilidad de soporte comunitario.
 
 ## Enlaces
 
-- Repositorio del bundle: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-tt-model
+- Hugging Face (paquete de despliegue): https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-tt-model
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider-Pro
-- Pesos en formato Tensix: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix
-- Runtime: https://github.com/XylolabsInc/tensix-runner
-- Kernels: https://github.com/XylolabsInc/tensix-kernels
-- Gestion de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
-- Proyecto de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/speed-2-decider-pro-tt-model/
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq (recursos del autor): https://github.com/XylolabsInc/tensix-bfp-gptq

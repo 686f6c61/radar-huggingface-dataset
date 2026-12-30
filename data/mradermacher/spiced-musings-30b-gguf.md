@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Spiced-Musings-30B-GGUF es un repositorio de cuantizaciones en formato GGUF publicadas por mradermacher a partir del modelo base Cyclone-Labs/Spiced-Musings-30B. El autor del repositorio no entrena ni ajusta el modelo: su aportacion consiste en generar versiones cuantizadas estáticas del checkpoint original para facilitar su ejecución en entornos con recursos limitados.
+Spiced-Musings-30B-GGUF es la version cuantizada en formato GGUF del modelo Cyclone-Labs/Spiced-Musings-30B, un modelo de lenguaje de unos 27.850 millones de parametros orientado a roleplay, narrativa (storytelling) y conversacion sin filtros de contenido (uncensored). La cuantizacion la publica mradermacher, un autor habitual en el ecosistema de distribucion de quants GGUF para inferencia local.
 
-El modelo base tiene 27.854.794.240 parametros (aproximadamente 27,9 mil millones), lo que justifica la denominacion comercial "30B". Al tratarse de una conversion a GGUF, el artefacto está pensado para su uso con motores de inferencia locales como llama.cpp u Ollama, no para ser cargado directamente con frameworks como PyTorch o vLLM en su formato nativo.
+El modelo esta etiquetado con el identificador muse_glimmer y con los tags nsfw, uncensored, roleplay y storytelling, lo que indica un ajuste fino orientado a personajes y ficcion interactiva mas que a tareas de codigo o razonamiento matematico. Es relevante porque permite ejecutar un modelo de ~27,8B en hardware de consumo mediante cuantizaciones que van de 10,8 GB (Q2_K) a 29,7 GB (Q8_0), con soporte de un suplemento multimodal (mmproj).
 
-La relevancia de este repositorio es practica: ofrece un abanico amplio de niveles de cuantizacion (desde Q2_K hasta F16, incluyendo variantes IQ4_XS y Q4_K_M) que permiten ajustar el compromiso entre calidad y consumo de memoria. No obstante, la informacion disponible es muy escasa: no se documenta licencia, idiomas soportados, arquitectura del modelo base ni resultados de benchmarks.
+La licencia declarada es Apache 2.0 y el idioma soportado segun la model card es ingles (en). El repositorio ocupa 197,5 GB por la suma de todas las variantes de cuantizacion publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado en la informacion proporcionada) |
-| Parametros totales | 27.854.794.240 (~27,9 B) |
+| Arquitectura | no disponible (etiqueta muse_glimmer; no se detalla en la informacion proporcionada) |
+| Parametros totales | 27.854.794.240 (~27,8B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors solo en el modelo base de Cyclone-Labs) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion estatica de los pesos originales en transformers/safetensors de Cyclone-Labs/Spiced-Musings-30B) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Cyclone-Labs/Spiced-Musings-30B en la documentacion proporcionada. El numero de parametros (27,85 B) es compatible con un transformer denso de la familia de modelos de ~30B, pero no hay confirmacion explicita. Tampoco se documenta el numero de token de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones.
+La informacion disponible no detalla la arquitectura interna del modelo base Cyclone-Labs/Spiced-Musings-30B: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones de atencion o ventana de contexto. La model card solo indica la etiqueta muse_glimmer, la libreria transformers y el uso de Unsloth en el ecosistema de tags, lo que sugiere que el modelo base fue ajustado o manipulado con herramientas de Unsloth.
 
-La unica informacion tecnica concreta del repositorio proviene de los metadatos de la conversion: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que las cuantizaciones se generaron a partir del checkpoint en formato Hugging Face mediante el flujo de conversion de llama.cpp. No se documenta ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, arquitectura hibrida, etc.).
+Tampoco se publican datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o similares. La cuantizacion de mradermacher indica cuantizacion de tensores de salida (output_tensor_quantised: 1) y conversion de tipo hf con quantize_version 2, generando variantes estaticas de tipo K-quant e IQ-quant. Los tensores multimodales se conservan por separado como ficheros mmproj.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` sugiere que el modelo base está orientado a dialogos multi-turno, aunque no se detalla el formato de plantilla de chat.
-- Copias en multiples cuantizaciones: permite ejecutar el mismo modelo con distintos compromisos de memoria y fidelidad numerica (de Q2_K a F16).
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que los GGUF pueden servirse mediante infraestructura compatible con endpoints de inferencia.
-- Razonamiento, codigo, matematicas y capacidades multilingues: no disponible (no se documenta en la informacion proporcionada).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles, con enfasis en roleplay y narrativa interactiva.
+- Escritura creativa y storytelling: mantenimiento de personajes, tramas y estilo narrativo.
+- Modo conversacional sin censura (tag uncensored), pensado para contenido para adultos (tag nsfw) y roleplay.
+- Soporte multimodal a traves del fichero mmproj (suplemento multimodal Q8_0 o f16), lo que indica capacidad de procesar entradas visuales si el runtime GGUF lo soporta.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con text-generation-inference.
+- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento matematico ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Ejecucion local en estacion de trabajo con GPU consumer: usar la cuantizacion Q4_K_M (en torno a 16-18 GB) para ejecutar el modelo en una RTX 4090 o similar, priorizando la calidad sobre el consumo de VRAM. Es el escenario mas habitual para este tipo de repositorio.
-- Despliegue en servidor con memoria ajustada: emplear Q5_K_M o Q6_K cuando se disponga de 24-32 GB de VRAM o de RAM unificada, buscando una perdida de calidad minima respecto al F16.
-- Prototipado conversacional en CPU: las cuantizaciones Q3_K_M o IQ4_XS permiten ejecutar el modelo en equipos sin GPU con 16-24 GB de RAM, a costa de una latencia mayor.
-- Servicio de chat interno con Ollama o llama.cpp server: servir el GGUF mediante un endpoint HTTP localizado para integrarlo en aplicaciones internas, aprovechando el tag `endpoints_compatible`.
-- Evaluacion comparativa de cuantizaciones: este repositorio es util para medir el impacto de cada nivel de cuantizacion sobre la calidad de salida del modelo base, dentro de un proceso de seleccion de la variante de produccion.
-- Integracion en pipelines de generacion de texto offline: para tareas de resumen, redaccion o generacion de contenido sin conectividad, siempre que la licencia del modelo base resulte adecuada para el uso previsto (actualmente no documentada).
+- Roleplay de personajes en local: el modelo esta ajustado para mantener personajes y estilo narrativo en conversaciones extensas, y puede ejecutarse en una GPU de consumo con cuantizaciones Q4_K_S (16,2 GB) o Q5_K_M (19,9 GB).
+- Escritura de ficcion interactiva: generacion de capitulos, dialogos y continuaciones narrativas coherentes con un tono definido por el usuario.
+- Prototipado de aplicaciones de chat sin filtros editoriales: util para desarrolladores que necesitan un modelo base sin rechazos tematicos en dominios de ficcion adulta.
+- Generacion de guiones para videojuegos narrativos: creacion de dialogos ramificados para personajes no jugadores en proyectos independientes, con despliegue via llama.cpp u Ollama.
+- Analisis de imagenes en conversacion mediante el mmproj multimodal, por ejemplo para describir escenas de referencia o acompañar roleplay con contexto visual.
+- Evaluacion comparativa de cuantizaciones: las 11 variantes publicadas permiten medir el equilibrio entre calidad y tamano (de Q2_K a Q8_0) para seleccionar la adecuada en cada presupuesto de VRAM.
+- Inferencia en servidor con text-generation-inference: el tag endpoints_compatible y el uso de transformers facilitan integrarlo en una API compatible con OpenAI si el runtime lo permite.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,50 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantizacion, para ~27,9 B de parametros):
-  - F16: aproximadamente 56 GB.
-  - Q8_0: aproximadamente 29-30 GB.
-  - Q6_K: aproximadamente 23-24 GB.
-  - Q5_K_M: aproximadamente 20-21 GB.
-  - Q4_K_M: aproximadamente 16-18 GB.
-  - Q3_K_M: aproximadamente 13-14 GB.
-  - Q2_K / IQ4_XS: aproximadamente 9-13 GB.
-- GPU recomendadas: H100 80 GB o A100 80 GB para F16 y Q8_0; A6000 48 GB o RTX 4090 24 GB para Q4_K_M, Q5_K_M y Q6_K con contexto moderado.
-- GPU consumer: si, cabe en RTX 4090 (24 GB) con cuantizaciones Q4_K_M, Q5_K_S y Q3_K_L; en GPUs de 16 GB solo con Q2_K o IQ4_XS y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI trabajan preferentemente con safetensors y no son el destino natural de este repositorio.
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia (tamano del fichero de pesos mas overhead de contexto, aproximadamente 1-3 GB adicionales segun longitud de contexto y runtime):
+  - Q2_K: 10,8 GB.
+  - Q3_K_S: 12,6 GB; Q3_K_M: 13,8 GB; Q3_K_L: 14,8 GB.
+  - IQ4_XS: 15,4 GB.
+  - Q4_K_S: 16,2 GB; Q4_K_M: 17,0 GB (recomendados por el autor).
+  - Q5_K_S: 19,4 GB; Q5_K_M: 19,9 GB.
+  - Q6_K: 23,0 GB (el autor lo marca como muy buena calidad).
+  - Q8_0: 29,7 GB (mejor calidad, el autor lo marca como rapido).
+  - Suplemento multimodal mmproj: 2,2 GB (Q8_0) o 3,9 GB (f16).
+- GPU recomendadas: una RTX 4090 (24 GB) permite las cuantizaciones Q4_K_M, Q5_K_M y Q6_K con margen para contexto; una RTX 3090 o 4080 (16 GB) queda limitada a Q3_K_L o IQ4_XS; GPUs de 12 GB solo admiten Q2_K o Q3_K_S con contexto corto. Para Q8_0 conviene un acelerador de 32 GB (A100 40 GB, H100 o RTX 5090 de 32 GB si estuviera disponible).
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con cuantizaciones Q3-Q5, y en 24 GB con hasta Q6_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference y otros runtimes compatibles con GGUF. La cuantizacion es estatica; existe una linea adicional con quants ponderados/imatrix (modelo -i1-GGUF del mismo autor).
+- Latencia y throughput: no disponible. El autor recomienda Q4_K_S y Q4_K_M como opciones rapidas.
 
 ## Comparativa con modelos similares
 
-No disponible: no se identifican en la informacion proporcionada modelos comparables de misma categoria, tamaño o tarea. Los datos del modelo base Cyclone-Labs/Spiced-Musings-30B no se detallan, por lo que no es posible construir una comparativa fiable con alternativas de ~30B.
+No se dispone de datos de rendimiento del modelo ni de una lista cerrada de modelos comparables en la informacion proporcionada. La siguiente tabla compara solo datos verificables de la ficha:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Spiced-Musings-30B-GGUF | ~27,8B | no disponible | Apache 2.0 | GGUF | Cuantizacion estatica; roleplay y storytelling; multimodal via mmproj |
+| Spiced-Musings-30B (base, Cyclone-Labs) | ~27,8B | no disponible | Apache 2.0 | safetensors/transformers | Modelo original sin cuantizar |
+| Spiced-Musings-30B-i1-GGUF (mradermacher) | ~27,8B | no disponible | Apache 2.0 | GGUF | Quants ponderados/imatrix del mismo base |
+| Otros modelos de roleplay de ~30B | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no documentada: no se indica licencia en el repositorio ni en la informacion proporcionada, lo que impide saber si se permite uso comercial. Es imprescindible revisar la licencia del modelo base Cyclone-Labs/Spiced-Musings-30B antes de cualquier despliegue en produccion.
-- Los cuantizadores no garantizan equivalencia exacta con el modelo base: las cuantizaciones de baja precision (Q2_K, Q3_K_S, IQ4_XS) pueden introducir degradaciones medibles en razonamiento, codigo o coherencia de turnos largos.
-- Sin informacion sobre sesgos: al no documentarse datos de entrenamiento ni evaluaciones de sesgo, no es posible afirmar nada sobre su comportamiento etico o demografico.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay informacion sobre tecnicas de mitigacion aplicadas en el ajuste del modelo base.
-- Idioma y contexto desconocidos: no se documenta la longitud de contexto soportada ni los idiomas cubiertos, lo que limita el diseno de aplicaciones que dependan de contexto largo o de idiomas especificos.
-- Repositorio sin adopcion registrada: 0 descargas y 0 likes en la informacion proporcionada, sin evidencia publica de validacion por parte de la comunidad.
-- El autor del repositorio (mradermacher) es cuantizador, no desarrollador del modelo base; cualquier incidencia de calidad de modelo debe contrastarse con Cyclone-Labs.
+- Contenido para adultos: los tags nsfw y not-for-all-audiences indican que el modelo puede generar contenido sexual o sensible, no apto para todos los publicos.
+- Modelo uncensored: el tag uncensored implica que las salvaguardas de contenido suelen estar reducidas o eliminadas, con el consiguiente riesgo de respuestas inapropiadas o dañinas segun el uso.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
+- Riesgo de alucinacion: el modelo esta orientado a narrativa y no se aportan benchmarks de fidelidad, por lo que puede inventar hechos en tareas factuales.
+- Idioma: solo se declara soporte de ingles; el comportamiento en castellano no esta documentado y puede ser deficiente.
+- Contexto: la longitud de contexto no se especifica, lo que dificulta planificar conversaciones largas.
+- Licencia: aunque el tag indica Apache 2.0, antes de uso comercial conviene verificar la licencia del modelo base Cyclone-Labs/Spiced-Musings-30B, ya que la model card de la cuantizacion no detalla condiciones adicionales.
+- Caracter tecnico: se trata de una cuantizacion estatica; las variantes Q2_K y Q3_K_M pueden degradar considerablemente la calidad (el propio autor advierte "lower quality" en Q3_K_M y sugiere IQ-quants o Q4-Q6 para mejor resultado).
 
 ## Enlaces
 
-- Hugging Face (repositorio GGUF): https://huggingface.co/mradermacher/Spiced-Musings-30B-GGUF
+- Hugging Face (cuantizacion): https://huggingface.co/mradermacher/Spiced-Musings-30B-GGUF
 - Modelo base: https://huggingface.co/Cyclone-Labs/Spiced-Musings-30B
+- Quants ponderados/imatrix: https://huggingface.co/mradermacher/Spiced-Musings-30B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Spiced-Musings-30B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre quants (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de README de referencia GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa del autor: https://www.nethype.de/

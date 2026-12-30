@@ -2,92 +2,94 @@
 
 ## Resumen
 
-JRAG-PathRR-pr4 es un modelo de reranking (reordenación de candidatos) en japonés desarrollado por el usuario ryusuke8318, afinado a partir de cl-nagoya/ruri-v3-reranker-310m. Su propósito concreto es actuar como segunda etapa de puntuación en un pipeline de recuperación multietapa (multi-hop retrieval) sobre la Wikipedia en japonés, dentro de un sistema RAG. Resuelve el problema de seleccionar, entre los fragmentos candidatos devueltos por una primera etapa de búsqueda, aquel que contiene realmente la respuesta a una pregunta que requiere encadenar dos saltos de información.
+JRAG-PathRR-pr4 es un modelo de reranking en japonés desarrollado por el usuario ryusuke8318, obtenido mediante ajuste fino completo (fine-tuning de todos los parámetros) del modelo cl-nagoya/ruri-v3-reranker-310m. Su función es puntuar candidatos en la segunda etapa de un pipeline de recuperación multi-etapa (multi-hop retrieval) sobre Wikipedia en japonés, dentro de un sistema RAG. El ajuste se realizó con pérdida BCE, tasa de aprendizaje 1e-5, una época, peso 4.0 para los positivos y longitud máxima de 512 tokens.
 
-El modelo se entrenó mediante ajuste fino completo (todos los parámetros) con pérdida BCE, tasa de aprendizaje 1e-5, una época, peso 4.0 para ejemplos positivos y longitud máxima de 512 tokens, guardándose en float16. Cuenta con 315.203.329 parámetros y un repositorio de 0,6 GB. Es relevante como ejemplo de adaptación de un reranker base a una tarea de recuperación multietapa con datos sintéticos generados por reglas, un enfoque poco frecuente frente al ajuste fino con datos anotados manualmente.
+El modelo se creó para el proyecto final del curso "LLM講座2 2026", una competición de RAG en la que un LLM (Qwen3.5-0.8B) responde preguntas recuperando información de Wikipedia japonesa. La relevancia actual reside en que aborda un problema específico y poco cubierto: el reranking en búsquedas de múltiples saltos, donde la primera etapa recupera artículos y una segunda etapa debe puntuar fragmentos concretos dentro de las rutas de recuperación.
 
-Su alcance es deliberadamente acotado: es un componente de un pipeline mayor, no un modelo generativo, y el propio autor indica que en la entrega final no se usó de forma aislada, sino promediado con el modelo base.
+Con 315.203.329 parámetros y un repositorio de 0,6 GB en formato safetensors (float16), es un modelo compacto orientado a inferencia eficiente. Su licencia Apache-2.0 facilita su uso comercial, aunque el modelo base y los datos de entrenamiento tienen sus propias condiciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), según tag del repositorio; reranker sobre cl-nagoya/ruri-v3-reranker-310m |
-| Parametros totales | 315.203.329 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | ModernBERT (encoder, base cl-nagoya/ruri-v3-reranker-310m) |
+| Parámetros totales | 315.203.329 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos guardados en float16) |
+| Tipos de cuantización | no disponible (pesos guardados en float16) |
 | Idiomas soportados | japonés (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (float16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de cl-nagoya/ruri-v3-reranker-310m, un reranker de 310M parámetros basado en la familia ModernBERT, y se somete a un ajuste fino completo de todos sus parámetros. La función de pérdida es BCE (entropía cruzada binaria) aplicada a la puntuación de relevancia de cada par (consulta, candidato). Los hiperparámetros documentados son: tasa de aprendizaje 1e-5, una sola época, peso 4.0 para los ejemplos positivos, longitud máxima de 512 tokens y almacenamiento en float16.
+El modelo parte de cl-nagoya/ruri-v3-reranker-310m, un reranker basado en ModernBERT de 310M de parámetros. Sobre esa base se realizó un ajuste fino completo de todos los parámetros con pérdida BCE (binary cross-entropy), learning rate de 1e-5, una época, peso de 4.0 para los ejemplos positivos y longitud máxima de 512 tokens. Los pesos se guardaron en float16.
 
-Los datos de entrenamiento son 4.925 preguntas sintéticas de dos saltos construidas por reglas (concatenando nombres de artículos y plantillas, sin generación por LLM ni corrección manual). Estas preguntas se pasaron por el mismo pipeline de búsqueda multietapa del cuaderno de entrega hasta el paso 6.4, y los pares (pregunta con traza de fragmentos, candidato) se etiquetaron por reglas: se asigna 1 al fragmento correcto de la última etapa en la vía que sigue el artículo correcto de la primera etapa, y 0 al resto. Se descartaron fragmentos incorrectos que contuvieran la cadena de respuesta. Las fuentes de las preguntas son JSQuAD, JaQuAD, JEMHopQA, cl-nagoya/auto-wiki-qa y el conjunto de fragmentos distribuido en el curso, todas bajo licencias CC BY-SA. El conjunto de evaluación propio y el fichero de preguntas de la competición no se incluyeron en el entrenamiento.
+Los datos de entrenamiento son 4.925 preguntas sintéticas de dos saltos generadas por reglas (concatenando nombres de artículo y plantillas, sin generación por LLM ni corrección humana). Estas preguntas se pasaron por el mismo pipeline de recuperación multi-etapa del notebook de entrega (hasta el paso Step 6.4), y los pares (pregunta con chunks recorridos, candidato) se etiquetaron por reglas: se asigna 1 al chunk correcto de la última etapa en el haz que sigue el artículo correcto de la primera etapa, y 0 al resto de candidatos. Se excluyeron los chunks incorrectos que contenían la cadena de la respuesta. Las preguntas y chunks de evidencia del conjunto de evaluación propio no se incluyeron en el entrenamiento.
+
+Las fuentes de datos son JSQuAD (JGLUE, CC BY-SA 4.0), JaQuAD (CC BY-SA 3.0), JEMHopQA (CC BY-SA 4.0), cl-nagoya/auto-wiki-qa (CC BY-SA 4.0) y el conjunto de chunks distribuido en el curso (Wikipedia japonesa, CC BY-SA 4.0). Los datos fueron filtrados, combinados por reglas y reformateados para el entrenamiento.
 
 ## Capacidades
 
-- Puntuación de relevancia de pares (consulta, fragmento) para reranking en japonés.
-- Soporte de consultas multietapa o multi-hop, donde la consulta incorpora la traza de fragmentos recorridos en etapas previas.
-- Discriminación de fragmentos candidatos en una segunda etapa de recuperación sobre Wikipedia en japonés.
-- Manejo de entradas de hasta 512 tokens.
+- Reranking de candidatos en japonés: puntúa pares (consulta, fragmento) para ordenar resultados de recuperación.
+- Búsqueda multi-hop: diseñado específicamente para la segunda etapa de recuperación en pipelines de múltiples saltos sobre Wikipedia japonesa.
+- Procesamiento de contexto de hasta 512 tokens por par consulta-documento.
+- Integración en pipelines RAG: pensado para combinarse con un retriever de primera etapa y un LLM generador.
 - No es un modelo generativo: no produce texto, solo puntuaciones de relevancia.
-- No dispone de tool calling, function calling, capacidades de agente, visión ni audio.
-- Capacidad multilingüe limitada al japonés.
+- No dispone de tool calling, modo de razonamiento ni capacidades multimodales.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG sobre Wikipedia japonesa: se coloca como segunda etapa tras un retriever inicial para reordenar los fragmentos candidatos y quedarse con el más relevante antes de pasarlo al modelo generador.
-- Preguntas de dos saltos (multi-hop): el modelo está entrenado específicamente para puntuar candidatos cuando la consulta incluye la traza de fragmentos de una primera etapa, lo que permite resolver preguntas cuya respuesta exige encadenar dos artículos.
-- Sistemas de búsqueda documental en japonés: como componente de reordenación en un buscador corporativo o académico con corpus en japonés, siempre que las consultas no superen los 512 tokens.
-- Evaluación de pipelines de recuperación: sirve como referencia para medir la mejora que aporta un reranker afinado frente al modelo base en tareas de recuperación multietapa.
-- Filtrado de contexto para modelos generadores pequeños: al reducir el número de fragmentos que se pasan al LLM (en el caso documentado, Qwen3.5-0.8B), disminuye el consumo de contexto y el riesgo de distracción del generador.
-- Investigación sobre generación de datos sintéticos para entrenamiento: el modelo documenta un método reproducible de construcción de ejemplos positivos y negativos por reglas a partir de un pipeline de búsqueda real.
+- Reranking en sistemas RAG sobre Wikipedia japonesa: el modelo puntúa los fragmentos candidatos recuperados en una primera etapa para que el LLM generador reciba solo los más relevantes, reduciendo ruido en el contexto.
+- Búsqueda multi-hop en bases documentales japonesas: en consultas que requieren encadenar información de varios artículos, el modelo puntúa los candidatos de la segunda etapa siguiendo las rutas de recuperación.
+- Sistemas de preguntas y respuestas sobre corpus japoneses: mejora la precisión del contexto entregado al generador en aplicaciones de QA con documentación en japonés.
+- Filtrado de resultados en motores de búsqueda internos en japonés: ordena los documentos recuperados por relevancia antes de mostrarlos al usuario.
+- Evaluación de pipelines de recuperación: sirve como componente de scoring para comparar configuraciones de retrieval en experimentos de investigación.
+- Integración en sistemas de atención al cliente en japonés: al priorizar los fragmentos más relevantes de una base de conocimiento, mejora la calidad de las respuestas generadas por un LLM.
+- Componente de ensembles de reranking: el autor lo combinó con el modelo base promediando pesos (0.8 del original + 0.2 de este modelo, en float32) en el modelo JRAG-PathRR-pr4s2, lo que sugiere su uso como pieza de un ensemble.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas numéricas de evaluación (nDCG, MRR, accuracy u otras) ni comparaciones cuantitativas con el modelo base.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas de evaluación (como nDCG, MRR o precisión de recuperación) para este modelo ni para el ensemble JRAG-PathRR-pr4s2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 0,6-0,7 GB solo para los pesos, más overhead de activaciones y del tokenizador; en la práctica, menos de 2 GB para lotes pequeños.
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU para volúmenes moderados.
-- GPU recomendadas para throughput alto: A100, H100 o L4 para servir muchos pares por segundo; para uso individual basta una GPU de gama media.
-- Opciones de despliegue: transformers con un cabezal de clasificación (cross-encoder), Text Embeddings Inference (TEI) de Hugging Face o vLLM con soporte de clasificación; llama.cpp y Ollama no son la vía natural para un reranker de este tipo.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,6-0,7 GB en float16 para los pesos (315M de parámetros); en cuantización de 8 bits o 4 bits podría reducirse a unos 0,3-0,4 GB, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, así como en A100 o H100 sin aprovechar su capacidad.
+- Cabe en GPU de consumo: sí, con amplio margen; también puede ejecutarse en CPU para volúmenes moderados.
+- Opciones de despliegue: al ser un modelo de tipo encoder/reranker basado en ModernBERT, es compatible con bibliotecas de transformers y con frameworks de serving como TGI o vLLM (soporte de rerankers sujeto a la versión); no se indica compatibilidad con llama.cpp u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Notas |
 |---|---|---|---|---|---|
-| JRAG-PathRR-pr4 | 315 M | 512 | Reranking multietapa en japonés | Apache 2.0 | Hugging Face |
-| cl-nagoya/ruri-v3-reranker-310m | ~310 M | no disponible | Reranking general en japonés | Apache 2.0 | Hugging Face |
-| JRAG-PathRR-pr4s2 | no disponible | no disponible | Reranking multietapa (promedio de pesos) | Apache 2.0 | Hugging Face |
+| JRAG-PathRR-pr4 | 315M | 512 tokens | japonés | Apache-2.0 | Fine-tune de ruri-v3-reranker-310m para reranking multi-hop |
+| cl-nagoya/ruri-v3-reranker-310m | 310M | no disponible | japonés | Apache-2.0 | Modelo base; reranker general en japonés |
+| JRAG-PathRR-pr4s2 | no disponible | no disponible | japonés | no disponible | Ensemble del autor (0.8 base + 0.2 pr4) usado en la entrega |
 
-El modelo base ruri-v3-reranker-310m es un reranker generalista en japonés; JRAG-PathRR-pr4 lo especializa en la segunda etapa de un pipeline multietapa concreto. JRAG-PathRR-pr4s2 es el promedio ponderado (0,8 del base + 0,2 de este modelo, en float32) que el autor usó realmente en la entrega. No se dispone de datos de rendimiento comparativo entre ellos en la información proporcionada.
+El modelo base cl-nagoya/ruri-v3-reranker-310m es la alternativa directa más comparable, ya que comparte arquitectura y tamaño. La diferencia principal es que JRAG-PathRR-pr4 está especializado en la segunda etapa de recuperación multi-hop sobre Wikipedia japonesa, mientras que el base es un reranker de propósito más general. No se dispone de datos de rendimiento comparativo entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo especializado y no autónomo: no genera respuestas, solo puntúa pares (consulta, fragmento).
-- Entrenado exclusivamente en japonés; su rendimiento en otros idiomas no está documentado y previsiblemente será deficiente.
-- Longitud máxima de 512 tokens: las consultas o fragmentos más largos se truncan, lo que puede degradar la puntuación.
-- Entrenado con datos sintéticos generados por reglas a partir de un pipeline de búsqueda específico; puede no generalizar bien a otras configuraciones de recuperación o a dominios distintos de la Wikipedia japonesa.
-- Riesgo de sobreajuste a la distribución de candidatos del pipeline de entrenamiento (paso 6.4 del cuaderno de referencia).
-- El autor recomienda no usarlo de forma aislada, sino promediado con el modelo base (JRAG-PathRR-pr4s2); el uso en solitario puede dar resultados inferiores.
-- Los datos de entrenamiento derivan de corpus con licencia CC BY-SA (JSQuAD, JaQuAD, JEMHopQA, auto-wiki-qa), lo que puede imponer obligaciones de atribución y compartir igual sobre obras derivadas, aunque los pesos se distribuyan bajo Apache 2.0.
-- No se han publicado evaluaciones independientes ni métricas de sesgo o alucinación; al no ser generativo, el riesgo de alucinación se traslada al modelo generador que consuma sus salidas.
-- Solo 19 descargas y ningún "like" en el momento de la consulta: es un modelo de nicho sin validación externa.
+- Especialización estrecha: entrenado únicamente con 4.925 preguntas sintéticas de dos saltos sobre Wikipedia japonesa; su rendimiento fuera de ese dominio (otros corpus, otros idiomas, consultas de un solo salto) no está validado.
+- Solo japonés: el modelo está etiquetado con el idioma ja y no se ha evaluado en otros idiomas.
+- Ventana de contexto limitada a 512 tokens, lo que restringe el tamaño de los fragmentos que puede puntuar.
+- Datos de entrenamiento sintéticos generados por reglas, sin verificación humana ni generación por LLM, lo que puede introducir sesgos en la distribución de positivos y negativos.
+- Riesgo de sobreajuste al pipeline de recuperación específico del curso (configuración de búsqueda del notebook de entrega), ya que los ejemplos se generaron con esa configuración concreta.
+- No es un modelo generativo: no puede usarse para responder preguntas directamente, solo para puntuar candidatos.
+- El autor recomienda no usarlo solo, sino combinado con el modelo base mediante promedio de pesos (JRAG-PathRR-pr4s2) para la entrega.
+- Licencia Apache-2.0 para el modelo, pero los datos de entrenamiento incluyen fuentes con licencias CC BY-SA 3.0 y CC BY-SA 4.0, cuyas condiciones de atribución y compartición podrían afectar a usos derivados.
+- Sin resultados de benchmarks publicados, por lo que no hay evidencia cuantitativa de mejora frente al modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ryusuke8318/JRAG-PathRR-pr4
-- Modelo promediado usado en la entrega: https://huggingface.co/ryusuke8318/JRAG-PathRR-pr4s2
-- Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m
+- Ensemble JRAG-PathRR-pr4s2: https://huggingface.co/ryusuke8318/JRAG-PathRR-pr4s2
+- Modelo base cl-nagoya/ruri-v3-reranker-310m: https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m
 - JSQuAD (JGLUE): https://github.com/yahoojapan/JGLUE
 - JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
 - JEMHopQA: https://github.com/aiishii/JEMHopQA
-- Dataset auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
+- Dataset cl-nagoya/auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/

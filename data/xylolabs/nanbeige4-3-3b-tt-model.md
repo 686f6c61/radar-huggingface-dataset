@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de lenguaje Nanbeige4.3-3B (desarrollado por Nanbeige) sobre aceleradores Tenstorrent Blackhole, en concreto sobre un chip P150. No es un modelo nuevo: es un bundle que combina scripts, un servidor HTTP compatible con la API de OpenAI y pesos ya empaquetados en formato bfp8 (5,41 GB) procedentes de Xylolabs/Nanbeige4.3-3B-Tenstorrent-Tensix, ejecutados mediante las herramientas tensix-runner y tensix-kernels sobre ttnn 0.83.0.
+Nanbeige4.3-3B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo Nanbeige/Nanbeige4.3-3B (3.000 millones de parametros) sobre hardware Tenstorrent Blackhole, en concreto un chip P150 con 32 GB de GDDR6. No es un modelo entrenado desde cero, sino una integracion de inferencia: los pesos se cargan desde el repositorio Xylolabs/Nanbeige4.3-3B-Tenstorrent-Tensix en formato bfp8-packed (5,41 GB) y se sirven mediante un servidor HTTP compatible con la API de OpenAI.
 
-El interés del proyecto es que traslada un transformer de 3.000 millones de parámetros a hardware especializado no-GPU de Tenstorrent, con un flujo de trabajo gestionado por tt-model-manager (`tt-model pull`, `tt-model serve`, `tt-model check`) y una licencia Apache-2.0 tanto para el bundle como para los pesos. Es relevante para desarrolladores que evalúan alternativas de inferencia fuera de CUDA, ya que ofrece un servidor con soporte de tool calling, modo thinking opcional y métricas de rendimiento públicas por perfil de chip.
+El bundle incluye scripts de instalacion y servicio (`tt-model pull`, `tt-model serve`, `tt-model check`) construidos sobre tensix-runner y tensix-kernels, con ttnn 0.83.0 y TT-KMD >= 2.11. Su relevancia reside en que ofrece una via reproducible para ejecutar un modelo de lenguaje de 3B en aceleradores Tenstorrent, con cifras de rendimiento publicadas por perfil de chip (hasta 85,16 tokens/s de generacion en dos chips p300) y soporte de tool calling verificado.
+
+La licencia es Apache-2.0 tanto para los scripts como para los pesos derivados, y el proyecto se declara independiente de Tenstorrent Inc. El contexto por defecto en servicio es de 4.224 tokens con un solo usuario concurrente (`max_num_seqs: 1`), lo que acota su uso a cargas de baja concurrencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Nanbeige4.3-3B; no se detalla arquitectura interna en la informacion disponible) |
-| Parametros totales | 3B (segun nombre del modelo base Nanbeige4.3-3B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 4.224 tokens por defecto |
-| Tipos de cuantizacion | bfp8 (bfp8-packed) |
+| Arquitectura | no disponible (modelo base Nanbeige4.3-3B; el bundle no documenta la arquitectura interna) |
+| Parametros totales | 3.000 millones (segun el identificador del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4.224 tokens por defecto en servicio |
+| Tipos de cuantizacion | bfp8-packed (pesos de 5,41 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | bfp8-packed (5,41 GB, revision 46dca4d0989b) |
-| Modelo base | Nanbeige/Nanbeige4.3-3B |
-| Hardware destino | 1 Tenstorrent Blackhole P150 (32 GB GDDR6), TT-KMD >= 2.11 |
-| Runtime | ttnn 0.83.0, tensix-runner, tensix-kernels, servidor HTTP compatible OpenAI |
-| Sistema operativo | Linux x86_64 |
-| Pipeline | text-generation |
+| Licencia | Apache-2.0 |
+| Formato de pesos | bfp8-packed (directorio `bfp8-packed/`), revision `46dca4d0989b` |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena el modelo: parte de Nanbeige/Nanbeige4.3-3B como modelo base y lo adapta a hardware Tenstorrent. El artefacto publicado es un bundle de despliegue que incluye install.sh, scripts del servidor y referencias a los pesos bfp8 empaquetados; todo ello se ejecuta sobre ttnn 0.83.0 con los commits fijados de tensix-runner y tensix-kernels. El modelo hereda la arquitectura del base (transformer decoder-only de 3B) y el proceso de entrenamiento original de Nanbeige, cuyos detalles (tokens de entrenamiento, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+La informacion disponible no documenta la arquitectura interna del modelo base Nanbeige4.3-3B ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF o DPO). Lo que si se detalla es la capa de ejecucion: el paquete utiliza tensix-runner y tensix-kernels con commits fijados en `install.sh`, sobre ttnn 0.83.0, y compila kernels TT-NN por longitud de prompt en el directorio `.tt-cache` durante el primer arranque.
 
-En cuanto a innovaciones técnicas del bundle, destacan el uso de bfp8 (block floating point de 8 bits) empaquetado para reducir el tamaño de pesos a 5,41 GB, la compilación de kernels TT-NN por longitud de prompt en el directorio `.tt-cache` en el primer arranque, un modo thinking desactivable por petición mediante `chat_template_kwargs.enable_thinking` y soporte de tool calling con formato de resultados de herramienta propio del modelo. La decodificación es plain decode sin MTP (multi-token prediction).
+El formato de pesos es bfp8-packed, una representacion de 8 bits empaquetada orientada a las unidades Tensix de Blackhole. El servidor expone una API compatible con OpenAI y contempla un modo de razonamiento controlado por peticion: el pensamiento esta desactivado por defecto y se activa con `"chat_template_kwargs": {"enable_thinking": true}`. El changelog del 2026-12-30 indica que las llamadas a herramientas conservan los tipos de argumento y que los streams preservan listas y ocultan cadenas de parada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (modelo base Nanbeige4.3-3B, según la información disponible del modelo base).
-- Modo thinking opcional: desactivado por defecto; se activa con `"chat_template_kwargs": {"enable_thinking": true}`.
-- Tool calling / function calling: soportado; `tt-model check --tools` verifica el funcionamiento. En la última versión (2026-12-27) los resultados de herramientas se devuelven en el formato propio del modelo y se conservan las etiquetas de herramienta en las respuestas.
-- Servidor HTTP compatible con API OpenAI en el puerto indicado (`tt-model serve ... --port 20000`).
-- Inferencia multi-chip escalable: perfiles p150 (1 chip), p300 (2 chips) y p300x2 (4 chips).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión o audio: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva en modo chat y completado.
+- Razonamiento opcional mediante etiquetas think, activable por peticion y desactivado por defecto.
+- Tool calling y function calling, con verificacion incluida en el flujo de arranque (`tt-model check --tools`) y conservacion de tipos de argumento segun el changelog.
+- Flujos de agente de un solo paso de servidor: el modelo puede encadenar llamadas a herramientas, aunque el servidor limita la concurrencia a un usuario.
+- Soporte de streaming con preservacion de listas en las respuestas.
+- Servidor HTTP compatible con OpenAI, lo que facilita la integracion con clientes existentes.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue de un chatbot OpenAI-compatible sobre hardware no-CUDA: el bundle expone un servidor HTTP compatible con la API de OpenAI que permite conectar clientes existentes (`tt-model serve --port 20000`) sin modificar el código de aplicación, útil en entornos donde se quiere evitar GPU NVIDIA.
-- Evaluación de aceleradores Tenstorrent en laboratorio: con perfiles p150, p300 y p300x2 y métricas publicadas (TTFT, pp, tg, J/tok), el bundle sirve para comparar consumo energético y rendimiento por chip frente a GPUs.
-- Prototipado de asistentes con tool calling: el modelo soporta function calling y se valida con `tt-model check --tools`; sirve para agentes simples que consulten herramientas externas.
-- Aplicaciones con razonamiento explícito acotado: el modo thinking se activa por petición, lo que permite alternar entre respuestas rápidas y respuestas con cadena de razonamiento según la consulta.
-- Integración en flujos de CI o entornos edge con Linux x86_64 y un Blackhole P150: un solo chip de 32 GB GDDR6 es suficiente para cargar los 5,41 GB de pesos bfp8 y atender un usuario único.
-- Demostración técnica de cuantización bfp8: el bundle empaqueta pesos bfp8-packed y resultados medidos (por ejemplo, 54,18 tok/s de tg en p150 con ISL 512 y OSL 128), adecuado para estudiar el impacto de bfp8 en calidad y velocidad.
+- Asistente local en estacion de trabajo con acelerador Tenstorrent: el modelo se sirve en el puerto 20000 con `tt-model serve` y se consume desde cualquier cliente compatible con la API de OpenAI, sin depender de GPU NVIDIA.
+- Automatizacion de agentes de codigo: la tarjeta incluye un prompt listo para que un agente de programacion ejecute el despliegue completo siguiendo la seccion de inicio rapido, lo que reduce la friccion en entornos de desarrollo.
+- Prototipado de tool calling: el flujo `tt-model check --tools` valida el soporte de llamadas a funciones antes de integrar el modelo en un pipeline de agentes, con argumentos tipados.
+- Evaluacion de hardware Tenstorrent: los perfiles p150, p300 y p300x2 publicados permiten comparar TTFT, tokens por segundo y consumo (76,9 W, 140,4 W y 233,0 W) para dimensionar despliegues.
+- Generacion de texto de baja concurrencia: con `max_num_seqs: 1` y 4.224 tokens de contexto, encaja en tareas de resumen, redaccion asistida o clasificacion por lotes ejecutadas en serie.
+- Experimentacion reproducible en investigacion: los kernels y commits estan fijados en `install.sh`, lo que permite replicar exactamente el entorno de ejecucion en maquinas con Linux x86_64 y Blackhole P150.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de rendimiento de inferencia:
+La tarjeta publica mediciones de inferencia (no benchmarks de calidad tipo MMLU o HumanEval) sobre Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificacion sin MTP, ttnn 0.83.0, telemetria hwmon a 4 Hz):
 
-| Profile | ISL | OSL | Users | TTFT | pp | tg | W | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | p150 | 512 | 128 | 1 | 182,0 | 2.812,6 | 54,18 | 76,9 | 1,380 | 1 chip bfp8-packed (d4096: 47,47) |
 | p300 | 512 | 128 | 1 | 108,6 | 4.716,5 | 85,16 | 140,4 | 1,588 | 2 chips bfp8-packed (d4096: 73,12) |
 | p300x2 | 512 | 128 | 1 | 114,4 | 4.476,8 | 87,76 | 233,0 | 2,344 | 4 chips bfp8-packed (d4096: 77,07) |
 
-Medido en Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, plain decode sin MTP, ttnn 0.83.0, telemetría hwmon a 4 Hz). TTFT en milisegundos, pp y tg en tokens/s, W en vatios, J/tok en julios por token.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador Tenstorrent Blackhole, mínimo 1 chip P150 con 32 GB GDDR6; configuración de referencia en TT-QuietBox 2 (p300c, 180 W TDP).
-- Requiere Linux x86_64, TT-KMD >= 2.11 y tt-model-manager (`tt-model`).
-- SFPI 7.96.0 se aprovisiona automáticamente en el venv del bundle si es necesario.
-- Pesos: 5,41 GB en bfp8-packed; no cabe en GPU consumer porque no se ejecuta sobre CUDA, sino sobre el stack tt-metal/ttnn.
-- Despliegue mediante `tt-model pull`, `tt-model serve`, `tt-model stop`; servidor HTTP compatible OpenAI.
-- Primera ejecución: compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que añade latencia inicial.
-- Rendimiento por usuario (batch 1): con p150, TTFT 182 ms, 2.812,6 tok/s en prefill y 54,18 tok/s en generación; con p300x2, 87,76 tok/s en generación a costa de 233 W.
+- Acelerador: un chip Tenstorrent Blackhole P150 con 32 GB de GDDR6 como minimo; los perfiles p300 y p300x2 escalan a 2 y 4 chips respectivamente.
+- Sistema operativo y controladores: Linux x86_64, TT-KMD >= 2.11.
+- Memoria de pesos: 5,41 GB en formato bfp8-packed.
+- Stack de software: ttnn 0.83.0, tt-model-manager, SFPI 7.96.0 (aprovisionado por `install.sh` en el venv del bundle si es necesario).
+- No cabe en GPU de consumo: el bundle esta orientado exclusivamente a hardware Tenstorrent, no a CUDA.
+- Despliegue: `tt-model pull ... --with-weights`, `tt-model serve ... --port 20000`, `tt-model check`, `tt-model stop`. El primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que anade latencia inicial.
+- Latencia y throughput: TTFT de 108,6 a 182,0 ms con ISL 512 y OSL 128; generacion de 54,18 a 87,76 tokens/s; consumo de 1,380 a 2,344 J/tok segun perfil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware destino | Rendimiento de generacion | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Nanbeige4.3-3B-tt-model | 3B | 4.224 tokens | Apache-2.0 | Tenstorrent Blackhole P150 | 54,18 tok/s (p150), 85,16 tok/s (p300), 87,76 tok/s (p300x2) | HF, 0 descargas, 0 likes (hasta 2026-12-27) |
-| Nanbeige/Nanbeige4.3-3B | 3B | no disponible | no disponible | GPU generica | no disponible | HF (modelo base) |
-| Xylolabs/Nanbeige4.3-3B-Tenstorrent-Tensix | 3B | no disponible | apache-2.0 | Tenstorrent Blackhole | no disponible | HF (pesos bfp8-packed, 5,41 GB) |
-| Alternativas de 3B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B-tt-model | 3B | 4.224 tokens en servicio | 54,18-87,76 tok/s segun chips | Apache-2.0 | Hugging Face, bundle tt-model |
+| Nanbeige/Nanbeige4.3-3B | 3B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Xylolabs/Nanbeige4.3-3B-Tenstorrent-Tensix | 3B | no disponible | no disponible (solo pesos) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con modelos de terceros de la misma categoría.
+No se dispone en la informacion proporcionada de datos de modelos comparables de otros fabricantes en el mismo rango de parametros y sobre el mismo hardware.
 
 ## Limitaciones y advertencias
 
-- Servicio de un solo usuario (`max_num_seqs: 1`); no apto para cargas concurrentes.
-- Ventana de contexto por defecto de 4.224 tokens, limitada para conversaciones largas o documentos extensos.
-- Confianza: la model card no detalla rendimiento de calidad del modelo base, por lo que el riesgo de alucinación no está cuantificado; se recomienda evaluar con datos propios.
-- Idiomas soportados no disponibles en la information proporcionada.
-- Requiere hardware específico (Blackhole P150, 32 GB GDDR6), Linux x86_64 y TT-KMD >= 2.11; no se ejecuta en GPU CUDA convencionales sin otro stack.
-- La primera ejecución compila kernels TT-NN por longitud de prompt, generando latencia inicial y almacenamiento en `.tt-cache`.
-- El bundle es 100 % Apache-2.0, pero los pesos heredan la licencia upstream de Nanbeige4.3-3B (`apache-2.0`); verificarlo antes de uso comercial.
-- Proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Aviso de model card: las semanas de modelo publicadas el 2026-12-20 con 0 descargas y 0 likes; validar estabilidad en producción.
+- Sesgos conocidos: no disponible; la tarjeta no documenta evaluaciones de sesgo del modelo base.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; se aplican las precauciones habituales de un modelo de 3B.
+- Contexto limitado a 4.224 tokens por defecto y concurrencia restringida a un usuario (`max_num_seqs: 1`), lo que descarta cargas multiusuario sin cambios adicionales.
+- Dependencia dura de hardware: solo funciona en Tenstorrent Blackhole con TT-KMD >= 2.11 y Linux x86_64; no hay soporte CUDA ni rutas alternativas documentadas.
+- El primer arranque compila kernels TT-NN por longitud de prompt, lo que incrementa la latencia inicial y requiere planificar el calentamiento de `.tt-cache`.
+- La licencia Apache-2.0 cubre los scripts y el servidor (Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.); los pesos conservan la licencia upstream `apache-2.0`, por lo que el uso comercial esta permitido con las obligaciones de atribucion correspondientes.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Idiomas soportados no documentados: no se puede asumir cobertura multilingue sin evaluacion previa.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la madurez de la integracion en produccion no esta contrastada por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-tt-model
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Pesos bfp8: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-Tenstorrent-Tensix
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-Tenstorrent-Tensix
+- Guia de ejecucion en el Model Zoo: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-tt-model/
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

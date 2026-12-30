@@ -2,87 +2,94 @@
 
 ## Resumen
 
-Lyra Car Assistant (Thai + English) es un modelo de clasificación de intenciones especializado en comandos de voz para el habitáculo de un vehículo, publicado por el usuario zugetor en Hugging Face. Se construye mediante un fine-tuning del modelo base convaiinnovations/laya-multilingual, que a su vez combina el encoder mmBERT-base con la cabeza de decisión de Laya. El resultado es un clasificador que, dada una frase como "เปิดแอร์ 23 องศา" o "Open the tailgate", devuelve una acción estructurada sobre un control concreto del coche (climatización, ventanillas, portón trasero, techo solar, multimedia, etc.).
+Lyra Car Assistant (Thai + English) es un modelo de clasificación de intenciones para comandos de voz en el automóvil, desarrollado por el usuario de Hugging Face zugetor. Se trata de un ajuste fino (fine-tune) del modelo base convaiinnovations/laya-multilingual, orientado a convertir una frase hablada en una de 41 acciones discretas de control del vehículo, como `climate/temperature`, `tailgate` o `media`.
 
-La particularidad técnica del modelo es que Laya no genera texto libre: puntúa las opciones de una pregunta en un único forward pass, de modo que no puede inventar controles que no estén en la lista predefinida. El autor redujo el vocabulario del tokenizador Gemma BPE de 256.000 a 104.761 tokens (conservando tailandés, inglés, caracteres individuales y fallback de bytes), con lo que el modelo pasa de 322 M a 206 M de parámetros. Posteriormente se exportó a ONNX con pesos int8 para ejecutarse íntegramente en el dispositivo o en una pestaña del navegador mediante ONNX Runtime Web, sin servidor intermedio.
+El modelo está diseñado para funcionar de forma totalmente offline, tanto en un dispositivo como en una pestaña del navegador mediante ONNX Runtime Web. Su enfoque no generativo (clasificación en una sola pasada) impide que el modelo invente controles inexistentes, ya que únicamente puede devolver una de las 41 etiquetas predefinidas, incluida la clase "no es un comando de coche". El repositorio ocupa 0,4 GB y los pesos cuantizados son de 131 MB.
 
-El modelo está pensado para asistentes de voz embebidos en automoción con requisitos estrictos de latencia, privacidad y funcionamiento offline. Su licencia Apache 2.0 y su reducido tamaño (~211 MB de pesos) lo hacen desplegable en hardware modesto, aunque su alcance funcional está deliberadamente acotado a un conjunto cerrado de comandos de vehículo en tailandés e inglés.
+Esta versión de diciembre de 2026 simplifica la arquitectura respecto a la anterior: reduce el modelo de 212 MB a 132 MB, elimina la doble pregunta por comando y consigue una latencia de aproximadamente 3 ms por comando en un Mac. El modelo soporta tailandés e inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (mmBERT-base) con cabeza de decisión Laya; clasificación por puntuación de opciones en un forward pass |
-| Parametros totales | 206 M (tras poda de vocabulario; original 322 M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Basada en mmBERT-base (encoder transformer) con cabeza de decisión de Laya; solo se usan las primeras 11 de las 22 capas del encoder |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Int8 (MatMulNBits, 8 bits, bloque 128; embedding int8 por fila) para exportación ONNX |
-| Idiomas soportados | Tailandés (th), inglés (en) |
+| Tipos de cuantización | 8 bits (pesos cuantizados en `laya_onepass.onnx.data`, 131 MB) |
+| Idiomas soportados | Tailandés (th) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 18): `laya.onnx` (~1 MB de grafo) + `laya.onnx.data` (~211 MB de pesos int8); tokenizador Gemma BPE podado a 104.761 tokens |
+| Formato de pesos | ONNX (`laya_onepass.onnx` + `laya_onepass.onnx.data`), tokenizer BPE en `tokenizer/tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de convaiinnovations/laya-multilingual, que combina el encoder mmBERT-base con la cabeza de decisión de Laya. Laya no es un modelo generativo: formula cada comando como una pregunta de opción múltiple y puntúa cada opción en un solo forward pass, devolviendo la etiqueta con mayor puntuación. El pipeline completo realiza como máximo dos llamadas al modelo por comando: primero identifica el control entre 14 opciones y después resuelve el payload de ese control (por ejemplo, el valor de temperatura o el modo del ventilador). Los números de temperatura y velocidad de ventilador se extraen mediante una regla determinista, no por el modelo.
+El modelo parte de Laya Multilingual (`convaiinnovations/laya-multilingual`), que combina mmBERT-base con la cabeza de decisión de Laya. El proceso de construcción constó de tres fases documentadas en la model card: en primer lugar, una poda de vocabulario que redujo el tokenizer Gemma BPE de 256.000 a 104.761 tokens (conservando tailandés, inglés cotidiano y lo necesario para los comandos de coche; el resto de alfabetos recurre a bytes); en segundo lugar, un ajuste fino con 4.448 frases sintéticas generadas a partir de un banco de frases, mitad en tailandés y mitad en inglés; y en tercer lugar, la conversión a una sola pasada (one pass).
 
-El proceso de construcción consta de tres fases. Primero, una poda de vocabulario: se conservan todos los tokens con caracteres tailandeses, los tokens ingleses que aparecen al menos 20 veces en wikitext-103, caracteres individuales, fallback de bytes y las piezas de merge necesarias, resultando en 104.761 de 256.000 tokens y una reducción de 322 M a 206 M de parámetros; según el autor, las 11.327 cadenas numéricas y las 47.622 secuencias puras en tailandés de Wikipedia tokenizan igual que antes, al igual que el 99,8 % de las palabras inglesas de wikitext-103 test. Segundo, un fine-tuning con 3.708 frases sintéticas (6.828 preguntas), mitad en tailandés y mitad en inglés, generadas a partir de un banco de frases con variaciones de verbos, cortesía, números y sinónimos de objetos; se añadieron 300 frases para enseñar la etiqueta `none`. El entrenamiento usó `laya.train.finetune` durante 4 épocas con opciones barajadas en cada época y 400 elementos reservados para calibrar la temperatura, con una duración aproximada de una hora en Apple MPS. Tercero, la exportación a ONNX opset 18 con encoder y cabeza juntos, pesos int8 y un informe de deriva (`export_report.json`) frente a la implementación en PyTorch.
+En la fase final se emplean solo las primeras 11 capas del encoder (de 22), se promedia el vector de los tokens y se aplica una capa lineal sobre 41 respuestas. El entrenamiento de esta cabeza usó las mismas frases sintéticas más 240 pasos de temperatura, 913 frases que no son comandos, 1.001 comandos expresados en lenguaje coloquial y 176 frases sobre ventilación de asientos sin nivel especificado. Se entrenó durante cinco épocas.
+
+El modelo incluye un mecanismo de "preguntar de nuevo" (`ask_again_margin` de 0,15): si la probabilidad de la mejor respuesta supera a la segunda en menos de ese margen, el sistema solicita confirmación en lugar de ejecutar la acción. Las respuestas que terminan en `|#` indican que el usuario mencionó un número, que se extrae del texto mediante la función `read_number`.
 
 ## Capacidades
 
-- Clasificación de intenciones sobre un conjunto cerrado de 14 controles de vehículo: modo de climatización, temperatura (17–33 °C o warmer/cooler), ventilador (0–7 o up/down), ventanillas, portón trasero, techo solar, parasol, ventilación de asientos (conductor y pasajero), luces diurnas, cargador inalámbrico, multimedia y apertura de apps (CarPlay, Android Auto).
-- Detección de comandos fuera de dominio mediante la etiqueta `none` (por ejemplo, "Call mom" o "lock the doors").
-- Comprensión bilingüe tailandés-inglés en la misma sesión.
-- Extracción de valores numéricos (temperatura y velocidad de ventilador) mediante una regla determinista complementaria al modelo.
-- Ejecución offline en dispositivo y en navegador mediante ONNX Runtime Web 1.30.0.
-- No soporta generación de texto libre, tool calling genérico, razonamiento multi-paso abierto, visión ni audio; su función es exclusivamente la clasificación de intenciones de voz ya transcritas.
+- Clasificación de intenciones en una sola pasada sobre 41 etiquetas discretas de control del vehículo.
+- Reconocimiento de comandos de voz en tailandés e inglés.
+- Control de climatización: modo (`climate/mode`: on, auto, off), temperatura (`climate/temperature`, 17–33 °C o pasos relativos como "2 grados más caliente") y ventilador (`climate/fan_mode`, 0–7 o subir/bajar).
+- Control de carrocería: ventanillas (`windows_all`), portón trasero (`tailgate`), techo solar (`sunroof`) y toldo (`sunshade`), con acciones OPEN, CLOSE y STOP.
+- Ventilación de asientos (`seat_vent_driver`, `seat_vent_passenger`) con niveles off, low y high.
+- Luces diurnas (`drl`: on/off) y cargador inalámbrico de teléfono (`wireless_charging`: on/off).
+- Control multimedia (`media`: play, pause, next, previous, volume_up, volume_down, mute).
+- Apertura de aplicaciones (`open_app`: carplay, android_auto).
+- Detección de comandos fuera de dominio: frases como "Call mom" o "lock the doors" devuelven `none`.
+- Decodificación con lectura de números y umbral de confirmación para evitar acciones erróneas.
+- Inferencia en navegador mediante ONNX Runtime Web 1.30.0.
 
 ## Casos de uso
 
-- Asistente de voz embebido en el vehículo: el modelo recibe la transcripción del reconocimiento de voz y devuelve la acción estructurada (`climate/temperature = 23`, `tailgate = OPEN`), con dos llamadas como máximo por comando, lo que encaja en los presupuestos de latencia de un HMI de automoción.
-- Control por voz en el navegador del vehículo o en una web de demostración: el runtime `lyra.js` carga los ficheros desde Hugging Face y ejecuta el modelo en la propia pestaña con ONNX Runtime Web, sin enviar audio ni transcripciones a un servidor.
-- Sistemas de infoentretenimiento con requisitos de privacidad: al ejecutarse completamente offline en el dispositivo, las frases del ocupante no salen del vehículo.
-- Prototipado rápido de interfaces de voz para automoción: los ficheros `car_questions.json` y `rl_agent_config.json` permiten adaptar el conjunto de controles y sus payloads sin reentrenar el encoder.
-- Validación de pipelines de reconocimiento de voz en tailandés e inglés: el modelo sirve como clasificador de referencia para medir la precisión extremo a extremo de un ASR integrado en el vehículo.
-- Despliegue en hardware de bajo consumo: con ~211 MB de pesos int8, puede integrarse en unidades de control con recursos limitados o en navegadores de gama media sin GPU dedicada.
-- Filtrado de falsos positivos del asistente: la etiqueta `none` permite descartar comandos que no corresponden a ningún control del vehículo antes de ejecutar una acción.
+- Asistente de voz embarcado en el vehículo: el modelo procesa comandos como "เปิดแอร์ 23 องศา" y devuelve directamente `climate/temperature = 23`. Al funcionar offline y con latencia de ~3 ms, es apto para sistemas de infoentretenimiento sin conectividad.
+- Integración en aplicaciones web o tableros del coche: mediante `web_browser/onepass.js` y ONNX Runtime Web, el modelo se ejecuta en la pestaña del navegador descargando los archivos del repositorio, sin servidor intermedio.
+- Control manos libres de climatización y carrocería: gestiona comandos de ventanillas, portón, techo solar y ventilación de asientos con mapeo directo a acciones de la ECU.
+- Control multimedia por voz: reproduce, pausa, salta pistas o ajusta el volumen mediante etiquetas discretas, sin generación de texto libre.
+- Confirmación segura de comandos ambiguos: el mecanismo `ask_again_margin` permite solicitar repetición cuando la confianza es baja, reduciendo activaciones erróneas en entornos ruidosos.
+- Detección de comandos fuera de dominio: frases que no son comandos de coche se clasifican como `none`, permitiendo derivar esas peticiones a otros asistentes o ignorarlas.
+- Sistemas empotrados con recursos limitados: los 131 MB de pesos cuantizados en 8 bits y el uso de ONNX habilita su despliegue en hardware de bajo consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas del proceso de poda de vocabulario (11.327/11.327 cadenas numéricas y 47.622/47.622 secuencias tailandesas tokenizadas de forma idéntica; 99,8 % de palabras inglesas de wikitext-103 test) y remite a `finetune_summary.json` y `export_report.json` para los informes de entrenamiento, calibración y deriva del export ONNX, sin cifras de precisión publicadas en el texto disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica una latencia aproximada de 3 ms por comando en un Mac y un tamaño de 132 MB en la versión actual, frente a los 212 MB y la doble pregunta por comando de la versión anterior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con pesos int8 de ~211 MB, el modelo cabe holgadamente en cualquier GPU consumer con 2 GB o más de memoria.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada para este modelo; también funciona en CPU y en Apple Silicon vía MPS (el entrenamiento se realizó en Apple MPS en aproximadamente una hora).
-- Cabe en GPU consumer: sí, en todas las GPU consumer actuales e incluso en iGPU y en el navegador mediante ONNX Runtime Web (WebGPU/WASM según configuración).
-- Opciones de despliegue: ONNX Runtime (Python, backend `onnx` de Laya), ONNX Runtime Web 1.30.0 en navegador (`web_browser/lyra.js`), y el runtime Python `runtime.py` del repositorio de GitHub con Python 3.11–3.14. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no tendrían sentido para un clasificador de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada; el diseño limita a dos llamadas al modelo por comando, lo que acota la latencia por interacción.
+- VRAM estimada para inferencia: alrededor de 131 MB de pesos en 8 bits más el overhead de ONNX Runtime; no se especifica el consumo total de memoria.
+- GPU recomendadas: no disponible; el modelo está orientado a dispositivos y navegadores, no a GPU de servidor.
+- Cabe en GPU de consumo (e incluso en CPU y navegador) gracias a su tamaño reducido, aunque no se han publicado requisitos mínimos concretos.
+- Opciones de despliegue: ONNX Runtime en Python (con `onnxruntime`, `tokenizers` y `numpy`) y ONNX Runtime Web 1.30.0 en navegador.
+- Latencia estimada: ~3 ms por comando en un Mac (según el autor). El throughput no se ha publicado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de alternativas directamente comparables en la información proporcionada. Como referencia estructural, se incluye el modelo base del que deriva:
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lyra Car Assistant (este modelo) | 206 M (podado) | No disponible | th, en | Apache 2.0 | Clasificación de intenciones de vehículo, ONNX int8 |
-| convaiinnovations/laya-multilingual (base) | 322 M (antes de poda) | No disponible | Multilingüe | No disponible en la información | Clasificación por puntuación de opciones |
-| Alternativas de clasificación de intenciones para automoción | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Lyra Car Assistant (Thai + English) | Clasificador de intenciones (encoder + cabeza lineal) | No disponible (131 MB en 8 bits) | No disponible | Apache 2.0 | Hugging Face y demo web |
+| convaiinnovations/laya-multilingual (modelo base) | Modelo multimodal/encoder con cabeza de decisión de Laya | No disponible | No disponible | No disponible en la información | Hugging Face |
+| Modelos NER/clasificación ONNX de tamaño similar | Clasificadores de texto cuantizados | No disponible | No disponible | Variable | Variable |
+
+No se dispone en la información proporcionada de comparativas con benchmarks frente a alternativas concretas de la misma categoría. La principal diferencia frente al modelo base es la poda de vocabulario, la reducción a 11 capas y la cabeza especializada en 41 comandos de coche.
 
 ## Limitaciones y advertencias
 
-- Alcance cerrado: solo reconoce los 14 controles y sus payloads definidos en `car_questions.json`; cualquier comando fuera de esa lista debe devolver `none`, y no puede ejecutar acciones no contempladas.
-- Idiomas limitados a tailandés e inglés; otros alfabetos caen en el fallback de bytes y no se garantiza su comportamiento.
-- Entrenamiento con datos sintéticos (3.708 frases generadas desde un banco de frases), lo que puede no cubrir la variabilidad real de acentos, dialectos, ruido de cabina o formulaciones espontáneas de los ocupantes.
-- Riesgo de confusión entre controles con vocabulario solapado (por ejemplo, sinónimos de portón trasero como tailgate, trunk, boot o liftgate) si la frase es ambigua; el autor no publica tasas de error por control.
-- La extracción de números de temperatura y velocidad de ventilador depende de una regla determinista, no del modelo, por lo que expresiones numéricas atípicas pueden no resolverse correctamente.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el modelo base convaiinnovations/laya-multilingual debe verificarse por separado en cuanto a sus términos.
-- Para cargar el modelo en Python es necesario usar `local_dir` en `snapshot_download`, ya que el caché por defecto de Hugging Face usa enlaces simbólicos y ONNX Runtime rechaza cargar `laya.onnx.data` desde otra carpeta.
-- No se han publicado métricas de precisión, latencia ni robustez frente a ruido en la información disponible, por lo que una evaluación en producción requeriría validación propia con el conjunto de evaluación del repositorio de GitHub.
+- El modelo solo puede devolver una de las 41 etiquetas predefinidas; cualquier comando no contemplado (por ejemplo, "lock the doors") se clasifica como `none`.
+- Idiomas limitados a tailandés e inglés; otros alfabetos caen a bytes tras la poda de vocabulario, lo que puede degradar el reconocimiento.
+- No se han publicado métricas de precisión, recall ni benchmarks en la información disponible, por lo que no es posible verificar su exactitud real.
+- El umbral `ask_again_margin` de 0,15 introduce un comportamiento de confirmación que puede aumentar la fricción en entornos ruidosos o con acentos poco representados.
+- Los archivos `.onnx` y `.onnx.data` deben mantenerse juntos en la misma carpeta; el uso de la caché por defecto de Hugging Face (con symlinks a blobs) provoca que ONNX Runtime no cargue el archivo de datos, por lo que se recomienda `local_dir`.
+- Las respuestas con sufijo `|#` requieren extracción posterior del número desde el texto; no se devuelve el valor numérico directamente en la etiqueta.
+- El modelo está entrenado con frases sintéticas de un banco de frases y comandos coloquiales generados; su cobertura ante variantes dialectales o expresiones fuera de ese dominio no se ha documentado.
+- Licencia Apache 2.0, permisiva para uso comercial, pero no se documentan restricciones adicionales del modelo base más allá de las de su propia licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zugetor/Lyra-Car-Assistant-enth
+- Demo en navegador: https://gh.zugetor.com/Lyra-Car-Assistant/
+- Repositorio en GitHub: https://github.com/zugetor/Lyra-Car-Assistant
+- Revisión anterior de los archivos: https://huggingface.co/zugetor/Lyra-Car-Assistant-enth/tree/4de2ef1b
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Repositorio GitHub (código, datos de entrenamiento y conjuntos de evaluación): https://github.com/zugetor/Lyra-Car-Assistant
-- Runtime de navegador: https://github.com/zugetor/Lyra-Car-Assistant/blob/master/web_browser/lyra.js
-- Demo en navegador: https://zugetor.github.io/Lyra-Car-Assistant/

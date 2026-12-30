@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Quill Morph Lite es un analizador morfológico multilingüe de un solo paso desarrollado por lazylabo para el ecosistema Quill (magicalquill.net). El modelo resuelve el análisis morfosintáctico completo —segmentación oracional, tokenización, expansión de palabras multitoken (MWT), etiquetado UPOS y XPOS, rasgos universales (UFeats) y lematización— en una única pasada de encoder, sustituyendo decenas de pipelines específicos por idioma con un solo modelo condicionado por código de lengua y con soporte zero-shot.
+Quill Morph Lite es un analizador morfológico multilingüe de un solo paso desarrollado por lazylabo, pensado para la plataforma Quill. Ejecuta tokenización, segmentación de oraciones, expansión de MWT, etiquetado `UPOS`/`XPOS`, rasgos universales (UFeats) y lematización en una sola pasada sobre texto en 74 idiomas, lo que permite sustituir decenas de pipelines específicos por idioma por un único modelo condicionado por lenguaje.
 
-Se construye sobre el backbone destilado mMiniLMv2-L12 (H=384, 156 millones de parámetros) y cubre 74 idiomas con formato de salida CoNLL-U compatible con Universal Dependencies. Su principal atractivo es la eficiencia: distribuye un bundle ONNX INT8 de 237,2 MB que se ejecuta sin PyTorch ni Transformers (solo numpy, onnxruntime y sentencepiece) a unos 2.889 tokens/s en CPU de 4 hilos, frente a los 431 tokens/s del tier Standard (XLM-R-Large).
+El modelo parte del backbone destilado `nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large` (transformer encoder con dimensión oculta de 384) y contiene 159.895.982 parámetros totales en FP32. Se distribuye en dos formatos: un bundle ONNX INT8 de 233,7 MB pensado para ejecución en CPU sin PyTorch (numpy + onnxruntime + sentencepiece) y un `model.safetensors` FP32 de 610,0 MB para uso con PyTorch/GPU. El repositorio completo ocupa 3,5 GB.
 
-El modelo se publica bajo licencia CC BY-SA 4.0 para pesos y Apache 2.0 para código, con entrenamiento sobre corpus permisivos sin datos NC, GPL ni LGPL. Es relevante para equipos que necesitan análisis morfológico de alta cobertura lingüística en entornos de CPU con memoria limitada y restricciones de licencia comercial.
+Su relevancia actual radica en la combinación de cobertura lingüística amplia (incluidos idiomas de bajos recursos como koi, kpv, mdf, myv, olo, sme, sms o zza), un coste de ejecución muy bajo en CPU (3.641 tokens/segundo con 4 hilos según el autor) y una licencia de pesos CC BY-SA 4.0 sobre backbones MIT, sin datos de entrenamiento no comercial, GPL o LGPL. Es un modelo especializado de análisis gramatical, no un modelo generativo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (mMiniLMv2-L12, H=384), destilado de XLM-R-Large |
-| Parametros totales | 156.064.088 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (se recomienda empaquetado de hasta 900 caracteres y 10 elementos por ventana) |
+| Arquitectura | Transformer encoder (mMiniLMv2-L12, H=384, 12 capas) con cabezales de análisis morfológico multi-tarea |
+| Parametros totales | 159.895.982 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | ONNX INT8 y FP32 (safetensors) |
-| Idiomas soportados | 74: af, as, be, ca, ckb, cs, cy, da, de, el, en, es, fa, fi, fo, fr, ga, gd, gv, he, hr, ht, hy, hyw, id, is, it, ja, ka, kk, kmr, ko, koi, kpv, ky, lij, lt, lv, mdf, mr, mt, myv, nb, nds, nl, nn, olo, pa, pcm, pl, pt, ro, ru, sd, sdh, sk, sl, sme, sms, sq, sr, sv, te, th, tr, ug, uk, uz, vi, wo, wuu, yi, zh, zza |
+| Idiomas soportados | 74 (af, as, be, ca, ckb, cs, cy, da, de, el, en, es, fa, fi, fo, fr, ga, gd, gv, he, hr, ht, hy, hyw, id, is, it, ja, ka, kk, kmr, ko, koi, kpv, ky, lij, lt, lv, mdf, mr, mt, myv, nb, nds, nl, nn, olo, pa, pcm, pl, pt, ro, ru, sd, sdh, sk, sl, sme, sms, sq, sr, sv, te, th, tr, ug, uk, uz, vi, wo, wuu, yi, zh, zza) |
 | Licencia | CC BY-SA 4.0 (pesos); Apache 2.0 (código) |
-| Formato de pesos | safetensors (FP32), ONNX INT8, lexicon.zip |
+| Formato de pesos | ONNX INT8 (bundle de 233,7 MB) y safetensors FP32 (610,0 MB) |
+| Modelo base | nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un encoder transformer de 12 capas con dimensión oculta 384, derivado de nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large, un backbone multilingüe destilado de XLM-R-Large. Sobre ese encoder se añaden cabezales de predicción para las distintas capas morfológicas de CoNLL-18 (UPOS, XPOS, UFeats, MWT y lemas), condicionadas por el código de idioma, de modo que una única red cubre los 74 idiomas con capacidad zero-shot para lenguas no vistas.
+El modelo se construye sobre un encoder transformer derivado de mMiniLMv2, un destilado de XLM-R-Large con dimensión oculta de 384 y 12 capas, por lo que la carga computacional se concentra en la inferencia del backbone más cabezales de predicción supervisados con formato CoNLL-18. La card describe un proceso "single-pass" que emite tokenización, límites de oración, expansión de MWT (multi-word tokens), `UPOS`, `XPOS`, `UFeats` y lemas en una única pasada del encoder, con predicción condicionada por el idioma de entrada y soporte declarado de modo zero-shot.
 
-La lematización es híbrida: combina búsqueda en léxico estático, fallback por cabeza de compuesto con guion, predicción de edit-script y un decodificador neuronal por caracteres con guardas para URL, símbolos y seguridad entre alfabetos. La inferencia se ejecuta en pasada única con banderas opcionales (v2.1) para omitir etapas no utilizadas (XPOS, fallback de decodificador MWT y de lemas), acelerando pipelines específicos.
+La lematización híbrida combina cuatro mecanismos: consulta a un léxico estático empaquetado en `lexicon.zip`, heurística de fallback al núcleo de compuestos con guion, predicción de edit-script y un decoder neuronal de caracteres con protecciones para URLs, símbolos y seguridad entre sistemas de escritura. La versión v2.1 añade flags para saltar etapas (`run_xpos`, `mwt_decoder_fallback`, `lemma_decoder_fallback`) y acelerar pipelines específicos, y `analyze_batch` empaqueta textos cortos del mismo idioma en menos ventanas del encoder (hasta 900 caracteres o 10 elementos por paquete).
 
-Según el autor, el entrenamiento se realizó exclusivamente sobre corpus permisivos, sin datos NC, GPL o LGPL, sobre backbones MIT. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO (no aplicable en una tarea de etiquetado).
+El autor indica que el entrenamiento se realizó exclusivamente con corpus permisivos (sin datos `NC`, `GPL` ni `LGPL`) y que la evaluación se efectuó sobre los splits de test de UD 2.19 corregidos con anotaciones gold. No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó RLHF o DPO (tampoco procede en un modelo de etiquetado).
 
 ## Capacidades
 
-- Tokenización, segmentación oracional y expansión de palabras multitoken (MWT) en 74 idiomas.
-- Etiquetado morfosintáctico UPOS y XPOS.
-- Predicción de rasgos morfológicos universales (UFeats).
-- Lematización híbrida (léxico + edición + decodificador neuronal).
-- Salida directa en formato CoNLL-U.
-- Soporte zero-shot para idiomas fuera de los 74 entrenados.
-- Procesamiento por lotes optimizado (`analyze_batch`) con empaquetado de textos cortos.
-- Ejecución sin PyTorch en CPU mediante ONNX Runtime INT8.
-- Bandera de omisión selectiva de etapas (v2.1) para mayor throughput.
-- No dispone de tool calling, agentes, visión ni modo de razonamiento; es un modelo especializado en morfología.
+- Análisis morfológico completo en formato CoNLL-U/CoNLL-18: tokenización, segmentación de oraciones y expansión de multi-word tokens.
+- Etiquetado POS con `UPOS` y `XPOS` y predicción de rasgos morfológicos universales (`UFeats`) siguiendo el esquema de Universal Dependencies.
+- Lematización híbrida con fallback neuronal y protección ante URLs, símbolos y cambios de alfabeto.
+- Cobertura multilingüe de 74 idiomas con condicionamiento explícito por código de lengua y soporte declarado de modo zero-shot.
+- Ejecución en CPU sin PyTorch mediante ONNX INT8 y `onnxruntime`, además de backend PyTorch FP32 opcional para GPU.
+- Empaquetado en lote (`analyze_batch`) con ventanas de hasta 900 caracteres y 10 ítems para mejorar el throughput.
+- No dispone de generación de texto libre, tool calling, capacidades de agentes, visión ni audio: es un modelo discriminativo de análisis lingüístico.
 
 ## Casos de uso
 
-- Pipeline de NLP multilingüe en producción: sustituye por sí solo decenas de analizadores específicos de idioma, reduciendo el coste operativo de mantenimiento.
-- Procesado en servidores sin GPU: el bundle ONNX INT8 de 237 MB corre en CPU con numpy y onnxruntime, ideal en entornos con memoria limitada.
-- Preprocesado para búsqueda y recuperación: el lema y los enlaces MWT permiten indexar variantes morfológicas de forma compacta en 74 idiomas.
-- Análisis gramatical para herramientas educativas: la salida CoNLL-U con UPOS y UFeats alimenta correctores y ejercicios de idiomas.
-- Extracción de entidades sobre texto crudo: la tokenización y segmentación consistentes facilitan el alineamiento con modelos downstream.
-- Normalización de corpus académicos: el empaquetado de texto en lotes de hasta 900 caracteres y 10 elementos permite procesar grandes volúmenes a unos 2.889 tok/s por núcleo de 4 hilos.
-- Sistemas que requieren licencia comercial segura: el uso solo de corpus permisivos y código Apache 2.0 elimina fricciones legales.
+- Normalización y análisis léxico en pipelines de búsqueda: usar la salida de lemas y `UPOS` para indexar documentos en 74 idiomas y resolver consultas con flexiones verbales y plurales sin construir reglas por idioma.
+- Preprocesamiento para modelos downstream: generar anotaciones CoNLL-U de entrada a sistemas de traducción automática, reconocimiento de entidades o parsers sintácticos que requieran segmentación de oraciones y MWT correctos.
+- Extracción de términos en corpus científicos y técnicos: filtrar sustantivos y verbos por `UPOS` y reducir a lemas antes de aplicar técnicas de minería de texto en idiomas con morfología rica como finés, ruso o checo.
+- Construcción de corpus anotados en universal dependencies: el modelo acelera la anotación asistida en idiomas con pocos recursos (koi, kpv, mdf, myv, olo, sme, sms, zza) donde no hay modelos públicos de calidad.
+- Servicio local de análisis gramatical en dispositivos sin GPU: el bundle ONNX INT8 de 233,7 MB y el requisito de solo `numpy` + `onnxruntime` + `sentencepiece` permiten desplegarlo en contenedores pequeños o entornos de borde con CPU de 4 hilos a 3.641 tokens/s.
+- Detección de límites de oración y tokenización para sistemas de subtitulado o asistentes conversacionales: segmentación combinada con normalización de MWT en un mismo paso, reduciendo el número de dependencias en el pipeline.
+- Control de calidad editorial: marcar etiquetas POS improbables o lemas anómalos en textos generados y detectar palabras mal segmentadas antes de publicar contenido multilingüe.
 
 ## Benchmarks y rendimiento
 
-| Metrica | quill-morph-lite | quill-morph-standard |
-|---|---|---|
-| Backbone | mMiniLMv2-L12 (H=384) | XLM-R-Large (H=1024) |
-| ONNX Bundle / FP32 | 237,2 MB / 624,3 MB | 661,4 MB / 2375,8 MB |
-| Velocidad CPU 4 hilos (`pack`) | 2.889 tok/s | 431 tok/s |
-| All-82 FP32 UPOS / Lem | 89,48 / 89,20 | 91,34 / 89,97 |
+La model card publica resultados agregados sobre los splits de test de UD 2.19 (68 splits de test de los 82 disponibles, corregidos con anotaciones gold) y un test de velocidad en CPU.
 
-Las métricas de precisión se miden en un slice de test UD 2.18 de 6 idiomas. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales, por no ser un modelo de generación.
+| Modelo | Backbone | Bundle ONNX / FP32 | Velocidad CPU 4 hilos (`pack`) | UPOS / Lematización (82 idiomas ONNX) |
+|---|---|---|---|---|
+| quill-morph-lite | mMiniLMv2-L12 (H=384) | 233,7 MB / 610,0 MB | 3.641 tok/s | 90,19 / 90,40 |
+| quill-morph-standard | XLM-R-Large (H=1024) | 638,2 MB / 2.280,3 MB | 667 tok/s | 92,29 / 91,24 |
+
+La medición de throughput corresponde a una muestra de test UD 2.19 de seis idiomas (200 oraciones por idioma) con `analyze_batch` y 4 hilos. No se han publicado resultados por idioma ni comparación con otros sistemas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM no necesaria en modo CPU (ONNX INT8); en GPU se usa el FP32 safetensors.
-- Modo CPU: 237,2 MB de disco, con ~280 MB de RSS ahorrados al desactivar el arena de memoria de ONNX Runtime.
-- Modo FP32: 624,3 MB de disco, ejecutable en GPU consumer (RTX 4090, A100, H100) o CPU.
-- Despliegue con onnxruntime + numpy + sentencepiece (recomendado) o torch + transformers (backend=`torch`).
-- Throughput de referencia: 2.889 tok/s en 4hilos Apple Silicon (lite) frente a 431 tok/s (standard).
-- Latencia: no se detalla por token; el empaquetado `pack_max_chars=900`, `pack_max_items=10` multiplica ~1,87x el throughput.
+- VRAM en GPU: no aplica al backbones, pero el modo FP32 (610,0 MB de pesos) requiere aproximadamente 1 GB de VRAM para inferencia en lote pequeño.
+- Bundle ONNX INT8 de 233,7 MB: se ejecuta en CPU sin PyTorch, por lo que basta con memoria RAM estándar (del orden de 1 GB incluyendo el lexicon).
+- GPU recomendadas: basta una GPU consumer de gama baja (RTX 3060 o superior) para el modo FP32; en GPU profesional (A100, H100) el modelo está limitado por el ancho de banda de memoria y no aprovecha el computo, por lo que la CPU resulta más rentable.
+- Cabe con holgura en cualquier GPU consumer moderna y en portátiles sin GPU mediante ONNX.
+- Opciones de despliegue: `onnxruntime` (backend por defecto, INT8), PyTorch/Transformers con `model.safetensors` (FP32/GPU), y servidores de inferencia sobre `onnxruntime`. No se anuncia soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 3.641 tokens por segundo en CPU con 4 hilos y `analyze_batch` (packing); `analyze_batch` reporta un ~1,87x más que `analyze` por oración; el backend XLM-R-Large baja a 667 tokens por segundo.
+- Latencia estimada: no disponible de forma explícita; el throughput mencionado implica del orden de sub-milisegundos por token extremadamente bajo en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Parametros | Contexto | UPOS / Lem | Licencia |
+| Modelo | Parámetros | Idiomas | Contexto | Licencia | Uso principal |
 |---|---|---|---|---|---|
-| lazylabo/quill-morph-lite | mMiniLMv2-L12 | ~156 M | No disponible | 89,48 / 89,20 | CC BY-SA 4.0 + Apache 2.0 |
-| lazylabo/quill-morph-standard | XLM-R-Large | No disponible | No disponible | 91,34 / 89,97 | No disponible en la información |
-| Stanza (UD, por idioma) | LSTM/Transformer | Por idioma | Variable | Depende del idioma | Apache 2.0 en mayoría (verificar) |
-| spaCy multilingual | Mixed | Variable | Variable | Variable | MIT/otras (verificar) |
+| quill-morph-lite | 159,9 M | 74 | no disponible | CC BY-SA 4.0 | Análisis morfológico CoNLL-18 multifunción |
+| quill-morph-standard | no disponible | 74 | no disponible | CC BY-SA 4.0 | Mismo pipeline con mayor precisión (XLM-R-Large) |
+| nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large | ~118 M (backbone) | 100+ (por herencia) | 512 (backbone) | MIT | Backbone de codificación de oraciones |
+| Stanza (Stanford NLP) | no disponible | 70+ | no disponible | Apache 2.0 (código), licencias de modelos | Analizador morfosintáctico UD |
+| spaCy pipelines (multi-idioma) | no disponible | 70+ | no disponible | MIT (código) | Análisis lingüístico con modelos por idioma |
+
+Stanza y spaCy no comparten exactamente el mismo formato ni el mismo modelo de pesos, pero son las alternativas de referencia más habituales para análisis morfológico multilingüe; no hay datos de comparación directa publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación en lematización: el decodificador neuronal puede generar lemas incorrectos; se recomienda validar en producción.
-- Cobertura de 74 idiomas con métricas agregadas; el rendimiento por idioma concreto puede variar y no se detalla.
-- Longitud de contexto no especificada; los textos largos deben trocearse manualmente.
-- Licencia CC BY-SA 4.0 en los pesos exige compartir-al-igual en derivados; revisar compatibilidad para uso comercial.
-- Las métricas se basan en un slice de 6 idiomas de UD 2.18, no en el conjunto completo.
-- Spring: el uso de banderas `run_xpos=False`, `mwt_decoder_fallback=False` puede degradar precisión y debe validarse.
-- Repositorio con 0 descargas y 0 likes a fecha de la ficha; comunidad pequeña y sin validación externa publicada.
+- Es un modelo discriminativo de etiquetado morfológico: no genera texto, no soporta tool calling ni agentes y no tiene capacidades multimodales.
+- La licencia CC BY-SA 4.0 de los pesos es viral: cualquier modelo derivado o redistribución debe mantener la misma licencia, lo que puede condicionar el uso comercial cerrado.
+- El autor declara soporte zero-shot, pero no publica métricas por idioma ni por lengua de bajos recursos; la cobertura real en idiomas como koi, kpv, mdf, myv, olo o zza no está cuantificada en la información disponible.
+- Las métricas reportadas provienen de splits de test UD 2.19 corregidos con anotaciones gold, por lo que pueden no trasladarse a dominios fuera de Universal Dependencies (lenguaje informal, código, textos jurídicos).
+- El modelo está condicionado por el código de idioma: una identificación incorrecta del idioma puede degradar el etiquetado sin aviso.
+- Los fallbacks neuronales de lematización y MWT pueden producir errores sistemáticos en neologismos, abreviaturas y palabras con guion; la card menciona protecciones para URLs y símbolos, pero no detalla su comportamiento.
+- No se ha publicado información sobre sesgos de género, dialectales ni de variedad lingüística; conviene validar el etiquetado en su dominio concreto antes de usarlo en producción.
+- Requiere `huggingface_hub` para descargar el snapshot y añadir `sys.path.insert(0, local_dir)` en el script de ejemplo; no se documenta integración con bibliotecas estándar tipo Transformers.
 
 ## Enlaces
 
-- https://huggingface.co/lazylabo/quill-morph-lite
-- https://huggingface.co/lazylabo/quill-morph-standard
-- https://www.magicalquill.net
-- https://huggingface.co/nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large
+- Modelo en Hugging Face: https://huggingface.co/lazylabo/quill-morph-lite
+- Versión estándar: https://huggingface.co/lazylabo/quill-morph-standard
+- Sitio del proyecto Quill: https://www.magicalquill.net
+- Backbone base: https://huggingface.co/nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large

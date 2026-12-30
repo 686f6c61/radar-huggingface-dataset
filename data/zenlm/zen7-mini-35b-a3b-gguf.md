@@ -2,103 +2,91 @@
 
 ## Resumen
 
-Zen 7 Mini 35B-A3B GGUF es la distribucion en formato GGUF de cuantizacion ternaria verdadera (PTQ1_0, 1,75 bpw) del modelo Zen 7 35B-A3B, un Mixture of Experts de 35.000 millones de parametros totales y 3.000 millones activos desarrollado por Zen LM (hanzo-ai / zoo-labs). El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware de consumo: los expertos enrutados se representan con pesos ternarios exactos del conjunto {-1, 0, +1} multiplicados por una escala, lo que reduce el peso principal a 9,64 GiB y el uso activo de VRAM en GPU a unos 11,6 GiB.
+Zen 7 Mini 35B-A3B es un modelo de lenguaje de arquitectura MoE dispersa desarrollado por Zen LM con la colaboracion de Hanzo AI y Zoo Labs Foundation. Este repositorio distribuye una cuantizacion GGUF de precision mixta del modelo base zenlm/zen7-35b-a3b, disenada especificamente para inferencia local en equipos con recursos limitados. El modelo activa 3.000 millones de parametros por token sobre un total nominal de 35.000 millones, lo que reduce drasticamente el coste computacional en inferencia.
 
-El modelo base emplea 40 capas, 256 expertos enrutados con top-8 mas un experto compartido, una combinacion 3:1 de Gated DeltaNet y Query-Sparse Attention (QSA), embeddings por capa (PLE) en la capa 2 y una ventana de contexto nativa de 1M tokens. La distribucion GGUF anade un companero PLE-Q8_0 que se carga por mmap desde NVMe sin consumir VRAM adicional en GPU.
+La particularidad tecnica del paquete es el uso de cuantizacion ternaria PTQ1_0 en 114 de los 123 tensores de expertos enrutados, combinada con formatos Q4_K y Q6_K en los bloques 0, 39 y 40. La tabla de embeddings se distribuye por separado en Q4_0 (11,5 GB), lo que permite un despliegue modular. El repositorio suma aproximadamente 21,89 GB en tres ficheros, un tamano viable para estaciones de trabajo consumer con GPU de 24 GB o incluso configuraciones CPU con suficiente RAM.
 
-Es relevante ahora porque permite ejecutar un MoE de 35B con contexto de un millon de tokens en GPUs de 12-16 GB y en sistemas con memoria unificada, con velocidades declaradas de 40-61 tok/s en CUDA. Conviene senalar que el propio autor indica que los pesos estan en fase de pre-lanzamiento pendientes de certificacion independiente completa (12/12) bajo su protocolo HIP-0311.
+El modelo declara una ventana de contexto de 1.048.576 posiciones y soporte para ingles, chino y multilingue, con licencia Apache-2.0. Su relevancia actual radica en la combinacion de contexto extremo, arquitectura MoE eficiente en activaciones y una cuantizacion agresiva que lleva un modelo de 35B a un rango de memoria manejable en local, ademas de compatibilidad declarada con MCP para integracion en agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: 3:1 Gated DeltaNet + Query-Sparse Attention (QSA), 40 capas, 256 expertos enrutados top-8 + experto compartido, PLE en capa 2 |
-| Parametros totales | 35B nominales (20.480.458.752 parametros de pesos completos segun metadatos del Hub) |
-| Parametros activos | 3B |
-| Longitud de contexto | 1M tokens (nativa) |
-| Tipos de cuantizacion | Ternaria verdadera PTQ1_0 (1,75 bpw, tipo GGML 143, {-1, 0, +1}·d); PLE companion en Q4_0 (publico) y Q8_0; PQ2_0 y pesos mixtos listados en el repo |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 84,3 GB) |
+| Arquitectura | Qwen4 MoE (transformer con mezcla de expertos, 40 capas, 8 expertos enrutados por token de 256) |
+| Parametros totales | 20.480.458.752 (según metadatos del Hub); 35.000 millones nominales en la denominacion del modelo |
+| Parametros activos | 3.000 millones (A3B, según nomenclatura del modelo) |
+| Longitud de contexto | 1.048.576 posiciones (límite posicional; la model card advierte que no garantiza calidad de recuperación) |
+| Tipos de cuantizacion | PTQ1_0 (ternaria), Q4_K, Q6_K, Q4_0 (tabla de embeddings PLE separada), Q8_0 (referencia histórica) |
+| Idiomas soportados | Ingles, chino, multilingue |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (principal) y safetensors para los pesos de recurrencia (extras/zen7_loop_weights.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 40 capas, 256 expertos enrutados con seleccion top-8 y un experto compartido. La atencion combina Gated DeltaNet y Query-Sparse Attention en proporcion 3:1, lo que permite sostener el contexto nativo de 1M tokens con un coste de atencion reducido. Incluye Per-Layer Embeddings (PLE) en la capa 2, tablas de embeddings n-gram que en esta distribucion se sirven desde un archivo separado por mmap sobre NVMe.
+El modelo sigue la configuracion de Qwen4 MoE: 40 capas, 256 expertos totales con 8 expertos enrutados por token, y un modulo PLE (probablemente "Positional Layer Embedding" o similar, no confirmado en la documentacion) identificado en `ple_layer_ids = [2]` en la configuracion. En los ficheros GGUF, la numeracion efectiva de capas es `ple.layers = [1]`, con los seis tensores adaptadores PLE bajo `blk.1`, lo que obliga a verificar la numeracion de capas del runtime antes de usar la tabla de embeddings separada. El modelo incorpora pesos de recurrencia (`zen7_loop_weights.safetensors`, ~24,5 MB), lo que sugiere un mecanismo de procesamiento iterativo o recurrente, aunque su funcionamiento exacto no esta detallado en la informacion disponible.
 
-La cuantizacion se realiza desde el maestro canonico en BF16 (zenlm/zen7-35b-a3b) bajo la configuracion v2g-hardortho-a085. Los expertos enrutados se convierten a ternaria verdadera de tres niveles (PTQ1_0) con una fidelidad declarada de rel_rmse = 0,4441 frente al BF16 canonico. El autor menciona recuperacion mediante QAT con profesor BF16 en Rust puro, pero la propia model card indica que esa recuperacion esta en cola y que los pesos actualmente alojados permanecen sin tocar hasta que se publiquen los recibos de certificacion (eval_receipts/*.json). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+Los metadatos incluyen las etiquetas QAT (quantization-aware training) y KL-QAT, lo que indica que la cuantizacion se integro durante el entrenamiento y no solo como post-entrenamiento. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La cuantizacion final se realizo como post-entrenamiento selectivo: PTQ1_0 en 114 tensores de expertos (bloques 1 a 38 en gate, up y down), y formatos Q4_K/Q6_K en los bloques 0, 39 y 40, probablemente para preservar mas precision en las capas de entrada y salida.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y tareas de codigo y agentes: la coleccion del autor se presenta como "expert routing for code and agents".
-- Soporte de MCP (Model Context Protocol) segun los tags del repositorio, orientado a integracion con herramientas y agentes.
-- Capacidades multilingues con enfasis en ingles y chino, mas soporte multilingue generico.
-- Contexto largo nativo de 1M tokens, adecuado para documentos extensos y conversaciones persistentes.
-- Ejecucion local multiplataforma via hanzo-engine en CUDA, Metal, ROCm, Vulkan y CPU.
-- Gestion de memoria adaptativa: presets de presupuesto de memoria (nano, mobile, mini, pro, console, handheld, desktop, auto) y governor adaptativo que reduce la cache de expertos activos y transmite expertos frios desde SSD.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generacion de texto conversacional y continuacion de secuencias en ingles, chino y multilingue.
+- Razonamiento multi-paso y modo conversacional (pipeline `text-generation` y tag `conversational`).
+- Soporte declarado de MCP (Model Context Protocol), orientado a integracion con servidores de herramientas y agentes.
+- Arquitectura MoE con activacion dispersa, que favorece latencia baja en inferencia local.
+- Ventana de contexto nominal de 1.048.576 posiciones, adecuada para documentos largos, codigo extenso y conversaciones de muchas vueltas (con la advertencia de que el limite posicional no garantiza calidad de recuperacion).
+- Capacidad de inferencia local en GGUF con formatos ternarios y de 4/6 bits.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling explicito ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: con 11,6 GiB de VRAM activa y el PLE por mmap en host, el modelo cabe en GPUs de 12-16 GB y en APUs con memoria unificada, permitiendo inferencia de un MoE de 35B sin servidor dedicado.
-- Asistentes de codigo en estaciones de trabajo: el modelo esta orientado a codigo y agentes, y su bajo consumo de VRAM permite mantenerlo residente junto al IDE y otras herramientas.
-- Analisis de repositorios y documentos extensos: la ventana nativa de 1M tokens permite procesar codebases o contratos completos sin troceado agresivo ni recuperacion externa obligatoria.
-- Agentes con tool calling via MCP: los tags mcp y agent indican soporte para orquestacion de herramientas; el modelo puede actuar como cerebro de agentes multi-paso en entornos locales.
-- Atencion al cliente multilingue (ingles y chino): conversaciones multi-turno con contexto largo para historiales extensos, desplegable en hardware modesto.
-- Sistemas embebidos y handhelds: los presets de memoria nano, mobile y handheld, junto con la carga por mmap desde SSD, permiten ejecutar el modelo en dispositivos con RAM limitada y almacenamiento NVMe.
-- Procesamiento por lotes en CPU: el soporte nativo de CPU en hanzo-engine permite ejecutar tareas de generacion offline en servidores sin GPU a cambio de mayor latencia.
+- Atencion al cliente automatizada: la ventana de 1M tokens permite gestionar conversaciones multi-turno con historial extenso y documentos de producto adjuntos, manteniendo el contexto sin truncar. La licencia Apache-2.0 facilita su uso comercial en produccion.
+- Procesamiento de documentos largos en local: para legal o auditoria, el modelo puede trabajar sobre contratos o informes de cientos de miles de tokens sin enviar datos a la nube, algo critico en entornos con requisitos de privacidad.
+- Agentes locales con MCP: la compatibilidad declarada con MCP permite conectar el modelo a servidores de herramientas locales (ficheros, bases de datos, APIs internas) y orquestar flujos multi-paso en una estacion de trabajo.
+- Asistente de codigo en IDE local: la combinacion de contexto largo y cuantizacion PTQ1_0/Q4_K reduce el consumo de VRAM y permite mantener el modelo cargado junto al entorno de desarrollo en GPUs consumer de 24 GB.
+- Traduccion y generacion bilingue EN/ZH: el soporte nativo de ingles y chino encaja en equipos de soporte o documentacion que manejan ambos idiomas, con capacidad multilingue adicional.
+- Prototipado e investigacion de cuantizacion: el paquete sirve como referencia de reproduccion de PTQ1_0 ternaria con KL-QAT sobre un MoE grande, util para investigadores que estudian metodos de compresion.
+- Chat offline en entornos sin conectividad: la distribucion GGUF con ficheros separados permite desplegar el modelo en portatiles o servidores aislados mediante llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor reporta unicamente metricas de fidelidad y rendimiento del propio formato, bajo su protocolo HIP-0311:
-
-| Metrica | Ambito | Resultado | Estado |
-|---|---|---|---|
-| Fidelidad de pesos ternarios (PTQ1_0) | BF16 canonico a PTQ1_0 (1,75 bpw) | rel_rmse = 0,4441; 9,64 GiB de pesos | Verificado |
-| Fidelidad del PLE por mmap (PLE-Q8_0) | Companion PLE en capa 2 via mmap en RAM host | cos = 0,999986; 0,00 GiB de VRAM extra | Verificado |
-| Huella y throughput en runtime | CUDA con PTQ1_0 + PLE-Q8_0 | 11,6 GiB de VRAM activa; 40-61 tok/s | Verificado |
-| Gate de capacidad pre-QAT (Gate 6) | weight_only (HMEM=OFF, TTT=OFF) | PASS (pre-QAT) | Verificado |
-| Certificacion QAT con profesor BF16 (12 gates) | Recibos completos eval_receipts/*.json | Recuperacion QAT en Rust puro en cola | En staging |
+No se han publicado resultados de benchmarks detallados (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card menciona un informe histórico de sondas (`eval_ptq1_0_receipt.json`) en el que pasan 3 de 6 sondas, pero se realizo con la tabla de embeddings PLE-Q8_0, no con la PLE-Q4_0 que se distribuye en este repositorio. Por tanto, el rendimiento de la combinacion publicada no esta verificado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,6 GiB activos en GPU con PTQ1_0 + PLE-Q8_0; pesos principales de 9,64 GiB. El PLE puede quedar en RAM host o NVMe via mmap con 0,00 GiB de VRAM adicional.
-- GPU recomendadas: cualquier GPU con 12-16 GB o mas. El autor no publica una lista de modelos concretos; la distribucion soporta CUDA, Metal, ROCm, Vulkan y CPU.
-- GPU de consumo: si cabe en tarjetas de 12-16 GB (por ejemplo, gamas RTX x070/x080 de 12-16 GB), segun la cifra de 11,6 GiB activos.
-- Opciones de despliegue: runtime oficial hanzo-engine (CLI `hanzo model pull` / `hanzo model serve`). La model card no menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el tipo GGML 143 es especifico de este formato ternario.
-- Latencia y throughput: 40-61 tok/s en CUDA segun medida del autor. No hay datos de latencia ni throughput para Metal, ROCm, Vulkan o CPU.
-- Gestion de memoria: flag `--adaptive-memory` y presets `--mem-budget` (nano, mobile, mini, pro, console, handheld, desktop, auto) para sistemas con poca RAM.
+- VRAM estimada para la pareja completa: los tres ficheros suman 21,89 GB, por lo que se necesita al menos 24 GB de VRAM o memoria unificada para cargarlo completo sin offloading.
+- Desglose: tabla de embeddings PLE-Q4_0 de 11,52 GB, modelo de lenguaje PTQ1_0 de 10,35 GB y pesos de recurrencia de 24,5 MB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), RTX A6000 (48 GB) para margen de contexto, L40S (48 GB), A100 (40/80 GB) o H100 para produccion y mayor throughput.
+- Cabe en consumer GPU: si, en tarjetas de 24 GB o superiores; en GPUs de 16 GB o menos probablemente requerira offloading parcial de la tabla PLE a RAM del sistema.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) son las vias naturales por el formato GGUF; vLLM y TGI requieren soporte especifico para PTQ1_0 y para la tabla PLE separada, no confirmado en la informacion disponible.
+- La model card advierte de que la numeracion de `ple.layers` difiere entre el `config.json` (`[2]`) y los GGUF (`[1]`), por lo que hay que revisar la logica del runtime antes de usar la tabla de embeddings separada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion destacada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zen 7 Mini 35B-A3B GGUF (este) | 35B totales / 3B activos | 1M | Ternaria PTQ1_0, 1,75 bpw, 11,6 GiB VRAM | Apache 2.0 | Hugging Face, runtime hanzo-engine |
-| Zen 7 Base 35B-A3B (BF16) | 35B totales / 3B activos | 1M | BF16, 105,86 GiB | Apache 2.0 | zenlm/zen7-35b-a3b |
-| Zen 7 Base 35B-A3B NVFP4 | 35B totales / 3B activos | 1M | NVFP4 W4A4, 43,68 GiB, SEI v1.0 69,75/100 | Apache 2.0 | zenlm/zen7-35b-a3b-nvfp4, solo Blackwell |
-| Zen 7 Base 35B-A3B GGUF estandar | 35B totales / 3B activos | 1M | Q2_K-Q8_0 y PQ2_0 (2,125 bpw) | Apache 2.0 | zenlm/zen7-35b-a3b-GGUF |
-
-No se dispone en la informacion proporcionada de datos de benchmarks que permitan comparar el rendimiento de tarea frente a modelos de otros desarrolladores de tamano o categoria similares.
+No disponible. La informacion proporcionada no incluye benchmarks ni datos de modelos comparables de la misma categoria (MoE con cuantizacion ternaria y contexto de 1M). Hay que reseñar que la denominacion "Qwen4 MoE" sugiere linaje Qwen, pero no se confirma en la documentacion disponible una equivalencia directa con modelos publicos comparables.
 
 ## Limitaciones y advertencias
 
-- Estado de certificacion: el autor declara que los pesos PTQ1_0 y PLE-Q8_0 estan en staging pre-lanzamiento a la espera de certificacion independiente 12/12; los recibos de evaluacion no estan publicados aun.
-- Fidelidad limitada de la cuantizacion: rel_rmse = 0,4441 frente al BF16 canonico implica una degradacion apreciable de los pesos; no hay benchmarks de tarea publicados para cuantificar el impacto en calidad.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de factualidad.
-- Cobertura de idiomas: los idiomas documentados son ingles, chino y multilingue generico; no hay evaluacion especifica para castellano.
-- Restricciones de runtime: el formato ternario GGML tipo 143 requiere hanzo-engine; no se documenta soporte en llama.cpp, vLLM, Ollama o TGI, lo que limita la portabilidad a ecosistemas estandar.
-- Consistencia de datos: la model card menciona explicitamente el archivo Zen7-Mini-35B-A3B-PLE-Q4_0.gguf como PLE publico, mientras que las metricas verificadas se refieren a PLE-Q8_0.gguf; conviene verificar que archivo se descarga en cada caso.
-- Uso comercial: licencia Apache 2.0, sin restricciones adicionales documentadas, pero sujeta al estado de pre-lanzamiento del artefacto.
-- Despliegue en produccion: la combinacion de certificacion pendiente, ausencia de benchmarks de tarea y dependencia de un runtime propietario son caveats importantes antes de adoptarlo en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado principalmente en ingles y chino, es esperable menor calidad en otros idiomas.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el contexto de 1M posiciones no garantiza recuperacion fiable (la propia model card lo advierte).
+- Limitacion de verificacion: la model card indica que la certificacion del formato emparejado (PLE-Q4_0 + PTQ1_0) "sigue sin verificarse", y que las sondas historicas se hicieron con PLE-Q8_0 (3 de 6 pasando).
+- Riesgo de configuracion: la discrepancia de numeracion de capas PLE entre `config.json` y los GGUF puede romper integraciones que no la contemplen.
+- Cuantizacion ternaria agresiva: PTQ1_0 puede degradar tareas sensibles a precision numerica (matematicas finas, codigo con sintaxis estricta); no hay benchmarks publicados que lo cuantifiquen.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; hay que conservar el aviso de NOTICE.
+- Dependencia de la tabla separada: no se puede usar el modelo de lenguaje PTQ1_0 sin cargar tambien los 11,5 GB de la tabla PLE.
+- Estado de madurez: repositorio con 2 likes y creado en 2026-12-13, muy reciente; conviene probar en entorno controlado antes de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF
-- Modelo base BF16: https://huggingface.co/zenlm/zen7-35b-a3b
-- Coleccion Zen 7 Mini true ternary: https://huggingface.co/collections/zenlm/zen-7-mini-true-ternary
-- Coleccion Zen 7: https://huggingface.co/collections/zenlm/zen-7-expert-routing-for-code-and-agents
-- GGUF estandar del modelo base: https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
-- Variante NVFP4: https://huggingface.co/zenlm/zen7-35b-a3b-nvfp4
-- Variante MLX 4-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
-- Web del autor: https://zenlm.io
-- Instalador del CLI: https://hanzo.sh
+- Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
+- Licencia: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF/raw/main/LICENSE
+- Atribuciones: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF/raw/main/NOTICE
+- Checksums: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF/raw/main/SHA256SUMS
+- Configuracion: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF/blob/main/config.json
+- Informe de sondas: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF/blob/main/eval_ptq1_0_receipt.json
+- Zen LM: https://zenlm.io
+- Hanzo AI: https://hanzo.ai
+- Zoo Labs Foundation: https://zoo.ngo
+- Perfil CEO: https://www.linkedin.com/in/antje-worring/
+- Perfil CTO: https://www.linkedin.com/in/zeekay/

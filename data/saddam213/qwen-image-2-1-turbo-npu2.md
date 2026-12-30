@@ -1,84 +1,70 @@
 # saddam213/Qwen-Image-2.1-Turbo-NPU2
 
 ## Resumen
-
-Qwen-Image-2.1-Turbo-NPU2 es una conversión del modelo de generación de imágenes Qwen/Qwen-Image-2.1-Turbo, publicada por el usuario saddam213, para ejecutarse sobre las unidades de procesamiento neuronal (NPU) AMD XDNA2 integradas en los procesadores Ryzen AI 300 y posteriores. No se trata de un modelo nuevo ni reentrenado: los pesos originales se han reempaquetado en los formatos de bloque que leen los kernels de la NPU, junto con los pesos del codificador de texto y del decodificador que se ejecutan a su lado.
-
-La relevancia de esta conversión es de despliegue: permite ejecutar un modelo de difusión texto-a-imagen en hardware de consumo con NPU AMD, sin depender de GPU dedicada, mediante el paquete .NET `TensorStack.FastFlowLM`. El repositorio ocupa 17,7 GB (16,5 GB en 9 archivos: `model.config`, pesos y tokenizador) y está distribuido bajo la Qwen Research License, de uso exclusivamente no comercial.
-
-No se dispone de información sobre arquitectura interna, número de parámetros, longitud de contexto ni idiomas soportados en la documentación proporcionada; todos esos datos se marcan como no disponibles.
+Qwen-Image-2.1-Turbo-NPU2 es una conversion del modelo de generacion de imagenes Qwen/Qwen-Image-2.1-Turbo, publicada por el usuario saddam213, cuyos pesos han sido reempaquetados en formatos de bloque que pueden leer los kernels del NPU AMD XDNA2. El objetivo es ejecutar text-to-image en las unidades NPU integradas en los procesadores AMD Ryzen AI 300 y posteriores mediante el paquete .NET `TensorStack.FastFlowLM`. No se trata de un modelo nuevo ni reentrenado: es el mismo modelo base con los pesos del codificador de texto y del decodificador adaptados al formato que esperan los kernels del NPU. Su relevancia radica en que permite inferencia de un modelo de difusion de gran tamano en hardware de consumo con NPU dedicada, sin depender de GPU, y en que el repositorio es autocontenido (9 archivos, 16,5 GB). El acceso esta restringido geograficamente: la model card prohibe su descarga o uso desde California (EE. UU.) y el Reino Unido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion texto-a-imagen, segun la model card) |
+| Arquitectura | no disponible (derivada de Qwen-Image-2.1-Turbo; los pesos se reempaquetan en formatos de bloque para kernels AMD XDNA2) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos reempaquetados en formatos de bloque para kernels NPU XDNA2 (no se detalla el esquema numerico) |
+| Tipos de cuantizacion | no disponible (los pesos se presentan en formatos de bloque especificos del NPU; no se detalla el esquema numerico) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-research (Qwen Research License, solo uso no comercial) |
-| Formato de pesos | formatos de bloque propietarios de TensorStack.FastFlowLM (no safetensors ni GGUF) |
+| Licencia | Qwen Research License (no comercial), etiquetada como `other` / `qwen-research` |
+| Formato de pesos | formatos de bloque propietarios para NPU XDNA2, junto con `model.config` y tokenizer (se descarta safetensors/GGUF) |
 
 ## Arquitectura y entrenamiento
-
-La model card no describe la arquitectura del modelo base Qwen-Image-2.1-Turbo: no se indica si el generador es un transformer de difusion, un modelo de flujo o una variante híbrida, ni se detallan el número de parámetros, los tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documenta ninguna innovación técnica del modelo original.
-
-Lo único documentado es el proceso de conversión: los pesos del modelo original se han repackado en los formatos de bloque que consumen los kernels de la NPU AMD XDNA2, incluyendo los pesos del codificador de texto y del decodificador que se ejecutan junto al generador. El resultado solo funciona en el runtime `TensorStack.FastFlowLM` (.NET) y no es portable a otros runtimes. El autor indica explícitamente que no es un modelo nuevo ni reentrenado y que todos los derechos permanecen en los autores originales.
+No se dispone de informacion sobre la arquitectura interna del modelo base Qwen-Image-2.1-Turbo en la documentacion proporcionada mas alla de que es un modelo text-to-image de Qwen. La contribucion de este repositorio no es de entrenamiento sino de conversion: los pesos se reempaquetan en los formatos de bloque que consumen los kernels del NPU AMD XDNA2, incluyendo el codificador de texto y el decodificador que se ejecutan junto a los pesos principales. El modelo no funciona en otros runtimes distintos de `TensorStack.FastFlowLM`. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones tecnicas especificas.
 
 ## Capacidades
-
-- Generación de imágenes a partir de texto (text-to-image), según la model card.
-- Ejecución en NPU AMD XDNA2 (Ryzen AI 300 series y posteriores) mediante el paquete .NET `TensorStack.FastFlowLM`.
-- Incluye el tokenizador y los pesos del codificador de texto y del decodificador necesarios para el pipeline completo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento.
-- No se documenta soporte multilingüe; los idiomas soportados figuran como no disponibles.
+- Generacion de imagenes a partir de prompts de texto (text-to-image).
+- Ejecucion sobre NPU integrada AMD XDNA2 (Ryzen AI 300 y posteriores).
+- Integracion mediante el paquete .NET `TensorStack.FastFlowLM`, configurando la carpeta del repositorio como `FastFlowLMOptions.ModelPath`.
+- Modelo autocontenido: incluye pesos, `model.config` y tokenizer en un unico directorio.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
-
-- Generación de imágenes en portátiles con Ryzen AI: el modelo se ejecuta en la NPU XDNA2 integrada, lo que permite generar imágenes sin GPU dedicada y con menor consumo energético que una ejecución en CPU o GPU.
-- Prototipado de pipelines texto-a-imagen en .NET: al distribuirse como paquete `TensorStack.FastFlowLM` con `FastFlowLMOptions.ModelPath`, se integra directamente en aplicaciones .NET de escritorio o servicios locales.
-- Investigación académica en hardware de consumo: la licencia Qwen Research License permite uso no comercial, adecuado para experimentos de laboratorio o tesis sobre difusión en NPU.
-- Evaluación de kernels NPU para difusión: el repositorio sirve como referencia de cómo se repackan los pesos de un modelo de difusión para kernels XDNA2.
-- Demos locales sin conexión: al ser un repositorio autocontenido (16,5 GB en 9 archivos), se puede descargar a una carpeta y ejecutar sin dependencias de red ni servicios en la nube.
-- Comparativas de rendimiento NPU frente a GPU: útil para medir latencia y throughput de generación de imágenes en Ryzen AI frente a alternativas en GPU de consumo.
+- Generacion de imagenes en portatiles y equipos de sobremesa con Ryzen AI 300: el modelo permite crear imagenes a partir de prompts de texto sin GPU dedicada, aprovechando la NPU integrada y liberando la CPU para otras tareas.
+- Prototipado de pipelines text-to-image en aplicaciones .NET: al integrarse mediante `TensorStack.FastFlowLM` con `FastFlowLMOptions.ModelPath`, se puede incorporar generacion de imagenes en aplicaciones de escritorio .NET sin infraestructura de servidor.
+- Investigacion academica sobre inferencia en NPU: el repositorio sirve de referencia para estudiar el reempaquetado de pesos de modelos de difusion en formatos de bloque para XDNA2 y comparar rendimiento frente a GPU.
+- Generacion de ilustraciones y bocetos en flujos creativos locales: al ejecutarse en hardware de consumo, permite iteracion rapida sin latencia de red ni costes por llamada a API.
+- Diseno de datos sinteticos a pequena escala: en entornos de investigacion con equipos Ryzen AI se pueden generar conjuntos de imagenes para tareas de vision artificial sin depender de servicios externos.
+- Validacion de compatibilidad de runtimes: util para equipos que evaluan `TensorStack.FastFlowLM` y quieren comprobar que la conversion de pesos y los kernels del NPU producen resultados correctos frente al modelo base.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- NPU AMD XDNA2 integrada en procesadores Ryzen AI 300 series o posteriores (requisito explícito de la model card).
-- Almacenamiento: 17,7 GB de tamaño de repositorio (16,5 GB en 9 archivos).
-- VRAM estimada: no disponible; el modelo está pensado para ejecutarse en NPU, no en GPU.
-- GPU recomendadas: no aplica; la conversión no funciona en otros runtimes ni, según la model card, fuera de `TensorStack.FastFlowLM`.
-- Opciones de despliegue: exclusivamente el paquete .NET `TensorStack.FastFlowLM`, configurando la carpeta del repositorio como `FastFlowLMOptions.ModelPath`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Tamano del repositorio: 17,7 GB (9 archivos, 16,5 GB segun la model card), que condicionan los requisitos de almacenamiento y memoria.
+- Hardware objetivo: NPU AMD XDNA2, presente en AMD Ryzen AI 300 y posteriores.
+- VRAM estimada para inferencia: no disponible (la ejecucion se delega en la NPU, no en GPU).
+- GPU recomendadas: no aplica; la conversion no funciona en otros runtimes ni, segun la documentacion, fuera del NPU y `TensorStack.FastFlowLM`.
+- Despliegue: paquete .NET `TensorStack.FastFlowLM` con la carpeta del repositorio como `FastFlowLMOptions.ModelPath`.
+- Opciones alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para esta conversion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen-Image-2.1-Turbo-NPU2 | Conversion NPU de difusion texto-a-imagen | no disponible | no disponible | qwen-research (no comercial) | TensorStack.FastFlowLM (.NET) |
-| Qwen/Qwen-Image-2.1-Turbo | Modelo original de difusion texto-a-imagen | no disponible | no disponible | qwen-research (no comercial) | no disponible en la informacion |
-| Otras conversiones NPU XDNA2 | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La única comparación documentada es con el modelo base Qwen/Qwen-Image-2.1-Turbo, del que esta conversión hereda pesos y licencia. No se dispone de datos de parámetros, contexto ni rendimiento de ninguno de los dos, por lo que no es posible establecer una comparativa cuantitativa con alternativas.
+| Qwen-Image-2.1-Turbo-NPU2 (este) | no disponible | no disponible | no disponible | Qwen Research (no comercial) | Hugging Face; restringido en California y Reino Unido |
+| Qwen/Qwen-Image-2.1-Turbo | no disponible | no disponible | no disponible | Qwen Research (no comercial) | Hugging Face, modelo base original |
+| Otras conversiones para NPU XDNA2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Licencia Qwen Research License: uso exclusivamente no comercial (investigación). Cualquier uso comercial requiere licencia aparte de los autores originales.
-- Dependencia total del runtime `TensorStack.FastFlowLM` (.NET): el modelo no funciona en otros runtimes ni en GPU.
-- Requiere hardware específico: NPU AMD XDNA2 en Ryzen AI 300 series o posteriores; no es ejecutable en equipos sin esa NPU.
-- Es una conversión de pesos, no un modelo nuevo: cualquier sesgo, riesgo de alucinación visual o limitación del modelo original se hereda sin cambios.
-- No se documentan sesgos conocidos, idiomas soportados ni limitaciones de contexto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validación ni de estabilidad en producción.
-- El pipeline de Hugging Face no está disponible, lo que impide usar la inferencia gestionada de la plataforma.
+- Uso exclusivamente no comercial: la Qwen Research License limita el uso a investigacion.
+- Restriccion geografica explicita: prohibido su descarga, acceso o uso desde California (EE. UU.) o el Reino Unido, segun la model card (por normativa de gobernanza de IA, AB 853 y SB 1000).
+- Portabilidad nula: los pesos reempaquetados solo funcionan con `TensorStack.FastFlowLM` en NPU AMD XDNA2; no funcionan en otros runtimes ni en GPU.
+- No es un modelo nuevo: cualquier limitacion, sesgo o riesgo de alucinacion visual heredado del modelo base aplica igualmente, aunque los detalles del modelo base no estan documentados aqui.
+- Sin benchmarks publicados ni informacion sobre cuantizacion, contexto o idiomas: la evaluacion tecnica queda condicionada a pruebas propias.
+- Repositorio sin descargas ni likes en el momento de la consulta; sin pipeline declarado, lo que reduce el respaldo comunitario y la trazabilidad del resultado.
+- El autor no detalla la composicion del dataset ni politicas de mitigacion de sesgos; en produccion seria necesario evaluar sesgos de generacion de personas y contenido sensible con el modelo base.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/saddam213/Qwen-Image-2.1-Turbo-NPU2
-- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/LICENSE
+- [Repositorio Hugging Face de Qwen-Image-2.1-Turbo-NPU2](https://huggingface.co/saddam213/Qwen-Image-2.1-Turbo-NPU2)
+- [Modelo base Qwen/Qwen-Image-2.1-Turbo](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo)
+- [Licencia Qwen Research License](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/LICENSE)

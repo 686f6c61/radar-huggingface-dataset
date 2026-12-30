@@ -52,6 +52,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Ticket queue routing",
+      "dataset": "Enterprise Ticket Triage",
+      "metric": "Accuracy on 8 held-out synthetic tickets",
+      "value": 1
+    },
+    {
+      "task": "Ticket queue routing",
+      "dataset": "Enterprise Ticket Triage",
+      "metric": "Macro F1 on 8 held-out synthetic tickets",
+      "value": 1
+    },
+    {
+      "task": "Ticket queue routing",
+      "dataset": "Enterprise Ticket Triage",
+      "metric": "Accuracy on 8 held-out synthetic tickets",
+      "value": 0.875
+    },
+    {
+      "task": "Ticket queue routing",
+      "dataset": "Enterprise Ticket Triage",
+      "metric": "Macro F1 on 8 held-out synthetic tickets",
+      "value": 0.867
+    }
+  ],
   "sources": []
 }

@@ -20,8 +20,6 @@
     "uncensored",
     "bfloat16",
     "en",
-    "base_model:hletrd/Ling-3.0-tiny-Uncensored",
-    "base_model:quantized:hletrd/Ling-3.0-tiny-Uncensored",
     "license:mit",
     "endpoints_compatible",
     "region:us",

@@ -2,87 +2,88 @@
 
 ## Resumen
 
-SmolLM2-135M-FI-Instruct es un modelo de lenguaje pequeno (135 millones de parametros) especializado en fines, obtenido mediante ajuste fino con LoRA sobre HuggingFaceTB/SmolLM2-135M. Lo desarrolla el usuario KrynexAI (documentacion y artefactos atribuidos a jejeso), y su objetivo es resolver la generacion de texto conversacional en finlandes siguiendo instrucciones, un nicho con poca oferta abierta para modelos de este tamano.
+SmolLM2-135M-FI-Instruct es un ajuste fino por instrucciones en finés del modelo base SmolLM2-135M de HuggingFaceTB, publicado por KrynexAI. Con 135 millones de parámetros y una arquitectura transformer de 30 capas y dimensión oculta de 576, el modelo está orientado a generar respuestas conversacionales en finés siguiendo el formato ChatML de SmolLM2.
 
-La arquitectura es un transformer de tipo Llama con 30 capas y dimension oculta de 576, entrenado originalmente con un contexto de hasta 8192 tokens, aunque el ajuste fino se realizo con secuencias de 256 tokens. El modelo emplea la plantilla de chat ChatML y esta publicado con licencia Apache 2.0 en formatos safetensors, lo que facilita su uso en entornos de pocos recursos.
+El ajuste se realizó mediante LoRA (rango 16, alfa 32) sobre todos los módulos de proyección lineal, entrenando 4.884.480 parámetros (3,63 % del modelo base) sobre el conjunto `jejeso/suomi-instruct-2747`, con 2.747 ejemplos en 12 categorías que cubren charla cotidiana, conocimiento general, matemáticas, traducción, redacción, código y conversación multiturno.
 
-Su relevancia es mas experimental que productiva: sirve como ejemplo de entrenamiento LoRA implementado integramente en NumPy (sin PyTorch), y como base para evaluar hasta que punto un modelo de 135M puede seguir instrucciones en un idioma minoritario. Las muestras de evaluacion incluidas en la model card muestran un ajuste muy limitado, con respuestas repetitivas y errores factuales evidentes.
+Su relevancia es acotada pero clara: demuestra que es posible adaptar un modelo de 135M a un idioma de bajos recursos como el finés con un presupuesto computacional mínimo y sin PyTorch, usando una implementación de LoRA en NumPy puro. Es un modelo de investigación y de despliegue en entornos muy restringidos, no un asistente de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo Llama (30 capas, tamano oculto 576) |
-| Parametros totales | 135M (modelo base SmolLM2-135M); parametros entrenables LoRA: 4.884.480 (3,63 %) |
+| Arquitectura | Transformer decoder-only (SmolLM2), 30 capas, hidden size 576 |
+| Parametros totales | 135 millones (modelo base); 4.884.480 parámetros entrenables en LoRA (3,63 %) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens durante el ajuste; el modelo base soporta 8192 tokens |
-| Tipos de cuantizacion | No disponible (pesos almacenados en bfloat16; no se documentan cuantizaciones GGUF o similares) |
-| Idiomas soportados | Finlandes (fi) |
+| Longitud de contexto | 256 tokens durante el entrenamiento; el modelo base soporta 8192 |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; el autor no documenta cuantizaciones) |
+| Idiomas soportados | Finés (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; el adaptador LoRA original se incluye en la carpeta `adapter/` |
+| Formato de pesos | safetensors (bfloat16); adaptador LoRA en la carpeta `adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM2-135M, un transformer causal de 30 capas y dimension oculta 576. El ajuste fino se realizo con LoRA (rango 16, alpha 32, aplicado a todas las proyecciones lineales) usando una implementacion propia en NumPy, sin PyTorch. El entrenamiento consistio en 1 epoch, 1296 pasos de optimizacion con tasa maxima de 1,5e-3 (calentamiento y decaimiento coseno), y se prolongo durante aproximadamente 463,7 minutos. La perdida se calculo unicamente sobre las respuestas del asistente, incluido el token de fin `<|im_end|>`. El adaptador se fusiono con el modelo base y los pesos se guardaron en bfloat16.
+El modelo es un transformer decoder-only con la arquitectura de SmolLM2-135M: 30 capas y dimensión oculta de 576. El ajuste se hizo con LoRA de rango 16 y alfa 32 sobre todos los módulos de proyección lineal, con una implementación propia en NumPy puro, sin PyTorch. Se entrenó 1 época con tasa de aprendizaje máxima de 1,5e-3, warmup y decaimiento coseno, durante 1.296 pasos de optimizador y aproximadamente 463,7 minutos. El adaptador se fusionó en el modelo base y también se distribuye por separado.
 
-Los datos de entrenamiento provienen del dataset `jejeso/suomi-instruct-2747`, con 2747 ejemplos en finlandes (2591 de entrenamiento y 156 de evaluacion) repartidos en 12 categorias: charla informal, conocimiento general, matematicas, traduccion, escritura, instrucciones cotidianas, codigo, procesamiento de texto, conversaciones multiturno, seguridad, listas y juegos de rol. Parte del dataset original de 431 ejemplos fue escrita a mano; la ampliacion empleo generacion programatica revisada. La perdida de evaluacion registrada fue de 1,8523 y la ultima perdida de entrenamiento de 0,1484.
+Los datos son `jejeso/suomi-instruct-2747`: 2.747 ejemplos (2.591 de entrenamiento y 156 de evaluación) en 12 categorías, con 936 ejemplos de matemáticas, 719 de traducción y 314 de procesamiento de texto como bloques mayoritarios. Los 431 ejemplos originales fueron escritos a mano; el resto son generados programáticamente y revisados. La pérdida se computó únicamente sobre las respuestas del asistente, incluido el token `<|im_end|>`. Se reporta pérdida de evaluación de 1,8523 y pérdida final de entrenamiento de 0,1484.
 
 ## Capacidades
 
-- Generacion de texto y conversacion en finlandes siguiendo la plantilla ChatML.
-- Instrucciones basicas: preguntas factuales sencillas, aritmetica elemental, traduccion simple y tareas de escritura breve.
-- Conversaciones multiturno, si bien la ventana de entrenamiento de 256 tokens limita la profundidad real del contexto.
-- Formato de mensajes estilo OpenAI con roles system, user y assistant; si no se proporciona mensaje de sistema, la plantilla aplica uno por defecto en finlandes.
-- Uso con Transformers y con PEFT mediante el adaptador LoRA incluido en el repositorio.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
+- Generación de texto conversacional en finés en formato ChatML (`<|im_start|>`, `<|im_end|>`), con prompt de sistema por defecto en finés.
+- Capacidad matemática básica: el autor muestra una suma correcta (17 + 25 = 42) en la evaluación.
+- Capacidades muy limitadas y frágiles: las muestras publicadas revelan respuestas incoherentes en conocimiento general (capital de Finlandia), bucles de repetición en poesía y respuestas degeneradas en instrucciones de cocina y traducción.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta despliegue como agente ni razonamiento multi-paso.
+- Conversación multiturno limitada por el contexto de entrenamiento de 256 tokens.
+- No tiene visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Prototipado e investigacion de modelos pequeños en finlandes: permite estudiar el efecto del ajuste LoRA sobre un base de 135M con un coste computacional minimo.
-- Docencia y experimentacion con implementaciones de entrenamiento sin PyTorch: el flujo completo en NumPy y el adaptador publicado sirven como material didactico reproducible.
-- Generacion de respuestas cortas en finlandes para tareas cerradas y de baja exigencia, como completar listas, reformular frases o pequenas traducciones, donde el contexto de 256 tokens es suficiente.
-- Evaluacion comparativa de metodologias de ajuste fino: sirve como referencia para medir la perdida de calidad al reducir el contexto de entrenamiento frente a la ventana original de 8192 tokens.
-- Pruebas de plantillas de chat y tokenizacion: el modelo permite validar pipelines de inferencia con formato ChatML en entornos de CI sin necesidad de GPU grande.
-- Demostraciones de inferencia en CPU o dispositivos con recursos muy limitados, dado el reducido numero de parametros y el formato bfloat16.
-- Base para posteriores ajustes incrementales en dominios especificos del finlandes, reutilizando el adaptador LoRA como punto de partida.
+- Investigación sobre adaptación de modelos a idiomas de bajos recursos: el modelo sirve como referencia reproducible de un ajuste LoRA en NumPy para finés, útil para validar pipelines de fine-tuning sin PyTorch.
+- Prototipado de asistentes en finés en entornos sin GPU: con 135M parámetros y pesos en bfloat16 cabe en CPU, lo que permite probar plantillas de chat y prompts de sistema en un portátil.
+- Efecto de "hola mundo" para aprendizaje de LLM en finés: sus 2.747 ejemplos y 12 categorías documentadas sirven para demostrar el ciclo completo de datos, entrenamiento, evaluación y publicación de un modelo pequeño.
+- Generación de respuestas cortas para pruebas unitarias de infraestructura: el modelo puede alimentar tests de integración de pipelines de inferencia (vLLM, llama.cpp, transformers) sin coste relevante.
+- Ensayos de cuantización y comparación de formatos (GGUF, bfloat16, fp16) en un modelo diminuto donde las diferencias de calidad son medibles con pocos recursos.
+- Evaluación de seguridad y filtrado: la categoría de seguridad del dataset permite experimentar con respuestas controladas en finés, aunque no se recomienda para producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de evaluacion (1,8523) y la perdida final de entrenamiento (0,1484) sobre el conjunto de evaluacion de `jejeso/suomi-instruct-2747`.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta pérdida de evaluación (1,8523), pérdida final de entrenamiento (0,1484) y muestras cualitativas de la split de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en bfloat16 para el modelo completo (135M de parametros, aproximadamente 0,3 GB de pesos segun el tamano del repositorio).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; funciona igualmente en CPU. No requiere A100, H100 ni RTX 4090.
-- Compatible con GPU de consumo (RTX 3060, RTX 4090, etc.) y con tarjetas integradas.
-- Opciones de despliegue: Transformers (`AutoModelForCausalLM`), PEFT para el adaptador LoRA. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; por el tamano, la inferencia en CPU es viable para generacion de decenas de tokens.
+- VRAM estimada para inferencia: alrededor de 270 MB en bfloat16 o fp16 para 135M parámetros; en cuantización de 4 bits, por debajo de 100 MB, aunque el autor no documenta cuantizaciones publicadas.
+- GPU recomendadas: cualquier GPU moderna sirve; no se recomienda hardware de gama alta. Una RTX 3060 o incluso una iGPU es más que suficiente. Modelos como A100, H100 o RTX 4090 están sobredimensionados.
+- Cabe en GPU consumer: sí, sin ninguna duda, y también en CPU y dispositivos edge (Raspberry Pi 5 o superior).
+- Opciones de despliegue: transformers, PEFT para cargar el adaptador, llama.cpp y Ollama si se convierte a GGUF (no se distribuye en ese formato), vLLM y TGI, ambos compatibles con arquitectura llama.
+- Latencia y throughput estimados: no disponible en la información proporcionada. Por tamaño, la inferencia en CPU debería resolver decenas de tokens por segundo y en GPU más de mil, pero son estimaciones no confirmadas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| SmolLM2-135M-FI-Instruct | 135M | 256 (entrenamiento), 8192 (base) | Finlandes | Apache 2.0 | Perdida eval 1,8523; sin benchmarks publicos |
-| SmolLM2-135M-Instruct | 135M | 8192 | Principalmente ingles | Apache 2.0 | Benchmarks publicados por el autor del base; no disponible en esta ficha |
-| SmolLM2-360M-Instruct | 360M | 8192 | Principalmente ingles | Apache 2.0 | Benchmarks publicados por el autor del base; no disponible en esta ficha |
+| SmolLM2-135M-FI-Instruct | 135M | 256 en entrenamiento (8192 base) | Finés | Apache 2.0 | Ajuste LoRA en NumPy sobre SmolLM2-135M |
+| SmolLM2-135M-Instruct | 135M | 8192 | Inglés | Apache 2.0 | Mismo modelo base, instruct oficial en inglés |
+| SmolLM2-135M | 135M | 8192 | Inglés | Apache 2.0 | Modelo base sin ajuste de instrucciones |
+| TinyLlama-1.1B-Chat | 1.1B | 2048 | Inglés | Apache 2.0 | Alternativa más grande, mayor calidad, no finés |
 
-No hay datos de benchmarks comparativos disponibles dentro de la informacion proporcionada para contrastar el rendimiento en finlandes.
+La comparación con el modelo base y con la variante instruct en inglés es la más directa; no se dispone de otros modelos públicos equivalentes ajustados específicamente al finés con este tamaño en la información consultada.
 
 ## Limitaciones y advertencias
 
-- Tamano muy reducido (135M) que provoca errores factuales frecuentes, repeticiones y respuestas incoherentes, como se observa en las muestras de evaluacion de la propia model card (por ejemplo, respuestas erroneas sobre la capital de Finlandia o haikus degenerados).
-- Ventana de contexto de entrenamiento limitada a 256 tokens, lo que restringe conversaciones largas y tareas que requieran mantener informacion extensa.
-- Conocimiento desactualizado y no verificable; el autor recomienda consultar fuentes externas para datos importantes.
-- Sesgos no evaluados: no se documentan analisis de sesgo de genero, politico o cultural.
-- Riesgo alto de alucinacion: no debe usarse en decisiones criticas, sanitarias, legales ni financieras.
-- Licencia Apache 2.0 permite uso comercial sin restricciones relevantes, pero la calidad del modelo dificulta un uso en produccion orientado a clientes.
-- Documentacion y artefactos referenciados con el usuario jejeso, mientras el identificador del repositorio es KrynexAI; no hay datos adicionales sobre el mantenimiento del modelo.
+- Tamaño muy reducido (135M parámetros): el autor reconoce errores factuales y repeticiones, y las muestras de evaluación muestran respuestas incoherentes (por ejemplo, la capital de Finlandia o una haiku degenerada en bucles).
+- El conocimiento es limitado y no se actualiza; no debe usarse para datos factuales sin verificación externa.
+- El contexto de entrenamiento es de solo 256 tokens: las conversaciones largas o instrucciones extensas degradarán el rendimiento, aunque el modelo base admita 8192.
+- No es un asistente médico, legal o financiero y no debe usarse para decisiones críticas.
+- Soporte únicamente en finés: no se ha entrenado para castellano ni otros idiomas.
+- Licencia Apache 2.0 permisiva, sin restricciones para uso comercial, pero la calidad del modelo hace inviable su uso en producción sin revisión humana.
+- Los benchmarks no están publicados y las únicas métricas son pérdida de evaluación y muestras cualitativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/KrynexAI/SmolLM2-135M-FI-Instruct
+- Repositorio del modelo: https://huggingface.co/KrynexAI/SmolLM2-135M-FI-Instruct
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
-- Dataset de entrenamiento: `jejeso/suomi-instruct-2747` (referenciado en la model card, sin URL completa disponible)
-- Dataset de evaluacion: https://huggingface.co/datasets/jejeso/suomi-instruct-eval-156
 - Adaptador LoRA separado: https://huggingface.co/jejeso/SmolLM2-135M-FI-Instruct-LoRA
+- Dataset de entrenamiento: https://huggingface.co/datasets/jejeso/suomi-instruct-2747
+- Split de evaluación: https://huggingface.co/datasets/jejeso/suomi-instruct-eval-156
 - Demo Space: https://huggingface.co/spaces/jejeso/finnish-numpy-lm

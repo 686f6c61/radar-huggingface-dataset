@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Qovaryx 350M scratch base v2 es un modelo de lenguaje decoder-only de 345.355.200 parametros publicado por el usuario tjarvis91 en Hugging Face. No es un modelo entrenado: se distribuye como inicializacion aleatoria reproducible, es decir, pesos sin entrenar que sirven como punto de partida para preentrenamiento desde cero. El autor lo presenta explicitamente como una base documentada con arquitectura, tokenizer y scripts de entrenamiento, sin ninguna pretension de calidad generativa.
+Qovaryx 350M Scratch Base v2 es un paquete de inicialización para pretraining from-scratch publicado por el usuario tjarvis91 en Hugging Face. No es un modelo entrenado: el repositorio contiene pesos aleatorios reproducibles de un transformer decoder-only de 345.355.200 parámetros, junto con un tokenizador byte-level BPE de 32.000 entradas, un script de entrenamiento inicial (`train.py`), un script de verificación (`verify_base.py`) y una configuración (`train_config.json`). Su propósito es servir como punto de partida documentado para proyectos que quieren entrenar un modelo pequeño de lenguaje desde cero con una arquitectura estándar y sin código remoto durante la carga.
 
-La relevancia del modelo es metodologica, no funcional. Frente a su version anterior (v1), que requeria `trust_remote_code=True` y pesos en pickle, la v2 carga con las clases estandar de Transformers (`LlamaForCausalLM`) y usa safetensors en float32, lo que elimina la ejecucion de codigo del repositorio durante la carga. La arquitectura sigue el patron de SmolLM2-360M en numero de capas, anchura y dimension feed-forward, con atencion de consultas agrupadas (GQA) y SwiGLU, y anade un tokenizer byte-level BPE de 32.000 entradas con marcadores de chat y de herramientas.
+La versión v2 sustituye el wrapper personalizado de v1 (que requería `trust_remote_code=True` y pesos en `pytorch_model.bin`) por una `LlamaForCausalLM` estándar de la librería `transformers`, con pesos en safetensors float32. La arquitectura emplea 32 capas, anchura 960, cabezas de atención agrupadas (15 cabezas de consulta y 5 de clave/valor, con tamaño de cabeza 64), anchura de feed-forward de 2.560 con SwiGLU y contexto de 4.096 tokens con base RoPE de 100.000. El diseño sigue de cerca SmolLM2-360M para las dimensiones de capas y width y la propuesta deep-thin de MobileLLM.
 
-El modelo resuelve un problema concreto de infraestructura de investigacion: proporcionar una base pequena, reproducible y auditable para experimentos de preentrenamiento en entornos con recursos limitados. Su contexto configurado es de 4.096 tokens con base RoPE de 100.000, y el repositorio incluye un script de verificacion (`verify_base.py`) y un arranque de entrenamiento (`train.py`) con configuracion AdamW en fp32. No debe confundirse con un modelo listo para produccion: sus logits iniciales son esencialmente aleatorios.
+La relevancia actual es de tipo metodológico: ofrece una base reproducible, pequeña y verificable para estudiar inicialización, tokenización y recetas de entrenamiento en modelos de 350M, así como un ejemplo limpio de cómo distribuir pesos sin pickle y sin código ejecutable en el repositorio. No debe usarse para inferencia real, porque los pesos no han sido entrenados y no producen lenguaje coherente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Llama (pre-norm RMSNorm, RoPE, SwiGLU, GQA, embeddings atados) |
+| Arquitectura | Transformer decoder-only tipo Llama (pre-norm RMSNorm, RoPE, SwiGLU, grouped-query attention, embeddings atados) |
 | Parametros totales | 345.355.200 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens (base RoPE 100.000) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; el autor no documenta cuantizaciones) |
-| Idiomas soportados | en (el tokenizer esta centrado en ingles y Python; otros idiomas caen a bytes) |
-| Licencia | Apache-2.0 con atribucion |
-| Formato de pesos | safetensors, float32 |
+| Tipos de cuantizacion | no disponible (los pesos se publican en float32; no se indica ni recomienda cuantización) |
+| Idiomas soportados | inglés (`en`); el tokenizador es byte-level BPE con entradas reservadas para chat y herramientas |
+| Licencia | Apache-2.0 con atribución |
+| Formato de pesos | safetensors (float32); diseño de 32 capas, width 960, cabezas 15/5, FFN 2.560 |
 
-Datos arquitectonicos adicionales: 32 capas, anchura 960, 15 cabezas de atencion y 5 cabezas KV (tamano de cabeza 64), anchura feed-forward 2.560, vocabulario de 32.000 entradas. El embedding atado supone 30.720.000 parametros, el 8,9% del total.
+Datos adicionales: repo de 1,4 GB; biblioteca `transformers` (probado con 5.27.1 y Python 3.11+); pipeline `text-generation`; 80 descargas y 0 likes en el Hub; fechas de creación 12-12-2026 y actualización 30-12-2026. Los embeddings atados suman 30.720.000 parámetros (8,9 % del modelo).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only convencional con las elecciones estandar de la familia Llama: normalizacion RMSNorm previa a cada subcapa, embeddings posicionales rotatorios, activacion SwiGLU en la feed-forward y atencion de consultas agrupadas con 15 cabezas de consulta y 5 de clave-valor. El autor indica que las dimensiones siguen a SmolLM2-360M y que la relacion profundidad-anchura sigue el criterio "deep-thin" de MobileLLM. Se mantienen los embeddings de entrada y salida atados. El autor declara haber evaluado y descartado QK-norm, mezcla de expertos, atencion latente multi-cabeza y optimizadores de la familia Muon, por no haberlos validado en ejecuciones de entrenamiento comparables.
+El modelo sigue una arquitectura transformer decoder-only estándar sin modificaciones propietarias. Usa atención grouped-query (15 cabezas de consulta, 5 de clave/valor, tamaño de cabeza 64), pre-norm con RMSNorm, SwiGLU en el bloque feed-forward y embeddings atados entre entrada y salida. El contexto configurado es de 4.096 tokens con base RoPE 100.000, frente a los 2.048/10.000 de v1. La inicialización de v2 se basa en 1/√fan-in, con los escritores residuales escalados por 1/√(2 × capas) y el embedding a 0,5/√width, siguiendo la referencia arXiv:2402.14905 (MobileLLM). En v1 la desviación estándar era fija en 0,02 en todas las capas.
 
-No hay entrenamiento realizado. Los pesos son una inicializacion aleatoria con desviacion estandar calculada como 1/raiz(fan-in), con los escritores de residual escalados por 1/raiz(2 x capas) y el embedding a 0,5/raiz(anchura). El repositorio incluye un script de entrenamiento (`train.py`), una configuracion (`train_config.json`) y una guia (`TRAINING.md`) con receta AdamW en fp32. El autor reporta una perdida inicial de 10,59 frente a ln(32.000) = 10,37 en la muestra incluida, y un smoke test de 20 pasos en CPU que baja la perdida de 10,53 a 5,41, advirtiendo explicitamente que esa caida no es senal de calidad y puede reflejar memorizacion de la muestra plantilla.
-
-El tokenizer es un byte-level BPE de 32.000 entradas compartido por las cuatro variantes de la familia v2. Incluye tokens de control para ChatML (`<|im_start|>`, `<|im_end|>`), llamadas a herramientas (`<|tool_call|>`, `<|tool_result|>`) y ocho identificadores reservados. El autor publica una comparacion en texto retenido: frente al tokenizer v1 de 32.000 entradas, el v2 empeora un 2,7% en web en ingles y un 12,3% en JSON con numeros, pero mejora un 40,2% en codigo Python, porque fusiona secuencias de espacios en blanco y separa los digitos uno a uno.
+No hay entrenamiento: los pesos son de inicialización aleatoria reproducible y el autor declara explícitamente que no se han realizado evaluaciones de calidad ni benchmarks. El repositorio incluye una receta de entrenamiento de partida con AdamW en fp32-master y un comando de humo de 20 pasos sobre `sample_data/tiny.txt`; la guía para una ejecución real está en `TRAINING.md`. Las decisiones de diseño y las alternativas descartadas (QK-norm, MoE, multi-head latent attention, optimizadores de la familia Muon, cabezas de predicción multi-token y campos de configuración para una cabeza de decisión de trading o un codificador de gráficos presentes en v1) se documentan en `DESIGN.md`. El tokenizador nuevo tiene 32.000 entradas byte-level BPE e incluye marcadores de chat y de herramientas, con 8 ids reservados, y es compartido por las cuatro tallas de la familia v2 (50M, 350M, 1B, 3B).
 
 ## Capacidades
 
-- Generacion de texto: no disponible en los pesos publicados; al ser una inicializacion aleatoria, la generacion no es coherente.
-- Razonamiento, codigo y matematicas: no disponible; no hay entrenamiento que sustente estas capacidades.
-- Tool calling: el tokenizer incluye marcadores `<|tool_call|>` y `<|tool_result|>`, pero el modelo no ha sido entrenado para usarlos.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas por diseno al ingles; el tokenizer esta centrado en ingles y Python y recurre a bytes para otros idiomas.
-- Capacidad especial: plantilla de chat ChatML incluida en el repositorio, sin pesos entrenados que la aprovechen.
-- Infraestructura: carga con las clases Auto de Transformers sin `trust_remote_code`, verificacion de parametros y forward pass incluida en el repositorio.
+- Ninguna capacidad de generación útil: los pesos son aleatorios y no han sido entrenados. La salida es ruido estadístico, no lenguaje.
+- La arquitectura soporta estructuralmente generación de texto autoregresiva, pero sin entrenamiento no produce respuestas coherentes.
+- El tokenizador incluye marcadores de chat y de herramientas, de modo que el pipeline de datos puede formatear conversaciones y llamadas a herramientas una vez entrenado.
+- La configuración está pensada para ser entrenada: `train.py` acepta `--config`, `--data`, `--out`, pasos, tamaño de batch y longitud de secuencia.
+- `verify_base.py` permite validar la carga, el recuento de parámetros y el forward inicial antes de lanzar un entrenamiento.
+- No hay modo razonamiento, visión, audio ni capacidades multilingües; el único idioma etiquetado es inglés.
 
 ## Casos de uso
 
-- Preentrenamiento desde cero en recursos limitados: el modelo sirve como inicializacion reproducible de 345M parametros para experimentos de preentrenamiento en una o pocas GPU, con un script y una configuracion ya preparados.
-- Investigacion sobre inicializacion: las reglas de escala por anchura y profundidad documentadas permiten estudiar el efecto de la inicializacion en la estabilidad del entrenamiento temprano.
-- Reproducibilidad de experimentos: la inicializacion determinista y los pesos en safetensors float32 facilitan repetir ejecuciones y comparar recetas de entrenamiento con un punto de partida fijo.
-- Pruebas de infraestructura de entrenamiento: el smoke test de 20 pasos permite validar pipelines de datos, bucles de optimizacion y configuraciones de memoria antes de lanzar ejecuciones largas.
-- Desarrollo de tokenizers para codigo: el tokenizer v2, con su mejora del 40,2% en Python, puede evaluarse como componente independiente en proyectos centrados en codigo.
-- Base para ajuste fino docente: util como punto de partida en cursos y talleres donde se ensena el ciclo completo de preentrenamiento y ajuste sin depender de pesos preentrenados de terceros.
-- Auditoria de seguridad en carga de modelos: la migracion de pickle a safetensors y la eliminacion de codigo remoto lo convierten en un ejemplo practico de carga segura con las clases Auto.
+- Investigación en inicialización y estabilidad de entrenamiento: el modelo permite reproducir el mismo punto de partida y comparar recetas de inicialización (1/√fan-in con escalado residual frente a σ=0,02) bajo condiciones controladas, midiendo pérdida de validación tras un número fijo de pasos.
+- Ablaciones de tokenización: al compartir tokenizador con la familia v2, se pueden comparar modelos de 50M, 350M, 1B y 3B entrenados con el mismo vocabulario byte-level BPE de 32.000 entradas y medir el efecto de escala sin cambiar la segmentación.
+- Prototipado de pipelines de datos: usar `train.py` y la muestra `tiny.txt` para validar la carga de corpus, el empaquetado de secuencias de hasta 4.096 tokens y el pipeline de checkpoints antes de invertir en un entrenamiento completo.
+- Estudio de arquitecturas deep-thin en 350M: la combinación de 32 capas con width 960 y FFN 2.560 ofrece un punto de comparación experimental frente a configuraciones más anchas y menos profundas.
+- Auditoría de seguridad de artefactos de Hugging Face: el repositorio es un ejemplo de carga con `LlamaForCausalLM` estándar y safetensors, sin `trust_remote_code` ni pickle, útil como caso de demostración de despliegue seguro de modelos.
+- Docencia y formación en transformers: el modelo permite mostrar de forma verificable el recuento de parámetros (345M, con 30,7M en embeddings atados), la disposición de cabezas 15/5 y el coste real de un paso de entrenamiento en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no formula ninguna afirmacion de calidad ni benchmark de modelo entrenado. Los unicos datos numericos publicados son de verificacion tecnica: perdida inicial de 10,59 frente a ln(32.000) = 10,37, logits finitos con forma [4, 256, 32000] en un forward de 4 x 256 tokens, y smoke test de 20 pasos en CPU con perdida de 10,53 a 5,41.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica de forma explícita que no se hace ninguna afirmación de calidad ni de rendimiento de modelo entrenado, porque los pesos son de inicialización aleatoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan aproximadamente 1,38 GB (345,4M x 4 bytes); en bf16 serian unos 0,69 GB, aunque el autor solo publica float32.
-- Entrenamiento: el script usa una receta AdamW con maestro en fp32, que requiere memoria para pesos, gradientes y estados del optimizador; el autor no publica cifras de VRAM, solo que el smoke test corre en CPU.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo cabe en cualquier GPU consumer con al menos 4-6 GB para inferencia en float32.
-- Cabe en GPU consumer: si, por tamano de pesos; el autor no confirma configuraciones concretas.
-- Opciones de despliegue: Transformers con las clases Auto (verificado con transformers 5.27.1 y torch 2.15.0+cpu); el tag del repositorio incluye text-generation-inference, pero no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica como modelo utilizable; el checkpoint se distribuye en float32. Un forward de 345M parámetros en fp32 requiere aproximadamente 1,4 GB de memoria para pesos, más activaciones y caché KV proporcionales a la longitud de secuencia (hasta 4.096 tokens). La caché KV con 5 cabezas KV de tamaño 64 en 32 capas ronda 20 KB por token en fp32, es decir, aproximadamente 80 MB a 4.096 tokens.
+- GPU recomendadas: no hay perfil publicado. Por tamaño, cualquier GPU con 4 GB o más de VRAM puede cargar los pesos en fp32 para inspección o verificación; A100, H100, L40S y RTX 4090 son sobredimensionadas para un modelo de este tamaño.
+- GPU de consumo: cabe en RTX 3060, RTX 4060, RTX 4060 Ti, RTX 3080/4070/4080 y RTX 4090. Para un entrenamiento real el récord de memoria en fp32-master AdamW es el cuello de botella, y conviene batch pequeño y gradiente acumulado.
+- Despliegue: se carga con `AutoModelForCausalLM` y `AutoTokenizer` de `transformers`; también es compatible con los runners de text-generation-inference (la etiqueta aparece en el Hub) y, al ser arquitectura Llama estándar, con vLLM y llama.cpp tras conversión de formatos. El README indica `inference: false`.
+- Latencia y throughput: no disponible. El autor no publica mediciones; el comando de humo (20 pasos, batch 4, secuencia 128) sirve para comprobar que el entrenamiento arranca, no para caracterizar rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qovaryx 350M scratch base v2 | 345.355.200 | 4.096 | Sin entrenar (inicializacion aleatoria) | Apache-2.0 | Hugging Face |
-| SmolLM2-360M | no disponible en la informacion proporcionada | no disponible | Entrenado | no disponible | Hugging Face |
-| MobileLLM (referencia deep-thin) | no disponible en la informacion proporcionada | no disponible | Entrenado | no disponible | no disponible |
+La comparación más pertinente es interna a la familia Qovaryx v2 y a las arquitecturas en las que se inspira.
 
-La comparacion con SmolLM2-360M y MobileLLM se limita a la arquitectura: el autor cita ambos trabajos como fuente de las dimensiones y del criterio de profundidad-anchura, pero no publica una comparacion de rendimiento porque su modelo no esta entrenado. No se dispone de datos de benchmarks ni de parametros exactos de los modelos alternativos en la informacion proporcionada.
+| Modelo | Parametros | Capas x width | Contexto | Estado de pesos | Licencia |
+|---|---|---|---|---|---|
+| Qovaryx 350M Scratch Base v2 (este) | 345.355.200 | 32 x 960 | 4.096 | Aleatorios, sin entrenar | Apache-2.0 |
+| Qovaryx 350M Scratch Base v1 | no disponible | 24 x 1.024 | 2.048 | Aleatorios, sin entrenar | no disponible en la información |
+| Qovaryx 50M / 1B / 3B v2 | no disponible | no disponible | no disponible | Aleatorios, sin entrenar | Apache-2.0 (familia v2) |
+| SmolLM2-360M | no disponible en la información | 32 x 960 (referencia de diseño) | no disponible | Entrenado | no disponible en la información |
+| MobileLLM (referencia de diseño deep-thin) | no disponible en la información | no disponible | no disponible | Entrenado | no disponible en la información |
+
+No se dispone de datos de rendimiento comparativos porque el modelo no ha sido entrenado y el autor no publica evaluaciones. Frente a SmolLM2-360M y MobileLLM, que son modelos entrenados con pesos aprovechables, este repositorio solo resulta comparable en dimensiones arquitectónicas y en coste de entrenamiento, no en calidad.
 
 ## Limitaciones y advertencias
 
-- Los pesos son aleatorios y no entrenados: la generacion de texto no es util y no debe usarse en produccion ni en evaluaciones de calidad.
-- El autor advierte que la perdida decreciente del smoke test no es senal de calidad y puede reflejar memorizacion de la muestra incluida.
-- El tokenizer esta centrado en ingles y Python; otros idiomas caen a la tokenizacion por bytes, con el coste asociado.
-- El tokenizer v2 empeora frente al v1 en web en ingles (+2,7%) y en JSON con numeros (+12,3%), y separa los digitos uno a uno.
-- La licencia Apache-2.0 exige atribucion segun la seccion de atribucion del repositorio; conviene revisarla antes de uso comercial.
-- El repositorio incluye scripts de entrenamiento que el usuario ejecuta bajo su responsabilidad; el autor recomienda revisar scripts y dependencias antes de ejecutarlos.
-- No se documentan sesgos, riesgos de alucinacion ni comportamientos en produccion porque no hay modelo entrenado que evaluar.
-- La compatibilidad con motores de inferencia distintos de Transformers no esta verificada.
+- Los pesos son aleatorios y no entrenados: no producen generación de texto útil bajo ninguna configuración de muestreo. Cualquier evaluación de calidad carece de sentido hasta entrenar el modelo.
+- No existen benchmarks publicados ni métricas de perfil; cualquier expectativa de rendimiento debe validarse con entrenamientos propios.
+- El idioma etiquetado es solo inglés; el comportamiento en castellano u otros idiomas depende del corpus y del entrenamiento posterior, no de este repositorio.
+- La licencia Apache-2.0 exige atribución; el autor remite a una sección de atribución del README para los detalles.
+- El repositorio incluye scripts ejecutables (`train.py`, `verify_base.py`); aunque la carga del modelo no ejecuta código remoto, conviene revisar los scripts y dependencias antes de lanzarlos, tal como advierte el propio README.
+- La receta de entrenamiento de partida usa AdamW en fp32-master y no ha sido validada contra alternativas; no hay garantías de que converja a resultados competitivos.
+- La configuración de v2 elimina los campos de v1 (cabezas de predicción multi-token, cabeza de decisión de trading, codificador de gráficos, feed-forwards enrutados), por lo que migrar un código de v1 requiere adaptar la definición del modelo.
+- El tokenizador tiene 8 identificadores reservados; usarlos o cambiar el vocabulario invalida la reproducibilidad respecto a la familia v2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tjarvis91/qovaryx-350m-scratch-base-v2
-- Version anterior v1: https://huggingface.co/tjarvis91/qovaryx-350m-scratch-base
-- Paper MobileLLM (arxiv:2402.14905): https://arxiv.org/abs/2402.14905
-- Paper referenciado (arxiv:2502.02737): https://arxiv.org/abs/2502.02737
-- Paper GQA (arxiv:2305.13245): https://arxiv.org/abs/2305.13245
-- Paper referenciado (arxiv:2405.14591): https://arxiv.org/abs/2405.14591
-- Paper RoPE (arxiv:2203.03466): https://arxiv.org/abs/2203.03466
-- Paper referenciado (arxiv:2405.18392): https://arxiv.org/abs/2405.18392
+- v1 de 350M: https://huggingface.co/tjarvis91/qovaryx-350m-scratch-base
+- v2 de 50M: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base-v2
+- v1 de 50M: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
+- v2 de 1B: https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base-v2
+- v1 de 1B: https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base
+- v3 elastic de 1B: https://huggingface.co/tjarvis91/qovaryx-elastic-intelligence-1b-scratch-base-v3-experimental
+- v2 de 3B: https://huggingface.co/tjarvis91/qovaryx-3b-scratch-base-v2
+- v1 de 3B: https://huggingface.co/tjarvis91/qovaryx-3b-scratch-base
+- v3 elastic de 3B: https://huggingface.co/tjarvis91/qovaryx-elastic-intelligence-3b-scratch-base-v3-experimental
+- Referencias citadas en el repositorio: arXiv:2402.14905 (MobileLLM), arXiv:2502.02737, arXiv:2305.13245, arXiv:2405.14591, arXiv:2203.03466, arXiv:2405.18392
+- Documentación incluida en el repositorio: `TRAINING.md`, `DESIGN.md`, `train_config.json`, `verify_base.py`, `train.py`, `sample_data/tiny.txt`

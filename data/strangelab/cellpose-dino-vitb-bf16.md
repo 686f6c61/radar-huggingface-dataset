@@ -2,95 +2,104 @@
 
 ## Resumen
 
-Cellpose DINO ViT-B en BF16 (`strangelab/cellpose-dino-vitb-bf16`) es una conversión de precisión del checkpoint `cpdino-vitb` de MouseLand, el modelo de segmentación de instancias para microscopía que forma parte de Cellpose 4.2.1.1 y que utiliza el backbone DINOv3 ViT-B de Meta. Lo publica el usuario strangelab y su propósito es exclusivamente de empaquetado: no se ha reentrenado ni modificado ningún peso, solo se ha convertido a BF16 para reducir el tamaño de descarga de 343,6 MB a 171,8 MB.
+Cellpose DINO ViT-B (BF16) es una conversion cuantizada a BF16 del checkpoint `cpdino-vitb` de MouseLand, el modelo de segmentacion de instancias celulares de la familia Cellpose 4 que emplea la columna vertebral DINOv3 ViT-B de Meta. Lo publica la organizacion `strangelab` en formato de state-dict nativo de Cellpose y resuelve un problema muy concreto: reducir a la mitad el peso del checkpoint (de 343,6 MB a 171,8 MB) sin alterar las mascaras de segmentacion que produce la ruta de inferencia BF16 por defecto.
 
-El modelo resuelve la segmentación de células y núcleos en imágenes de microscopía mediante máscaras de instancia, y es relevante porque permite ejecutar el flujo por defecto de Cellpose en BF16 (incluido Apple Metal) descargando la mitad de pesos, sin pérdida de fidelidad en las máscaras según las mediciones del autor: 98 de 98 imágenes EVICAN producen máscaras idénticas píxel a píxel respecto al checkpoint original.
+Es relevante porque la segmentacion celular en microscopia se ejecuta habitualmente sobre estaciones de trabajo con GPU de consumo, portatiles con Apple Metal o entornos donde la descarga y el tiempo de carga del modelo importan. Segun las mediciones del autor, el checkpoint compacto reproduce al bit las mascaras del original en las 98 imagenes anotadas del conjunto EVICAN, con un F1 agrupado de 0,783 para IoU >= 0,5.
 
-Se distribuye en formato de state-dict nativo de Cellpose (`pytorch_model.bin`), con licencia DINOv3 heredada del backbone, y requiere la librería `cellpose==4.2.1.1` más el paquete `dinov3` instalado por separado.
+No es un modelo de proposito general: es un segmentador de instancias para imagenes de microscopia (celulas y nucleos), sin capacidades de texto, codigo ni lenguajes naturales. El repositorio ocupa 0,2 GB y no registra descargas ni "likes" en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B (DINOv3) como backbone dentro del pipeline CellposeDINO de segmentación de instancias |
-| Parametros totales | no disponible |
+| Arquitectura | Vision Transformer ViT-B (DINOv3) con cabeza de segmentacion de instancias de Cellpose 4 (cpdino-vitb) |
+| Parametros totales | no disponible (el checkpoint BF16 descargado pesa 171,8 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | BF16 (conversión desde el checkpoint original, presumiblemente FP32) |
+| Longitud de contexto | no disponible (modelo de vision; sin ventana de contexto textual) |
+| Tipos de cuantizacion | BF16 (conversion desde el checkpoint original en FP32); no se ofrecen variantes GGUF, INT8 ni INT4 |
 | Idiomas soportados | no aplica (entrada de imagen) |
-| Licencia | DINOv3 License (etiquetada como `other`, `license_name: dinov3`) |
-| Formato de pesos | `pytorch_model.bin` (state-dict nativo de Cellpose); tamaño de repo 0,2 GB |
+| Licencia | "other", denomida `dinov3` (DINOv3 License de Facebook Research); el paquete incluye ademas el aviso de Cellpose |
+| Formato de pesos | `pytorch_model.bin` (state-dict nativo de Cellpose, cargable con `--pretrained_model`) |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base | `mouseland/cellpose-sam` (relacion: quantized) |
+| Libreria | `cellpose` (requiere `cellpose==4.2.1.1` y el paquete `dinov3`) |
+| Pipeline | `image-segmentation` (segmentacion de instancias) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión de precisión de `mouseland/cellpose-sam` en su variante `cpdino-vitb`, que combina el backbone DINOv3 ViT-B de Meta con la cabeza de segmentación de instancias de Cellpose. La tarea es `image-segmentation` con pipeline de segmentación de instancias para microscopía. No hay información disponible sobre el número de parámetros, la composición del dataset de entrenamiento ni si hubo fases de ajuste fino supervisado o preferencias; el autor indica explícitamente que "no training changed the model" y que esta publicación es solo una conversión BF16.
+El modelo hereda la arquitectura de Cellpose 4: un backbone DINOv3 ViT-B (`cpdino-vitb`) al que se anade la cabeza de prediccion de flujos y segmentacion de instancias caracteristica de Cellpose, que permite separar celulas individuales a partir de mapas de flujo y gradientes. DINOv3 es el modelo auto-supervisado de vision de Meta presentado en agosto de 2025; su licencia se distribuye junto al checkpoint.
 
-La innovación relevante es de despliegue, no de modelado: el checkpoint resultante pesa 171,8 MB frente a los 343,6 MB del original y reproduce las mismas máscaras en el camino BF16 por defecto de Cellpose 4.2.1.1 sobre Apple Metal. Para pesos FP32 o para partir de un punto de ajuste fino, el autor recomienda usar el checkpoint original.
+Esta version concreta no introduce entrenamiento nuevo: es una conversion pura de precision de los pesos originales de MouseLand a BF16. El autor indica explicitamente que "ningun entrenamiento modifico el modelo" y que conviene usar el checkpoint original si se necesitan pesos FP32 o un punto de partida para reentrenamiento (fine-tuning). No se detallan en la informacion disponible el numero de tokens o imagenes de preentrenamiento, la composicion exacta del dataset de Cellpose ni si hubo etapas de ajuste con RLHF o DPO (no aplicables a un modelo de vision). Tampoco se documenta en la model card el numero exacto de parametros del backbone.
 
 ## Capacidades
 
-- Segmentación de instancias de células y núcleos en imágenes de microscopía (tarea principal, pipeline `image-segmentation`).
-- Generación de máscaras a nivel de píxel compatibles con el formato de salida de Cellpose.
-- Ejecución en el flujo BF16 por defecto de Cellpose 4.2.1.1, con soporte de GPU CUDA y Apple Metal mediante `--use_gpu`.
-- Integración con la CLI de Cellpose (`python -m cellpose --image_path ... --pretrained_model ... --save_png`).
-- No dispone de capacidades de texto, razonamiento, código, tool calling, agentes ni multilingüismo: es un modelo exclusivamente de visión para segmentación.
+- Segmentacion de instancias de celulas y nucleos en imagenes de microscopia, con separacion de objetos individuales mediante la cabeza de flujos de Cellpose.
+- Compatibilidad con la ruta de inferencia BF16 por defecto de Cellpose 4.2.1.1 sobre CUDA, Apple Metal (`--use_gpu`) y CPU.
+- Reproduccion exacta, a nivel de pixel, de las mascaras del checkpoint original en el conjunto de prueba EVICAN (98/98 imagenes).
+- Carga como modelo local en la CLI de Cellpose (`python -m cellpose --pretrained_model ./cpdino-vitb-bf16.bin`).
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, modo "thinking", audio ni capacidades multilingues.
+- No es un modelo de proposito general: su unica tarea es la segmentacion de imagenes.
 
 ## Casos de uso
 
-- Análisis de imágenes EVICAN en laboratorio: el modelo reproduce las máscaras del checkpoint original en las 98 imágenes de evaluación con F1 agrupado de 0,783 a IoU ≥ 0,5, por lo que sirve para pipelines de segmentación celular ya validados sobre ese conjunto.
-- Despliegue en equipos con Apple Silicon: al ser una conversión BF16 pensada para el camino por defecto en Apple Metal, encaja en estaciones de trabajo Mac donde se quiera evitar la descarga de 343,6 MB y ejecutar Cellpose localmente.
-- Pipelines de microscopía de alto rendimiento con almacenamiento limitado: la reducción de 343,6 MB a 171,8 MB por checkpoint facilita distribuir el modelo en contenedores, imágenes de laboratorio o nodos con cuota de disco ajustada.
-- Segmentación por lotes desde línea de comandos: la integración directa con `python -m cellpose` permite procesar directorios de imágenes `.tif` y exportar máscaras PNG sin escribir código adicional.
-- Reproducción de resultados existentes: al ser bit a bit idéntico en máscaras al checkpoint de MouseLand en el runtime BF16 probado, es adecuado para replicar análisis previos sin cambiar las segmentaciones obtenidas.
-- Base para experimentos de cuantización adicional: al estar ya en BF16 y mantener el formato state-dict de Cellpose, puede servir como punto de partida para probar otras precisiones o backends, aunque el autor recomienda el checkpoint original para ajuste fino.
+- Segmentacion de celulas en placas de cultivo: como modelo de segmentacion por defecto en pipelines de conteo y morfometria celular, aprovechando la ventana completa de la imagen y la cabeza de flujos de Cellpose para separar celulas solapadas.
+- Analisis de alto contenido en microscopia de fluorescencia: procesar lotes de imagenes TIFF con la CLI de Cellpose y obtener mascaras PNG para extraer area, excentricidad y numero de celulas por campo.
+- Despliegue en portatiles con Apple Silicon: la ruta BF16 en Apple Metal funciona con el checkpoint de 171,8 MB, lo que reduce el peso en disco y el tiempo de carga frente a los 343,6 MB del original.
+- Integracion en entornos con ancho de banda o almacenamiento limitado: laboratorios que distribuyen el modelo entre nodos o contenedores se benefician de un paquete la mitad de grande sin perder fidelidad de mascaras.
+- Reproduccion de resultados publicados: al ser equivalente al checkpoint de MouseLand en la ruta BF16, sirve para validar experimentos previos con Cellpose 4.2.1.1 sin cambiar el modelo de referencia.
+- Evaluacion comparativa de segmentadores: util como linea base rapida frente a variantes Cellpose-SAM u otros segmentadores antes de invertir en fine-tuning con el checkpoint FP32.
+- Procesado de imagenes que mezclan condiciones de adquisicion (como las de EVICAN): el F1 agrupado de 0,783 a IoU >= 0,5 da una referencia de rendimiento en ese tipo de datos heterogeneos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false`) sobre el conjunto de evaluación EVICAN con Cellpose 4.2.1.1 en Apple Metal:
+Datos declarados por el autor (no verificados por un tercero). Entorno: Cellpose 4.2.1.1, ruta BF16 por defecto, Apple Metal, imagenes EVICAN.
 
 | Metrica | Valor |
 |---|---|
-| Descarga de pesos (MB) | 171,8 |
-| Descarga de pesos de referencia (MB) | 343,6 |
-| Imagenes con mascaras identicas al stock a nivel de pixel | 98 / 98 |
-| F1 agrupado de mascaras stock a IoU >= 0,5 | 0,783 |
+| Peso del checkpoint compacto | 171,8 MB |
+| Peso del checkpoint de referencia (MouseLand) | 343,6 MB |
+| Imagenes con mascaras identicas píxel a píxel al original | 98 / 98 |
+| Reduccion de descarga | 50,0 % |
+| F1 agrupado de mascaras del DINO de referencia (IoU >= 0,5) | 0,783 |
 
-No se han publicado en la información disponible otros resultados de benchmarks (por ejemplo, métricas por clase o comparativas con otros modelos de segmentación).
+No se han publicado resultados de benchmarks adicionales (tampoco MMLU, HumanEval ni GSM8K, que no aplican a un modelo de segmentacion de imagenes) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa 171,8 MB en BF16, por lo que la huella de pesos es pequeña y el consumo dominante será el de las activaciones de imagen.
-- GPU recomendadas: no disponibles en la información proporcionada; el autor menciona soporte de CUDA y Apple Metal (`--use_gpu`) en Cellpose.
-- Compatibilidad con GPU de consumo: plausible por el tamaño reducido del checkpoint, pero no confirmada en la documentación disponible.
-- Opciones de despliegue: Cellpose 4.2.1.1 (CLI `python -m cellpose` o API Python) con el paquete `dinov3` instalado desde el repositorio de Meta; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; con 171,8 MB de pesos en BF16 el modelo cabe holgadamente en cualquier GPU con al menos 2 GB de memoria libre, sumando el espacio de las activaciones de la imagen.
+- GPU recomendadas: no hay recomendaciones oficiales en la model card; el autor valido la ejecucion en Apple Metal (Mac con GPU de Apple Silicon). Se espera funcionamiento en GPU NVIDIA de gama media y alta (RTX 3060 en adelante, A100, H100) con CUDA mediante `--use_gpu`.
+- GPU de consumo: si cabe en GPU de consumo por el tamano del checkpoint; no hay mediciones publicadas de latencia por modelo concreto.
+- Opciones de despliegue: CLI y API de Python de `cellpose==4.2.1.1` con el paquete `dinov3`; ejecucion en CPU, CUDA o Apple Metal. No se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni formatos GGUF/ONNX.
+- Latencia y throughput: no disponibles. El autor solo reporta el peso del archivo y la equivalencia de mascaras, no tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `strangelab/cellpose-dino-vitb-bf16` | no disponible | no aplica | 98/98 mascaras identicas al stock; F1 0,783 (EVICAN, IoU >= 0,5) | DINOv3 License | Hugging Face, 171,8 MB |
-| `mouseland/cellpose-sam` (`cpdino-vitb`) | no disponible | no aplica | mismo comportamiento en BF16 según el autor | Cellpose + DINOv3 | Hugging Face, 343,6 MB |
-| Cellpose 4.2.1.1 stock (referencia del test) | no disponible | no aplica | F1 0,783 (EVICAN, IoU >= 0,5) | Cellpose + DINOv3 | Paquete Cellpose |
+| Modelo | Backbone | Peso del checkpoint | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `strangelab/cellpose-dino-vitb-bf16` | DINOv3 ViT-B (cpdino-vitb) | 171,8 MB (BF16) | DINOv3 License | Hugging Face, requiere cellpose 4.2.1.1 + dinov3 |
+| `mouseland/cellpose-sam` (`cpdino-vitb`, original) | DINOv3 ViT-B (cpdino-vitb) | 343,6 MB | Cellpose / DINOv3 | Hugging Face, checkpoint de referencia |
+| Cellpose-SAM con backbone SAM | SAM ViT | no disponible | Cellpose | Hugging Face / repositorio Cellpose |
 
-No se dispone de datos de otros modelos comparables de segmentación celular en la información proporcionada.
+No se dispone de datos comparativos de rendimiento (F1, precision, recall) entre estos modelos en la informacion proporcionada, salvo el F1 agrupado de 0,783 del DINO de referencia reportado en la medicion del autor.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de precisión, no un modelo nuevo: no debe usarse como punto de partida para ajuste fino ni cuando se necesiten pesos FP32; el autor recomienda el checkpoint original en esos casos.
-- La equivalencia de máscaras (98/98) se midió en un único entorno: Cellpose 4.2.1.1 sobre Apple Metal en BF16; no se garantiza en otros backends o versiones.
-- El conjunto EVICAN mezcla condiciones de adquisición y el propio autor advierte que la comparación no establece independencia respecto a todos los datos de entrenamiento upstream.
-- Licencia DINOv3 (`other`): es necesario revisar los términos del repositorio de Meta antes de cualquier uso comercial o redistribución; se adjuntan `LICENSE-CELLPOSE` y `LICENSE-DINOV3.md`.
-- Dependencia externa obligatoria: Cellpose exige instalar `dinov3` desde el repositorio de Facebook Research en un commit concreto, lo que añade fricción al despliegue.
-- No hay información sobre sesgos, tasas de alucinación (no aplica a segmentación) ni rendimiento fuera de microscopía; el modelo está especializado exclusivamente en segmentación de imágenes de microscopía.
-- El repositorio no tiene descargas ni likes registrados en el momento de la consulta, por lo que no hay validación comunitaria adicional.
+- El autor indica que la comparacion se hizo sobre EVICAN, un conjunto que mezcla condiciones de adquisicion, y que el resultado no demuestra independencia total respecto a los datos de entrenamiento originales de Cellpose.
+- El modelo no fue reentrenado: cualquier sesgo o comportamiento del checkpoint de MouseLand se conserva intocado.
+- Es una conversion a BF16; si se necesita fidelidad numerica en FP32 o continuar el entrenamiento, debe usarse el checkpoint original.
+- Licencia `other` con nombre `dinov3`: hay que revisar la DINOv3 License y el aviso de Cellpose incluidos en el repositorio antes de usarlo comercialmente, ya que imponen condiciones distintas a una licencia MIT o Apache.
+- Requiere instalar el paquete `dinov3` desde GitHub en un commit concreto (`6876159a11b4df116f30f667f8c9888617df0751`), lo que anade dependencia de un repositorio externo.
+- No hay resultados de benchmarks de terceros ni verificacion independiente (`verified: false` en el model-index); los datos son mediciones del propio autor.
+- No aplica a tareas fuera de la segmentacion de imagenes de microscopia; intentar usarlo como modelo general dara resultados no validos.
+- Sin descargas ni "likes" registrados; comunidad de uso aun inexistente para esta publicacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/cellpose-dino-vitb-bf16
-- Checkpoint base (MouseLand CellposeDINO ViT-B): https://huggingface.co/mouseland/cellpose-sam/blob/7c61431b5fbb078f3296754bd15d9f51b320f837/cpdino-vitb
+- Modelo en Hugging Face: https://huggingface.co/strangelab/cellpose-dino-vitb-bf16
+- Benchmark detallado (JSON): https://huggingface.co/strangelab/cellpose-dino-vitb-bf16/blob/main/benchmark.json
+- Checkpoint de referencia de MouseLand: https://huggingface.co/mouseland/cellpose-sam/blob/7c61431b5fbb078f3296754bd15d9f51b320f837/cpdino-vitb
 - Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/6876159a11b4df116f30f667f8c9888617df0751/LICENSE.md
+- Aviso de licencia de Cellpose: https://huggingface.co/strangelab/cellpose-dino-vitb-bf16/blob/0f7634bc61b51854549762686056d62086616edd/LICENSE-CELLPOSE
+- Documentacion de modelos de Cellpose: https://cellpose.readthedocs.io/en/latest/models.html
 - Repositorio DINOv3: https://github.com/facebookresearch/dinov3
-- Documentación de modelos de Cellpose: https://cellpose.readthedocs.io/en/latest/models.html
-- Dataset EVICAN: https://doi.org/10.17617/3.AJBV1S
-- Detalles del benchmark del autor: https://huggingface.co/strangelab/cellpose-dino-vitb-bf16/blob/ec3b72a8c7f12aa375cf64c03402fb3b3898e0b5/README.md
+- Conjunto de datos EVICAN: https://doi.org/10.17617/3.AJBV1S

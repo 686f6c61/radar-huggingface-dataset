@@ -2,87 +2,89 @@
 
 ## Resumen
 
-LTX-2.5-22B-Distilled_optimized_learned es una cuantizacion del modelo de generacion de video Lightricks/LTX-2.5 (22.000 millones de parametros), publicada por el usuario LokkenJP en Hugging Face. El modelo base es un sistema de video generativo (pipeline `text-to-video`) con soporte de image-to-video y flujos compatibles con ComfyUI, segun los tags del repositorio.
+LTX-2.5-22B-Distilled_optimized_learned es un checkpoint cuantizado del modelo de vídeo Lightricks/LTX-2.5, publicado por el usuario LokkenJP. Se trata de una variante con cuantización consciente de activaciones (activation-aware) del modelo base de 22 000 millones de parámetros, con variantes de precisión descritas en las etiquetas como W3A8, W4A8, W5A8, W6A8 e INT8, orientadas a reducir el espacio en memoria y acelerar la inferencia en pipelines de generación de vídeo.
 
-La contribucion de este repositorio no es el entrenamiento de un modelo nuevo, sino la aplicacion de tecnicas de cuantizacion con conciencia de activaciones (activation-aware) y rotaciones de convolucion (convrot), en formatos W3A8, W4A8, W5A8 y W6A8 con activaciones INT8. El objetivo es reducir la huella de memoria y el coste de inferencia de un modelo de 22B para hacerlo viable en hardware de consumo, manteniendo el pipeline original de LTX-2.5.
+El modelo resuelve el problema del coste de inferencia del modelo original: LTX-2.5 en precisión completa es demasiado grande para GPUs de consumo y difícil de encajar con el resto de componentes (codificadores de texto, VAE de vídeo, módulos de atención) en configuraciones de 24 GB o 48 GB. La variante cuantizada mantiene el comportamiento del base gracias a la cuantización de pesos y activaciones, y está empaquetada para su uso en ComfyUI, con pipelines de text-to-video e image-to-video declarados.
 
-Su relevancia es acotada pero practica: los modelos de video de 22B son dificiles de desplegar en GPU consumer, y variantes cuantizadas como esta permiten ejecutarlos en tarjetas de 24-48 GB o en GPUs de datacenter con mayor throughput. No obstante, el repo tiene 0 descargas y 1 like en la fecha de creacion (27 de diciembre de 2026), el tamano reportado es de 0.0 GB y el acceso esta restringido (gated), por lo que la disponibilidad real de pesos debe verificarse.
+Es relevante ahora porque acaba de publicarse (27 de diciembre de 2026), pertenece a una familia de modelos de vídeo de nueva generación y su acceso está restringido: requiere aceptar la licencia comunitaria de LTX antes de descargar. El repositorio ocupa 70,9 GB, lo que indica que incluye varios formatos de cuantización junto con los componentes auxiliares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: Lightricks/LTX-2.5, generacion de video; detalles de arquitectura no incluidos en la informacion) |
-| Parametros totales | 22B (segun el nombre del repositorio) |
+| Arquitectura | Transformer de difusión para vídeo (herencia del modelo base LTX-2.5); detalles internos no disponibles |
+| Parametros totales | 22 B (22 000 millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W3A8, W4A8, W5A8, W6A8 (pesos de 3-6 bits con activaciones INT8), activation-aware y convrot |
+| Longitud de contexto | no disponible (modelo de vídeo; no aplica contexto textual) |
+| Tipos de cuantizacion | W3A8, W4A8, W5A8, W6A8, INT8; activación consciente con ConvRot |
 | Idiomas soportados | no disponible |
-| Licencia | ltx-2.x-community-license-agreement (otra) |
-| Formato de pesos | no disponible (tags compatibles con ComfyUI; formato concreto no indicado) |
+| Licencia | ltx-2.x-community-license-agreement |
+| Formato de pesos | safetensors (cuantizaciones; no se indica GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio es una cuantizacion derivada del modelo base Lightricks/LTX-2.5, marcado en los tags como `base_model:quantized`. La tecnica aplicada combina cuantizacion con conciencia de activaciones (activation-aware quantization) y rotaciones de convolucion (convrot), con configuraciones simetricas o asimetricas de pesos de 3, 4, 5 y 6 bits y activaciones en INT8. Estas tecnicas suelen emplearse en modelos de difusion y video por la sensibilidad de sus capas convolucionales a la cuantizacion naive.
+Es un checkpoint derivado del modelo de difusión de vídeo Lightricks/LTX-2.5, con 22 000 millones de parámetros. La innovación principal respecto al base es el proceso de cuantización: las etiquetas indican cuantización activation-aware con ConvRot, con esquemas de pesos y activaciones en 3, 4, 5 y 6 bits para los pesos y 8 bits para las activaciones, además de INT8. El nombre Distilled_optimized_learned sugiere que la cuantización se obtuvo mediante un procedimiento de optimización o reentrenamiento parcial sobre las capas cuantizadas, aunque no se documenta el número de pasos, la composición del dataset ni si hubo ajuste fino con datos reales.
 
-No se proporciona informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens o frames, ni sobre procesos de RLHF/DPO o ajuste fino. Tampoco se confirma si el proceso de destilacion o cuantizacion implico calibracion supervisada con datos que dependan de la comunidad.
+No hay información sobre el entrenamiento del modelo base en los datos aportados: no se conocen tokens de entrenamiento, composición del dataset, ni uso de RLHF/DPO. Tampoco se proporciona el mecanismo de atención, el número de bloques ni la resolución nativa del vídeo. Lo que sí se observa es un repositorio de 70,9 GB, coherente con incluir varios formatos de cuantización junto con el resto de componentes del pipeline (VAE de vídeo, codificador de texto y posibles extractores de activación).
 
 ## Capacidades
 
-- Generacion de video a partir de texto (pipeline `text-to-video`).
-- Generacion de video a partir de imagen (image-to-video), segun los tags del repo.
-- Integracion con ComfyUI, segun los tags.
-- Variantes de cuantizacion en W3A8, W4A8, W5A8 y W6A8 para balancear calidad y memoria.
-- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento: es un modelo generativo de video.
-- Idiomas y capacidades multilingues: no disponibles.
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de una imagen (image-to-video).
+- Integración nativa con ComfyUI mediante los nodos de la familia LTX.
+- Ejecución con menores requisitos de VRAM que el modelo base gracias a las cuantizaciones W3A8 a W6A8 e INT8.
+- Selección de precisión por capas: permite mezclar cuantizaciones según la memoria disponible.
+- Generación de vídeo con el modelo destilado, pensado para producir con menos pasos de muestreo que el modelo base.
+- Idiomas y capacidades multimodales adicionales: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de clips para redes sociales: el modelo puede recibir un prompt de texto y producir video vertical u horizontal, utiles en pipelines automatizados de contenido donde se requiere variedad sin grabar material propio.
-- Prototipado de video en ComfyUI: al estar orientado a ComfyUI, permite encadenar nodos de texto, imagen y postproceso sin escribir codigo, lo que acelera la experimentacion estetica.
-- Image-to-video para animar fotos de producto: a partir de una imagen fija de catalogo, el modelo la anima para disenos de escaparate o campanas digitales de bajo coste.
-- Investigacion sobre cuantizacion en video difusion: dado que publica multiples configuraciones W3A8-W6A8, permite comparar trade-offs calidad-memoria en inferencia de 22B.
-- Generacion de B-roll para edicion: clips cortos generados por texto para rellenar transiciones o fondos en piezas de video corporativo.
-- Reproduccion de resultados en entornos con limite de memoria: variantes de 3-6 bits facilitan ejecutar LTX-2.5 en GPUs de 24 GB o 48 GB donde el modelo en precision nativa no entra.
-- Evaluacion de licencias comunitarias para I+D: equipos que quieran probar LTX-2.5 deben aceptar los terminos y evaluar las condiciones del acuerdo de licencia comunitaria.
+- Prototipado rápido de vídeo en ComfyUI: cargando una de las variantes W4A8 o W6A8 se puede generar un clip a partir de un prompt o una imagen en una GPU de 24 GB, sin tener que recurrir a un servidor de más memoria.
+- Producción de clips cortos para redes sociales: el modelo image-to-video permite animar una fotografía o un fotograma clave manteniendo la composición inicial.
+- Generación de storyboards animados en equipos de diseño: se puede emprender una previsualización de secuencias con prompts de texto e imagen sin depender de un modelo de vídeo en la nube.
+- Inferencia local en estación de trabajo con una RTX 4090 o RTX 5090: la cuantización reduce el peso del modelo y permite mantener el pipeline completo en memoria, con el coste de una ligera pérdida de fidelidad frente al base.
+- Despliegue en servidores con varias GPUs de 48 GB (A6000, L40s): combinando variantes de mayor precisión (W6A8 o INT8) se obtiene una calidad más cercana a la del modelo original para servicios de generación por lotes.
+- Investigación sobre cuantización de modelos de difusión: el repositorio agrupa varios esquemas de cuantización sobre el mismo modelo, lo que permite comparar directamente el impacto de W3A8 frente a W6A8 en métricas de calidad de vídeo.
+- Integración en pipelines con control de acceso: al requerir aceptación de licencia, encaja en organizaciones que exigen aprobar términos antes de descargar pesos y que quieren restringir el uso de modelos de vídeo generativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay datos de FVD, CLIP score, VBench ni comparativas con el modelo base).
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de calidad (FVD, VBench u otras), ni comparativa de latencia o uso de memoria entre variantes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en el repo. Como referencia (estimacion no verificada), un modelo de 22B en FP16 rondaria los 44 GB de pesos, con overhead adicional; en W4A8 podria aproximarse a los 11-13 GB de pesos, y en W3A8 a los 8-10 GB, aunque el modelo base de video anade decoders latentes y buffers de activacion que incrementan el consumo.
-- GPU recomendadas: no disponibles en la informacion. Por tamano de pesos, con cuantizacion de 4 bits podria encajar en RTX 4090 (24 GB), L40S o A100 40/80 GB; en 6-8 bits precisaria H100 80 GB o A100 80 GB. La viabilidad en tarjetas consumer esta condicionada por el pipeline de video completo (no solo los pesos).
-- Despliegue: tags indican ComfyUI; vLLM, llama.cpp, Ollama o TGI no estan documentados para este repositorio (y son herramientas orientadas a LLMs, no necesariamente a modelos de video de difusion).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 22 B de parámetros, el modelo en peso completo (fp16/bf16) ocuparía en torno a 44 GB solo en pesos, antes de contar activaciones y los componentes auxiliares (VAE, codificador de texto). Con cuantización INT8 rondaría los 22 GB en pesos, y con W4A8 se situaría cerca de 11–12 GB en pesos, aunque el consumo total dependerá del tamaño de los vídeos generados. No se especifica la VRAM real medida.
+- GPU recomendadas: no disponible en la ficha. Por tamaño, encajaría en GPUs de 24 GB (RTX 4090) solo con las cuantizaciones más agresivas (W3A8/W4A8) y número de píxeles moderado; para las variantes de mayor precisión (W6A8, INT8) sería necesario ir a 48 GB (A6000, L40s) o a una GPU H100 de 80 GB.
+- GPU de consumo: posible en RTX 4090 (24 GB) y RTX 5090 (32 GB) con las cuantizaciones más bajas. Con tarjetas de 12–16 GB no hay datos que confirmen viabilidad.
+- Opciones de despliegue: ComfyUI (el uso declarado en las etiquetas). No se documenta soporte en vLLM, TGI, Ollama ni llama.cpp, ni GGUF.
+- Latencia y throughput: no disponibles. Al tratarse de un modelo destilado se espera menor número de pasos de muestreo, pero no hay datos de segundos por clip ni de frames por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LokkenJP/LTX-2.5-22B-Distilled_optimized_learned | 22B | no disponible | no disponible | ltx-2.x-community-license-agreement | Gated en Hugging Face |
-| Lightricks/LTX-2.5 (modelo base) | 22B | no disponible | no disponible | ltx-2.x-community-license-agreement (al ser base del derivado) | Disponible en Hugging Face |
-| Otras cuantizaciones de LTX-2.5 | no disponible | no disponible | no disponible | dependiente del autor | no disponible |
-| Alternativas de video generativo open source (por ejemplo familia Wan, HunyuanVideo) | no disponible en la informacion | no disponible | no disponible | Mixta (varia por modelo) | no disponible |
+| LokkenJP/LTX-2.5-22B-Distilled_optimized_learned | 22 B (cuantizado) | no aplica | sin benchmarks disponibles | ltx-2.x-community-license-agreement | Hugging Face, gated |
+| Lightricks/LTX-2.5 (base) | 22 B | no aplica | no disponible en la información | ltx-2.x-community-license-agreement | Hugging Face |
+| Otros modelos de vídeo de la familia LTX | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-La comparativa se limita al par base-cuantizacion porque no se han facilitado datos de otras alternativas ni de rendimiento.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio gated: requiere aceptar condiciones en Hugging Face y puede incluir aprobacion manual del autor antes de descargar.
-- Tamano reportado de 0.0 GB: debe verificarse la integridad de los archivos antes de asumir que los pesos estan disponibles.
-- Licencia comunitaria LTX-2.x: impone restricciones especificas (atribucion, limites de uso comercial o de redistribucion segun los terminos); hay que revisarla en detalle antes de produccion.
-- Repo con 0 descargas y 1 like: la comunidad no ha validado la cuantizacion; el riesgo de degradacion de calidad respecto al modelo base es real y no hay mediciones publicadas.
-- Cuantizacion en 3 bits (W3A8) puede producir artefactos visibles en movimiento, coherencia temporal o texto generado; se recomienda validar cada variante con el caso de uso concreto.
-- Riesgo de alucinacion visual: como todo modelo de generacion de video a partir de texto, puede producir objetos fisicamente inconsistentes o temporales, especialmente con prompts ambiguos.
-- Sesgos: no se proporciona informacion sobre composicion de datos del base y sesgos conocidos.
-- Idiomas y prompts: no se especifica soporte multilingue; se asume dependencia de los datos del modelo base.
-- Es un derivado no oficial: no esta respaldado por Lightricks; las incidencias deben reportarse al autor del repo.
+- Es una cuantización: las variantes W3A8 y W4A8 introducen pérdida de fidelidad frente al modelo base. No se aportan métricas que cuantifiquen esa pérdida.
+- No hay benchmarks publicados, por lo que la calidad real de los vídeos no está verificada.
+- El acceso está restringido: hay que aceptar la licencia ltx-2.x-community-license-agreement en Hugging Face antes de descargar. Las condiciones comerciales (incluidos límites de facturación o de usuarios) no están resumidas en la ficha y deben revisarse en el texto de la licencia.
+- Al ser una publicación no oficial (autor LokkenJP, no Lightricks), no hay garantía de soporte, actualizaciones ni corrección de errores.
+- El nombre Distilled_optimized_learned no viene acompañado de documentación sobre el procedimiento de cuantización, lo que dificulta reproducir los resultados.
+- No se declaran idiomas ni capacidades multimodales adicionales; los prompts y el funcionamiento en distintos idiomas no están verificados.
+- Riesgo de alucinación visual: los modelos de difusión de vídeo pueden generar contenido incoherente en primer plano, anatomía y física. No se documentan salvaguardas sobre prompts dañinos.
+- No se ofrece información sobre sesgos del modelo base ni sobre la composición del dataset de entrenamiento.
+- El repositorio ocupa 70,9 GB, por lo que el espacio en disco puede ser un cuello de botella antes que la VRAM.
+- La inferencia en GPUs de consumo con cuantizaciones bajas puede requerir reducir la resolución o la duración del vídeo; no hay datos de latencia para dimensionar despliegues en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/LokkenJP/LTX-2.5-22B-Distilled_optimized_learned
+- Repositorio: https://huggingface.co/LokkenJP/LTX-2.5-22B-Distilled_optimized_learned
 - Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Acuerdo de licencia LTX-2.x Community License Agreement (referenciado en los metadatos; localizar terminos en la pagina de Lightricks o del modelo base)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Licencia: ltx-2.x-community-license-agreement (referenciada en la ficha de Hugging Face; sin URL directa en los datos proporcionados)
+- Paper, blog, demo o repositorio adicionales: no disponibles en la información proporcionada.

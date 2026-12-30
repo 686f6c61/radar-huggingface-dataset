@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "yahya-ai10/sanad-qwen3-8b-GGUF",
+  "slug": "yahya-ai10-sanad-qwen3-8b-gguf",
+  "author": "yahya-ai10",
+  "url": "https://huggingface.co/yahya-ai10/sanad-qwen3-8b-GGUF",
+  "created_at": "2026-12-30T11:48:41.000Z",
+  "updated_at": "2026-12-30T12:30:31.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "ollama",
+    "fact-checking",
+    "arabic",
+    "ar",
+    "en",
+    "base_model:yahya-ai10/sanad-qwen3-8b-sft",
+    "base_model:quantized:yahya-ai10/sanad-qwen3-8b-sft",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 5027791648,
+  "storage_human": "5.0 GB",
+  "context_length": 40960,
+  "base_model": "yahya-ai10/sanad-qwen3-8b-sft",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

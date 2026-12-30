@@ -2,107 +2,141 @@
 
 ## Resumen
 
-RDW Nitro 35B-A3B R11 es un ajuste fino (finetune) de tipo sparse MoE desarrollado por RDW Labz sobre el modelo base `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (Apache-2.0), un modelo Qwen4 de 35 000 millones de parámetros totales con 3 000 millones activos y un codificador de visión de 27 capas. El repositorio distribuye el checkpoint BF16 R11 (105 GB repartidos en tres ficheros safetensors), el adaptador LoRA (`adapter_r11/`), la cabeza de borrador DFlash2 (`dflash2/`) y builds cuantizados GGUF y NVFP4.
+Nitro-35B-A3B-R11 es un modelo de mezcla de expertos (MoE) desarrollado por RDW Labz, con 35.000 millones de parametros totales y 3.000 millones activos por token. Su pipeline es image-text-to-text, por lo que acepta imagenes y video junto con texto, y esta orientado a tareas de programacion, razonamiento, uso de herramientas y flujos de robotica. Se distribuye bajo la licencia propia RDW Commercial 1.0 y declara un contexto servido de hasta 262.144 tokens.
 
-El modelo resuelve tareas de razonamiento, matemáticas, generación de código y comprensión de imagen y texto dentro de una ventana de contexto de 262 144 tokens, con un pipeline declarado por el autor de 420,9 tok/s en decodificación sobre el motor nativo RDW-Hybrid. Su relevancia inmediata radica en que el autor publica, junto con el modelo, un ecosistema de tres repositorios (modelo, bancos de especialistas y motor servidor compatible con OpenAI) y un montaje en un solo comando para GPU RTX 5090 o RTX 4090.
+El modelo deriva de Egzakta/Kvark-Sparkle-2.0-35B-A3B y se publica en safetensors (checkpoint BF16 fusionado de 105 GB en la raiz del repositorio) y en GGUF, este ultimo con ficheros de calibracion imatrix. La model card documenta un bucle de autoaprendizaje recursivo con verificacion determinista (tests unitarios, simulacion fisica y renderizado headless) y un mecanismo de enrutado de atajos denominado Singularity v2, que restringe cada tarea a los atajos de su especialidad para reducir la interferencia entre dominios.
 
-El modelo está orientado únicamente al inglés y se publica bajo una licencia propia, RDW Commercial 1.0, distinta de la licencia Apache-2.0 del modelo base.
+Resulta relevante ahora por su perfil de despliegue en el borde: con cuantizacion GGUF afirma alcanzar 420,9 tok/s de decodificacion en un acelerador de 32 GB de VRAM, y en un nodo de doble acelerador registra una media de mas de 730 tok/s con picos de 1.918 tok/s. No obstante, el repositorio solo declara soporte de ingles, la licencia no es abierta en sentido estricto y las cifras de rendimiento son mediciones internas del autor, no envios oficiales a leaderboards.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (sparse MoE) de familia Qwen4, con codificador de visión de 27 capas y cabeza de borrador DFlash2 para decodificación especulativa |
-| Parametros totales | 35B (según el autor) |
-| Parametros activos | 3B (según el autor) |
-| Longitud de contexto | 262 144 tokens |
-| Tipos de cuantizacion | BF16 (checkpoint principal), GGUF (incluido imatrix), NVFP4 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | RDW Commercial 1.0 (licencia propia del autor); modelo base en Apache-2.0 |
-| Formato de pesos | safetensors (BF16, `model-00001..3-of-00003.safetensors`), LoRA adapter, GGUF, NVFP4 |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer multimodal, tag `qwen4_moe` |
+| Parametros totales | 35B (segun la model card; el recuento de parametros del Hub figura sin verificar) |
+| Parametros activos | 3B (denominacion 35B-A3B) |
+| Longitud de contexto | Hasta 262.144 tokens servidos |
+| Tipos de cuantizacion | No disponible de forma detallada; se publican GGUF cuantizados con ficheros imatrix y una build NVFP4 mencionada en la model card |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | RDW Commercial 1.0 (`rdw-commercial-1.0`), licencia propia ajena a OSI |
+| Formato de pesos | Safetensors (checkpoint BF16 fusionado de 105 GB) y GGUF |
+| Tamano del repositorio | 227,4 GB |
+| Modelo base | Egzakta/Kvark-Sparkle-2.0-35B-A3B |
+| Modalidades | Texto, imagen y video (pipeline image-text-to-text) |
+| Fecha de creacion / actualizacion | 18 de diciembre de 2026 / 29 de diciembre de 2026 |
+| Descargas / likes | 10.738 descargas, 2 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE disperso de arquitectura Qwen4 con 35B de parámetros totales y 3B activos por token, lo que reduce el coste de cálculo por token respecto a un modelo denso equivalente. Incluye un codificador de visión de 27 capas (pipeline `image-text-to-text`) y una cabeza de borrador DFlash2 (`dflash2/`) destinada a decodificación especulativa, además de una tabla PLE de n-gramas que reside en la memoria del sistema host. El autor menciona también la etiqueta `mtp` (multi-token prediction) y una capa denominada `rdw-strata`.
+La arquitectura es una mezcla de expertos multimodal con 35B de parametros totales y 3B activos, etiquetada en el Hub como `qwen4_moe`, lo que sugiere una base derivada de la familia Qwen. El checkpoint raiz en safetensors es la fusion completa de la iteracion R11 en BF16. No se detallan en la informacion disponible el numero de capas, la dimension oculta, el numero de expertos, la estrategia de enrutado, ni el volumen o composicion exactos del corpus de preentrenamiento; tampoco se especifica si hubo RLHF o DPO en la fase base.
 
-El entrenamiento parte de `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (Apache-2.0) y se realiza como finetune con un adaptador LoRA (`adapter_r11/`) más la cabeza de borrador. El repositorio publica GGUF con matriz de importancia (imatrix) y NVFP4. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+Lo que si documenta la model card es un proceso de autoaprendizaje recursivo sobre cuatro carriles (codigo, robotica, interfaz de usuario y 3D). En cada iteracion el modelo genera soluciones, las valida con pruebas unitarias deterministas, simulacion fisica o renderizado en navegador headless, y aplica hasta dos rondas de reparacion guiadas por la retroalimentacion del verificador. Las soluciones verificadas (puntuacion igual o superior a 90 sin errores en tiempo de ejecucion) se acumulan para ajuste supervisado, las reparaciones exitosas se recogen como pares de preferencia y las reglas de ingenieria destiladas se incorporan a manuales por carril. En el corte del 28 de diciembre de 2026 el bucle llevaba 11 iteraciones, con 111 reglas (Code 26, Robotics 29, UI 43, 3D 13) y 57 ejemplos SFT mas 18 pares DPO unificados, ademas de 48 ejemplos SFT y 21 pares DPO especificos de atajos.
+
+El enrutado Singularity v2 (version del paquete de atajos 2.1-routed-mobile) suministra tres atajos universales mas los propios de la especialidad de la tarea. En una prueba A/B sobre ocho tareas retenidas, dos por carril, la variante enrutada sube la puntuacion media de la primera ronda de 43,12 a 78,12 y reduce el consumo total de tokens de finalizacion de 79.631 a 48.552 (un 39,0% menos), con una tasa de acierto perfecto a la primera del 62,5% frente al 25,0% de la base. La evaluacion continua registra ademas un limite de salida de 32.768 tokens en UI y 3D y de 16.384 tokens en codigo y robotica.
+
+No se mencionan en la informacion disponible tecnicas como decodificacion especulativa, atencion lineal o estado recurrente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con una ventana de 262 144 tokens.
-- Razonamiento matemático de alta dificultad (el autor reporta 97,6 % en MATH-500 y resultados en GPQA-D y AIME).
-- Generación y reparación de código, con soporte de tareas SWE-bench (el autor reporta 86,20 % en SWE-bench Verified).
-- Señales de tool calling y de flujo agéntico: el router público enruta herramientas y matemáticas de alto esfuerzo al banco `all`, y código/SWE al banco `python09`.
-- Comprensión de imagen y texto mediante el codificador de visión de 27 capas.
-- Modo de razonamiento controlable: el ejemplo de la model card usa `chat_template_kwargs.enable_thinking=false`, lo que indica la existencia de etiquetas think.
-- Decodificación especulativa mediante la cabeza DFlash2 y predición multi-token (`mtp`).
-- Enrutado entre bancos de especialistas (`r11`, `python09`, `cuwarm1`, `all`) y caché de prefijo (prefix-cache-v2) en el motor RDW-Hybrid.
-- Soporte multilingüe: únicamente inglés.
+- Generacion de texto conversacional multi-turno, con soporte de un contexto servido de hasta 262.144 tokens.
+- Razonamiento explicito en modo think (la model card menciona agotamiento de razonamiento con hasta 100 pasos de agente en SWE-bench Verified).
+- Programacion y resolucion de tareas de ingenieria de software sobre repositorios reales.
+- Matematicas y resolucion de problemas cuantitativos (MATH-500, GSM8K, AIME).
+- Comprension de imagen y video mediante el pipeline image-text-to-text.
+- Uso de herramientas y llamadas a funciones, con flujos agente de varios pasos.
+- Generacion de interfaz de usuario y escenas 3D con requisitos especificos de UX movil: viewport tactil de 390x844, objetivos tactiles de al menos 44 px, control de desbordamiento horizontal, lienzos 3D con `touch-action: none` y soporte de orbita con un dedo y zoom con dos.
+- Generacion de robots y drones con exportacion a URDF y OpenUSD, asi como scripts y escenas para NVIDIA Isaac Sim 5.1.
+- Generacion de codigo para videojuegos y escenas de simulacion jugables.
+- Capacidad multilingue limitada al ingles: no se declara soporte de otros idiomas.
 
 ## Casos de uso
 
-- Asistente de repositorio y tareas SWE: con 262 144 tokens de contexto, el modelo puede cargar grandes bases de código y resolver incidencias de tipo SWE-bench; el autor reporta 86,20 % en SWE-bench Verified sobre las 500 tareas completas.
-- Generación de código en producción: puede exponerse tras un servidor compatible con OpenAI (API en `/v1/chat/completions`), enrutando peticiones de código al banco `python09` y fijando el banco por trayectoria para mantener caliente la caché de prefijo.
-- Atención matemática de alto esfuerzo: para problemas de análisis verificado, la cabeza de borrador y el enrutado a `all` permiten reducir la latencia en respuestas que requieren cadenas de razonamiento largas, con MATH-500 reportado al 97,6 %.
-- Análisis de contratos y documentos técnicos: el router público envía contratos al banco `cuwarm1`, lo que permite uso especializado sin entrenar un modelo propio.
-- Revisión de imagen y texto: con el codificador de visión de 27 capas, el modelo sirve para describir capturas de pantalla, diagramas técnicos o documentación escaneada y convertirlos en código o resúmenes.
-- Inferencia en local con GPU de consumo: con builds GGUF e imatrix y el motor RDW-Hybrid, puede desplegarse en una RTX 4090 (sm_89) o RTX 5090 (sm_120), con al menos 48 GB de RAM de sistema para la tabla PLE.
-- Despliegue agéntico con herramientas: las etiquetas del repositorio y el enrutado a `all` indican soporte para flujos multi-paso con llamada a funciones, útil para automatizar pipelines de consulta y ejecución.
+- Resolucion automatica de incidencias sobre repositorios y pipelines de CI/CD: con un 86,20% en SWE-bench Verified (431/500, evaluacion Docker, 100 pasos de agente) el modelo es apto para agentes que localizan el fallo, parchean el codigo y verifican contra la suite de pruebas. Su contexto de 262.144 tokens permite cargar el arbol del repositorio y las trazas de error en un mismo prompt.
+- Asistente de atencion al cliente multimodal: el soporte de imagen-texto-texto permite recibir capturas de pantalla o fotos de producto junto con la consulta y responder en conversaciones multi-turno de contexto largo, reduciendo el cambio de herramienta en soporte de primer nivel.
+- Generacion de interfaz de usuario para aplicaciones moviles: con un limite de 32.768 tokens de salida y evaluacion automatica en viewport movil de 390x844, encaja en pipelines que generan HTML/CSS y validan que no haya desbordamiento horizontal, controles recortados ni elementos tactiles por debajo de 44 px.
+- Prototipado de videojuegos y escenas de simulacion: las demos publicadas (Nitro Game Forge, Nitro Instant App Forge) indican que el modelo genera juegos jugables y escenas tridimensionales, util para preproduccion o pruebas de concepto.
+- Diseno y exportacion de robots y drones: la combinacion de razonamiento de codigo, salida de 16.384 tokens en robotica y exportacion a URDF y OpenUSD permite generar modelos de robot paramétricos y sus scripts de control, posteriormente importables en motores de simulacion.
+- Copiloto de NVIDIA Isaac Sim 5.1: el modelo genera escenas y scripts para ese simulador, con lo que puede automatizar la creacion de entornos de entrenamiento robotico o de pruebas fisicas.
+- Analisis de imagenes y video en el borde: la vocacion edge-deployable del modelo, con cuantizacion GGUF y 388-421 tok/s de decodificacion en 32 GB de VRAM, lo hace adecuado para estaciones de trabajo locales o nodos de borde con requisitos de privacidad.
+- Evaluacion de matematica y razonamiento en entornos academicos: con un 97,60% en MATH-500 y un 96,97% en GSM8K, sirve como generador de soluciones paso a paso o como sistema de referencia interna en proyectos de investigacion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card:
+Los resultados son mediciones internas de RDW Labz, no envios oficiales a leaderboards. No se dispone de comparaciones homogeneas con modelos de terceros en la informacion proporcionada.
 
-| Benchmark | Resultado | Observaciones |
-|---|---|---|
-| MATH-500 | 97,6 % | Conjunto completo, según el autor |
-| HumanEval | 93,9 % | Conjunto completo, según el autor |
-| GPQA-D | 71,2 % greedy · 81,3 % maj@8 | Según el autor |
-| MMLU-Pro | 81,2 % | Según el autor |
-| SWE-bench Verified | 86,20 % | Run 2, Docker, 500 tareas completas, según el autor |
-| Decodificación | 420,9 tok/s | Medición del autor en el motor RDW-Hybrid |
+| Benchmark | Resultado |
+|---|---|
+| SWE-bench Verified (500 tareas completas, evaluacion Docker, run 2 con think activado y 100 pasos de agente) | 86,20% (431/500) |
+| MATH-500 | 97,60% |
+| GSM8K | 96,97% |
+| HumanEval | 93,90% |
+| IFEval (prompt-strict / instruction-strict) | 80,22% / 86,21% |
+| GPQA Diamond (greedy / majority@8) | 71,21% / 81,31% |
+| MMLU-Pro | 81,20% |
+| MBPP | 80,20% |
+| LiveCodeBench v5 | 57,50% |
+| AIME 2024 | 70,00% |
+| AIME 2025 | 63,33% |
+| MMMU validation | 62,44% |
+| Code Shootout (`hs_poke_v1`) | 67,8% (280/413) |
 
-No se dispone de resultados de benchmarks para los modelos comparables que se citan en la sección siguiente, por lo que no se puede establecer una comparación cuantitativa con ellos con los datos proporcionados.
+Rendimiento de velocidad declarado:
+
+| Entorno | Metrica |
+|---|---|
+| Acelerador de borde de 32 GB de VRAM (build GGUF cuantizada) | Mediana maxima de 420,9 tok/s; 388,13 tok/s en diez ejecuciones en caliente |
+| Nodo de borde de doble acelerador | Media de mas de 730 tok/s; pico de 1.918 tok/s |
+
+Las cifras de velocidad no se midieron sobre las builds BF16 ni NVFP4. La progresion del bucle de autoaprendizaje se presenta asi:
+
+| Iteracion | Tareas | Media ronda 0 | Media final |
+|---|---:|---:|---:|
+| 9 | 12 | 48,67 | 61,83 |
+| 10 | 12 | 49,50 | 64,33 |
+| 11 | 12 | 60,58 | 67,25 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint BF16 ocupa 105 GB; con cuantización GGUF o NVFP4 la huella es menor, pero el autor no publica la VRAM exacta de cada build.
-- GPU recomendadas por el autor: RTX 5090 (sm_120) y RTX 4090 (sm_89) para el motor RDW-Hybrid; se requiere CUDA 13 cuBLAS (`libcublas.so.13` y `libcublasLt.so.13`).
-- Memoria del sistema: al menos 48 GB de RAM de sistema, porque la tabla PLE de n-gramas reside en el host.
-- Opciones de despliegue: motor nativo RDW-Hybrid con servidor compatible con OpenAI y router público; también se ofrecen builds GGUF y NVFP4. No se indica soporte explícito de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Throughput: 420,9 tok/s en decodificación (según el autor, en el motor RDW-Hybrid). La latencia por petición no se detalla.
-- Requisitos de software adicionales: Linux x86_64, `huggingface_hub>=0.30`, `jinja2`, `tokenizers` y `numpy`.
-- Descarga adicional: `setup_stack.py` obtiene del repositorio `chenwainuo/Qwen4-35B-A3B-qwen4_fast` un pack IQ base (~27,4 GB, con verificación SHA-256) que contiene el tronco `.q4iq`, la tabla PLE y el pack DFlash2.
+- VRAM para inferencia: el checkpoint BF16 fusionado ocupa 105 GB, por lo que no cabe en una sola GPU de consumo. Con cuantizacion GGUF de 4 bits de los 35B totales, la huella aproximada de pesos ronda los 18-20 GB antes de cache KV, de modo que una tarjeta de 24 GB es el minimo practico para 35B a 4 bits; la model card informa de un despliegue funcionando en un acelerador de 32 GB.
+- GPU recomendadas: el autor reporta uso en aceleradores de borde de 32 GB (equivalente a RTX 5090 o a una GPU de estacion de trabajo); para BF16 completo se necesita un conjunto como 2x H100 80GB o 4x A100 80GB. Con cuantizacion de 4 bits cabe en RTX 4090 (24 GB) sin excesiva cache KV, y en RTX 3090 (24 GB) de forma ajustada.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB o mas con cuantizacion de 4 bits; no cabe en GPUs de 12-16 GB.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF (se publican ficheros con imatrix para calibracion); vLLM o TGI para el formato safetensors, siempre que la build de Transformers empleada reconozca la arquitectura, dado que se recomienda cargar con `trust_remote_code=True`. El modelo esta marcado como `endpoints_compatible`, lo que facilita su despliegue en Hugging Face Inference Endpoints.
+- Latencia y throughput estimados: 420,9 tok/s de pico mediano en GGUF sobre 32 GB de VRAM, 388,13 tok/s en diez ejecuciones en caliente, y mas de 730 tok/s de media con picos de 1.918 tok/s en un nodo de doble acelerador. No hay datos de latencia del primer token ni cifras para BF16.
+- Nota: el recuento de parametros del Hub no esta verificado y la estimacion de VRAM se deriva del tamano declarado en la model card (35B-A3B) y del peso del checkpoint (105 GB en BF16), no de un calculo verificado por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RDW Nitro 35B-A3B R11 | 35B totales / 3B activos | 262 144 | RDW Commercial 1.0 | Hugging Face (repo de 227,4 GB) |
-| `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (modelo base) | 35B totales / 3B activos | no disponible | Apache-2.0 | Hugging Face |
-| `chenwainuo/Qwen4-35B-A3B-qwen4_fast` (pack IQ upstream) | 35B totales / 3B activos (no detallado) | no disponible | no disponible | Hugging Face |
+La informacion proporcionada no incluye resultados de modelos de terceros evaluados en el mismo banco, por lo que la comparativa es estructural y no de rendimiento.
 
-No hay otros modelos comparables identificados en la información proporcionada; no se dispone de resultados de benchmark de las alternativas para comparar el rendimiento.
+| Modelo | Parametros | Activos | Contexto | Modalidades | Licencia | Estado |
+|---|---|---|---|---|---|---|
+| Nitro-35B-A3B-R11 | 35B (declarados) | 3B | 262.144 tokens | Texto, imagen, video | RDW Commercial 1.0 (propia, no OSI) | Publicado en safetensors y GGUF |
+| Egzakta/Kvark-Sparkle-2.0-35B-A3B (base) | 35B | 3B | No disponible | No disponible | No disponible | Modelo base del que deriva |
+| Alternativas MoE 30-35B con 3B activos | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de comparacion directa con alternativas como Qwen3 30B-A3B o DeepSeek-V3-lite en esta informacion; cualquier comparacion numerica seria especulativa y no se incluye.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y documentado en inglés; no se declara soporte de otros idiomas.
-- Los resultados de benchmarks son los publicados por el autor y no están verificados de forma independiente; algunos vienen de conjuntos completos y otros usan configuraciones específicas (greedy o maj@8), por lo que no son comparables entre sí.
-- Riesgo de alucinación no cuantificado: no se han publicado tasas de error de calibración ni evaluaciones de seguridad.
-- Licencia RDW Commercial 1.0 para el finetune, con un `LICENSE-APACHE-2.0` del upstream; hay que revisar las condiciones de redistribución y de uso comercial antes de desplegar.
-- Requisitos de sistema no triviales: Linux x86_64, CUDA 13, al menos 48 GB de RAM de host y descarga total cercana a los 100 GB con el pack IQ adicional, además de un repositorio de 227,4 GB.
-- El despliegue recomendado depende de otros dos repositorios (modelo, especialistas y motor) y de un pack de terceros; no es un modelo autocontenido.
-- El recuento de parámetros no está verificado en la información de Hugging Face y no debe inferirse a partir del tamaño del repositorio.
-- No se detallan sesgos, datos de entrenamiento ni composición del dataset.
+- Licencia propietaria: RDW Commercial 1.0 es una licencia propia con texto en el repositorio. No es una licencia abierta OSI y sus terminos de uso comercial, redistribucion o reentrenamiento deben revisarse antes de desplegar. No se detallan aqui las clausulas por no estar disponibles en la informacion suministrada.
+- Solo ingles declarado: el modelo no anuncia soporte de castellano ni de otros idiomas, por lo que su calidad fuera del ingles no esta garantizada.
+- Cifras no verificadas de forma independiente: todos los benchmarks son mediciones internas de RDW Labz. El resultado de 86,20% en SWE-bench Verified se obtuvo con think activado y hasta 100 pasos de agente, una configuracion de evaluacion exigente y no equivalente a inferencia de una sola pasada; el 67,8% de Code Shootout corresponde a un conjunto interno (`hs_poke_v1`).
+- Recuento de parametros sin verificar en el Hub: no deben inferirse requisitos exactos de pesos o VRAM a partir de ese recuento; las estimaciones de hardware parten del tamano declarado en la model card.
+- Riesgo de alucinacion en tareas abiertas: los porcentajes de LiveCodeBench v5 (57,50%) y AIME 2025 (63,33%) indican margen sustancial de error en codigo competitivo y razonamiento matematico de mayor dificultad; conviene validar con pruebas automatizadas.
+- Modo de razonamiento: parte de las puntuaciones dependen del modo think y del numero de pasos de agente, lo que eleva la latencia y el consumo de tokens en produccion; el ahorro del enrutado Singularity v2 se midio antes de introducir la evaluacion movil nativa y los limites de 32k tokens de salida.
+- Requisitos de memoria elevados: el checkpoint BF16 ocupa 105 GB y el repositorio 227,4 GB, lo que implica descargas largas y almacenamiento considerable; el despliegue en una sola GPU exige cuantizacion.
+- Dependencias de codigo remoto: la carga con `trust_remote_code=True` implica ejecutar codigo del autor del modelo, un riesgo de cadena de suministro a evaluar antes de usarlo en entornos de produccion.
+- Caveat de fecha y madurez: la documentacion se ha actualizado el 29 de diciembre de 2026, pero los resultados del bucle de autoaprendizaje corresponden a la iteracion 11 sobre conjuntos pequenos (12 tareas por iteracion, 57+48 ejemplos SFT y 18+21 pares DPO), por lo que la generalizacion fuera de los carriles evaluados no esta demostrada.
+- Evaluacion de interfaz movil: el modelo se evalua con un viewport de 390x844; la model card indica que un HTML sin etiqueta de cierre de `</html>` o con elementos script sin cerrar pierde 30 puntos, lo que refleja fragilidad en salidas HTML largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11
-- Licencia: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/blob/main/LICENSE
-- Licencia upstream Apache-2.0: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/blob/main/LICENSE-APACHE-2.0
-- Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
-- Repositorio de especialistas: https://huggingface.co/RDWLabz/Nitro-Specialists-R11
-- Motor y servidor: https://huggingface.co/RDWLabz/RDW-Hybrid
-- Pack IQ upstream: https://huggingface.co/chenwainuo/Qwen4-35B-A3B-qwen4_fast
-- Builds GGUF: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/tree/main/gguf
-- Build NVFP4: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/tree/main/nvfp4
+- Modelo en Hugging Face: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11
+- Licencia (texto completo): https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11/blob/main/LICENSE
+- Space de demostracion (chat): https://huggingface.co/spaces/RDWLabz/Nitro-35B-A3B-Demo
+- Space Nitro Instant App Forge: https://huggingface.co/spaces/RDWLabz/Nitro-Instant-App-Forge
+- Space Nitro Robot Studio: https://huggingface.co/spaces/RDWLabz/Nitro-Robot-Studio
+- Space Nitro Isaac Sim Copilot: https://huggingface.co/spaces/RDWLabz/Nitro-Isaac-Sim-Copilot
+- Space Nitro Game Forge: https://huggingface.co/spaces/RDWLabz/Nitro-Game-Forge
+- Modelo base: Egzakta/Kvark-Sparkle-2.0-35B-A3B (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- Paper, blog tecnico o repositorio de codigo adicional: no disponible.

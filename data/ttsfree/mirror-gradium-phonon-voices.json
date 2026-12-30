@@ -5,7 +5,7 @@
   "author": "ttsfree",
   "url": "https://huggingface.co/ttsfree/mirror-gradium-phonon-voices",
   "created_at": "2026-12-27T14:33:21.000Z",
-  "updated_at": "2026-12-28T13:19:36.000Z",
+  "updated_at": "2026-12-30T06:54:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,8 +20,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 27150416,
-  "storage_human": "27 MB",
+  "storage_bytes": 32785408,
+  "storage_human": "33 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -34,5 +34,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "TTSFree: Free Text to Speech Online - TTSFree.com",
+      "url": "https://ttsfree.com/",
+      "snippet": "TTSFree provides a high-quality free TTS service that allows you to convert text to speech, download MP3 files, and use them freely. …"
+    },
+    {
+      "title": "TTSFree — Free Text to Speech Online",
+      "url": "https://ttsfree.net/en",
+      "snippet": "TTSFree turns text into natural speech in seconds: 49 Vietnamese voices plus voices in 13 more languages — English, Japanese, …"
+    },
+    {
+      "title": "Free TTS & Text to Speech AI Voice Generator | tts-free.com",
+      "url": "https://www.tts-free.com/",
+      "snippet": "Convert text to speech online for free with natural AI voices in 44 languages. Private browser synthesis, instant voice previews, and …"
+    },
+    {
+      "title": "TTSFree.com - Text to Speech Free",
+      "url": "https://ttsfree.com/fr",
+      "snippet": "TTSFree.com - Text to Speech Free. Text to speech online free. Converter text to voice with natural sounding voices. Free mp3 …"
+    },
+    {
+      "title": "Free AI Text to Speech & Voice Tools | TTSFree India",
+      "url": "https://ttsfree.in/",
+      "snippet": "TTSFree is an AI voice platform made in India by Nandi Studio. Its main job is text to speech: you type or paste text, choose a …"
+    }
+  ]
 }

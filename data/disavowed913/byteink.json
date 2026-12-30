@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "disavowed913/ByteInk",
+  "slug": "disavowed913-byteink",
+  "author": "disavowed913",
+  "url": "https://huggingface.co/disavowed913/ByteInk",
+  "created_at": "2026-12-30T15:16:39.000Z",
+  "updated_at": "2026-12-30T15:19:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "ctc_ocr",
+    "ocr",
+    "int8",
+    "ctc",
+    "cpu",
+    "image-to-text",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6107225,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

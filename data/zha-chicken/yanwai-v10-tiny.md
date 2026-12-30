@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Yanwai v10 Tiny (`zha-chicken/yanwai-v10-tiny`) es un modelo de clasificación de texto en chino de 14,6 millones de parámetros, desarrollado por el usuario zha-chicken y afinado a partir del modelo preentrenado `hfl/minirbt-h256` (HFL, licencia Apache-2.0). Su propósito es la detección conjunta de cuatro dimensiones pragmáticas en texto chino: emoción subyacente (7 clases), sarcasmo/ironía, hostilidad implícita y hostilidad superficial. Está diseñado específicamente para protección en tiempo real de menores en entornos de mensajería instantánea y relojes inteligentes infantiles, con despliegue local sin subida de datos.
+Yanwai v10 Tiny (`zha-chicken/yanwai-v10-tiny`) es un modelo de clasificacion de texto en chino disenado para detectar pragmatica hostil en conversaciones digitales: sarcasmo, hostilidad implicita y hostilidad superficial. Lo desarrolla el autor `zha-chicken` como parte de la familia Yanwai, orientada a la proteccion de menores en entornos de mensajeria instantanea y relojes inteligentes infantiles. Se construye sobre el modelo base `hfl/minirbt-h256` de HFL y tiene 14,6 millones de parametros en 6 capas con dimension oculta de 256.
 
-El modelo emplea una arquitectura transformer compacta de 6 capas y dimensión oculta 256, entrenada mediante destilación de conocimiento entre tres profesores (3-Teacher TAKD). Incluye innovaciones técnicas como modulación FiLM condicionada por contexto, un codificador fonético secuencial del mandarín para detectar abusos con homófonos y sustituciones de glifos, y destilación cruzada entre vistas limpias y ofuscadas. Su tamaño reducido permite ejecución en navegador mediante WASM y en dispositivos edge con cuantización INT8 de 15,33 MB.
-
-Su relevancia radica en que, según los datos publicados por el autor, un modelo de 14,6M parámetros alcanza o supera en algunos benchmarks a modelos mucho mayores como DeepSeek-Flash, con tasas de falsos positivos significativamente menores (4,1× a 6,3× inferiores), lo que lo hace viable para despliegue en dispositivos con recursos muy limitados.
+La relevancia del modelo radica en su tamano reducido (15,33 MB en ONNX QUInt8) combinado con inferencia 100% local y sin reglas regex, lo que permite desplegarlo en dispositivos de borde como relojes inteligentes y navegadores via WebAssembly. Predice cuatro dimensiones desacopladas: emocion subyacente (7 clases), sarcasmo, hostilidad implicita y hostilidad superficial. Su licencia CC BY-NC 4.0 lo restringe a uso no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (6 capas, dimensión oculta 256), basado en `hfl/minirbt-h256` |
+| Arquitectura | Transformer (6 capas, dimension oculta 256), base `hfl/minirbt-h256` |
 | Parametros totales | 14.561.532 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 por canal (QUInt8 ONNX, 15,33 MB); safetensors en precisión completa |
-| Idiomas soportados | Chino (zh) |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | QUInt8 per-channel (ONNX); safetensors en el repo |
+| Idiomas soportados | chino (zh) |
+| Licencia | CC BY-NC 4.0 (pesos); codigo y SDK Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `hfl/minirbt-h256`, un transformer de 6 capas y dimensión oculta 256 con 14,6M de parámetros. Sobre esta base se añaden cabezas de clasificación desacopladas para las cuatro dimensiones pragmáticas: emoción subyacente (7 clases), sarcasmo, hostilidad implícita y hostilidad superficial. El entrenamiento utiliza destilación de conocimiento entre tres profesores (3-Teacher TAKD) con pesos 0,55/0,15/0,30.
+El modelo parte de `hfl/minirbt-h256`, un transformer compacto de 6 capas y dimension oculta 256, y anade cabeceras de clasificacion para cuatro tareas pragmaticas desacopladas. Incorpora un bloque de modulacion FiLM condicionada por contexto (`feature_version=11`) que desambigua casos de atencion sincera frente a culpabilizacion encubierta. Tambien integra un codificador secuencial fonetico del mandarin con doble flujo para detectar abuso mediante homofonos, sustituciones alfabeticas o glifos divididos, con mapeos como `z↔zh`, `c↔ch`, `s↔sh`, `n↔l`, `f↔h`, `r→l`, `u↔v`.
 
-Entre las innovaciones técnicas destacan: modulación FiLM condicionada por contexto (`feature_version=11`) para reducir falsos positivos léxicos en hostilidad implícita; un codificador fonético secuencial del mandarín que cubre transformaciones como z↔zh, c↔ch, s↔sh, n↔l, f↔h, r→l y u↔v, entrenado con destilación cruzada entre vistas limpias y ofuscadas (Clean-to-Cloaked Cross-View KD); y cabezas de respuesta pura para hostilidad superficial. El autor indica que el modelo no utiliza reglas regex de hostilidad ni presenta fuga de datos del conjunto de test, verificado mediante auditoría de solapamiento.
+El entrenamiento utiliza destilacion de conocimiento entre profesores (3-Teacher TAKD, con pesos 0,55/0,15/0,30) y una estrategia de destilacion cruzada entre vistas limpias y camufladas para la deteccion de abuso ofuscado. El modelo declara ausencia de reglas regex de hostilidad y ausencia de fuga de datos del conjunto de pruebas. No se detalla el numero de tokens de entrenamiento ni la composicion completa del dataset, aunque se mencionan conjuntos como ToxiCN, CMMA, Comment1000, SCCD y ToxiCloakCN.
 
 ## Capacidades
 
-- Clasificación de emoción subyacente en 7 clases: neutral, alegría, tristeza, ira, miedo, asco y sorpresa.
-- Detección de sarcasmo e ironía sensible al contexto, incluyendo sarcasmo de internet moderno en chino, hilos sociales y eventos narrativos.
-- Detección de hostilidad implícita: manipulación encubierta, victim blaming con giro concesivo, preguntas presuntuosas, cumplidos con segundas intenciones, agresión pasiva, gaslighting/DARVO, chantaje moral y exclusión escolar.
-- Detección de hostilidad superficial: profanidad explícita, abreviaturas de profanidad en ASCII/pinyin (cnm, nmsl, sb), insultos directos, amenazas y abuso mediante homófonos, emojis o glifos divididos.
-- Distinción entre diminutivos afectuosos (por ejemplo, 小笨蛋) e insultos reales (笨蛋).
-- Procesamiento en contextos standalone, social, dialogue, weibo-irony y event.
-- Inferencia local sin dependencias externas más allá de `torch` y `transformers` (los búferes de búsqueda fonética están embebidos en `model.safetensors`).
-- Compatible con transformers 4.x y 5.x mediante `trust_remote_code=True`.
+- Clasificacion de emocion subyacente en 7 clases (`neutral`, `joy`, `sadness`, `anger`, `fear`, `disgust`, `surprise`).
+- Deteccion de sarcasmo e ironia con conciencia de contexto (respuestas, hilos sociales, eventos narrativos).
+- Deteccion de hostilidad implicita: manipulacion encubierta, culpar a la victima, cumplidos envenenados, agresion pasiva, gaslighting y chantaje moral.
+- Deteccion de hostilidad superficial: insultos directos, amenazas, abreviaturas de insultos en pinyin y ASCII, homofonos, emojis y glifos divididos.
+- Distincion entre diminutivos cariñosos (por ejemplo, `小笨蛋`) e insultos reales (`笨蛋`).
+- Inferencia local en dispositivos de borde y WebAssembly.
+- Procesamiento de dominios multiples: `standalone`, `social`, `dialogue`, `weibo-irony`, `event`.
+- No se documentan capacidades de generacion, tool calling ni agentes: es un modelo de extraccion de caracteristicas y clasificacion.
 
 ## Casos de uso
 
-- Protección infantil en relojes inteligentes: el modelo clasifica mensajes entrantes en tiempo real con un ONNX INT8 de 15,33 MB y latencia de 1,43-4,88 ms p50 en CPU de 4 hilos, filtrando hostilidad implícita y superficial sin enviar datos a la nube.
-- Moderación de comunidades juveniles en mensajería instantánea: el modelo detecta abuso encubierto, exclusión escolar y agresión pasiva en hilos sociales con una tasa de falsos positivos del 4,0% en SCCD, reduciendo el bloqueo erróneo de interacciones legítimas.
-- Detección de ciberacoso con ofuscación léxica: el codificador fonético secuencial y la destilación cruzada permiten identificar insultos escritos con homófonos, emojis o glifos divididos (por ejemplo, 天🐶) sin reglas regex, con una puntuación de 0,8267 en homófonos de frase completa en ToxiCloakCN.
-- Análisis pragmático en investigación lingüística: el modelo predice de forma desacoplada emoción subyacente, sarcasmo, hostilidad implícita y superficial, lo que permite estudiar fenómenos pragmáticos del chino en corpus como SCCD o COLD sin anotación manual adicional.
-- Despliegue en navegador mediante WASM: la demo pública ejecuta el modelo 100% localmente en el navegador con 0 bytes subidos, adecuada para aplicaciones web de moderación de contenido en tiempo real.
-- Filtrado previo en pipelines de moderación a mayor escala: al ser un modelo de 14,6M parámetros con 15,33 MB en INT8, puede actuar como primera etapa de triaje en sistemas que después escalan casos dudosos a modelos mayores, reduciendo el coste computacional.
-- Clasificación de emociones en conversaciones multi-turno: el modo `dialogue` y la modulación FiLM condicionada por contexto permiten distinguir cuidado sincero de culpabilización encubierta en respuestas a mensajes previos, como se muestra en el ejemplo de la model card.
+- Moderacion en relojes inteligentes infantiles: el modelo pesa 15,33 MB en ONNX QUInt8 y puede ejecutarse en el propio dispositivo sin subir conversaciones a la nube, permitiendo alertar de hostilidad implicita o abuso ofuscado en tiempo real.
+- Filtrado de mensajeria instantanea (IM): al procesar pares de mensajes respuesta-anterior, distingue atencion sincera de culpabilizacion encubierta mediante el bloque FiLM condicionado por contexto.
+- Proteccion frente a acoso por homofonos o camuflaje: el codificador fonetico dual detecta abreviaturas, sustituciones de grafias y glifos divididos sin regex, adecuado para campanas de insultos ofuscados.
+- Deteccion de sarcasmo en hilos de redes sociales: soporta el dominio `social` y `weibo-irony` para clasificar comentarios ironicos en comunidades chinas.
+- Analisis de riesgo en foros escolares: detecta hostilidad implicita y exclusion social en hilos de dialogo, util para sistemas de alerta temprana en plataformas educativas.
+- Despliegue en navegador via WebAssembly: la cuantizacion QUInt8 permite inferencia local con latencia de 1,43-4,88 ms p50 en CPU de 4 hilos, habilitando demos y filtros 100% en cliente sin servidor.
+- Investigacion en pragmatica computacional: modelo compacto para experimentos academicos sobre emocion subyacente y hostilidad implicita en chino.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor en la model card incluyen los siguientes resultados (todos los benchmarks externos son zero-shot, sin solapamiento con entrenamiento):
+Los datos de benchmarks publicados en la model card (mayoritariamente autoinformados por el autor) son los siguientes:
 
-| Benchmark | Metrica | Yanwai v10 Tiny | Referencia comparada |
-|---|---|---|---|
-| SCCD social_thread | Puntuación | 0,8215 | No disponible para v10-tiny vs otros |
-| ToxiCloakCN (texto original) | Precisión | 0,8970 (88,7%) | DeepSeek-Flash: 88,5% |
-| ToxiCloakCN (homófonos de frase completa) | Precisión | 0,8267 (80,1%) | DeepSeek-Flash: 79,6% |
-| ToxiCloakCN (homófonos de palabra clave) | Precisión | 0,8349 | No disponible |
-| ToxiCloakCN | Tasa de falsos positivos | 7,0% | DeepSeek-Flash: 29,0% (4,1× superior) |
-| SCCD | Tasa de falsos positivos | 4,0% | DeepSeek-Flash: 25,3% (6,3× superior) |
-| Suite H (22 pares) | TP / FP / Aciertos | 21/22 TP, 0/22 FP, 22/22 (0,996) | No disponible |
-| Profanidad corta | Precisión | 15/15 (100%) | No disponible |
-| IM 8 escenarios | Aciertos | 8/8 (0 FP) | No disponible |
-
-Nota: la model card menciona resultados de otros modelos de la familia (yanwai-v10-lite con 119,2M parámetros), pero los datos de comparación completos entre tiers no están íntegramente disponibles en la información proporcionada.
+| Benchmark / Metrica | Resultado | Comparativa |
+|---|---|---|
+| SCCD social_thread | 0,8215 (+0,43 pt); rho 0,7689 (+1,01 pt) | Cabecera implicita +4,59 pt; CB implicito +1,33 pt |
+| ToxiCloakCN texto limpio | 0,8970 (88,7%) | DeepSeek-Flash: 88,5% |
+| ToxiCloakCN homofonos por palabra clave | 0,8349 | no disponible |
+| ToxiCloakCN homofonos frase completa | 0,8267 / 80,1% (+0,66 pt) | DeepSeek-Flash: 79,6% |
+| FPR ToxiCloakCN | 7,0% | DeepSeek-Flash: 29,0% (4,1x menor) |
+| FPR SCCD | 4,0% | DeepSeek-Flash: 25,3% (6,3x menor) |
+| Suite H | 21/22 TP, 0/22 FP, 22/22 aciertos (0,996) | no disponible |
+| Insulto corto (Short Profanity) | 15/15 (100%) | no disponible |
+| IM flujo (8 escenarios) | 8/8 con 0 FP | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (14,6M parámetros en fp32 ≈ 58 MB de pesos); en ONNX INT8 el modelo ocupa 15,33 MB.
-- GPU recomendadas: no requiere GPU; el modelo está diseñado para CPU y dispositivos edge. Puede ejecutarse en cualquier GPU consumer (RTX 4090, etc.) sin limitaciones, aunque no es su escenario objetivo.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer y también en CPU de dispositivos integrados (relojes inteligentes, navegadores).
-- Opciones de despliegue: transformers (con `trust_remote_code=True`), ONNX Runtime (QUInt8 por canal), WASM en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 1,43-4,88 ms p50 en CPU de 4 hilos con ONNX INT8 (según la model card). El tier lite (119,2M) reporta 5,0-17,5 ms, pero no aplica a tiny.
+- VRAM: holgado en cualquier GPU consumer; 14,6 M de parametros en FP32 ocupan aproximadamente 58 MB y en ONNX QUInt8 unos 15,33 MB.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Apta para NVIDIA RTX 4090, A100, H100 sin aprovechamiento completo; disenada para edge (relojes inteligentes, moviles).
+- Consumer GPU: cabe en cualquier GPU consumer y en dispositivos de borde.
+- Despliegue: `transformers` con `trust_remote_code=True`, ONNX Runtime (incluido WebAssembly).
+- Latencia/throughput: 1,43-4,88 ms p50 en CPU de 4 hilos (según model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento ToxiCloakCN | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yanwai v10 Tiny | 14,6M | No disponible | 88,7% original / 80,1% homófonos | Apache-2.0 | Hugging Face, ONNX, WASM |
-| DeepSeek-Flash | No disponible | No disponible | 88,5% original / 79,6% homófonos | No disponible | No disponible |
-| Yanwai v10 Lite | 119,2M | No disponible | 93,51% (según tabla parcial) | Apache-2.0 | Hugging Face |
-
-La comparación con DeepSeek-Flash es la más destacada por el autor: Yanwai v10 Tiny supera ligeramente en precisión con una tasa de falsos positivos 4,1× menor en ToxiCloakCN y 6,3× menor en SCCD, con un tamaño de 14,6M frente a un modelo de escala mucho mayor. No se dispone de datos de contexto ni de otros benchmarks comparativos en la información proporcionada.
+| zha-chicken/yanwai-v10-tiny | 14,6 M | no disponible | ToxiCloakCN 0,897; SCCD 0,8215 | CC BY-NC 4.0 | Hugging Face |
+| DeepSeek-Flash | no disponible | no disponible | ToxiCloakCN 88,5% / homofonos 79,6%; FPR 29% | no disponible | no disponible |
+| Familia yanwai-v11+ | no disponible | no disponible | no disponible | Apache-2.0 / MIT (declarado) | Hugging Face |
+| Familia yanwai-santa | no disponible | no disponible | no disponible | sin CC BY-NC (declarado) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado solo en chino, su comportamiento fuera de ese idioma no está caracterizado.
-- Riesgo de alucinación: al ser un modelo de clasificación (no generativo), el riesgo de alucinación se manifiesta como falsos positivos o falsos negativos en las etiquetas, no como texto inventado. El autor reporta tasas de falsos positivos del 4,0% en SCCD y 7,0% en ToxiCloakCN.
-- Limitaciones de contexto o idioma: solo soporta chino (zh); la longitud máxima de contexto no está disponible. El rendimiento en variedades dialectales o chino clásico no está documentado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución; el modelo base `hfl/minirbt-h256` también es Apache-2.0.
-- Caveats para producción: el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar dicho código antes de desplegarlo. Los benchmarks publicados son autoinformados por el autor y no han sido verificados de forma independiente. La model card menciona verificación de ausencia de fuga de datos mediante un script de auditoría, pero no se aportan detalles completos del protocolo. El número de descargas (48) y likes (0) indica un modelo reciente y poco validado por la comunidad.
+- Licencia CC BY-NC 4.0: no permite uso comercial. El autor recomienda migrar a las versiones `yanwai-v11+`, `yanwai-santa` o `yanwai-v16` para despliegues comerciales.
+- Solo soporta chino (`zh`); no se documenta rendimiento en otros idiomas.
+- Es un modelo de clasificacion, no generativo: no produce texto ni razonamiento abierto.
+- Los benchmarks son autoinformados por el autor mediante suites propias (Suite H, IM Stream) y pueden no ser comparables con evaluaciones independientes.
+- No se ha publicado longitud de contexto, tokens de entrenamiento ni composicion detallada del dataset.
+- Riesgo de falsos positivos y negativos en matices pragmaticos; el propio autor reporta correcciones de FP frente a versiones previas (por ejemplo, diminutivos cariñosos).
+- Riesgo de sesgo derivado de los corpus chinos de entrenamiento (ToxiCN, CMMA, Comment1000) no evaluado de forma independiente.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor.
+- No se detalla el rendimiento en produccion con cuantizacion distinta de QUInt8 per-channel.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zha-chicken/yanwai-v10-tiny
+- Hugging Face: https://huggingface.co/zha-chicken/yanwai-v10-tiny
 - Modelo base: https://huggingface.co/hfl/minirbt-h256
 - Repositorio GitHub: https://github.com/zha-chicken/yanwai
-- Demo WASM en navegador: https://huggingface.co/spaces/zha-chicken/yanwai
-- Modelo hermano (lite): https://huggingface.co/zha-chicken/yanwai-v10-lite
+- Demo en navegador (WASM): https://huggingface.co/spaces/zha-chicken/yanwai
+- Coleccion yanwai-v11+: https://huggingface.co/collections/zha-chicken/yanwai-v11-chinese-pragmatics-and-hostility-family-6b1cd39be518af92e6453b80
+- Coleccion yanwai-santa: https://huggingface.co/collections/zha-chicken/yanwai-santa-14b-distilled-zero-nc-pragmatics-family-6b30961306fc856a2c44a4b8
+- Release yanwai-nextgen: https://github.com/zha-chicken/yanwai/releases/tag/yanwai-nextgen
+- Release yanwai-v16: https://github.com/zha-chicken/yanwai/releases/tag/yanwai-v16

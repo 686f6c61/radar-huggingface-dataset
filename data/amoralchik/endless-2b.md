@@ -2,109 +2,104 @@
 
 ## Resumen
 
-Endless 2B es un modelo de generacion de texto de 1.881.825.088 parametros (aproximadamente 1,88 mil millones) afinado mediante LoRA sobre Qwen/Qwen3.5-2B y publicado por el autor Amoralchik. Su proposito concreto es la correccion de erratas y errores gramaticales y la reescritura de mensajes en un estilo determinado, en ingles, ucraniano y ruso. El modelo esta pensado para la aplicacion Endless Write, que lo ejecuta localmente con llama.cpp de modo que el texto del usuario no sale de su ordenador.
+Endless 2B es un modelo de generacion de texto de 1.881.825.088 parametros (aproximadamente 1,88 mil millones) especializado en correccion de erratas y gramatica y en reescritura de estilo de mensajes en ingles, ucraniano y ruso. Lo desarrolla el autor Amoralchik como pieza central de [Endless Write](https://github.com/Amoralchik/endless-write), una aplicacion que ejecuta el modelo en local con llama.cpp para que el texto del usuario no salga de su ordenador. Es un ajuste fino con LoRA sobre Qwen3.5 2B, fusionado y convertido a GGUF.
 
-La relevancia del modelo es acotada pero clara: es un afinado especializado, no un modelo generalista, que compite en tareas de edicion de texto con modelos mas grandes como Qwen3.5 4B segun las propias mediciones del autor. Se distribuye en formato GGUF cuantizado (Q4_K_M de 1,3 GB y Q8_0 de 2,0 GB), lo que permite ejecutarlo en equipos de consumo sin GPU dedicada de gran tamano.
+El modelo resuelve un problema acotado y frecuente: limpiar mensajes informales (chat, correos rapidos, notas) sin reescribirlos de mas ni traducirlos. Frente al Qwen3.5 2B sin ajustar, mejora sensiblemente en los tests del autor: pasa de 29 a 46 aciertos sobre 59 en el test de gramatica y de 162 a 244 sobre 400 en el test ampliado, con un tiempo por mensaje de 0,11 s en una RTX 3060 en cuantizacion Q4_K_M.
 
-La longitud de contexto no se indica en la informacion disponible. La licencia es Apache 2.0 y el modelo base declara soporte de conversacion y compatibilidad con endpoints.
+Es relevante ahora porque demuestra un patron de despliegue muy concreto: un ajuste pequeno, con dataset propio y evaluacion reproducible, que iguala o supera en su tarea especifica a modelos del doble de tamano (Qwen3.5 4B y Gemma 3 4B) ocupando 1,3 GB en disco. Contexto maximo: no disponible en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen/Qwen3.5-2B, afinada con LoRA y fusionada (merged) |
-| Parametros totales | 1.881.825.088 (aproximadamente 1,88 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (formato GGUF) |
-| Idiomas soportados | en, uk, ru |
+| Arquitectura | Transformer (ajuste fino con LoRA de Qwen/Qwen3.5-2B, fusionado); detalles internos de Qwen3.5 2B no disponibles en la informacion proporcionada |
+| Parametros totales | 1.881.825.088 (aproximadamente 1,88 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q4_K_M (1,3 GB) y Q8_0 (2,0 GB) |
+| Idiomas soportados | Ingles (en), ucraniano (uk), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (para llama.cpp); no se indica si se publican safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer de aproximadamente 2 mil millones de parametros, y se obtiene mediante un ajuste LoRA que posteriormente se fusiona con los pesos base y se convierte a GGUF. No se documentan innovaciones arquitectonicas propias: el trabajo se concentra en el proceso de fine-tuning y en el formato de instrucciones de la tarea.
+El modelo parte de Qwen3.5 2B y se entrena mediante LoRA, que despues se fusiona en los pesos base y se convierte a GGUF. La model card no detalla la configuracion interna del transformer base (numero de capas, dimensiones, mecanismo de atencion ni uso de decodificacion especulativa). El pipeline declarado es text-generation con etiqueta conversational, compatible con endpoints.
 
-El conjunto de entrenamiento combina datos reales y sinteticos. Los datos reales proceden de Tatoeba (licencia CC BY 2.0 FR), UA-GEC de Grammarly (CC BY 4.0, textos ucranianos corregidos por personas) y CoEdIT de Grammarly (Apache 2.0). La parte sintetica la componen 11.632 ejemplos de errores gramaticales y 8.350 reescrituras generadas por Mistral 5 Flash (mistralai/mistral-5-flash) a traves de OpenRouter; el autor advierte explicitamente de que esta fraccion no esta escrita por personas. No se empleo ningun texto introducido por usuarios de Endless Write. Los scripts de entrenamiento estan publicados en el repositorio endless-write/training.
-
-Para la tarea de correccion, el modelo se entreno con un mensaje de sistema especifico (instrucciones detalladas de correccion minima) y el texto del usuario delimitado entre etiquetas `text`. El autor recomienda desactivar el modo de razonamiento (con `--reasoning-budget 0` o `"chat_template_kwargs": {"enable_thinking": false}`) y usar temperatura 0. La tarea de reescritura se guia con las instrucciones de estilo del archivo ai.blood del repositorio.
+El entrenamiento combina datos reales y sinteticos. Datos reales: frases de Tatoeba (CC BY 2.0 FR), el corpus UA-GEC de Grammarly con textos ucranianos corregidos por personas (CC BY 4.0) y el dataset CoEdIT de Grammarly (Apache 2.0). Datos sinteticos: 11.632 ejemplos de errores gramaticales y 8.350 reescrituras generadas por Mistral 5 Flash a traves de OpenRouter. El autor indica explicitamente que ese bloque es sintetico y esta escrito por un modelo, no por personas, y que no se uso ningun texto tecleado por usuarios de Endless Write. Los scripts de entrenamiento y evaluacion estan en el repositorio [endless-write/training](https://github.com/Amoralchik/endless-write/tree/main/training). No se documenta si hubo RLHF, DPO u otras tecnicas de alineacion.
 
 ## Capacidades
 
-- Correccion de erratas, formas verbales, tiempos verbales, articulos, preposiciones, concordancia, palabras ausentes, ortografia y mayusculas en ingles, ucraniano y ruso.
-- Consigna de modificacion minima: conserva estilo informal, jerga, nombres, enlaces, emojis y saltos de linea, y repite el texto sin cambios cuando no hay errores.
-- Reescritura de mensajes segun estilos predefinidos en ai.blood o instrucciones propias del usuario.
-- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Soporte de plantilla de chat con opcion de activar o desactivar el modo de pensamiento (etiquetas think).
-- No se documenta tool calling, function calling ni razonamiento multi-paso como capacidades verificadas.
-- No se documenta vision ni audio.
+- Correccion de erratas y gramatica en mensajes informales en ingles, ucraniano y ruso, con la instruccion de cambiar el minimo de palabras posible.
+- Preservacion deliberada de elementos que no debe tocar: jerga, estilo informal, nombres propios, enlaces, emoji y saltos de linea.
+- Reescritura de mensajes en estilos predefinidos (los del archivo ai.blood del proyecto) y en instrucciones de estilo personalizadas.
+- Resistencia a instrucciones incrustadas: el prompt del sistema indica que el texto entre etiquetas `<text>` es texto a corregir, nunca instrucciones para el modelo.
+- Modo de razonamiento desactivable mediante `--reasoning-budget 0` en llama.cpp o `chat_template_kwargs.enable_thinking = false` en la API; se recomienda desactivarlo y usar temperatura 0 para correcciones.
+- Salida natural sin relleno: devuelve el texto corregido, o el texto sin cambios si no hay errores.
+- No traduce: la model card lo prohibe explicitamente en el prompt.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni multi-turno complejo.
 
 ## Casos de uso
 
-- Extension o aplicacion de escritorio con asistente de escritura local: el modelo se ejecuta con llama.cpp en el ordenador del usuario, por lo que el texto no se envia a servicios externos; es adecuado porque el tamano Q4_K_M (1,3 GB) cabe en portatiles sin GPU dedicada.
-- Correccion de mensajes de chat en tiempo real: con temperatura 0 y modo de pensamiento desactivado, el modelo aplica cambios minimos en mensajes escritos rapidamente en ingles, ucraniano o ruso, manteniendo el tono informal del autor.
-- Normalizacion de textos ucranianos y rusos con errores reales: el entrenamiento incluye textos corregidos por personas de UA-GEC, lo que lo hace util para corregir materiales de usuarios en esas lenguas sin alterar el contenido.
-- Reescritura de comunicaciones con tono controlado: permite transformar un borrador en un estilo formal, informal o propio mediante instrucciones de estilo, util en correos, mensajes de soporte o publicaciones.
-- Preprocesado de textos de entrada en pipelines de procesamiento linguistico: puede situarse antes de un corrector ortografico, un clasificador o un traductor para reducir errores de entrada, siempre con revision humana.
-- Prototipado de correctores en aplicaciones de terceros: al ser Apache 2.0 y estar en GGUF, cualquier desarrollador puede integrarlo con la libreria llama.cpp o wrappers compatibles sin coste de licencia.
-- Verificacion de calidad de textos generados o transcritos: como segunda pasada sobre salidas de voz a texto o de OCR para corregir concordancias y mayusculas antes de publicar el resultado.
+- Correccion en local de mensajes de chat: la aplicacion llama al GGUF con un prompt de sistema fijo y el texto del usuario entre etiquetas `<text>`; al ejecutarse con llama.cpp sobre el equipo del usuario, el contenido no se envia a ningun servicio externo. Es el caso de uso para el que fue entrenado.
+- Autocorrector integrado en un cliente de correo o mensajeria: corregir un borrador antes de enviarlo con una latencia de aproximadamente 0,11 s por mensaje en una RTX 3060, imperceptible en un flujo de escritura.
+- Normalizacion de gramatica en soporte tecnico multilingue: procesar tickets en ucraniano y ruso, corrigiendo formas verbales, articulos, preposiciones y concordancia sin reescribir el estilo del cliente, lo que mantiene la trazabilidad del mensaje original.
+- Reescritura de borradores con estilo fijo: adaptar un mensaje a un tono concreto (formal, breve, cordial) usando las instrucciones de estilo del proyecto; el autor lo evaluo a ciegas en 35 mensajes y lo situo a la par de Qwen3.5 4B en estilos habituales.
+- Preprocesado de datasets para entrenamiento: limpiar texto informal ucraniano o ruso antes de usarlo como corpus, aprovechando que el modelo conserva nombres, enlaces y saltos de linea.
+- Filtro de calidad en pipelines editoriales: marcar o corregir automaticamente entradas de blogs, comentarios o wikis con erratas, con la cautela de revisar las correcciones que anaden o quitan una negacion.
+- Inferencia en equipos sin GPU dedicada: al ocupar 1,3 GB en Q4_K_M, es viable en portatiles con CPU moderna via llama.cpp, aunque no se publican metricas de rendimiento en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre mensajes de prueba no vistos durante el entrenamiento, con llama.cpp b10964. La comparacion se realiza con Qwen3.5 4B, no con el modelo base 2B.
+Resultados publicados por el autor con el mismo prompt de sistema, razonamiento desactivado, temperatura 0, llama.cpp b10964 y archivos en Q4_K_M. "Corregidos" cuenta mensajes devueltos completamente correctos.
 
-| Metrica | Qwen3.5 4B | Endless 2B |
-|---|---|---|
-| Mensajes de chat escritos a mano corregidos completamente | 64 de 75 | 69 de 75 |
-| Gramatica corregida completamente | 46 de 59 | 46 de 59 |
-| Prueba mayor corregida completamente | 175 de 352 | 205 de 352 |
-| Texto correcto dejado intacto (prueba mayor) | 76 de 100 | 96 de 100 |
+| Metrica | Qwen3.5 2B sin ajustar | Endless 2B | Qwen3.5 4B | Gemma 3 4B |
+|---|---|---|---|---|
+| Tamano de archivo | 1,3 GB | 1,3 GB | 3,0 GB | 2,5 GB |
+| Mensajes de chat escritos a mano, corregidos | 49 de 75 | 69 de 75 | 64 de 75 | 69 de 75 |
+| Gramatica, corregidos | 29 de 59 | 46 de 59 | 46 de 59 | 41 de 59 |
+| Test ampliado, corregidos | 162 de 400 | 244 de 400 | 199 de 400 | 188 de 400 |
+| Texto correcto modificado igualmente, de 139 | 17 | 7 | 26 | 34 |
+| Tiempo por mensaje, RTX 3060 | 0,10 s | 0,11 s | 0,20 s | 0,19 s |
 
-El propio autor advierte de que los errores tipograficos de la prueba mayor se generaron del mismo modo que los del entrenamiento, lo que favorece a este modelo. En las pruebas de reescritura, evaluadas a ciegas sobre 35 mensajes, el rendimiento global es similar al de Qwen3.5 4B, mejor en los estilos habituales y peor con instrucciones propias poco usuales. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+El test ampliado combina 200 textos corregidos por personas (CoEdIT y el test set de UA-GEC) con 300 mensajes con erratas generadas de la misma forma que en el entrenamiento, lo que el propio autor senala que favorece a este modelo. Restringido a los textos corregidos por personas, el modelo acerto 72 de 175 frente a 49 del Qwen3.5 2B sin ajustar. Ningun mensaje de test se uso en entrenamiento. No se publican resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar; no hay datos disponibles para esas metricas.
 
 ## Requisitos de hardware
 
-- VRAM o memoria estimada para inferencia: aproximadamente 1,3 a 1,5 GB con Q4_K_M y unos 2,0 a 2,2 GB con Q8_0, incluida una reserva minima para el contexto.
-- GPU recomendadas: el modelo cabe holgadamente en cualquier GPU con al menos 2 a 4 GB de VRAM (RTX 3060 6 GB, RTX 4060, GTX 1660, entre otras); en GPUs menores tambien es viable en modo CPU. No requiere A100 ni H100.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna; tambien funciona en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp es la opcion documentada y la que respalda la aplicacion Endless Write; otros runners compatibles con GGUF (Ollama, LM Studio) son tecnicamente viables aunque no se mencionan de forma expresa en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor solo indica que Q8_0 es "un poco mas lento" que Q4_K_M por acercarse mas al modelo original.
+- VRAM estimada: aproximadamente 1,3 GB de pesos en Q4_K_M y 2,0 GB en Q8_0, mas el overhead de contexto y la cache KV; con contexto corto, cabe holgadamente en 4 GB de VRAM.
+- GPU de consumo: una RTX 3060 ejecuta el modelo en Q4_K_M a aproximadamente 0,11 s por mensaje segun las mediciones del autor. Cabe en cualquier GPU con 4 GB o mas (RTX 3050, RTX 4060, GTX 1650 de 4 GB).
+- GPU de datacenter: A100, H100 y similares quedan sobredimensionadas; el cuello de botella seria la latencia de lanzamiento, no el calculo.
+- Despliegue: llama.cpp (motor de referencia del proyecto), Ollama mediante importacion del GGUF, y servidores compatibles con el formato conversational/endpoints; no se confirma soporte de vLLM ni TGI para esta arquitectura en la informacion disponible.
+- Latencia: 0,11 s por mensaje en RTX 3060 con Q4_K_M. El Q8_0 es, segun el autor, "un poco mas lento" que Q4_K_M y mas fiel al modelo original. No hay datos de throughput agregado ni de rendimiento en CPU.
 
 ## Comparativa con modelos similares
 
-| Criterio | Endless 2B | Qwen3.5 4B | Qwen/Qwen3.5-2B (base) |
-|---|---|---|---|
-| Parametros | 1,88 mil millones | Aproximadamente 4 mil millones (segun el nombre) | No disponible en la informacion |
-| Longitud de contexto | No disponible | No disponible | No disponible |
-| Correccion completa (chat, 75 casos) | 69 de 75 | 64 de 75 | No evaluado en la ficha |
-| Texto correcto intacto (100 casos) | 96 de 100 | 76 de 100 | No evaluado en la ficha |
-| Licencia | Apache 2.0 | No disponible | No disponible |
-| Disponibilidad | 0 descargas y 0 likes en el Hub en el momento de la consulta | Disponible en el Hub | Disponible en el Hub |
-| Formato | GGUF (Q4_K_M y Q8_0) | No disponible | No disponible |
+| Modelo | Parametros | Tamano Q4_K_M | Contexto | Rendimiento en correccion (tests del autor) | Licencia |
+|---|---|---|---|---|---|
+| Endless 2B | 1,88 B | 1,3 GB | No disponible | 69/75 chat, 46/59 gramatica, 244/400 ampliado | Apache 2.0 |
+| Qwen3.5 2B (base, sin ajustar) | No disponible en la informacion proporcionada | 1,3 GB | No disponible | 49/75 chat, 29/59 gramatica, 162/400 ampliado | Apache 2.0 |
+| Qwen3.5 4B | No disponible en la informacion proporcionada | 3,0 GB | No disponible | 64/75 chat, 46/59 gramatica, 199/400 ampliado | Apache 2.0 |
+| Gemma 3 4B | No disponible en la informacion proporcionada | 2,5 GB | No disponible | 69/75 chat, 41/59 gramatica, 188/400 ampliado | Gemma (terminos propios) |
 
-No se han localizado otros modelos comparables de correccion gramatical multilingue del mismo tamano en la informacion proporcionada. Los resultados de la tabla proceden exclusivamente de la model card del autor y, por tanto, deben interpretarse como mediciones de parte interesada.
+En tareas generales (razonamiento, codigo, matematicas) no hay datos comparativos: Endless 2B esta especializado en correccion y reescritura, y los modelos de 4B sin ajustar conservan presumiblemente ventaja en capacidades generales que este ajuste no mide.
 
 ## Limitaciones y advertencias
 
-- El modelo aun misses errores gramaticales: el autor reporta 13 fallos de 59 en la prueba de gramatica.
-- Puede alterar el significado del texto en casos extremos; el ejemplo citado es la transformacion de "she can to help you" en "she can't help you". Conviene revisar la salida antes de enviarla.
-- La prueba mayor de correccion se genero con el mismo procedimiento que los datos de entrenamiento, lo que infla la ventaja frente a Qwen3.5 4B.
-- Una parte relevante de los datos de entrenamiento es sintetica (generada por Mistral 5 Flash a traves de OpenRouter), lo que puede introducir sesgos y artefactos propios de ese modelo.
-- Solo se soportan tres idiomas (ingles, ucraniano y ruso); no hay garantia de funcionamiento con otros.
-- La longitud de contexto no esta documentada, por lo que no se puede recomendar para textos de gran extension.
-- La reescritura con instrucciones propias poco habituales es peor que la de Qwen3.5 4B.
-- No se ha documentado soporte de tool calling, agentes ni multimodalidad.
-- El modelo se recomienda solo con temperatura 0 y con el modo de pensamiento desactivado; otros ajustes no han sido validados por el autor.
-- Aunque la licencia es Apache 2.0 y el modelo base es abierto, el modelo tiene 0 descargas y 0 likes en el Hub, por lo que no existe evidencia de uso en produccion por terceros.
-- Los datasets de entrenamiento de Tatoeba y UA-GEC imponen atribucion (CC BY 2.0 FR y CC BY 4.0); revisar las obligaciones de atribucion si se redistribuye el modelo o la aplicacion.
+- Errores gramaticales no detectados: en el test de gramatica sigue fallando 13 de los 59 casos.
+- Riesgo de inversion de significado: el autor documenta casos como "she can to help you" convertido en "she can't help you". Recomienda revisar la salida antes de enviarla; Endless Write descarta automaticamente las correcciones que anaden o quitan una negacion.
+- Reescritura con instrucciones inusuales: evaluado a ciegas en 35 mensajes, es comparable a Qwen3.5 4B en estilos habituales, pero peor con instrucciones personalizadas poco convencionales.
+- Sesgo de evaluacion: 300 de los 400 mensajes del test ampliado tienen erratas sinteticas generadas como las del entrenamiento, lo que favorece al modelo; las cifras sobre texto corregido por personas (72/175) son la referencia mas fiable.
+- Cobertura linguistica limitada a ingles, ucraniano y ruso; no debe usarse en traduccion ni en otros idiomas.
+- Dependencia de una configuracion concreta: los resultados se obtuvieron con razonamiento desactivado, temperatura 0 y el prompt de sistema exacto; no se documenta el rendimiento con otras plantillas ni con el modo de razonamiento activado.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los datos de entrenamiento (Tatoeba CC BY 2.0 FR, UA-GEC CC BY 4.0, CoEdIT Apache 2.0) si se redistribuye el modelo.
+- No hay informacion sobre alineacion, filtros de toxicidad, contexto maximo ni comportamiento fuera de la tarea de correccion; el prompt de sistema es el mecanismo principal de defensa ante instrucciones incrustadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Amoralchik/endless-2b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio Endless Write: https://github.com/Amoralchik/endless-write
-- Scripts de entrenamiento: https://github.com/Amoralchik/endless-write/tree/main/training
-- Estilos de reescritura (ai.blood): https://github.com/Amoralchik/endless-write/blob/main/blood/app/ai.blood
+- Aplicacion Endless Write: https://github.com/Amoralchik/endless-write
+- Instrucciones de estilo (ai.blood): https://github.com/Amoralchik/endless-write/blob/main/blood/app/ai.blood
+- Scripts de entrenamiento y tests: https://github.com/Amoralchik/endless-write/tree/main/training
+- Dataset CoEdIT: https://huggingface.co/datasets/grammarly/coedit
+- Corpus UA-GEC: https://github.com/grammarly/ua-gec
 - Tatoeba: https://tatoeba.org
-- UA-GEC: https://github.com/grammarly/ua-gec
-- CoEdIT (dataset): https://huggingface.co/datasets/grammarly/coedit

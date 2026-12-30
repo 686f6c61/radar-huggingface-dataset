@@ -5,7 +5,7 @@
   "author": "tismaxxing",
   "url": "https://huggingface.co/tismaxxing/Qwen3.8-9B-Local-Max",
   "created_at": "2026-12-21T06:49:46.000Z",
-  "updated_at": "2026-12-23T05:43:34.000Z",
+  "updated_at": "2026-12-30T06:02:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 3296,
+  "downloads_30d": 3378,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",
@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Schedule local information",
+      "url": "https://secure.mscspain.com/schedule.html",
+      "snippet": "Find the best routes and schedules for your cargo by selecting ports of load and discharge with MSC Spain."
+    }
+  ]
 }

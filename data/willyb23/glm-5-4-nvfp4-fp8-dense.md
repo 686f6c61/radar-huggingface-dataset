@@ -2,99 +2,107 @@
 
 ## Resumen
 
-GLM-5.4-NVFP4-FP8-Dense es una cuantizacion post-entrenamiento de GLM-5.4, el modelo Mixture-of-Experts de Z.ai (zai-org), publicada por el usuario willyb23. Mantiene los 754B parametros completos del modelo original sin podar ningun experto, pero comprime los expertos a 4 bits en formato NVFP4 y las capas densas a 8 bits en FP8, reduciendo el peso del checkpoint de 780 GB a 451 GB.
+GLM-5.4-NVFP4-FP8-Dense es una cuantizacion mixta del modelo GLM-5.4 de zai-org (Z.ai), publicada por el usuario willyb23 en Hugging Face. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) orientado a generacion de texto, codigo, razonamiento y uso como agente con tool calling, con soporte para los idiomas en y zh.
 
-El trabajo destaca por su calibracion de los 19.200 expertos sobre el texto real que el modelo enruta a cada uno, lo que reduce aproximadamente un tercio la divergencia KL respecto al modelo original (0,052 nats frente a 0,078 de la build NVFP4 de RadixArk). Ademas, renombra las capas bajo las dos numeraciones que usa vLLM para las capas repetidas 26-53, evitando que la ultima capa cargue en 16 bits (432 GiB frente a 122 GiB de memoria de GPU).
+La relevancia de esta ficha radica en que el autor no se limita a redondear pesos: calibra los 19,200 expertos con texto real que el modelo original envia a cada uno, cuantiza los expertos a 4 bits (NVFP4) y las capas densas a 8 bits (FP8), conservando el 99.99% de los valores liberados originalmente. El resultado son 451 GB de pesos (15 GB menos que la build NVFP4 de RadixArk y 329 GB menos que la publicacion original de Z.ai), con soporte directo en vLLM para GPUs Blackwell como RTX PRO 6000 y DGX Spark.
 
-El modelo esta orientado a despliegue con vLLM sobre GPUs Blackwell (RTX PRO 6000, DGX Spark, B200, B300, GB300), con soporte de tool calling, razonamiento, agentes de codigo y decodificacion especulativa mediante el drafter DFlash2.
+El modelo base se distribuye con licencia glm-5.4 (categoria "other") y esta pensado para despliegues de inferencia con vLLM, incluyendo vLLM/vLLM-OpenAI, decodificacion especulativa con un drafter DFlash2 y ejecucion via Docker. Las etiquetas del repositorio indican compatibilidad con transformers, vllm, safetensors, modelopt y un formato de pesos de 8 bits (modelopt_mixed).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (GLM-5.4 base; capas 26-53 repetidas) |
-| Parametros totales | 754B (según la model card) |
+| Arquitectura | Transformer MoE con capas densas y capas MoE (modelo base GLM-5.4) |
+| Parametros totales | no disponible (el autor menciona "754B" en el titulo; el conteo de parametros no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens por peticion (691.000 tokens en cache de atencion agregada) |
-| Tipos de cuantizacion | NVFP4 (expertos, 4 bits), FP8 (capas densas, 8 bits), mixed de ModelOpt |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | other (glm-5.4) |
-| Formato de pesos | safetensors (libreria vLLM) |
+| Longitud de contexto | 262,144 tokens por peticion (segun la model card); hasta 737,000 tokens en la cache de atencion en conjunto |
+| Tipos de cuantizacion | NVFP4 (expertos a 4 bits) + FP8 (capas densas); cuantizacion mixta via NVIDIA ModelOpt (modelopt_mixed) |
+| Idiomas soportados | en, zh |
+| Licencia | other (licencia "glm-5.4") |
+| Formato de pesos | safetensors (libreria vllm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de zai-org/GLM-5.4, un transformer Mixture-of-Experts con 754B parametros y 19.200 expertos. Una particularidad estructural es que las capas 26 a 53 se ejecutan dos veces, por lo que vLLM cuenta 106 capas donde el checkpoint nombra 78; esta build etiqueta las capas bajo ambas numeraciones para que vLLM localice todos los expertos sin parches.
+El checkpoint es una cuantizacion mixta del modelo GLM-5.4 de zai-org, que es un transformer MoE con capas densas. En esta version, los 19,200 expertos se almacenan a 4 bits en formato NVFP4, calibrados a partir de los pesos originales de Z.ai con las tokenizaciones reales que el modelo envia a cada experto; las capas densas se almacenan a 8 bits (FP8). El autor indica que las capas densas podrian haberse dejado a 16 bits, pero que bajar a 8 implica un 14% de aceleracion y 14 GiB menos de peso, con la misma puntuacion en 200 preguntas de GSM8K.
 
-La cuantizacion combina NVFP4 para los expertos con FP8 para las capas densas. Cada experto se calibro sobre los tokens reales que GLM-5.4 le enruta, y el 99,99% de los valores fuera de expertos y capa draft conservan los pesos originales de Z.ai (una conversion habitual a 8 bits redondearia de nuevo el 79% de ellos). No se informa sobre datos de entrenamiento de GLM-5.4 (tokens, composicion, RLHF/DPO) ni sobre innovaciones de atencion; las mejoras de velocidad provienen del motor: kernel de atencion rapida, CUDA graphs, drafter DFlash2 y decodificacion especulativa con la capa draft propia del modelo. La model card menciona que las capas densas en 8 bits rinden igual que en 16 bits sobre 200 preguntas de GSM8K.
+Las innovaciones tecnicas destacadas incluyen: la calibracion de expertos con textos reales (lo que reduce en un tercio la divergencia KL frente al modelo original, 0.052 nats frente a 0.078 de la build NVFP4 de RadixArk), la preservacion del 99.99% de los valores originales de Z.ai en todo lo que no son expertos (el autor senala que la conversion habitual a 8 bits cambia el 79% de esos valores), y la correccion del mapeo de nombres de capas para que vLLM encuentre a 4 bits los expertos de las ultimas 24 capas (que se duplican por la ejecucion de capas 26 a 53, pasando de 122 GiB a 432 GiB si no se corrige). Se incluye un drafter DFlash2 para decodificacion especulativa, con lo que se consiguen entre 40 y 62 tokens por segundo en un solo agente segun las condiciones de la model card. No se detalla el dataset de entrenamiento del modelo base (numero de tokens, composicion, RLHF/DPO), por lo que esos datos no estan disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento (modo de esfuerzo de razonamiento configurable, etiquetas think compatibles con el parser glm47).
-- Generacion de codigo y agentes de programacion multi-paso (lectura de codigo, correccion de bugs mediante tool calls, ejecucion de tests).
-- Tool calling y function calling con parser dedicado y auto-seleccion de herramientas.
-- Contexto largo: hasta 262.144 tokens por peticion.
-- Decodificacion especulativa mediante drafter DFlash2.
-- Retrieval en prompts muy largos (la model card reporta 86 de 100 registros similares localizados en un prompt de 247.000 tokens).
+- Generacion de texto en ingles y chino, con estilo conversacional (`conversational`).
+- Razonamiento en modo pensamiento con `reasoning_effort` configurable (la model card reporta tiempos con nivel "high").
+- Generacion y edicion de codigo: la model card reporta 159 a 161 tareas resueltas de 164 en HumanEval en cinco ejecuciones.
+- Matematicas: 1,281 respuestas correctas de 1,319 preguntas en GSM8K (97.1%).
+- Tool calling / function calling: los agentes de codigo pueden fijar dos bugs mediante tool calls y ejecutar tests dentro del bucle de trabajo.
+- Uso como agente multi-paso: se reportan hasta 16 agentes de codigo concurrentes con rondas de hasta 64 s.
+- Atencion a contexto muy largo: 262,144 tokens por peticion y 737,000 tokens en cache; recuperacion de 86/100 registros identica en prompts de 247,000 tokens.
+- Decodificacion especulativa con drafter DFlash2 (reduce el tiempo de generacion).
+- Compatibilidad con el stack NVIDIA Blackwell (RTX PRO 6000, DGX Spark / GB10) y con vLLM; el repo incluye un directorio `serve/` con Dockerfile, configuracion y scripts de arranque.
 
 ## Casos de uso
 
-- Agentes de programacion autonomos en produccion: con 262.144 tokens de contexto y tool calling verificado, el modelo puede leer un repositorio de decenas de miles de tokens, aplicar parches y ejecutar la suite de tests en un bucle de varios pasos; la model card reporta hasta 8 agentes concurrentes con proyectos propios de 36.000 tokens.
-- Integracion en pipelines de CI/CD para revision y correccion automatica: el soporte de function calling y el parser de tool calls del modelo permiten exponer herramientas de build y test al agente dentro de una imagen vLLM.
-- Asistentes de codigo con contexto de repositorio completo: la ventana de 262.144 tokens y la cache de atencion de 691.000 tokens agregados permiten mantener el codigo de varios archivos simultaneamente sin truncado.
-- Atencion al cliente multilingue (ingles y chino): conversaciones multi-turno con razonamiento y llamadas a funciones para consultar sistemas internos.
-- Procesamiento de documentos largos sobre GPUs de workstation: en un RTX PRO 6000 Blackwell se procesan prompts de 104.000 tokens en 54 segundos (1.900 tokens/s de lectura), apto para analisis de contratos, informes tecnicos o bases de codigo.
-- Busqueda precisa en corpus masivos: el modelo localiza datos concretos dentro de prompts de ~250.000 tokens, util para auditoria documental o extraccion de registros.
-- Despliegue en cluster mixto RTX PRO 6000 + DGX Spark: los scripts en `serve/expert-servers/` reparten los expertos menos usados en servidores de expertos, ampliando la capacidad sin comprar GPUs B200.
+- Agente de codigo autonomo en un unico GPU: la model card demuestra un bucle que lee el codigo, corrige dos bugs via tool calls, ejecuta los tests y termina en 17 s (un agente) con un proyecto de 36,000 tokens y `reasoning_effort` alto. Encaja en una RTX PRO 6000 Blackwell o en un DGX Spark por la cuantizacion NVFP4 y la decodificacion especulativa DFlash2.
+- Bucle de desarrollo con varios agentes en paralelo: ocho agentes a 16 tokens/s cada uno y dieciseis a 9 tokens/s cada uno, util en herramientas de pair-programming o CI/CD que lancen refactors simultaneos sobre proyectos distintos.
+- Recuperacion de informacion en prompts de muy larga longitud: 86/100 registros encontrados en una ventana de 247,000 tokens lo hace apto para analisis de documentacion contractual, logs o bases de codigo grandes en una sola pasada.
+- Asistente de matematicas o verificacion numerica: 97.1% en GSM8K (1,281/1,319) permite usar el modelo para problemas de nivel escolar/universitario basico con trazabilidad de razonamiento.
+- Atencion al cliente multi-turno en ingles o chino: con 262,144 tokens de contexto por peticion y conversaciones persistentes que se reanudan en 1.8 s tras reiniciar el motor, se puede mantener un historial largo de interacciones.
+- Evaluacion y auditoria de codigo en produccion: soporte de tool calling y de razonamiento en modo pensamiento permite integrarlo en pipelines que leen diffs, proponen parches y validan ejecutando la suite de tests.
+- Despliegue on-premise en GPUs Blackwell: el repo trae Dockerfile y scripts en `serve/` para levantar vLLM sin parchear la imagen oficial de GLM-5.4, lo que simplifica un entorno aislado en centros de datos.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| GSM8K (1.319 preguntas) | 1.281 correctas (97,1%) |
-| HumanEval (164 tareas, tres ejecuciones) | 159, 159 y 161 resueltas |
-| Divergencia KL del siguiente token vs. original | 0,052 nats (RadixArk NVFP4: 0,078) |
-| Registros similares en prompt de 247.000 tokens | 86 de 100 |
-| Agente unico (reasoning_effort high) | 50 tokens/s escribiendo, 0,9 s hasta primer token del siguiente paso, 19 s por ronda |
-| 4 agentes concurrentes | 20 tokens/s cada uno, 1,2 s primer token, 46 s por ronda |
-| 8 agentes concurrentes (inicio escalonado 25 s) | 15 tokens/s cada uno, 1,7 s primer token, 69 s por ronda |
-| Lectura de prompts nuevos | 1.900 tokens/s: 5.900 / 23.800 / 104.000 tokens en 4 / 12 / 54 s |
-| Tamano del checkpoint | 451 GB (RadixArk: 466 GB; original: 780 GB) |
+| Benchmark | Resultado | Condiciones |
+|---|---|---|
+| GSM8K | 97.1% (1,281 / 1,319) | set completo de 1,319 preguntas |
+| HumanEval | 159 a 161 tareas resueltas (de 164) | cinco ejecuciones |
+| Recuperacion en prompt largo | 86/100 | prompt de 247,000 tokens |
+| Divergencia KL (siguiente token) | 0.052 nats | frente a GLM-5.4 original; build NVFP4 de RadixArk: 0.078 |
+| Throughput, 1 agente de codigo | 58 a 62 tokens/s | RTX PRO 6000 Blackwell, proyecto de 36,000 tokens |
+| Throughput, 8 agentes | 16 tokens/s cada uno | inicio escalonado cada 25 s |
+| Throughput, 16 agentes | 9 tokens/s cada uno | ronda completa en 64 s |
+| Throughput agregado, muchas respuestas | 69 / 94 / 130 tokens/s | 4 / 8 / 16 respuestas largas simultaneas |
+| Throughput de lectura de prompts | 2,100 tokens/s | 5,900 / 23,800 / 104,000 tokens leidos en 3 / 12 / 50 s |
 
-Las pruebas se midieron en diciembre de 2026 con la configuracion de `serve/`; no se especifica la GPU exacta empleada en cada una. Los resultados de B200/B300/GB300 no se midieron segun la model card.
+No se han publicado resultados comparativos directos con otros modelos (MMLU, GPQA, etc.) en la informacion disponible; los datos anteriores son los reportados por el autor de la cuantizacion.
 
 ## Requisitos de hardware
 
-- Checkpoint de 451 GB en disco; alrededor de 122 GiB de GPU para los expertos de las ultimas 24 capas en vLLM tras el renombrado de capas (frente a 432 GiB si no se corrige).
-- GPUs objetivo: RTX PRO 6000 Blackwell, DGX Spark, B200, B300 y GB300. En B200/B300/GB300 se usa la imagen oficial vllm/vllm-openai:glm54 (build del 2026-12-24 o posterior) con tensor-parallel-size 4 y backend de atencion FLASHINFER_MLA_SPARSE.
-- En RTX PRO 6000 con DGX Sparks se usa el reparto de servidores de expertos de `serve/expert-servers/` y una red RoCE dedicada segun la model card.
-- Para cuatro DGX Spark exclusivamente, el autor recomienda su build MXFP4 (31 tokens/s).
-- No cabe en GPUs de consumo convencionales: no se documenta ningun despliegue en RTX 4090 ni similares, y la libreria objetivo es vLLM exclusivamente (no se mencionan llama.cpp, Ollama ni TGI).
-- Rendimiento de referencia en un agente sobre la configuracion de `serve/`: 50 tokens/s de generacion y 1.900 tokens/s de prefill. No se da el hardware exacto de esta medicion.
+- Repo de pesos: 885.4 GB (tamano de descarga del repositorio completo).
+- Tamano de los pesos cuantizados segun el autor: 451 GB (frente a 466 GB de la build NVFP4 de RadixArk y 780 GB del GLM-5.4 original).
+- VRAM de atencion: el autor reporta 262,144 tokens por peticion y 737,000 tokens en cache de atencion en conjunto, con los expertos de las ultimas 24 capas ocupando 122 GiB tras el arreglo de nombres, en lugar de 432 GiB.
+- GPUs objetivo: NVIDIA Blackwell, en concreto RTX PRO 6000 y DGX Spark (GB10). La model card indica que el despliegue se ha medido en diciembre de 2026 con la configuracion de `serve/`.
+- Para cuatro DGX Spark en exclusiva, el autor recomienda una build MXFP4 alternativa (willyb23/GLM-5.4-MXFP4-FP8-Dense), no este checkpoint.
+- En B200, B300 y GB300: la imagen oficial vLLM/vLLM-OpenAI para GLM-5.4 (a partir de 2026-12-24) detecta la precision de cada modulo sin parchear; la model card aclara que la velocidad en esa configuracion no se ha medido.
+- Opciones de despliegue: vLLM (imagen oficial de GLM-5.4 o el directorio `serve/` con Dockerfile y scripts propios), transformers y safetensors. No se mencionan llama.cpp, Ollama, TGI ni otros backends.
+- Latencia del primer token: 0.6 s con 1 agente, 0.8 s con 4, 1.1 s con 8 y 1.4 s con 16; en pruebas con la version del 27 de diciembre el autor llego a ver esperas de hasta 23 s en picos de lectura de nuevos proyectos.
+- Activar la cache de atencion por peticion y la decodificacion especulativa DFlash2 es lo que lleva al rendimiento reportado; sin ellas el throughput baja (la model card muestra 3.1 tokens/s con atencion exacta frente a 58-62 con la configuracion optimizada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano | Rendimiento | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| GLM-5.4-NVFP4-FP8-Dense (este) | 754B | 262.144 | 451 GB | KL 0,052; GSM8K 97,1%; 50 tok/s un agente | glm-5.4 (other) | Expertos calibrados; capas 26-53 a 4 bits en vLLM |
-| GLM-5.4-NVFP4 (RadixArk) | 754B | no disponible | 466 GB | KL 0,078 | no disponible | 15 GB mayor y 14% mas lento segun la model card |
-| GLM-5.4 original (zai-org) | 754B | 262.144 (segun esta ficha) | 780 GB | referencia | glm-5.4 | Pesos BF16/16 bits |
-| GLM-5.4-MXFP4-FP8-Dense (willyb23) | 754B | no disponible | no disponible | 31 tok/s en 4 DGX Spark | no disponible | Variante MXFP4 para DGX Spark |
+| Modelo | Tamano de pesos | Cuantizacion | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| willyb23/GLM-5.4-NVFP4-FP8-Dense (este) | 451 GB | NVFP4 expertos + FP8 densas | 262k peticion / 737k cache | glm-5.4 (other) | 58-62 tok/s en 1 agente; KL 0.052 |
+| RadixArk/GLM-5.4-NVFP4 | 466 GB | NVFP4 | no disponible | no disponible | 14% mas lento segun el autor; KL 0.078 |
+| willyb23/GLM-5.4-MXFP4-FP8-Dense | no disponible | MXFP4 + FP8 | no disponible | glm-5.4 (other) | Recomendado para 4x DGX Spark; 31-34 tok/s por agente |
+| zai-org/GLM-5.4 (original) | 780 GB | 16 bits | no disponible | glm-5.4 | Publicacion oficial de Z.ai; base de referencia |
 
 ## Limitaciones y advertencias
 
-- Solo se documentan ingles y chino; el resto de idiomas no esta cubierto.
-- El checkpoint ocupa 451 GB y requiere infraestructura Blackwell con red RoCE dedicada en el caso de clusters; vLLM necesita la imagen glm54 reciente y la imagen oficial no arranca el modelo en RTX PRO 6000 y DGX Spark sin los scripts de `serve/`.
-- La calibracion NVFP4 introduce desviacion respecto al original (KL de 0,052 nats): puede haber perdidas menores de precision en tareas muy sensibles, aunque se midio paridad en GSM8K (200 preguntas) con las capas densas en 8 bits.
-- No se han publicado resultados de B200/B300/GB300 ni datos de sesgos, tasas de alucinacion o evaluaciones humanas.
-- La licencia "other" con nombre glm-5.4 y el archivo LICENSE no detallan en el material disponible las condiciones de uso comercial; deben revisarse antes de desplegar en produccion.
-- El renombrado de capas es critico: sin el, vLLM asigna 432 GiB a los expertos de las ultimas 24 capas en lugar de 122 y no cabria en las GPUs objetivo.
-- No se conoce el numero de parametros activos por token, lo que dificulta estimar el coste de inferencia en hardware distinto al probado.
+- Licencia "other" con nombre "glm-5.4". El repo enlaza a un fichero LICENSE del que no se transcriben condiciones en la model card; para uso comercial hay que revisar la licencia del modelo base antes de desplegar.
+- Solo idiomas en y zh segun las etiquetas. El castellano no se menciona; la calidad multilingue fuera de ingles y chino no esta documentada.
+- Los 754B atribuidos en el titulo son del autor y no estan verificados; el conteo de parametros activos (expertos por token) no se publica.
+- La cuantizacion a 4 bits de los expertos introduce una derivacion medible respecto al original (KL 0.052 nats), pequena pero no nula. Casos extremadamente sensibles a la fidelidad exacta de la distribucion original pueden verse afectados.
+- Los expertos de las ultimas 24 capas se almacenan con doble convencion de nombres para que vLLM los encuentre; usar backends distintos de vLLM puede mapear mal esas capas y multiplicar la VRAM (el autor cifra el fallo en 432 GiB frente a 122 GiB).
+- El rendimiento reportado depende de la configuracion de `serve/` (CUDA graphs, kernel de atencion, DFlash2, reparto de etapas, RDMA y expertos raros en servidores). Sin esos ajustes, el throughput cae drasticamente (3.1 tok/s con atencion exacta).
+- La model card indica que la velocidad en B200/B300/GB300 no se ha medido; no hay garantia de rendimiento en esas GPUs.
+- Con 16 agentes concurrentes, el autor reporta picos de espera de hasta 23 s en la version del 27 de diciembre, lo que puede afectar a SLA estrictos.
+- Repo de 885.4 GB: la descarga y el espacio en disco son un requisito operativo relevante.
+- No se publican datos sobre sesgos, alucinacion u otras limitaciones cualitativas del modelo base en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/willyb23/GLM-5.4-NVFP4-FP8-Dense
-- Modelo base: https://huggingface.co/zai-org/GLM-5.4
+- Hugging Face: https://huggingface.co/willyb23/GLM-5.4-NVFP4-FP8-Dense
+- Modelo base GLM-5.4: https://huggingface.co/zai-org/GLM-5.4
 - Build NVFP4 de RadixArk: https://huggingface.co/RadixArk/GLM-5.4-NVFP4
-- Build MXFP4 del mismo autor: https://huggingface.co/willyb23/GLM-5.4-MXFP4-FP8-Dense
+- Build MXFP4 para DGX Spark: https://huggingface.co/willyb23/GLM-5.4-MXFP4-FP8-Dense
 - Receta de vLLM para GLM-5.4: https://recipes.vllm.ai/zai-org/GLM-5.4

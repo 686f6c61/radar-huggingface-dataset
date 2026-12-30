@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`softclipper/encodec-24khz-reference` es un repositorio alojado en Hugging Face que se presenta como una referencia del codec neuronal EnCodec de 24 kHz, el modelo original publicado por Meta AI (Facebook) bajo el identificador `facebook/encodec_24khz`. Segun la propia model card, se trata de un "fixture" ficticio de repositorio: no se ha entrenado ni publicado ningun modelo derivado, y el modelo real pertenece a su editor original. Por tanto, esta ficha debe entenderse como una descripcion del modelo de referencia subyacente (EnCodec) y no de un artefacto nuevo con pesos propios.
+`softclipper/encodec-24khz-reference` es un repositorio de Hugging Face presentado por su autor como una referencia derivada de `facebook/encodec_24khz`, el codec neuronal de audio de Meta. Segun la propia model card, se trata de un fixture ficticio de repositorio: no se ha entrenado ni publicado ningun modelo derivado, y el modelo real pertenece a su editor original.
 
-EnCodec es un codec neuronal de audio que comprime formas de onda a velocidades de bits muy bajas manteniendo una calidad perceptual alta. Emplea un autoencoder convolucional con cuantizacion vectorial residual (RVQ) y un discriminador multi-escala para el entrenamiento adversario. El modelo de 24 kHz es una de las variantes publicadas por Meta AI junto con la de 48 kHz y la de 24 kHz mono.
+Su interes practico es, por tanto, limitado como artefacto: sirve para inspeccionar configuraciones de compresion de audio tomando como base el codec upstream, pero no constituye una alternativa desplegable ni evaluable frente a otros modelos.
 
-La relevancia actual de este repositorio es limitada: al tratarse de un fixture sintetico con 0 descargas y 0 "likes", no constituye una fuente fiable de pesos ni de configuracion. Para cualquier uso real en produccion conviene acudir directamente al repositorio oficial de Meta AI.
+La ficha refleja la informacion disponible en el repositorio y en la model card; los datos tecnicos detallados del codec original no aparecen en la informacion proporcionada y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codec neuronal de audio (autoencoder convolucional con cuantizacion vectorial residual, RVQ) |
+| Arquitectura | no disponible (el modelo base upstream es un codec neuronal de audio; no se detalla en la informacion proporcionada) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no de texto) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (audio, no texto) |
-| Licencia | no disponible en este repositorio; consultar la licencia del modelo original `facebook/encodec_24khz` |
-| Formato de pesos | no disponible en este repositorio; el modelo original se distribuye en safetensors/binarios de PyTorch |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-EnCodec es un codec neuronal basado en un autoencoder convolucional que transforma la forma de onda en una representacion latente discreta mediante cuantizacion vectorial residual (RVQ). Un decodificador convolucional reconstruye la senal a partir de los indices cuantizados. El entrenamiento combina perdidas de reconstruccion en el dominio de la onda y del espectrograma con perdidas adversarias proporcionadas por discriminadores multi-escala, lo que permite obtener alta calidad perceptual a velocidades de bits muy bajas (del orden de 1,5 a 24 kbps segun la configuracion de cuantizadores).
+No hay informacion sobre la arquitectura del modelo en la informacion proporcionada. El repositorio declara `base_model: facebook/encodec_24khz` y `base_model:finetune:facebook/encodec_24khz` en sus etiquetas, pero la model card aclara de forma explicita que no se ha entrenado ni publicado ningun modelo derivado: es un fixture de repositorio. No se detallan datos de entrenamiento, numero de tokens de audio, composicion del dataset ni tecnicas de ajuste como RLHF o DPO.
 
-El modelo de 24 kHz esta pensado para audio de banda ancha y admite configuraciones de uno a varios libros de codigos RVQ, lo que permite ajustar el compromiso entre tasa de bits y calidad. No obstante, la informacion proporcionada sobre este repositorio concreto no incluye detalles de entrenamiento, numero de tokens, composicion del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un codec). Tampoco se documentan innovaciones adicionales mas alla de las propias del modelo original de Meta AI.
+En consecuencia, cualquier innovacion tecnica atribuible al codec original (como la cuantizacion vectorial residual propia de EnCodec) debe consultarse en la documentacion del repositorio upstream, no en esta referencia.
 
 ## Capacidades
 
-- Compresion y descompresion de audio a 24 kHz mediante un codec neuronal entrenado con perdidas adversarias.
-- Codificacion a velocidades de bits ajustables segun el numero de libros de codigos RVQ utilizados.
-- Reconstruccion de formas de onda con calidad perceptual alta a tasas bajas.
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas: es un modelo puramente de audio.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades multilingues en el sentido textual.
-- No dispone de modo "thinking", vision ni audio de entrada/salida en el sentido de un modelo multimodal generativo.
+- Compresion y descompresion de audio: el proposito declarado del repositorio upstream de referencia es inspeccionar ajustes de compresion de audio a 24 kHz; las capacidades concretas del checkpoint no estan documentadas en la informacion disponible.
+- Generacion de texto, razonamiento, codigo y matematicas: no aplica por tratarse de un codec de audio.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: las etiquetas de idioma no estan definidas; el audio comprimido puede contener voz en distintos idiomas, pero no se documenta ningun control linguistico.
+- Capacidades especiales: la model card no describe modo de pensamiento, vision ni procesamiento de audio en tiempo real.
 
 ## Casos de uso
 
-- Compresion de audio para transmision de baja latencia: el codec permite reducir el ancho de banda necesario para voz y musica manteniendo inteligibilidad, adecuado para comunicaciones en tiempo real.
-- Almacenamiento eficiente de grandes volumenes de audio: util para archivar grabaciones o datasets de audio reduciendo el espacio ocupado.
-- Preprocesado para pipelines de reconocimiento de voz: la representacion latente discreta puede alimentar modelos de ASR que operen sobre tokens de audio.
-- Generacion de audio condicionada por tokens: los indices RVQ sirven como representacion intermedia en modelos generativos de audio (por ejemplo, sintesis condicionada por texto).
-- Investigacion en codecs neuronales: referencia para comparar tasas, calidad y configuraciones de cuantizacion.
-- Prototipado de sistemas de musica o voz en entornos con recursos limitados, ajustando el numero de libros de codigos para equilibrar calidad y coste.
+- Inspeccion de configuraciones de compresion de audio: el repositorio se declara como referencia para revisar ajustes de compresion, de modo que un desarrollador puede comparar valores de configuracion frente al modelo upstream antes de fijar parametros de produccion.
+- Estudio de arquitecturas de codecs neuronales: sirve como punto de partida documental para analizar que parametros de un codec de audio a 24 kHz afectan a la tasa de bits y a la calidad reconstruida, siempre remitiendo a la documentacion de `facebook/encodec_24khz`.
+- Base para pruebas de integracion internas: al ser un fixture de repositorio, puede emplearse para validar que un pipeline de carga de modelos y metadatos maneja correctamente el campo `base_model` con las etiquetas `finetune`.
+- Documentacion de trazabilidad de modelos derivados: permite comprobar como se declara la procedencia de un checkpoint frente al editor original y las condiciones de acceso y licencia del upstream.
+- Auditoria de repositorios en Hugging Face: util en herramientas que escanean model cards para detectar despliegues derivados y verificar que se enlazan correctamente las fuentes originales.
+- Formacion de desarrolladores en licenciamiento de modelos: la advertencia explicita de la model card sobre revisar la licencia del upstream es un ejemplo practico de buenas practicas al derivar de un modelo de terceros.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del tamano concreto del checkpoint original.
-- GPU recomendadas: no disponible; el modelo original de Meta AI puede ejecutarse en GPU de consumo, pero no se aportan cifras concretas.
-- Compatibilidad con GPU de consumo: no confirmada en este repositorio.
-- Opciones de despliegue: no documentadas en este repositorio; el modelo original puede cargarse mediante la libreria `transformers` de Hugging Face.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. La model card no indica soporte para vLLM, llama.cpp, Ollama, TGI ni ningun otro servidor de inferencia.
+- Latencia y throughput: no disponibles.
+
+Advertencia adicional: al tratarse de un fixture sin checkpoints publicados, no existe un artefacto de pesos que cargar en hardware de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Frecuencia de muestreo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `facebook/encodec_24khz` | Codec neuronal (RVQ) | 24 kHz | Consultar repositorio original | Repositorio oficial de Meta AI |
-| `softclipper/encodec-24khz-reference` | Fixture sintetico (sin pesos propios) | 24 kHz (referencia) | no disponible | Repositorio ficticio, sin uso practico |
-| Otros codecs neuronales (p. ej. SoundStream, DAC) | Codec neuronal | Variable | Variable | Repositorios independientes |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| softclipper/encodec-24khz-reference | no disponible | no disponible | sin benchmarks publicados | no disponible | repositorio de referencia sin pesos derivados |
+| facebook/encodec_24khz | no disponible en la informacion proporcionada | no disponible | no disponible en la informacion proporcionada | revisar el repositorio upstream | disponible en Hugging Face (editor original) |
+| Otros codecs neuronales de audio | no disponible | no disponible | no disponible | no disponible | no evaluados en la informacion disponible |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La unica comparativa relevante es con el modelo upstream: `facebook/encodec_24khz` es el artefacto real y debe usarse para cualquier tarea de compresion de audio; `softclipper/encodec-24khz-reference` solo documenta la relacion de derivacion.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un fixture sintetico: no contiene un modelo entrenado ni pesos utiles para produccion.
-- La licencia no esta indicada en este repositorio; cualquier uso comercial debe verificarse en el repositorio original `facebook/encodec_24khz`.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto porque el modelo no es generativo de texto.
-- La calidad de reconstruccion depende de la configuracion de cuantizacion y de la tasa de bits elegida; no se aportan curvas de calidad en esta informacion.
-- No debe tratarse este repositorio como sustituto del modelo oficial de Meta AI para tareas reales de compresion de audio.
+- No existe un modelo entrenado: la model card afirma que es un fixture ficticio de repositorio y que no se ha publicado ningun checkpoint derivado.
+- Los datos de arquitectura, tamano, contexto, licencia e idiomas no estan disponibles; no debe asumirse que herede automaticamente las condiciones del upstream sin consultarlas.
+- No hay informacion sobre sesgos ni riesgo de alucinacion del modelo derivado, porque no hay modelo derivado.
+- Para uso comercial, la model card remite a la licencia y condiciones de acceso de `facebook/encodec_24khz`; no se indica una licencia propia para este repositorio.
+- El numero de descargas y de likes es cero, lo que concuerda con un repositorio de referencia sin uso documentado.
+- Cualquier despliegue en produccion deberia apuntar al repositorio upstream y verificar sus requisitos de licencia, no a este repositorio.
 
 ## Enlaces
 
-- Repositorio del fixture: https://huggingface.co/softclipper/encodec-24khz-reference
-- Modelo original: https://huggingface.co/facebook/encodec_24khz
-- Archivos del modelo original: https://huggingface.co/facebook/encodec_24khz/tree/main
+- Repositorio en Hugging Face: https://huggingface.co/softclipper/encodec-24khz-reference
+- Modelo base upstream: https://huggingface.co/facebook/encodec_24khz
+- Archivos del modelo upstream: https://huggingface.co/facebook/encodec_24khz/tree/main

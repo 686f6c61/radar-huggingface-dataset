@@ -2,104 +2,136 @@
 
 ## Resumen
 
-FennecSeg es un conjunto de modelos de segmentación 3D de tomografías computarizadas (CT) desarrollado por PYCAD (publicado bajo el usuario de Hugging Face amine0110). A diferencia de los modelos generativos de texto, estos pesos resuelven una tarea de visión médica: delimitar estructuras anatómicas en volúmenes CT, divididas en familias de órganos (abdomen14, thorax7, vessels14, spine26, ribs26, skeleton11, muscles10, organs9 y limbs28). El proyecto se distribuye tanto a través de la librería `fennecseg` como en este repositorio de 1.0 GB con pesos en formato propio.
+FennecSeg es una familia de modelos compactos de segmentacion 3D de tomografias computarizadas (CT), desarrollada por PYCAD (publicada bajo la cuenta de Hugging Face `amine0110`). Cada conjunto de estructuras anatomicas (denominado "familia") tiene su propia linea de versiones con etiquetas inmutables del tipo `familia-vversion`, lo que permite fijar exactamente el modelo usado en produccion o en estudios reproducibles.
 
-Su relevancia actual radica en el compromiso que propone su paper (arXiv:2611.38223): modelos compactos que igualan a TotalSegmentator con una fracción del cómputo. Las versiones publicadas reportan Dice entre 0.884 y 0.946 y tiempos de inferencia de aproximadamente 1,05-1,52 segundos por escaneo en una RTX 4070, un régimen de latencia bajo que facilita el despliegue en infraestructura de gama media. La arquitectura concreta, el número de parámetros y la longitud de contexto no están documentados en la información disponible.
+El objetivo declarado es igualar la calidad de segmentacion de TotalSegmentator con una fraccion del coste computacional: los modelos procesan un volumen CT completo en torno a 1,2-1,5 segundos en una RTX 4070 y se entrenan en horas, no en semanas. El repositorio ocupa 1,1 GB e incluye diez variantes orientadas a abdomen, torax, vasos, columna, costillas, esqueleto, musculos, organos y vasos pulmonares, con 149 estructuras segmentables sobre un CT completo de cuerpo entero.
 
-La última actualización del repositorio es del 21 de diciembre de 2026 y la licencia es Apache-2.0. El autor advierte explícitamente de que estos modelos no son dispositivos médicos y no deben usarse para diagnóstico ni decisiones de tratamiento.
+El proyecto se apoya en la libreria `fennecseg` (repositorio `pycadd/FennecSeg`) y en el conjunto de datos TotalSegmentator v3.0.0. La version `lungvessels4` anade segmentacion de arterias pulmonares, venas pulmonares y vias aereas, y la version `limbs28` cubre extremidades entrenandose tambien con ENHANCE.PET. Los pesos se publican bajo licencia Apache-2.0 desde diciembre de 2026, incluida la antigua version premium `limbs28`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos de segmentación 3D de CT; la model card no detalla la arquitectura interna) |
+| Arquitectura | Red neuronal de segmentacion 3D (detalles concretos no disponibles en la informacion proporcionada) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No disponible (no aplica a la tarea de segmentación) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No aplica (modelo de segmentacion de imagenes, no de texto) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (se distribuyen mediante la librería `fennecseg`; el repo ocupa 1.0 GB) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 (© 2026 PYCAD); los datos de entrenamiento tienen licencias propias (CC BY 4.0, CC BY 3.0) |
+| Formato de pesos | No disponible; el repositorio pesa 1,1 GB y se consume mediante la libreria `fennecseg` |
+
+Datos adicionales de las versiones publicadas:
+
+| Etiqueta | Estructuras | Dice | NSD 2 mm | s/scan | Notas |
+|---|---|---|---|---|---|
+| `abdomen14-v0.1.0` | 14 | 0.886 | 0.893 | 1,50 | Primer modelo, ~4,5 h de entrenamiento (57k iteraciones) |
+| `abdomen14-v0.2.0` | 14 | 0.901 | 0.915 | 1,52 | 150k iteraciones, muestreo 2x de organos debiles |
+| `abdomen14-v0.3.0` | 14 | 0.884 | 0.900 | 1,16 | 256k iteraciones, perdida Dice por clases presentes, eliminacion de fragmentos < 337,5 mm3 |
+| `spine26-v0.1.0` | 26 | 0.894 | 0.934 | 1,22 | Vertebras C1-L6 y sacro, 178k iteraciones, inicializado desde abdomen14 0.2.0 |
+| `lungvessels4` | 4 (arterias, venas, via aerea interior, pared) | 0,908 / 0,914 / 0,899 / 0,745 | No disponible | No disponible | Inicializado desde `thorax7`, datos AirRC y LIDC-IDRI |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no especifica la arquitectura interna de los modelos (bloques convolucionales, transformer 3D u otras variantes). Sí se detalla el proceso de entrenamiento: todos los modelos de segmentación se entrenaron con el dataset TotalSegmentator v3.0.0 (Wasserthal et al., CC BY 4.0), usando la partición oficial de entrenamiento, y se evaluaron sobre la partición oficial de test, que ningún modelo vio durante el entrenamiento. La familia limbs28 añade además el dataset ENHANCE.PET 1.6k (sitios CC BY 4.0: Leipzig, Careggi y UC Davis; doi:10.57760/sciencedb.34150) y se puntúa sobre 74 escaneos reservados de ese conjunto.
+La informacion disponible no detalla la arquitectura interna (tipo de backbone, atencion, resolucion de entrada o estrategia de parcheo). Se sabe que los modelos operan sobre volumenes CT 3D completos, que la inferencia se ejecuta mediante la libreria `fennecseg` con un comando `fennecseg predict` y que algunos modelos encadenan etapas: `lungvessels4` localiza primero los pulmones y despues segmenta los vasos, lo que implica al menos dos redes o dos fases de inferencia.
 
-Las familias se entrenaron de forma incremental mediante warm-start entre versiones: abdomen14-v0.2.0 partió de v0.1.0; spine26-v0.1.0 partió de abdomen14-v0.2.0; thorax7-v0.1.0 partió de abdomen14-v0.3.0; ribs26-v0.1.0 partió de spine26-v0.1.0; skeleton11-v0.1.0 partió de ribs26-v0.1.0. Se empleó una función de pérdida Dice calculada solo sobre las clases presentes en cada lote y, en abdomen14-v0.3.0, un post-procesado que elimina piezas menores de 337,5 mm³ (100 vóxeles a 1,5 mm), desactivable con `--min-mm3 0` para conservar estructuras pequeñas como las glándulas suprarrenales pequeñas. Los modelos spine26, thorax7, ribs26, skeleton11 y muscles10 no aplican post-procesado. El número de iteraciones varía entre 150k y 262k (19,5 horas de GPU en thorax7, 15,8 en skeleton11, 15,5 en ribs26). No se menciona RLHF ni DPO.
+El entrenamiento parte del conjunto TotalSegmentator v3.0.0 (Wasserthal et al., CC BY 4.0), split oficial de entrenamiento, y las evaluaciones se realizan sobre el split oficial de test (109 CTs en las versiones mas recientes). `limbs28` usa ademas ENHANCE.PET 1.6k (CC BY 4.0; sitios Leipzig, Careggi y UC Davis) y se evalua en 74 scans reservados. `lungvessels4` se entrena con etiquetas AirRC (CC BY 4.0) de CTs de LIDC-IDRI (CC BY 3.0), remuestreados y recortados a los pulmones, con evaluacion en 45 scans reservados; AeroPath (CC BY 4.0) se usa solo en test.
+
+Entre las innovaciones tecnicas documentadas destacan: la perdida Dice calculada sobre las clases presentes en cada lote, el sobremuestreo 2x de organos de baja calidad en `abdomen14-v0.2.0`, la inicializacion en caliente entre familias (`spine26` parte de `abdomen14 0.2.0`; `lungvessels4` parte de `thorax7`), y un postprocesado de eliminacion de componentes connexos menores de 337,5 mm3 (100 voxeles a 1,5 mm), calibrado sobre validacion y desactivable con `--min-mm3 0`. No se menciona RLHF/DPO ni tecnicas propias de modelos de lenguaje.
 
 ## Capacidades
 
-- Segmentación 3D de estructuras anatómicas en volúmenes CT, con familias especializadas: abdomen14 (14 estructuras), thorax7 (5 lóbulos pulmonares, tráquea y corazón), vessels14, spine26 (vértebras C1-L6 y sacro), ribs26 (24 costillas, esternón y cartílagos costales), skeleton11 (cráneo, húmeros, escápulas, clavículas, fémures y huesos de la cadera), muscles10 (glúteo mayor, medio y menor, musculatura profunda de la espalda), organs9 y limbs28 (brazos, manos, piernas y pies).
-- Ejecución por línea de comandos con selección de familia y versión: `fennecseg predict scan.nii.gz -o seg.nii.gz --model abdomen14` o `--model abdomen14@0.1.0` para una versión exacta.
-- Versiones inmutables etiquetadas como `<family>-v<version>`, lo que permite fijar resultados reproducibles.
-- Inferencia rápida: entre 1,05 y 1,52 segundos por escaneo en una RTX 4070, con tiempos que incluyen lectura, filtrado y escritura en los benchmarks ejecutados con la librería.
-- Las nueve familias pueden ejecutarse sobre un mismo CT de cuerpo entero para obtener 145 estructuras en un solo escaneo (demostración sobre ENHANCE.PET, CC BY 4.0).
-- No se documentan capacidades de texto, generación, tool calling ni agentes; el modelo es exclusivamente de segmentación de imagen médica.
+- Segmentacion 3D de estructuras anatomicas en CT: hasta 149 estructuras combinando las diez familias.
+- Familias disponibles: `abdomen14`, `thorax7`, `vessels14`, `spine26`, `ribs26`, `skeleton11`, `muscles10`, `organs9`, `limbs28` y `lungvessels4`.
+- Segmentacion vascular fino: arterias pulmonares, venas pulmonares y vias aereas, incluidas paredes de via aerea (carcasa calculada de un voxel).
+- Segmentacion de extremidades: brazos, manos, piernas y pies (`limbs28`).
+- Encadenamiento automatico de modelos: `lungvessels4` detecta pulmones y luego vasos.
+- Ejecucion en GPU CUDA y en Apple Silicon mediante `--device mps`.
+- Control de versiones exacto por etiqueta inmutable (`familia@version`).
+- Postprocesado configurable: umbral de volumen minimo (`--min-mm3`).
+- No soporta generacion de texto, tool calling, agentes ni razonamiento conversacional: es un modelo de vision/segmentacion.
 
 ## Casos de uso
 
-- Segmentación automatizada de órganos abdominales: con `abdomen14` se obtienen 14 estructuras en aproximadamente 1,16 segundos por CT, útil para preprocesar estudios en pipelines de investigación de imagen abdominal.
-- Delimitación de costillas y esternón para planificación de radioterapia: `ribs26` segmenta 24 costillas, esternón y cartílagos costales con Dice 0,893 y NSD 0,935, un paso previo a la contorneación de órganos en riesgo.
-- Análisis vertebral completo: `spine26` cubre vértebras C1-L6 y sacro con Dice 0,894 y NSD 0,934, aplicable a estudios de alineación y morfometría vertebral.
-- Cuantificación de masa muscular: `muscles10` alcanza Dice 0,946 y NSD 0,962 en glúteos y musculatura profunda de la espalda, adecuado para estudios de sarcopenia o composición corporal.
-- Segmentación torácica: `thorax7` delimita los cinco lóbulos pulmonares, la tráquea y el corazón en 1,10 segundos por escaneo, con Dice 0,917 y NSD 0,903.
-- Segmentación de extremidades completas: `limbs28` cubre brazos, manos, piernas y pies y se entrenó también con ENHANCE.PET 1.6k, útil para estudios de cuerpo entero en PET/CT.
-- Reproducibilidad en investigación: el versionado inmutable (`family@version`) permite fijar la versión exacta del modelo en un análisis publicado y comparar resultados entre versiones.
-- Despliegue en hardware de gama media: los tiempos de 1-2 segundos por CT en una RTX 4070 facilitan el procesado por lotes de cohortes grandes sin clúster de alto rendimiento.
+- Planificacion quirurgica abdominal: usar `abdomen14-v0.3.0` para segmentar higado, bazo, rinones, pancreas y demas organos en 1,16 s por scan, lo que permite generar modelos 3D preoperatorios casi instantaneos.
+- Analisis de columna vertebral: `spine26-v0.1.0` segmenta vertebras C1-L6 y sacro con Dice 0,894 y NSD 0,934, adecuado para medicion de angulos, cifosis y planificacion de cirugia de fusion.
+- Cardiologia y neumologia: `lungvessels4` separa arterias y venas pulmonares e incluye la auricula izquierda en la etiqueta venosa, util para planificar ablacion o analizar vasculatura pulmonar.
+- Ortopedia y rehabilitacion: `limbs28` delimita brazos, manos, piernas y pies sobre CT de cuerpo entero (entrenado con ENHANCE.PET), aplicable a estudio de masa muscular y amputaciones.
+- Estudios longitudinales de composicion corporal: `muscles10` y `skeleton11` permiten cuantificar area y volumen muscular por region a lo largo del tiempo.
+- Investigacion reproducible en imagen medica: las etiquetas inmutables `familia@version` y los benchmarks sobre el split de test de TotalSegmentator v3 permiten publicar resultados verificables.
+- Despliegue en estacion de trabajo: 1-1,5 s por scan en una RTX 4070 hace viable procesar lotes de cientos de exploraciones en pocas horas con un unico equipo.
+- Integracion en pipelines de datos: la libreria `fennecseg` acepta NIfTI (`.nii.gz`) y puede invocarse programaticamente para generar mascaras previas a modelos predictivos aguas abajo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, sobre la partición de test oficial de TotalSegmentator v3 (109 CTs salvo donde se indica), ejecutados en una RTX 4070:
+Segmentacion pediátrica/multiorgano comparada con TotalSegmentator 2.18 (`lung_vessels`) en 45 scans reservados de LIDC-IDRI:
 
-| Versión | Estructuras | Dice | NSD 2 mm | s/escaneo | Conjunto de evaluación |
-|---|---|---|---|---|---|
-| `abdomen14-v0.1.0` | 14 | 0,886 | 0,893 | 1,50 | 30 escaneos (subconjunto del test) |
-| `abdomen14-v0.2.0` | 14 | 0,901 | 0,915 | 1,52 | 30 escaneos (subconjunto del test) |
-| `abdomen14-v0.3.0` | 14 | 0,884 | 0,900 | 1,16 | 109 escaneos (test completo) |
-| `spine26-v0.1.0` | 26 | 0,894 | 0,934 | 1,22 | 109 escaneos (`vertebrae_L6`, presente en 1 test, excluida de la media) |
-| `thorax7-v0.1.0` | 7 | 0,917 | 0,903 | 1,10 | 109 escaneos |
-| `ribs26-v0.1.0` | 26 | 0,893 | 0,935 | 1,17 | 109 escaneos |
-| `skeleton11-v0.1.0` | 11 | 0,888 | 0,922 | 1,13 | 109 escaneos |
-| `muscles10-v0.1.0` | 10 | 0,946 | 0,962 | 1,05 | 109 escaneos |
+| Estructura | FennecSeg `lungvessels4` (Dice) | TotalSegmentator 2.18 (Dice) |
+|---|---|---|
+| Arterias pulmonares | 0,908 | 0,898 |
+| Venas pulmonares | 0,914 | 0,905 |
+| Via aerea interior | 0,899 | 0,893 |
+| Pared de via aerea | 0,745 | 0,727 |
 
-Comparaciones con TotalSegmentator v3.1 en los mismos escaneos: `ribs26-v0.1.0` frente a Dice 0,912 y NSD 0,954; `skeleton11-v0.1.0` frente a Dice 0,913 y NSD 0,951. No se publican resultados para vessels14, organs9 ni limbs28 en la información disponible.
+Deteccion de vasos finos: TotalSegmentator recupera el 97,7 % frente al 94,3 % de `lungvessels4`, pero `lungvessels4` genera menos falsos positivos. En 27 scans de AeroPath (otro hospital), ambos metodos detectan el 98 % de las vias aereas anotadas.
+
+Resultados del split oficial de test de TotalSegmentator v3 (109 CTs) en RTX 4070:
+
+| Modelo | Dice | NSD 2 mm | Tiempo por scan |
+|---|---|---|---|
+| `abdomen14-v0.1.0` | 0,886 | 0,893 | 1,50 s |
+| `abdomen14-v0.2.0` | 0,901 | 0,915 | 1,52 s |
+| `abdomen14-v0.3.0` | 0,884 | 0,900 | 1,16 s |
+| `spine26-v0.1.0` | 0,894 | 0,934 | 1,22 s |
+
+No hay datos publicados de benchmarks para el resto de familias (`thorax7`, `vessels14`, `ribs26`, `skeleton11`, `muscles10`, `organs9`, `limbs28`) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Todos los benchmarks publicados se ejecutaron en una NVIDIA RTX 4070, por lo que el modelo cabe en una GPU de consumo de gama alta con 12 GB de VRAM.
-- La VRAM exacta necesaria no está documentada; el repositorio de pesos ocupa 1,0 GB, lo que sugiere requisitos de memoria moderados.
-- No se indican GPU de centro de datos (A100, H100) ni requisitos de múltiples GPU.
-- Opciones de despliegue: librería `fennecseg` instalable con `pip install "fennecseg[hub] @ git+https://github.com/pycadd/FennecSeg"` y ejecución por CLI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a esta tarea.
-- Latencia: 1,05-1,52 segundos por escaneo en RTX 4070, incluyendo lectura, filtrado y escritura en las ejecuciones con la librería. El throughput por lotes no está documentado.
+- VRAM estimada: no disponible de forma explicita; el tiempo por scan se mide en una RTX 4070 (12 GB) y el repositorio completo pesa 1,1 GB, por lo que los pesos caben holgadamente en GPUs de consumo.
+- GPU recomendadas: RTX 4070 es la referencia declarada en los benchmarks; compatible con CUDA y con Apple Silicon via MPS (`--device mps`).
+- GPU de consumo: si cabe, al menos en RTX 4070; el consumo exacto de memoria no esta publicado.
+- Opciones de despliegue: libreria `fennecseg` instalada con `pip install "fennecseg[hub] @ git+https://github.com/pycadd/FennecSeg"`; no se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de segmentacion).
+- Latencia y throughput: 1,16-1,52 s por scan en RTX 4070 segun version, incluyendo lectura, filtrado y escritura en `abdomen14-v0.3.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Estructuras | Dice | NSD 2 mm | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FennecSeg `ribs26-v0.1.0` | 26 | 0,893 | 0,935 | Apache-2.0 | Hugging Face / librería `fennecseg` |
-| TotalSegmentator v3.1 (ribs) | 26 | 0,912 | 0,954 | No disponible en la información | No disponible en la información |
-| FennecSeg `skeleton11-v0.1.0` | 11 | 0,888 | 0,922 | Apache-2.0 | Hugging Face / librería `fennecseg` |
-| TotalSegmentator v3.1 (skeleton) | 11 | 0,913 | 0,951 | No disponible en la información | No disponible en la información |
+| Caracteristica | FennecSeg | TotalSegmentator 2.18 |
+|---|---|---|
+| Tipo de tarea | Segmentacion CT 3D multi-familia | Segmentacion CT 3D multi-organo |
+| Estructuras | Hasta 149 combinando 10 familias | Conjunto amplio de organos (no detallado aqui) |
+| Dice abdomen14 | 0,884-0,901 segun version | No disponible en la informacion proporcionada |
+| Dice vasos pulmonares | 0,908 / 0,914 / 0,899 / 0,745 | 0,898 / 0,905 / 0,893 / 0,727 |
+| Vasos finos detectados | 94,3 % | 97,7 % |
+| Tiempo por scan | 1,16-1,52 s (RTX 4070) | No disponible |
+| Licencia | Apache-2.0 | No disponible en la informacion proporcionada |
+| Datos de entrenamiento | TotalSegmentator v3.0.0 (CC BY 4.0), ENHANCE.PET, LIDC-IDRI/AirRC | No disponible |
 
-TotalSegmentator es la única alternativa comparable mencionada en la información proporcionada, y solo con resultados en dos familias (ribs y skeleton), donde FennecSeg queda entre 0,019 y 0,025 puntos de Dice por debajo. No se dispone de datos de parámetros, contexto ni licencia de TotalSegmentator en la información disponible.
+No se dispone de datos de otros modelos comparables (nnU-Net, Swin UNETR, MedSAM) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los modelos no son dispositivos médicos y no deben usarse para diagnóstico ni para decisiones de tratamiento; su uso declarado es de investigación.
-- La arquitectura, el número de parámetros y los requisitos exactos de VRAM no están documentados, lo que dificulta estimar costes de despliegue a priori.
-- TotalSegmentator v3.1 obtiene Dice y NSD superiores en las dos familias donde hay comparación directa (ribs y skeleton), por lo que FennecSeg no iguala en precisión a la referencia en todos los casos.
-- La versión `abdomen14-v0.3.0` elimina piezas menores de 337,5 mm³, lo que puede suprimir estructuras pequeñas como glándulas suprarrenales pequeñas; es necesario usar `--min-mm3 0` para conservarlas.
-- El modelo `abdomen14-v0.1.0` se detuvo en 57k iteraciones cuando aún mejoraba, y `abdomen14-v0.2.0` solo se evaluó sobre 30 escaneos, no sobre los 109 del test completo; sus métricas no son directamente comparables con las de v0.3.0.
-- En `spine26-v0.1.0`, la estructura `vertebrae_L6` aparece en un solo escaneo de test y queda excluida de la media, lo que reduce la cobertura real de esa vértebra.
-- La evaluación se limita al dataset TotalSegmentator y, para limbs28, a ENHANCE.PET; no hay datos de generalización a otros protocolos, fabricantes o poblaciones.
-- No se documentan sesgos conocidos ni comportamiento multilingüe (no aplica a la tarea), pero tampoco hay análisis de sesgo por edad, sexo o patología.
-- El crédito a TotalSegmentator (CC BY 4.0) es obligatorio además de la licencia Apache-2.0 de los pesos.
+- Uso de investigacion unicamente: los modelos no son dispositivos medicos y no deben emplearse para diagnostico ni para decisiones de tratamiento.
+- Sesgos no evaluados: no se publican analisis de sesgo por edad, sexo, etnia o tipo de escaner.
+- Riesgo de alucinacion estructural: el propio autor senala que `lungvessels4` dibuja menos falsos positivos pero tambien detecta menos vasos finos que TotalSegmentator (94,3 % frente a 97,7 %); puede omitir estructuras muy pequenas.
+- La pared de via aerea es una carcasa calculada de un voxel, no apta para medir grosor real.
+- La etiqueta de venas pulmonares incluye la auricula izquierda, lo que afecta a mediciones vasculares puras.
+- Los resultados de `lungvessels4` se obtuvieron en scans de la misma coleccion que el entrenamiento (LIDC-IDRI), sin evaluacion externa de arterias y venas todavia; solo las vias aereas tienen prueba en AeroPath.
+- `spine26` excluye de su media la vertebra L6 (presente en un unico scan de test), lo que introduce una ligera diferencia metodologica.
+- El postprocesado por defecto elimina componentes menores de 337,5 mm3, lo que puede borrar estructuras pequenas (glandulas suprarrenales pequenas); hay que desactivarlo con `--min-mm3 0`.
+- Licencia Apache-2.0 en los pesos, pero los datos de entrenamiento imponen atribucion: hay que acreditar TotalSegmentator (CC BY 4.0) y los demas datasets citados.
+- La version `limbs28` fue premium hasta diciembre de 2026; proyectos con dependencias fijadas a licencias anteriores deben revisar cambios.
+- No hay datos de cuantizacion ni de despliegue en entornos sin GPU: el funcionamiento en CPU o en GPUs con poca memoria no esta documentado.
+- El modelo no cubre idiomas ni tareas de texto: cualquier uso fuera de segmentacion de CT queda fuera de su ambito.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/amine0110/fennecseg
-- Librería FennecSeg: https://github.com/pycadd/FennecSeg
-- Paper (arXiv:2611.38223): https://arxiv.org/abs/2611.38223
-- Referencia adicional (arXiv:2612.31303): https://arxiv.org/abs/2612.31303
-- Dataset ENHANCE.PET: doi:10.57760/sciencedb.34150
-- Vídeo demostrativo: https://huggingface.co/amine0110/fennecseg/resolve/main/assets/fennecseg_showcase.mp4
+- Repositorio de la libreria: https://github.com/pycadd/FennecSeg
+- Articulo (arXiv:2611.38223): https://arxiv.org/abs/2611.38223
+- Segunda referencia arXiv: https://arxiv.org/abs/2612.31303
+- Dataset TotalSegmentator v3.0.0 (Wasserthal et al., CC BY 4.0): referencia citada en la model card
+- ENHANCE.PET 1.6k (CC BY 4.0): doi:10.57760/sciencedb.34150
+- Etiquetas AirRC (CC BY 4.0): doi:10.1038/s41597-025-06074-6; datos: doi:10.6084/m9.figshare.26878867
+- LIDC-IDRI (CC BY 3.0): doi:10.7937/K9/TCIA.2015.LO9QL9SX
+- AeroPath (CC BY 4.0): doi:10.5281/zenodo.10069289

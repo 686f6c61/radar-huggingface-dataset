@@ -2,95 +2,109 @@
 
 ## Resumen
 
-Tekmerion es un sistema de investigacion escrito en Rust, desarrollado por el usuario riaandebeer, orientado a la construccion de pruebas de correccion sobre codigo maquina (machine-code proof construction), la verificacion independiente de certificados y la gestion del ciclo de vida de la evidencia formal. No es un modelo de lenguaje: es una herramienta de verificacion formal que combina generacion de pruebas para rutinas aritmeticas reales, explotacion de la estructura de la aritmetica multiprecision para reducir el coste de las pruebas y una ruta de comprobacion nativa cuya solidez se demuestra a su vez en Lean.
+Tekmerion es un sistema de investigacion escrito en Rust, desarrollado por el usuario riaandebeer, orientado a la construccion de pruebas formales sobre codigo maquina (machine-code proof construction), la comprobacion independiente de certificados y la gestion del ciclo de vida de la evidencia formal. La idea central es separar tres problemas que habitualmente se confunden: generar una prueba, decidir si es valida y determinar si sigue siendo aplicable al artefacto que realmente se ejecuta. Cada uno de esos problemas tiene su propia frontera de confianza.
 
-Su tesis central es que producir una prueba, decidir si es valida y determinar si sigue aplicandose a un artefacto concreto son tres problemas distintos que requieren fronteras de confianza separadas. La evidencia se vincula a los enunciados, artefactos y dependencias que le conciernen, de modo que un cambio invalida de forma precisa solo la garantia afectada. La version publicada es la 0.5.7 (etiqueta v0.5.7), preparada en la rama de desarrollo `staging` a fecha de 19 de diciembre de 2026, y se distribuye como crate de Rust en crates.io.
+El sistema construye pruebas para rutinas aritmeticas reales, aprovecha la estructura de la aritmetica multiprecision (acarreos, prestamos, pesos de limb y residuos modulares) para reducir el coste de la demostracion, y desarrolla una ruta de comprobacion nativa cuya solidez se demuestra a su vez en Lean. La evidencia se vincula a los enunciados, artefactos y dependencias concretos, de modo que un cambio invalida exactamente la garantia afectada.
 
-El proyecto se declara explicitamente como software de investigacion: no reclama certificacion de seguridad ni cualificacion para produccion. El estado de cobertura actual es de 279 de 898 filas aceptadas (31,07 %), con 619 no soportadas, 0 fallos y 0 superadas.
+La relevancia actual del proyecto es metodologica: la version publicada es la 0.5.7 (etiqueta v0.5.7, preparada el 19 de diciembre de 2026 sobre la rama de desarrollo staging) y el autor la declara explicitamente como software de investigacion, sin certificacion de seguridad ni cualificacion para produccion. El repositorio de Hugging Face ocupa 0,3 GB y no registra descargas ni likes en el momento de la consulta. No se trata de un modelo de lenguaje: es una herramienta de verificacion formal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (herramienta de verificacion formal en Rust, no un modelo neuronal) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No aplica; se distribuye como crate de Rust (crates.io) |
+| Arquitectura | No es una red neuronal: sistema de verificacion formal en Rust con modelo abstracto en Lean; no disponible como arquitectura de modelo |
+| Parametros totales | No disponible (no aplica) |
+| Parametros activos | No disponible (no aplica, no es MoE) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible (no es un modelo multilingue; interfaz y documentacion en ingles) |
+| Licencia | No disponible en la informacion proporcionada |
+| Formato de pesos | No aplica; el proyecto se distribuye como crate de Rust (crates.io) y codigo fuente |
 
 ## Arquitectura y entrenamiento
 
-Tekmerion no es una red neuronal ni un modelo entrenado, por lo que no hay arquitectura de transformer, MoE o SSM, ni datos de entrenamiento, tokens o fases de RLHF/DPO. Se trata de un sistema de software con tres componentes diferenciados por frontera de confianza: un emisor de pruebas (emitter) que actua como constructor no confiable, un kernel de HOL Light que actua como autoridad de verificacion, y un modelo en Lean sobre el que se demuestra la solidez abstracta del certificado.
+Tekmerion no se entrena con datos: no es un modelo estadistico. Es un sistema de demostracion asistida y comprobacion de certificados. Su arquitectura tecnica combina un comprobador nativo escrito en Rust con un modelo abstracto formalizado en Lean, donde se ha demostrado la solidez de los certificados abstractos. El autor indica que las tres divergencias de lenguaje XCII.627 entre el comprobador ejecutable en Rust y el modelo Lean estan corregidas (XCII.651), pero que el refinamiento ejecutable depende todavia de los supuestos A1–A11 y G3.
 
-El diseno se rige por tres principios: estructura antes que busqueda (explotar acarreos, prestamos, pesos de limb y residuos modulares antes de reducir un problema aritmetico a un solver general), evidencia antes que autoridad (un solver o modelo puede proponer una prueba pero no puede hacer admisible un enunciado invalido solo por reportar exito) e identidad antes que admision (vincular la evidencia a su sujeto y versiones de dependencia exactas). La refinacion ejecutable Rust- Lean queda condicional a los supuestos A1-A11 y G3, y las tres divergencias de lenguaje XCII.627 entre el comprobador Rust en ejecucion y el modelo Lean estan corregidas (XCII.651).
+El motor de prueba emplea propagacion de cotas exactas con dependencias, seleccion de premisas dirigida por objetivos (goal-directed premise selection) que produce explicaciones, contradiccion comprobada directamente en el kernel cuando la propagacion la encuentra, y en caso contrario una repeticion con premisas reducidas a traves del solucionador de certificados existente. Incluye explicacion del redondeo entero, manejo de negacion de igualdades, restauracion de `cmr_contra_ref`, limites deterministas y un fallback fail-closed al contexto completo. El milestone T11.142 anade three solvers exactos de certificados con zero-skipping de simplex (T11.141) y enrutado certificado de Karatsuba escalar.
+
+Los resultados reportados en la model card son medibles: los cuatro capturas CMUL cierran (`===CLOSED===`) bajo limites sin cambios de 4G / 900 s; la captura interna P521 pasa de 457,699 s a 431,250 s (−5,8 %), con CPU de tacticas de 396,866 s a 372,402 s, pivotes de 385.919 a 356.872 y frecuencia de fallback del 26,7 % al 9,2 %. La cobertura de objetivos admitidos pasa de 287 a 288 sobre 898, con 255 autocontenidos aceptados y 33 pendientes de reparacion. La suite offline completa se situa en 4809 passed / 2 failed / 9 ignored, con los dos fallos de determinismo del freeze corregidos y reverificados.
 
 ## Capacidades
 
-- Construccion de pruebas de correccion sobre codigo maquina (x86 y ARM).
-- Verificacion independiente de certificados mediante un kernel HOL Light como autoridad.
-- Comprobacion nativa cuyo camino de solidez se demuestra en Lean.
-- Explotacion de estructura aritmetica multiprecision (acarreos, prestamos, pesos de limb, residuos modulares) para reducir el coste de prueba.
-- Gestion del ciclo de vida de la evidencia formal: vinculacion a enunciados, artefactos y dependencias, con invalidacion precisa ante cambios.
-- Soporte de replay con cierre de dependencias (`PASS 1,2,3`) y registro de diagnosticos (`hyp`, `frees`, `axiom_mask`, `NHYPS`, `NFREES`).
-- Cobertura documentada por arquitectura: ARM 128/463 y x86 151/435 en el ledger actual.
-- No dispone de generacion de texto, razonamiento general, codigo generativo, vision, tool calling, agentes ni capacidades multilingues, al no ser un modelo de lenguaje.
+- Construccion de pruebas formales de correccion para rutinas aritmeticas reales, en particular aritmetica multiprecision (CMUL, TOMONT).
+- Seleccion de premisas dirigida por objetivos con explicaciones generadas y propagacion de cotas exactas con dependencias.
+- Comprobacion independiente de certificados mediante un comprobador nativo en Rust, con frontera de confianza separada del productor de la prueba.
+- Verificacion de solidez de la propia ruta de comprobacion: el modelo abstracto esta demostrado en Lean.
+- Vinculacion de evidencia a enunciados, artefactos y versiones de dependencias, con invalidacion precisa ante cambios (identidad antes de admision).
+- Explotacion de estructura aritmetica (acarreos, prestamos, pesos de limb, residuos modulares) antes de recurrir a solvers generales.
+- Enrutado certificado de Karatsuba escalar y zero-skipping de simplex exacto en los solvers de certificados.
+- Suite de pruebas extensa: 4809 tests pasados en la suite offline, con pruebas de freeze, aislamiento y admision.
+- Registro de decisiones, recibos (receipts) y auditorias de exposicion de objetivos, con mecanismos de reserva y preregistro.
+- No dispone de generacion de texto, razonamiento conversacional, codigo general, vision, audio, tool calling ni soporte de agentes.
 
 ## Casos de uso
 
-- Verificacion de rutinas aritmeticas multiprecision: el sistema construye y comprueba pruebas para rutinas como `bignum_deamont_p256`, `bignum_deamont_p384`, `bignum_cmadd` o `bignum_madd`, con tiempos de evaluador oficial entre 2,7 s y 10,0 s por fila aceptada.
-- Auditoria de cadenas de confianza en pipelines de compilacion: al separar emisor no confiable y kernel autoritativo, permite auditar que una prueba reportada como valida no ha sido admitida solo por el exito del productor.
-- Gestion de evidencia ante cambios de binario: la vinculacion a versiones de dependencia permite invalidar de forma selectiva la garantia afectada cuando cambia el artefacto, en lugar de invalidar todo el conjunto.
-- Investigacion en automatizacion de pruebas: el ledger de cobertura (279/898 aceptadas, 619 no soportadas) sirve como banco de pruebas reproducible para medir el avance de tecnicas de construccion de pruebas.
-- Replay independiente de certificados: el cierre de dependencias (`PASS 1,2,3`) permite reproducir una verificacion en un entorno distinto al de generacion.
-- Desarrollo de comprobadores nativos verificados: el proyecto mantiene una ruta de comprobacion en Rust cuya solidez se modela en Lean, util para estudiar refinamiento ejecutable.
-- Evaluacion de estrategias libres de solver: 210 de las filas aceptadas son `solver-free` frente a 69 `solver-assisted`, lo que permite comparar el coste de ambos enfoques.
+- Verificacion de rutinas criptograficas de precision extendida: el sistema esta disenado para demostrar correccion de implementaciones de multiplicacion y reduccion modular (CMUL, TOMONT) en P-384 y P-521, donde el coste de prueba es el cuello de botella.
+- Auditoria de binarios de bajo nivel: al vincular la evidencia al artefacto y sus dependencias exactas, permite comprobar si una prueba sigue siendo aplicable al binario que realmente se despliega tras un cambio.
+- Integracion en pipelines de compilacion de Rust: al distribuirse como crate (crates.io), puede invocarse desde scripts de build o CI para validar certificados de forma fail-closed.
+- Investigacion en metodos de satisfaccion modulo teorias y certification: la seleccion de premisas dirigida por objetivos y la propagacion de cotas exactas sirven como banco de pruebas para nuevos tacticas de demostracion.
+- Evaluacion de fronteras de confianza en sistemas de prueba: el diseno separa productor, comprobador y sujeto, lo que interesa a quienes disenan arquitecturas de verificacion donde el solver no debe poder admitir enunciados invalidos reportando exito.
+- Formacion e investigacion academica: el modelo Lean de la solidez abstracta y la correspondencia con el comprobador en Rust son material directamente reutilizable para estudios de formalizacion y refinamiento ejecutable.
+- Analisis de invalidacion de garantias: util para equipos que gestionan bancos de pruebas formales y necesitan saber que parte de la evidencia queda obsoleta ante un cambio concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible en el sentido habitual (MMLU, HumanEval, GSM8K). Los datos de rendimiento disponibles son del propio ledger de cobertura:
+No se han publicado resultados de benchmarks en la informacion disponible. Los datos de rendimiento mencionados en la model card corresponden a capturas internas del propio proyecto, no a benchmarks comparativos estandar (MMLU, HumanEval, GSM8K, etc., no aplican a esta herramienta).
 
-| Metrica | Valor |
+| Metrica interna reportada | Valor |
 |---|---|
-| Filas aceptadas | 279 / 898 (31,07 %) |
-| ARM | 128 / 463 |
-| x86 | 151 / 435 |
-| No soportadas | 619 |
-| Fallos | 0 |
-| Superadas | 0 |
-| Procedencia | 129 estructural / 78 portada / 72 mixta |
-| Construccion | 235 generadas / 44 trasplantadas |
-| Solver | 210 sin solver / 69 asistidas |
-| Evaluador oficial OK documentados | 278 / 279 |
-| Tiempos de evaluador (filas recientes) | 2,709 s a 10,032 s |
+| Capturas CMUL cerradas | 4 de 4 (`===CLOSED===`) bajo 4G / 900 s |
+| Captura interna P521 | 457,699 s a 431,250 s (−5,8 %) |
+| CPU de tacticas (P521) | 396,866 s a 372,402 s |
+| Pivotes (P521) | 385.919 a 356.872 |
+| Frecuencia de fallback (P521) | 26,7 % a 9,2 % |
+| Presupuesto del evaluador oficial | 150 s (la captura P521 de 431,25 s no lo cumple) |
+| Evaluador aislado oficial (decision 0043) | OK, 50,254 s |
+| Cobertura de objetivos admitidos | 287 a 288 de 898 |
+| Autocontenidos | 255 aceptados, 33 pendientes de reparacion |
+| Suite offline | 4809 passed / 2 failed / 9 ignored |
+| Auditoria de 17 objetivos retenidos | 14 clean-by-record, 17 guard-refused, 3 development-exposed, 0 proof-exposed |
 
 ## Requisitos de hardware
 
-- No aplica VRAM ni GPU: es una herramienta de CPU en Rust, no un modelo de inferencia neuronal.
-- El repositorio ocupa 0,1 GB, lo que sugiere requisitos de almacenamiento minimos.
-- El replay de kernel frio tiene un limite preregistrado de 2 GB de memoria; una de las ejecuciones recientes (`arm.bignum_tomont_p384`, intento 2) alcanzo ese tope con `kernel_verdict=capped` y codigo de retorno 134.
-- Despliegue mediante crate de Rust (crates.io, version 0.5.7); no aplican vLLM, llama.cpp, Ollama ni TGI.
-- No se dispone de datos de latencia o throughput mas alla de los tiempos de evaluador oficial citados.
+- No aplica VRAM por inferencia: no es un modelo neuronal y no se ejecuta sobre GPU.
+- El sistema se ejecuta en CPU; las capturas CMUL reportadas operan bajo un limite de 4 GB de memoria y 900 s de tiempo.
+- El evaluador oficial impone un presupuesto de 120 s por problema (con un limite global de 150 s) y produjo un juez vacio en el objetivo ARM, mientras que el objetivo x86 TOMONT P-384 se admitio con `OK` en 50,254 s.
+- No se especifican GPU recomendadas ni soporte de aceleracion grafica en la informacion disponible.
+- Despliegue: crate de Rust publicado en crates.io (version 0.5.7), con repositorio propio, herramientas en Objective CAML (`tools/bridge_cmul.ml`), modelo en Lean y suite de pruebas offline. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican.
+- Iteraciones costosas observadas: la captura interna P521 de 431,25 s esta dominada por consultas especulativas refusadas, lo que bloquea el presupuesto de 150 s del evaluador.
+- El tamano del repositorio en Hugging Face es de 0,3 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables en la informacion; Tekmerion no pertenece a la categoria de modelos de lenguaje y no hay alternativas de referencia en los datos disponibles.
+No disponible. La informacion proporcionada no incluye datos de sistemas comparables (tamano, contexto, rendimiento, licencia y disponibilidad de alternativas como comprobadores o demostradores de codigo maquina), por lo que no se ofrece una tabla comparativa.
 
 ## Limitaciones y advertencias
 
-- Software de investigacion: no se reclama certificacion de seguridad ni cualificacion para produccion.
-- La refinacion ejecutable Rust- Lean es condicional a los supuestos A1-A11 y G3, por lo que la garantia de extremo a extremo no es incondicional.
-- Cobertura limitada: 619 de 898 filas siguen sin soporte; solo el 31,07 % esta aceptado.
-- El estado de reserva acumula 8 tareas gastadas y 32 activas protegidas; la reserva 1 completo 0 pruebas y 4 rechazos en el clasificador.
-- Varias filas aceptadas son diagnosticos `reserve2` expuestos en desarrollo, no resultados ciegos ni sellados.
-- Las filas recientes de `bignum_deamont_p384` y `bignum_deamont_p384_alt` se registraron con `human_proof_consulted=no`, pero siguen siendo diagnosticos de desarrollo, no sintesis independiente sellada.
-- El intento 1 de la reserva 3 sobre `arm.bignum_tomont_p384` fue rechazado antes del kernel en el enrutado `op_of`/CLI (XCII.728) y anulado de forma append-only tras la correccion generica de enrutado `tomont` (XCII.750).
-- No hay datos de licencia, idiomas ni pipeline en la informacion disponible, lo que impide confirmar condiciones de uso comercial.
-- No se han identificado sesgos ni riesgo de alucinacion por no tratarse de un modelo generativo.
+- Software de investigacion: el autor declara explicitamente que no se reclama certificacion de seguridad ni cualificacion para produccion.
+- El refinamiento ejecutable depende de los supuestos A1–A11 y G3; la solidez abstracta esta demostrada en Lean, pero la correspondencia con el codigo que se ejecuta es condicional.
+- El aislamiento continuo no esta probado: la auditoria de 17 objetivos es clean-by-record, es decir, basada en registros.
+- Tres objetivos de la reserva activa estan development-exposed (`arm.bignum_tomont_p521`, `x86.bignum_cmul_p384`, `x86.bignum_cmul_p521`); ninguno quedo proof-exposed ni evaluado previamente.
+- El objetivo ARM TOMONT P-384 no fue admitido: paso la comprobacion del kernel pero el evaluador oficial produjo un juez vacio dentro de su presupuesto de 120 s.
+- El objetivo x86 TOMONT P-384 no recupera elegibilidad ciega tras la admision (decision 0058).
+- La captura interna P521 (431,25 s) supera ampliamente el presupuesto de 150 s del evaluador, por lo que el evaluador oficial no se volvio a ejecutar; el bloqueo exacto queda registrado.
+- Trabajo abierto declarado: composicion Montgomery/Karatsuba, descubrimiento en produccion, 16 reparaciones de autocontencion y actualizacion del censo, teorema del codificador en Lean y la investigacion retenida.
+- La licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si permite uso comercial.
+- El proyecto no dispone de pipeline, idiomas ni metadatos de modelo estandar en Hugging Face, lo que dificulta su integracion con infraestructura de modelos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion externa publica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/riaandebeer/tekmerion
-- crates.io (version 0.5.7): https://crates.io/crates/tekmerion/0.5.7
+- Modelo en Hugging Face: https://huggingface.co/riaandebeer/tekmerion
+- Crate en crates.io: https://crates.io/crates/tekmerion
+- Version publicada 0.5.7: https://crates.io/crates/tekmerion/0.5.7
+- Recibos y documentacion de investigacion (referenciados en la model card): `research/receipts/`, incluidos `t11_142_1_goal_directed_premise_selection.md`, `t11_142_4_protected_population_audit_17.md`, `t11_142_5_admission_and_repair.md`, `t11_142_6_validation.md`, `t11_142_closure.md`, `t11_141_1_simplex_zero_skipping.md` a `t11_141_9_final_validation.md` y `t11_141_closure.md`
+- Fichero congelado de investigacion: `research/sealed/frozen.json` (SHA-256 8b3faa52…, `verify=ok`)
+- Censo de cobertura: `coverage.csv` (SHA-256 fdc493e6…)
+- Herramienta de puente CMUL: `tools/bridge_cmul.ml`
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios adicionales ni demos.

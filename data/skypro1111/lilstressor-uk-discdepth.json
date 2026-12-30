@@ -5,7 +5,7 @@
   "author": "skypro1111",
   "url": "https://huggingface.co/skypro1111/lilstressor-uk-discdepth",
   "created_at": "2026-12-27T19:37:38.000Z",
-  "updated_at": "2026-12-27T19:40:30.000Z",
+  "updated_at": "2026-12-30T08:57:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -32,12 +32,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 52,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 373528523,
-  "storage_human": "374 MB",
+  "storage_bytes": 653862947,
+  "storage_human": "654 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -56,79 +56,79 @@
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Composite Score (8L_fast ONNX)",
-      "value": 95.59
+      "value": 96.18
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
-      "metric": "Composite Score (Adaptive ee0.05)",
-      "value": 95.6
+      "metric": "Composite Score (Adaptive ee0.05 / 12L ONNX)",
+      "value": 96.36
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
-      "metric": "Head Homographs Macro-F1 (8L_fast)",
-      "value": 99.82
+      "metric": "Head Homographs Macro-F1",
+      "value": 99.47
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
-      "metric": "Longtail Homographs Macro-F1 (12L)",
-      "value": 99.06
+      "metric": "Longtail Homographs Macro-F1",
+      "value": 97.81
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
-      "metric": "Short Phrases Accuracy (8L_fast)",
+      "metric": "Short Phrases Accuracy",
       "value": 99.69
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Discourse Cross-Sentence Strict Pair (ee0.05 / 12L)",
-      "value": 75.76
+      "value": 81.21
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
-      "metric": "Unambiguous Word Accuracy (ee0.05 / 12L)",
-      "value": 99.94
+      "metric": "Unambiguous Word Accuracy",
+      "value": 99.9
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "OOV & Names Accuracy",
-      "value": 97.95
+      "value": 99.77
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
-      "metric": "Robustness (Noise) Accuracy (8L_fast)",
+      "metric": "Robustness (Noise) Accuracy",
       "value": 99.58
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
-      "metric": "Official Macro-F1 (8L_fast)",
-      "value": 79.58
+      "metric": "Official Macro-F1 (Heteronyms)",
+      "value": 83
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
-      "metric": "PR#3 Macro-F1 (8L_fast)",
-      "value": 85.62
+      "metric": "PR#3 Macro-F1 (Doublet-Aware)",
+      "value": 89.21
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
-      "metric": "Heteronym Accuracy (ee0.05 / 12L)",
-      "value": 92.48
+      "metric": "Heteronym Accuracy",
+      "value": 93.57
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
-      "metric": "Unambiguous Word Accuracy (ee0.05 / 12L)",
-      "value": 99.59
+      "metric": "Unambiguous Word Accuracy (8L_fast)",
+      "value": 99.48
     }
   ],
   "sources": []

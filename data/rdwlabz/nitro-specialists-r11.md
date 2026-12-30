@@ -2,90 +2,76 @@
 
 ## Resumen
 
-Nitro Specialists R11 es un repositorio de adaptadores LoRA especialistas para el modelo RDW-Nitro-35B-A3B (R11), un fine-tune de `Egzakta/Kvark-Sparkle-2.0-35B-A3B` publicado por RDW Labz. No es un modelo autocontenido: contiene 19 adaptadores LoRA PEFT publicos (12 finales y 7 variantes tempranas, incluido el adaptador promovido `cuwarm1`) bajo `adapters/`, mas un pack de bancos nativos preconstruido para el motor RDW-Hybrid bajo `native_banks/` (16 ficheros de banco y manifiestos).
+Nitro-Specialists-R11 es un adaptador PEFT (LoRA) publicado por RDWLabz sobre el modelo base Egzakta/Kvark-Sparkle-2.0-35B-A3B, un modelo de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. El adaptador esta orientado a especializacion funcional, con etiquetas que indican capacidades de vision y uso en ingles, y se distribuye en formato safetensors con un tamano de repositorio de 4,6 GB.
 
-El modelo base es un MoE de 35B parametros totales con 3B activos (a juzgar por su denominacion), orientado a generacion de texto y con soporte de vision segun las etiquetas del repo. La relevancia de este repositorio reside en su enfoque de enrutamiento de especialistas: distintos adaptadores (codigo, contratos, matematicas de alta exigencia, GPQA) se seleccionan por peticion mediante parametros (`specialist`, cabecera `X-RDW-Specialist`) o reglas de auto-enrutamiento, manteniendo caliente la cache de prefijo.
+El modelo resuelve el problema de adaptar un MoE grande y disperso a tareas especializadas sin reentrenar el modelo completo, lo que reduce coste de computo y permite mantener la eficiencia de inferencia del modelo base. Es relevante porque los adaptadores PEFT sobre arquitecturas MoE permiten desplegar variantes especializadas con una huella de memoria adicional reducida frente al modelo base.
 
-El repositorio ocupa 5.0 GB, esta licenciado bajo RDW Commercial 1.0 (licencia personalizada "other" con nombre `rdw-commercial-1.0`) y solo declara ingles como idioma soportado.
+La ficha se basa exclusivamente en los metadatos disponibles en Hugging Face. No hay model card publica con detalles de entrenamiento, datos de benchmarks ni especificaciones completas, por lo que muchos campos se marcan como no disponibles. El acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) sobre transformer; capa de adaptadores LoRA PEFT especialistas |
-| Parametros totales | 35B (modelo base); adaptadores LoRA de tamano no disponible |
-| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en este repo (el modelo base ofrece GGUF y NVFP4; el stack recomienda un trunk `.q4iq`) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | RDW Commercial 1.0 (`license: other`, `license_name: rdw-commercial-1.0`); upstream Apache-2.0 |
-| Formato de pesos | PEFT LoRA (safetensors) y bancos nativos binarios para RDW-Hybrid |
+| Arquitectura | Mixture-of-Experts (MoE), segun el modelo base Egzakta/Kvark-Sparkle-2.0-35B-A3B |
+| Parametros totales | 35.000 millones (modelo base); el adaptador PEFT no se especifica |
+| Parametros activos | aproximadamente 3.000 millones (modelo base, notacion 35B-A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | rdw-commercial-1.0 (etiqueta license:other) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 35B parametros totales y 3B activos. Sobre el se ha aplicado una capa de especializacion mediante 19 adaptadores LoRA PEFT publicos que actuan como "especialistas" conmutables por peticion. El repositorio tambien incluye un pack de bancos nativos preconstruido (proyecciones base R11 y 15 ficheros de banco de carriles publicos, con `SHA256SUMS`, `MANIFEST.json` y `layout.json`) para el motor RDW-Hybrid.
+El modelo sigue una arquitectura Mixture-of-Experts (MoE) heredada del modelo base Egzakta/Kvark-Sparkle-2.0-35B-A3B, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La publicacion es un adaptador PEFT (LoRA) que modifica los pesos del modelo base para especializarlo; el repositorio ocupa 4,6 GB en formato safetensors.
 
-El modelo base deriva de `Egzakta/Kvark-Sparkle-2.0-35B-A3B` (Apache-2.0). En el stack se mencionan componentes adicionales: una cabeza DFlash2, una tabla PLE (n-gram) que reside en RAM del host y el motor RDW-Hybrid con cache de prefijo v2. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas del adaptador. La model card no esta disponible en los metadatos proporcionados.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Especializacion conmutable via LoRA: codigo y SWE (`python09`), contratos (`cuwarm1`), razonamiento de alta exigencia y herramientas (`all`), matematicas tipo AIME y chat general (`r11`).
-- Capacidad de vision indicada en las etiquetas del repositorio (`vision`).
-- Enrutamiento automatico de especialistas (codigo/SWE a `python09`, contratos a `cuwarm1`, GPQA/matematicas de alto esfuerzo/herramientas a `all`, AIME/chat general a `r11`).
-- Seleccion explicita de especialista mediante campo `specialist` o cabecera `X-RDW-Specialist`.
-- Opcion de plantilla de chat `enable_thinking` (etiquetas think) configurable.
-- Servidor compatible con la API OpenAI (`/v1/chat/completions`).
+- Generacion de texto en ingles, con pipeline declarado text-generation.
+- Capacidades de vision, segun la etiqueta "vision" del repositorio.
+- Especializacion funcional ("specialists"), segun las etiquetas nitro-r11 y specialists.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Modo de razonamiento o thinking: no disponible.
 
 ## Casos de uso
 
-- Asistencia a la programacion y resolucion de problemas SWE: enrutando a `python09` y fijandolo por trayectoria se mantiene caliente la cache de prefijo, lo que reduce latencia en sesiones iterativas de generacion y reparacion de codigo.
-- Tramitacion y revision de contratos: el adaptador `cuwarm1` esta orientado a "contracts"; se usaria para extraer o validar clausulas sobre el texto legal, seleccionandolo explicitamente en la peticion.
-- Razonamiento matematico y cientifico de alta exigencia: el router envia consultas de GPQA, matematicas de alto esfuerzo y uso de herramientas al banco `all`, aprovechando 3B parametros activos para reducir coste de inferencia.
-- Chat general y AIME: el banco base `r11` atiende conversacion general y tareas aritmeticas de competicion sin sobrecarga de especializacion.
-- Despliegue de servidor de inferencia OpenAI-compatible: el stack RDW-Hybrid (binarios `rdw-cuda-sm120` para RTX 5090 y `rdw-cuda-sm89` para RTX 4090) expone un endpoint `/v1` con router publico y streaming SSE, util para integrar en backend propio.
-- Analisis de imagenes: dado el tag `vision`, el modelo puede procesar entradas visuales junto con texto, aunque no se detallan tareas concretas.
+- Generacion de texto especializado en ingles: el adaptador puede aplicarse sobre el modelo base para producir respuestas en dominios concretos definidos por el adaptador, manteniendo la eficiencia de un MoE con unos 3.000 millones de parametros activos.
+- Procesamiento de imagenes con descripcion textual: la etiqueta "vision" sugiere uso en tareas multimodal de imagen a texto, aunque no se documenta el detalle del pipeline.
+- Despliegue con bajo coste de memoria adicional: al ser un adaptador PEFT, se puede cargar sobre el modelo base en lugar de duplicar los 35.000 millones de parametros, lo que simplifica la gestion de variantes especializadas.
+- Integracion en pipelines de inferencia con vLLM o TGI: el formato safetensors y la naturaleza PEFT permiten cargar el adaptador junto al modelo base en servidores de inferencia estandar.
+- Evaluacion comparativa de adaptadores: util para investigadores que quieran medir el efecto de un LoRA especializado sobre un MoE de 35B sin reentrenar el modelo completo.
+- Prototipado de asistentes en ingles: el modelo puede servir como base para prototipos de generacion de texto en ingles con requisitos de contexto no documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks detallados en la informacion disponible. La unica metrica reportada es la del adaptador promovido `cuwarm1`: 67.73 F1 (+4.08) segun la insignia del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa. El ecosistema se ejecuta con el trunk `.q4iq` (cuantizado) del upstream y un pack nativo de ~3.7 GB; el checkpoint BF16 completo del modelo base ocupa ~105 GB.
-- GPU soportadas explicitamente por los binarios del stack: RTX 5090 (sm_120) y RTX 4090 (sm_89).
-- RAM de sistema: >= 48 GB (la tabla PLE n-gram vive en RAM del host).
-- Software: CUDA 13 (`libcublas.so.13`, `libcublasLt.so.13`) y Linux x86_64.
-- Opciones de despliegue: motor RDW-Hybrid con servidor OpenAI-compatible; el modelo base dispone de builds GGUF y NVFP4.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 35.000 millones de parametros en precision completa requiere del orden de 70 GB, y en cuantizacion de 4 bits del orden de 18-20 GB, aunque estos valores no estan confirmados en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible; depende de la cuantizacion del modelo base, que no se documenta.
+- Opciones de despliegue: vLLM, TGI o llama.cpp son compatibles en principio con safetensors y PEFT, pero no se confirma en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nitro Specialists R11 (sobre Nitro-35B-A3B) | 35B totales / 3B activos | No disponible | cuwarm1: 67.73 F1 (+4.08) | RDW Commercial 1.0 | Hugging Face (este repo) |
-| Egzakta/Kvark-Sparkle-2.0-35B-A3B (base) | 35B (A3B) | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| RDWLabz/Nitro-35B-A3B-R11 (modelo y tokenizer) | 35B (A3B) | No disponible | No disponible | No disponible | Hugging Face |
-
-Otros modelos comparables de la misma categoria: no disponible en la informacion proporcionada.
+No disponible. No se han proporcionado modelos comparables en la informacion.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`en`); no se declaran otros idiomas.
-- Es una capa de adaptadores, no un modelo autonomo: requiere el modelo base `Egzakta/Kvark-Sparkle-2.0-35B-A3B` y, para el stack completo, los repos `RDWLabz/Nitro-35B-A3B-R11` y `RDWLabz/RDW-Hybrid`.
-- Licencia RDW Commercial 1.0 personalizada: revisar el archivo LICENSE antes de uso comercial; la licencia upstream es Apache-2.0.
-- Los adaptadores especificos de organizaciones privadas no estan en el router publico ni en `native_banks/`.
-- Dependencia estricta de hardware concreto (RTX 5090/4090) y CUDA 13 para los binarios precompilados.
-- El setup descarga un pack upstream externo (`chenwainuo/Qwen4-35B-A3B-qwen4_fast`, ~27.4 GB) verificado por SHA-256; conviene comprobar la integridad.
-- Riesgo de alucinacion y sesgos: no se publican evaluaciones al respecto; comportamiento estandar de un LLM sin salvaguardas documentadas.
-- Estado de verificacion del stack indicado a fecha 26 de diciembre de 2026; puede estar sujeto a cambios.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; no hay evaluaciones publicadas.
+- Limitaciones de contexto o idioma: el modelo esta etiquetado solo para ingles; la longitud de contexto no se documenta.
+- Restricciones de licencia: licencia rdw-commercial-1.0 con etiqueta license:other; el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face antes de su uso.
+- Caveats para produccion: no hay model card publica, benchmarks ni detalles de entrenamiento; el adaptador depende del modelo base Egzakta/Kvark-Sparkle-2.0-35B-A3B, cuyas condiciones de uso no se detallan en la informacion proporcionada.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RDWLabz/Nitro-Specialists-R11
-- Licencia: https://huggingface.co/RDWLabz/Nitro-Specialists-R11/blob/main/LICENSE
-- Licencia Apache-2.0 upstream: https://huggingface.co/RDWLabz/Nitro-Specialists-R11/blob/main/LICENSE-APACHE-2.0
-- Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
-- Repo de modelo y tokenizer: https://huggingface.co/RDWLabz/Nitro-35B-A3B-R11
-- Motor y servidor RDW-Hybrid: https://huggingface.co/RDWLabz/RDW-Hybrid
-- Pack upstream referenciado: https://huggingface.co/chenwainuo/Qwen4-35B-A3B-qwen4_fast
+- Hugging Face: https://huggingface.co/RDWLabz/Nitro-Specialists-R11
+- Modelo base: Egzakta/Kvark-Sparkle-2.0-35B-A3B (referenciado en los metadatos, sin URL directa proporcionada)

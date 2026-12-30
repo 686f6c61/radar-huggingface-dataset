@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mesmertech/mesm-neutts-micro",
+  "slug": "mesmertech-mesm-neutts-micro",
+  "author": "mesmertech",
+  "url": "https://huggingface.co/mesmertech/mesm-neutts-micro",
+  "created_at": "2026-12-30T17:19:33.000Z",
+  "updated_at": "2026-12-30T17:20:33.000Z",
+  "license": "neutts-open-license-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "voice-cloning",
+    "webassembly",
+    "speech-synthesis",
+    "cpu",
+    "quantized",
+    "text-to-speech",
+    "en",
+    "base_model:neuphonic/neutts-mini-1",
+    "base_model:quantized:neuphonic/neutts-mini-1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29965519,
+  "parameters_human": "30.0M",
+  "storage_bytes": 79215164,
+  "storage_human": "79 MB",
+  "context_length": null,
+  "base_model": "neuphonic/neutts-mini-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

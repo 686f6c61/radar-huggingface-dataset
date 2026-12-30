@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF es la version cuantizada en formato GGUF de Uni-Merge-Qwen3.5-9B-DomainMix-16in1, un modelo multimodal de 9.197.093.888 parametros (~9,2 mil millones) construido por inclusionAI mediante tecnicas de fusion de modelos (model merging) sobre la base de la familia Qwen 3.5. El autor de la cuantizacion es mradermacher, que publica pesos estaticos en una bateria amplia de niveles de cuantizacion (desde Q2_K hasta f16, ademas de los ficheros mmproj para la parte multimodal).
+Uni-Merge-Qwen3.5-9B-DomainMix-16in1 es un modelo multimodal (LLM/MLLM/VLM) de 9.197 millones de parámetros obtenido mediante fusion de modelos (model merging) con la técnica Uni-Merge, según la referencia al paper arXiv:2612.38977. El modelo original lo publica inclusionAI y esta ficha corresponde a la version cuantizada en GGUF elaborada por mradermacher, disponible en Hugging Face desde el 27 de diciembre de 2026.
 
-La relevancia de este artefacto es doble: por un lado, el modelo base combina capacidades de lenguaje, vision, OCR, agentes GUI, razonamiento espacial, codigo, matematicas y dominios especializados como medicina o comercio electronico, lo que lo convierte en un candidato polivalente; por otro, la disponibilidad de GGUF permite ejecutarlo con llama.cpp y derivados (Ollama, LM Studio) en hardware de consumo, algo impracticable con los pesos completos en safetensors.
+El modelo combina dominios muy diversos en una sola "mezcla 16 en 1": OCR, agentes de interfaz gráfica (GUI agent), programacion, matematicas, razonamiento, razonamiento espacial, medicina y salud, IA encarnada (embodied AI), comercio electronico y traduccion multilingue. Esta orientacion por dominios lo hace relevante para equipos que necesitan un unico checkpoint de ~9.000 millones de parametros que cubra visual + texto y varias tareas especializadas, sin ensamblar varios modelos.
 
-El repositorio ocupa 85,6 GB en total e incluye variantes cuantizadas desde 4,1 GB (Q2_K) hasta 18,5 GB (f16), con ficheros multimodales adicionales de 0,7 GB (mmproj-Q8_0) y 1,0 GB (mmproj-f16). Su licencia es Apache 2.0.
+La distribucion en GGUF de mradermacher facilita su despliegue en entornos locales y consumer GPU con cuantizaciones desde Q2_K (4,1 GB) hasta f16 (18,5 GB), ademas de ficheros mmproj para el componente multimodal. La licencia Apache 2.0 permite uso comercial sin restricciones de tipo copyleft.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en Qwen 3.5 (familia transformer, multimodal LLM/VLM); los detalles de capas y atencion no disponibles |
-| Parametros totales | 9.197.093.888 (~9,2 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, IQ4_XS (mas versiones ponderadas en el repo i1-GGUF); mmproj en Q8_0 y f16 |
-| Idiomas soportados | ingles, chino, multilingue |
+| Arquitectura | Transformer multimodal (LLM/MLLM/VLM); detalles internos no disponibles |
+| Parametros totales | 9.197.093.888 |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles (en), chino (zh), multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (los pesos originales del modelo base no disponibles en este repositorio) |
+| Formato de pesos | GGUF (original en Hugging Face transformers / safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Uni-Merge-Qwen3.5-9B-DomainMix-16in1 procede de inclusionAI y se ha obtenido mediante fusion de modelos (tags `merge`, `model-merging`, `uni-merge`, `unimerge`, `calibflow`) a partir de la arquitectura Qwen 3.5. El nombre indica una mezcla de 16 dominios/fuentes distintas, y los tags revelan que cubre tanto capacidades de LLM como de MLLM/VLM: razonamiento, codigo, matematicas, OCR, agentes GUI, razonamiento espacial, medicina/salud, IA encarnada (embodied AI), comercio electronico y traduccion. Se referencia una publicacion arXiv con identificador 2612.38977.
+No es un modelo entrenado desde cero: es un checkpoint derivado de fusión de modelos. El ID del modelo base es inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1 y los tags indican el uso de las técnicas uni-merge y calibflow, ligadas al paper arXiv:2612.38977. La base es la familia Qwen 3.5 en variante 9B (9.197.093.888 parámetros). El modelo es multimodal: incluye ficheros mmproj (proyección multimodal) en las cuantizaciones GGUF, lo que confirma soporte de imagen y visión.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas mas alla de la metodologia de fusion y calibracion sugerida por los tags CalibFlow y Uni-Merge. El repositorio cuantizado en si no reentrena el modelo: solo convierte y cuantiza los tensores originales con la herramienta de mradermacher, en versiones estaticas (etiqueta `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`).
+No se dispone de detalles sobre la composición exacta de los datasets de entrenamiento, el número de tokens procesados, ni si se aplicaron etapas de RLHF o DPO. La model card no especifica ni la arquitectura interna (número de capas, atención, cabezas) ni innovaciones técnicas como decodificación especulativa o atención lineal. Los únicos indicios de entrenamiento son los sufijos de dominio en el nombre (DomainMix-16in1) y los tags que mencionan dominios como OCR, GUI, coding, math, medical, embodied-ai, ecommerce y translation, lo que sugiere una fusión de 16 modelos o expertos por dominio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general (tag `reasoning`).
-- Generacion de codigo (tag `coding`).
-- Matematicas (tag `math`).
-- Vision por computador y procesamiento multimodal (tags `multimodal`, `mllm`, `vlm`), con ficheros mmproj especificos para el codificador visual.
-- OCR (tag `ocr`).
-- Agentes de interfaz grafica (tags `gui`, `gui-agent`).
-- Razonamiento espacial (tag `spatial-reasoning`).
-- Dominios especializados: medicina y salud (tags `medical`, `healthcare`), comercio electronico (tag `ecommerce`), IA encarnada (tag `embodied-ai`).
-- Traduccion y capacidades multilingues (tags `translation`, `multilingual`, idiomas declarados: en, zh, multilingue).
-- Naturaleza conversacional (`conversational`) y compatibilidad con endpoints.
-- No se especifica de forma explicita el soporte de tool calling, function calling, agentes multi-paso ni modos especiales como thinking o audio; no disponibles.
+- Generación de texto conversacional y razonamiento (tags reasoning).
+- Razonamiento visual y espacial: el modelo es MLLM/VLM con soporte multimodality y spatial-reasoning.
+- OCR: reconocimiento de texto en imágenes.
+- Agentes GUI: interacción con interfaces gráficas (tag gui-agent).
+- Programación (coding) y matemáticas (math).
+- Dominio médico y sanitario (medical, healthcare).
+- IA encarnada (embodied-ai), orientado a robótica o agentes en entornos físicos.
+- Comercio electrónico (ecommerce).
+- Traducción multilingüe (pipeline: translation; idiomas en y zh, además de multilingüe).
+- Uso conversacional (tag conversational) y compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible explícitamente en la información.
+- Capacidades adicionales con etiquetas think, visión o audio: el modelo es multimodal, pero no se detalla en la información proporcionada si usa etiquetas think ni audio.
 
 ## Casos de uso
 
-- Atencion al cliente multilingue: el modelo declara soporte de ingles, chino y multilingue, ademas de naturaleza conversacional, por lo que puede desplegarse en chats de soporte que mezclen idiomas; la ventana de contexto exacta no esta documentada y debe validarse antes de usarlo en conversaciones largas.
-- OCR y digitalizacion documental: combinando el modelo con el fichero mmproj-Q8_0 se puede procesar imagenes de documentos, tickets o formularios y devolver texto estructurado; adecuado porque el modelo declara explicitamente `ocr` y vision.
-- Agentes GUI: por los tags `gui` y `gui-agent`, es apto para tareas como interpretar capturas de pantalla y proponer acciones sobre interfaces; suele encajar en automatizacion de escritorio o testing de UI.
-- Asistencia sanitaria de segundo nivel (documentacion): los tags `medical` y `healthcare` sugieren uso en tareas administrativas o de resumen de informes; no debe usarse como diagnostico autonomo.
-- Generacion de codigo asistida en local: con cuantizaciones Q4_K_M (5,9 GB) o Q5_K_M (de la variante i1) se puede correr en una GPU de consumo y usar como autocompletado en editores o como generador en pipelines CI/CD.
-- Traduccion multilingue: el tag `translation` mas el soporte en/zh/multilingue lo hace util para traduccion de contenidos tecnicos o e-commerce.
-- Razonamiento espacial y embodied AI: los tags correspondientes permiten experimentar en robotica o simulacion con consultas de percepcion y accion; requiere hardware con capacidad moderada.
-- Comercio electronico: generacion de descripciones de producto, catalogos multilingues y clasificacion a partir de imagenes (vision + `ecommerce`).
+- Procesamiento de documentos escaneados con OCR: el modelo reconoce texto en imágenes y puede combinar esa extracción con traducción en/al chino para digitalizar y traducir facturas, formularios o documentos legales.
+- Agente de automatización de GUI: con el tag gui-agent, puede controlar aplicaciones de escritorio mediante capturas de pantalla y acciones de ratón/teclado, por ejemplo para pruebas end-to-end o automatización de tareas RPA repetitivas.
+- Asistente médico de segunda opinión: gracias a los dominios medical y healthcare, puede resumir historiales clínicos o extraer datos de informes radiológicos multimodales, siempre con supervisión profesional.
+- Copiloto de programación con soporte visual: puede analizar capturas de pantallas de depuración, diagramas de arquitectura o errores en consola, y generar código (coding), integrándose en entornos de desarrollo.
+- Traducción técnica inglés-chino: el pipeline de la tarjeta es translation; es adecuado para traducir documentación técnica, fichas de producto o subtítulos con terminología de programación y medicina.
+- Atención al cliente de comercio electrónico: el tag ecommerce sugiere capacidad para consultar fichas de producto y responder incidencias, combinando imagen (foto del producto defectuoso) y texto.
+- Robótica y agentes embarcados: el dominio embodied-ai permite a un robot interpretar instrucciones en lenguaje natural y entender escenas mediante visión, por ejemplo en tareas de pick-and-place sobre consumer GPU con Q4_K_M.
+- Evaluación de razonamiento matemático y espacial: útil como base para investigación en benchmarks de math y spatial-reasoning sobre pesos abiertos con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM minima para inferencia (estimando pesos + sobrecarga de cache KV): Q2_K (~4,1 GB) puede correr en GPU de 6-8 GB; Q3_K_S/K_M (~4,5-4,9 GB) en 8 GB; Q4_K_S/Q4_K_M (~5,6-5,9 GB) en 8-10 GB; Q5 (~6,6-7,7 GB) en 10-12 GB; Q8_0 (~9,9 GB) en 12-16 GB; f16 (~18,5 GB) en 24 GB o mas.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070/4080/4090 para cuantizaciones Q4 a Q8; A100 o H100 si se busca f16 y mayor concurrencia.
-- Cabe en GPU de consumo: si; con Q4_K_M cabe en una RTX 3060 12 GB (holgado) o incluso en GPUs de 8 GB si se reduce el contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio (por formato GGUF) y servidores compatibles con endpoints; el modelo base puede servirse tambien con vLLM o TGI en formato safetensors (no incluido aqui).
-- Latencia y throughput estimados: no disponibles; dependen de la cuantizacion y de la GPU.
+- VRAM estimada para inferencia (tamaño del fichero + overhead, según la cuantización): Q2_K ~4,1 GB; Q3_K_S ~4,5 GB; Q4_K_S ~5,6 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB. Añadir ~0,7–1,0 GB si se usa el mmproj multimodal.
+- Consumer GPU: cabe con holgura en RTX 4090 (24 GB) en cualquier cuantización; con Q4_K_M (~6 GB) es viable en GPUs de 8–12 GB como RTX 3060 12 GB o RTX 4070; la versión f16 cabe en 24 GB con margen ajustado.
+- GPU profesionales: A100, H100 o L40S están sobradamente capacitadas; el modelo requiere una única GPU para inferencia estándar.
+- Opciones de despliegue: llama.cpp (formato GGUF), Ollama y cualquier runtime compatible con GGUF; para el checkpoint original en Hugging Face, transformers. No se confirma soporte de vLLM o TGI para esta versión GGUF.
+- Latencia y throughput estimados: no disponibles. La model card recomienda Q4_K_S y Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF | ~9,2 B | no disponible | Apache 2.0 | Fusion multimodal de 16 dominios sobre Qwen 3.5; GGUF listo para llama.cpp |
-| Modelo base inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1 | ~9,2 B | no disponible | Apache 2.0 | Pesos safetensors originales |
-| Qwen 3.5 9B (familia) | ~9 B | no disponible | dependiente de la version | Referencia de arquitectura sin la mezcla de dominios |
-| Otras fusiones Uni-Merge | no disponible | no disponible | Apache 2.0 / segun modelo | Mismo metodo, distinto conjunto de dominios |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Uni-Merge-Qwen3.5-9B-DomainMix-16in1 (GGUF) | 9.197 M | No disponible | Apache 2.0 | Hugging Face (GGUF) | Fusion multimodal de 16 dominios |
+| Qwen 3.5 9B (base) | ~9B | No disponible en esta info | No disponible en esta info | Hugging Face | Modelo original del que deriva la fusión |
+| inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1 | 9.197 M | No disponible | Apache 2.0 | Hugging Face | Versión original sin cuantizar en GGUF |
 
-No se dispone de informacion sobre benchmarks comparativos ni sobre el resto de variantes de la familia, por lo que no se pueden realizar comparaciones de rendimiento cuantitativas.
+Los comparadores se limitan al modelo base y al checkpoint original porque no se dispone de datos de otros modelos de fusión comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una fusion de 16 dominios: la mezcla puede degradar tareas especificas frente al modelo original de cada dominio, aunque no hay benchmarks publicados para verificarlo.
-- Riesgo de alucinacion presente como en cualquier LLM; en ambitos medicos (tags `medical`, `healthcare`) es imprescindible supervision humana.
-- El modelo base es de inclusionAI, pero esta ficha corresponde a la version cuantizada de mradermacher; las cuantizaciones de baja precision (Q2, Q3) pueden introducir degradacion adicional.
-- La cuantizacion es estatica, no ponderada; para mayor calidad existe el repositorio i1-GGUF con cuantizaciones ponderadas.
-- No se especifica ventana de contexto, ni soporte oficial de tool calling/agentes; conviene validarlo en pruebas propias antes de produccion.
-- Los idiomas declarados son ingles, chino y multilingue; el rendimiento en castellano no esta cuantificado.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base inclusionAI por si hay restricciones adicionales no reflejadas aqui.
-- El repositorio ocupa 85,6 GB por contener todas las variantes; descargar solo la cuantizacion deseada.
+- Sesgos conocidos: no disponibles. Al estar entrenado y fusionado por dominios (médico, comercio electrónico, etc.), puede heredar sesgos de cada modelo componente.
+- Riesgo de alucinación: como cualquier LLM/MLLM, puede generar contenido incorrecto, especialmente en dominios sensibles como medical/healthcare. No hay datos de evaluación publicados.
+- Limitaciones de contexto e idioma: no se informa de la longitud de contexto; los idiomas en los metadatos se limitan a inglés, chino y multilingüe, sin garantía de calidad en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y distribución con atribución; no hay restricciones copyleft, pero conviene revisar avisos de atribución del autor y del modelo base.
+- Caveat de producción: las cuantizaciones de baja precisión (Q2_K, Q3_K_*) degradan la calidad; la propia tarjeta marca Q3_K_M como "lower quality". Para uso serio en código o razonamiento se recomienda Q5_K_M o superior.
+- Multimodalidad: hay que descargar además el fichero mmproj correspondiente; sin él, el modelo no procesará imágenes.
+- Sobre la fusión: los modelos fusionados pueden degradar capacidades específicas respecto a los modelos fuente; no se aportan comparativas de benchmarks que lo valoren.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF
-- Modelo base: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1
-- Variante i1-GGUF (cuantizaciones ponderadas): https://huggingface.co/mradermacher/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-i1-GGUF
-- Pagina de resumen del autor: https://hf.tst.eu/model#Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF
-- Publicacion arXiv citada: 2612.38977
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (referencia en README del autor): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Proveedor de infraestructura mencionado: https://www.nethype.de/
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF
+- Modelo original: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-i1-GGUF
+- Página auxiliar de mradermacher: https://hf.tst.eu/model#Uni-Merge-Qwen3.5-9B-DomainMix-16in1-GGUF
+- Paper (referencia arxiv): arxiv:2612.38977
+- Guía de uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Preguntas frecuentes de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

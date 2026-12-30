@@ -2,99 +2,100 @@
 
 ## Resumen
 
-LFM3-Omni-2B-tt-model es un paquete de despliegue comunitario que permite ejecutar el modelo LiquidAI/LFM3-Omni-2B (2.000 millones de parametros) sobre aceleradores Tenstorrent Blackhole P150. Lo mantiene Xylolabs Inc. y no tiene relacion oficial con Tenstorrent Inc. El paquete incluye scripts, manifiesto y kernels de inferencia basados en tensix-runner y tensix-kernels sobre ttnn 0.83.0, con un servidor HTTP compatible con la API de OpenAI.
+LFM3-Omni-2B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo LiquidAI/LFM3-Omni-2B sobre un acelerador Tenstorrent Blackhole P150 mediante el runtime `tensix-runner`, los núcleos `tensix-kernels` y `ttnn==0.83.0`, exponiendo un servidor HTTP compatible con la API de OpenAI. No es un modelo entrenado desde cero, sino un empaquetado de inferencia: los pesos se cargan desde el repositorio Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix en formato `bfp8/` con un tamaño de 2,10 GB y el commit `54eba3b24986`.
 
-El objetivo es llevar un modelo omni de LiquidAI a hardware de inferencia no-GPU (Blackhole), cuantizado en bfp8 y con un peso total de 2,10 GB en disco. Los pesos se cargan desde el repositorio Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix. El caso de uso principal es la ejecucion local en un chip Blackhole individual (perfil p150) o en un QuietBox 2 con cuatro chips p300c.
+El modelo base, LFM3-Omni-2B, procede de LiquidAI y pertenece a la familia LFM3 (modelos fundacionales de tipo Liquid). La ficha del paquete no detalla la arquitectura interna ni los datos de entrenamiento más allá de la referencia al modelo base, por lo que los apartados de arquitectura y capacidades se limitan a lo documentado: generación de texto y soporte de *tool calling* (el propio README incluye una comprobación `tt-model check --tools`).
 
-La relevancia radica en que amplia el ecosistema de despliegue de modelos LiquidAI a accelerators Tensix, con soporte de tool calling y un servidor compatible con OpenAI, aunque con limitaciones importantes: una sola secuencia concurrente (max_num_seqs = 1) y una longitud maxima de contexto de 4.224 tokens.
+Su relevancia es de nicho pero concreta: ofrece una vía reproducible para servir un modelo de 2B con cuantización `bfp8` en hardware Tenstorrent, con una medición de rendimiento publicada (61,0 ms de TTFT y 87,21 tok/s de generación en un chip P150) y un changelog activo (última actualización de 2026-12-29). Es una alternativa comunitaria, no afiliada a Tenstorrent, para entornos de borde con Blackhole y Linux x86_64.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM3-Omni-2B; despliegue sobre Tenstorrent Blackhole Tensix con ttnn 0.83.0) |
-| Parametros totales | ~2B (por el identificador LFM3-Omni-2B; no confirmado en la model card) |
+| Arquitectura | No disponible (el paquete remite al modelo base LiquidAI/LFM3-Omni-2B, familia LFM3) |
+| Parametros totales | 2B (según el nombre del modelo; no se detalla el desglose) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens (max_model_len del servidor OpenAI del paquete) |
-| Tipos de cuantizacion | bfp8 (unico formato soportado en este paquete) |
+| Longitud de contexto | `max_model_len = 4224` configurado en el servidor del bundle |
+| Tipos de cuantizacion | `bfp8` (los pesos del repositorio auxiliar ocupan 2,10 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (pesos); scripts y manifiesto Apache-2.0 |
-| Formato de pesos | bfp8 con layout propietario Tenstorrent Tensix; bundle tt-model (pull/serve/check) |
+| Licencia | `lfm1.0` (pesos); scripts y manifiesto del bundle bajo Apache-2.0 |
+| Formato de pesos | Artefacto `bfp8/` en safetensors según repositorio auxiliar Tenstorrent-Tensix; el repositorio principal es un bundle de despliegue |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion detallada sobre la arquitectura interna del modelo base LiquidAI/LFM3-Omni-2B en la model card consultada. El paquete que nos ocupa no entrena ni ajusta el modelo: es una capa de despliegue que ejecuta los pesos preexistentes de LiquidAI sobre accelerators Blackhole usando tensix-runner y tensix-kernels, con commits fijados en install.sh, sobre ttnn 0.83.0.
+La ficha del repositorio no aporta información sobre la arquitectura interna del modelo base (no se especifica si es transformer, híbrido o de espacio de estado), ni sobre el número de tokens de entrenamiento, composición del dataset o si se aplicaron técnicas de ajuste como RLHF o DPO. Lo único documentado es que el modelo corresponde a LiquidAI/LFM3-Omni-2B y que la variante publicada por Xylolabs es una conversión/optimización para ejecutarse en un chip Tenstorrent Blackhole P150.
 
-El unico dato tecnico de entrenamiento o ajuste disponible es que los pesos cargados provienen del repositorio Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix (revision 54eba3b24986, directorio bfp8/, 2,10 GB). El paquete expone un servidor HTTP compatible con OpenAI; la primera ejecucion compila kernels TT-NN por longitud de prompt en .tt-cache, lo que introduce latencia inicial. El changelog del 2026-12-27 menciona mejoras en el manejo de resultados de herramientas en el formato propio del modelo, errores mas claros en peticiones invalidas y la preservacion de etiquetas de herramientas en las respuestas.
+La innovación técnica documentada reside en el stack de inferencia, no en el entrenamiento: `tensix-runner` y `tensix-kernels` (con *commits* fijados en `install.sh`) sobre `ttnn==0.83.0`, con pesos en `bfp8` y compilación de kernels TT-NN por longitud de *prompt* en el directorio `.tt-cache` durante el primer arranque. El servidor es monotónica (single-request, `max_num_seqs = 1`, `max_model_len = 4224`). El repositorio auxiliar Tenstorrent-Tensix contiene datos de divergencia KL y de precisión en verificación de respuestas, pero no se reproducen en la ficha del bundle.
 
 ## Capacidades
 
-- Generacion de texto via servidor HTTP compatible con la API de OpenAI.
-- Tool calling / function calling: el paquete incluye una comprobacion con `tt-model check --tools` y el changelog indica soporte para devolver resultados de herramientas en el formato del modelo.
-- Razonamiento multi-paso encadenado con herramientas, sujeto al limite de contexto de 4.224 tokens.
-- Capacidades omni heredadas del modelo base LiquidAI/LFM3-Omni-2B (segun el nombre del modelo); la model card del paquete solo declara pipeline text-generation.
-- Idiomas: no disponible.
-- Modo thinking o etiquetas think: no disponible en la documentacion del paquete.
-- Vision y audio: el modelo base se llama Omni, pero el paquete no documenta soporte de entrada multimodal en el servidor expuesto.
+- Generación de texto autoregresiva mediante servidor HTTP compatible con la API de OpenAI (`tt-model serve --port 20000`).
+- Soporte de *tool calling* / *function calling* (verificable con `tt-model check --tools`).
+- Streaming de respuestas con preservación de listas en el *stream* y ocultación de cadenas de parada (según el changelog de 2026-12-30).
+- Tipos de argumentos preservados en las llamadas a herramientas (según el changelog de 2026-12-30).
+- Capacidades de omni-modalidad, visión o audio: no disponibles en la documentación del bundle (el nombre del modelo base sugiere "Omni", pero no se especifica qué modalidades cubre realmente en este despliegue).
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistente local en Blackhole P150: el paquete arranca con `tt-model serve` en el puerto 20000 y expone un endpoint compatible con OpenAI, lo que permite conectar clientes existentes sin adaptadores. Apropiado para demostraciones y prototipos en hardware Tensix.
-- Automatizacion con tool calling: `tt-model check --tools` valida el flujo de funcion-calling; util para agentes que necesitan invocar APIs locales dentro de un entorno controlado con un unico usuario.
-- Evaluacion comparativa de accelerators: el perfil p150 publica metricas de TTFT (64,5 ms), pp (7.936,2 tok/s), tg (78,89 tok/s) y consumo (47,3 W), utiles para estudios de eficiencia energetica frente a GPU.
-- Despliegue en QuietBox 2: la model card reporta mediciones en QuietBox 2 (4x Blackhole p300c, 180 W TDP), lo que permite ejecutar el modelo en un nodo de laboratorio sin GPU.
-- Generacion de codigo asistida en local: el modelo base es de 2B parametros y el paquete expone tool calling; adecuado para autocompletado y generacion de codigo de corta longitud en entornos air-gapped.
-- Sustitucion de endpoints OpenAI en pipelines internos: al mantener API compatible, se puede redirigir un pipeline existente al servidor tt-model cambiando solo la URL base y la clave, con la limitacion de una sola secuencia concurrente.
-- Pruebas de regresion de modelos cuantizados: el formato bfp8 y la cache de kernels .tt-cache permiten comparar precision y tiempos frente a versiones en otras plataformas.
+- Asistente de texto en borde con Blackhole: servir un modelo de 2B en un dispositivo QuietBox 2 o P150 con una ventana de 4.224 tokens cubre conversaciones cortas y tareas de resumen sobre documentos pequeños sin salir del hardware local.
+- Automatización con herramientas en entornos aislados: el soporte de *tool calling* y la preservación de tipos de argumentos permiten orquestar llamadas a APIs o scripts locales desde un servidor OpenAI-compatible.
+- Prototipado de agentes de uno o dos pasos: con `max_num_seqs = 1` el modelo está pensado para uso secuencial, adecuado para pruebas de flujo agente (planificación + ejecución) en una máquina de desarrollo.
+- Integración en pipelines de CI/CD de modelos: el paquete `tt-model` permite `pull`, `serve`, `check` y `stop` de forma reproducible (requiere Linux x86_64, TT-KMD >= 2.11), útil para validar regresiones de precisión o latencia.
+- Evaluación de cuantización `bfp8` frente a los pesos originales: el repositorio auxiliar publica divergencia KL y precisión de respuesta, lo que permite comparar el impacto de la cuantización en tareas de generación y de llamada a funciones.
+- Servicio de inferencia de baja concurrencia con presupuesto de potencia limitado: el rendimiento medido (61,0 ms de TTFT, 87,21 tok/s, 50 W en un chip P150) encaja en escenarios de una sola petición simultánea donde importa el consumo.
+- Ejecución local con fines de investigación: permite experimentar con el modelo LiquidAI LFM3-Omni-2B sin GPU NVIDIA, siempre que se disponga de un Blackhole P150.
 
 ## Benchmarks y rendimiento
 
-La model card publica datos de rendimiento de inferencia (no de calidad de modelo):
+Datos de rendimiento publicados en la model card del bundle (medidos en QuietBox 2 con 4x Blackhole `p300c`, 180 W TDP y `ttnn==0.83.0`):
 
-| Profile | ISL | OSL | Users | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p150 | 512 | 128 | 1 | 64,5 | 7.936,2 | 78,89 | 47,3 | 0,574 |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 61,0 | 8.388,5 | 87,21 | 50,0 | 0,544 | 1 chip bfp8; 91,79 tok/s en 512 tokens nuevos |
 
-Nota de la card: mediciones sobre QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0); el perfil de 1 chip bfp8 con d4096 arroja 77,50 tok/s en tg. Para divergencia KL y precision de respuesta, la card remite al repositorio Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix. No hay datos de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) publicados en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos de divergencia KL y precisión de verificación de respuestas se remiten al repositorio Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix y no se reproducen aquí.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Linux x86_64, un chip Tenstorrent Blackhole P150, TT-KMD >= 2.11 y tt-model-manager.
-- VRAM (equivalente en memoria del accelerator): pesos bfp8 de 2,10 GB; el despliegue de 1 chip cabe en el P150 de forma holgada.
-- GPUs recomendadas: no aplica; el paquete no corre sobre CUDA.
-- Configuracion de referencia: QuietBox 2 con 4x Blackhole p300c (180 W TDP); el perfil publicado es de 1 chip.
-- Opciones de despliegue: tt-model (pull/serve/check/stop) con servidor HTTP compatible con OpenAI; tambien se citan tensix-runner, tensix-kernels y vllm como etiqueta, pero el quickstart oficial usa tt-model.
-- Latencia y throughput: TTFT de 64,5 ms con ISL 512, pp de 7.936,2 tok/s y tg de 78,89 tok/s a 1 usuario; consumo de 47,3 W y 0,574 J/tok.
-- Requisito extra: SFPI 7.96.0 se instala en el entorno si falta; la primera ejecucion compila kernels en .tt-cache.
+- Hardware objetivo: 1 chip Tenstorrent Blackhole `P150`; el benchmark se midió en un QuietBox 2 con 4x Blackhole `p300c` (180 W TDP).
+- Sistema operativo: Linux x86_64, con TT-KMD >= 2.11 y el gestor `tt-model` (`tenstorrent/tt-model-manager`).
+- Memoria de pesos: 2,10 GB en `bfp8` (según el repositorio auxiliar); no se publica el pico de VRAM total necesario.
+- GPU consumer (NVIDIA/AMD): no disponible; el paquete está orientado a aceleradores Tenstorrent.
+- Despliegue: `tt-model pull` / `tt-model serve` con servidor HTTP compatible con OpenAI; `install.sh` aprovisiona SFPI `7.96.0` en el entorno virtual del bundle si es necesario.
+- Concurrencia: `max_num_seqs = 1` y `max_model_len = 4224`; el primer arranque compila kernels TT-NN por longitud de *prompt* en `.tt-cache`, lo que añade latencia inicial.
+- Rendimiento estimado: tanto prefill de 8.388,5 tok/s y generación de 87,21 tok/s con TTFT de 61,0 ms a ISL 512 y OSL 128 con un usuario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Hardware | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Observaciones |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B-tt-model | ~2B | 4.224 | bfp8 | Blackhole P150 / QuietBox 2 | lfm1.0 (pesos) |
-| LiquidAI/LFM3-Omni-2B | no disponible | no disponible | no disponible | GPU / CPU segun el modelo base | lfm1.0 |
-| Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix | ~2B | no disponible | bfp8 | Tensix | lfm1.0 |
+| Xylolabs/LFM3-Omni-2B-tt-model | 2B | 4.224 (config. del servidor) | lfm1.0 (pesos) / Apache-2.0 (scripts) | Tenstorrent Blackhole P150 | Paquete de despliegue comunitario; tool calling; 87,21 tok/s tg |
+| LiquidAI/LFM3-Omni-2B | 2B | no disponible | lfm1.0 | GPU/NVIDIA y otros | Modelo base original; referencia de calidad |
+| Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix | 2B | no disponible | lfm1.0 | Tenstorrent Blackhole | Repositorio de pesos bfp8 (2,10 GB) con KL y precisión de respuesta |
 
-La comparativa con alternativas de 2B en otros accelerators (por ejemplo, GPUs) no esta disponible en la informacion proporcionada; no hay datos de rendimiento de modelos equivalentes para cuantificar la diferencia.
+No se dispone de datos comparativos de calidad con otros modelos de 2B en la información proporcionada; la comparativa se limita a variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola peticion concurrente: max_num_seqs = 1; no apto para cargas multi-usuario sin encolar peticiones.
-- Ventana de contexto efectiva de 4.224 tokens (max_model_len), inferior a la habitual en modelos comparables; los prompts largos fallaran o se truncaran.
-- Solo se soporta cuantizacion bfp8 en este paquete; no hay versiones GGUF ni otras precisiones documentadas.
-- Primera ejecucion lenta por compilacion de kernels TT-NN en .tt-cache; la latencia depende de la longitud del prompt.
-- Dependencias fragiles: TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0 y commits fijados de tensix-runner y tensix-kernels.
-- Riesgo de alucinacion propio de modelos de 2B parametros; no hay evaluaciones de calidad publicadas en el paquete.
-- Licencia de pesos lfm1.0: revisar LICENSE-MODEL antes de uso comercial; los scripts y el manifiesto son Apache-2.0.
-- Proyecto comunitario de Xylolabs: no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- La fecha de creacion del repositorio (2026-12-20) y el bajo numero de descargas y likes indican que el paquete es reciente y poco probado en produccion.
+- La ficha no documenta sesgos, composición del entrenamiento ni comportamiento multilingüe del modelo base; no se puede evaluar su riesgo de sesgo a partir de este repositorio.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad o *hallucination rate*; el modelo tiene solo 2B de parámetros y una ventana de 4.224 tokens, lo que lo limita en tareas que requieren razonamiento extenso o contexto largo.
+- Restricción de concurrencia: `max_num_seqs = 1` impide servir múltiples peticiones simultáneas; la latencia de la primera petición incluye compilación de kernels en `.tt-cache`.
+- Dependencia de hardware específico: requiere Linux x86_64, un Blackhole P150 (o equivalente), TT-KMD >= 2.11 y `ttnn==0.83.0`; no es portable a GPU convencional sin otro paquete.
+- Versiones fijadas: los *commits* de `tensix-runner` y `tensix-kernels` están pinneados en `install.sh`; actualizaciones del stack pueden romper la compatibilidad.
+- Licencia: los pesos heredan `lfm1.0` (enlazada en `LICENSE-MODEL`); es necesario revisar sus términos antes de un uso comercial. Los scripts del bundle son Apache-2.0.
+- Proyecto comunitario e independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas mencionadas pertenecen a dicha empresa.
+- El nombre "Omni" no viene acompañado en este repositorio de documentación sobre modalidades de entrada (voz, imagen); conviene verificar las capacidades reales en la ficha del modelo base antes de asumirlas.
+- Procedencia y madurez: el repositorio se creó el 2026-12-20 con 0 descargas y 0 *likes* en el momento de la consulta; no hay evidencia pública de uso en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/LFM3-Omni-2B-tt-model
+- Licencia del modelo: https://huggingface.co/Xylolabs/LFM3-Omni-2B-tt-model/blob/main/LICENSE-MODEL
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Repositorio de pesos: https://huggingface.co/Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix
-- Licencia de pesos: https://huggingface.co/Xylolabs/LFM3-Omni-2B-tt-model/blob/main/LICENSE-MODEL
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos Tenstorrent-Tensix: https://huggingface.co/Xylolabs/LFM3-Omni-2B-Tenstorrent-Tensix
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/lfm3-omni-2b-tt-model/
+- `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager
+- `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq

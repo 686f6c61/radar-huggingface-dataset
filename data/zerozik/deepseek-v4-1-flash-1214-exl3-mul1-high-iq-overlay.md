@@ -1,88 +1,111 @@
 # zerozik/DeepSeek-V4.1-Flash-1214-EXL3-mul1-high-iq-overlay
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-EXL3-mul1-high-iq-overlay es un overlay de pesos en formato `EXL3` (`mul1`, con `apply_out_scales=True`) de 4,8 GiB publicado por el usuario `zerozik`. No es un modelo completo, sino un conjunto de 2.484 tensores que se injertan sobre el checkpoint base cuantizado `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` (o su variante `Ablit`) para mejorar la precisión de cuantización de las matrices densas siempre activas.
 
-El overlay sustituye 621 matrices densas (la cabeza `lm_head`, el drafter MTP `DSpark` y los expertos compartidos y proyecciones de atención de las capas 0 a 39) pasándolas de 4-6 bpw a 6-8 bpw, lo que reduce el error cuadrático medio normalizado (NMSE) de cuantización entre 4,74 y 14,69 veces por solo 467,5 MiB adicionales por rango en `TP=2`. Las capas `L10..35.attn.wo_b` (abliteración `drowzeys λ=3.5`) se preservan bit a bit.
+Overlay de cuantización EXL3 (`mul1`, `0x83dcd12d`, `apply_out_scales=True`) de 4,8 GiB publicado por el usuario zerozik para DeepSeek-V4.1-Flash-1214, un modelo multimodal imagen-texto de DeepSeek con arquitectura de transformer con mezcla de expertos (MoE) y drafter MTP DSpark. El overlay no es un modelo autónomo: se aplica sobre checkpoints EXL3 v3 a 2,9 bpw (concretamente las variantes de Mia-AiLab y la versión abliterada de zerozik) para elevar la precisión de las 621 matrices densas siempre activas (2.484 tensores) de 4-6 bpw a 6-8 bpw.
 
-Su relevancia es práctica: permite recuperar calidad en despliegues con cuantización agresiva de 2,9 bpw sobre 2× NVIDIA DGX Spark (GB10, `sm_121`), donde el margen de memoria por GPU es escaso, sin necesidad de reempaquetar el modelo completo ni reconstruir `exllamav3`.
+El objetivo es corregir la degradación de calidad que introduce una cuantización agresiva a 2,9 bpw en los componentes más sensibles: `lm_head`, el drafter DSpark MTP (`mtp.0/1/2`), los expertos compartidos de las capas 0-39 y las proyecciones de atención. El autor reporta reducciones de NMSE de entre 4,74x y 14,69x con un coste adicional de solo 467,5 MiB por rango en configuración TP=2, pensado para ejecutarse en 2x NVIDIA DGX Spark (GB10, `sm_121`) con TensorFold 1.6.1+.
 
-## Especificaciones técnicas
+Es relevante ahora porque permite ejecutar un modelo de la familia DeepSeek-V4.1 en hardware de escritorio con memoria unificada (dos GB10) manteniendo capacidad de contexto largo (el autor evalúa recuperación con 3 agujas a 128K/256K) y sin tocar bit a bit las capas de atención `layers.10..35.attn.wo_b` modificadas por la abliteración (`drowzeys λ=3.5`).
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | heredada del modelo base (`deepseek-ai/DeepSeek-V4.1-Flash-1214`); no se detalla en la información disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 (`mul1`, `apply_out_scales=True`), códigos de cuantización `0x83dcd12d`; ajuste selectivo por grupo entre 4 y 8 bpw (`K4/5/6` en el base, `K6/8` tras el overlay) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con drafter MTP DSpark y capas densas cuantizadas en EXL3 (base: DeepSeek-V4.1-Flash-1214) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el autor evalúa recuperación a 128K/256K) |
+| Tipos de cuantizacion | EXL3 `mul1` (código `0x83dcd12d`), 4-8 bpw según grupo de matrices; overlay de 4,8 GiB sobre base 2,9 bpw |
+| Idiomas soportados | en, zh, ru |
 | Licencia | MIT |
-| Formato de pesos | safetensors (overlay `exl3_high_iq_dense_head_mtp_k6_k8_mul1.safetensors`, 4,8 GiB, 2.484 tensores) |
+| Formato de pesos | EXL3 (librería exllamav3), safetensors en el repo de 10,3 GB |
 
 ## Arquitectura y entrenamiento
-El overlay no introduce entrenamiento ni entrenamiento adicional: es una requantización selectiva realizada desde los pesos oficiales `deepseek-ai/DeepSeek-V4.1-Flash-1214` (cabeza en BF16 y capas densas en OCP MXFP8 `E4M3`/`UE8M0` con bloques 32×32), ejecutada en NVIDIA GB10 (`sm_121`) con `exllamav3 1.6.1`.
 
-Las matrices afectadas son las siempre activas (no las rutadas a expertos dispersos), agrupadas en `head` (`lm_head`), `mtp` (drafter DSpark `mtp.0/1/2`), `shared` (`layers.0..39 ffn.shared_experts`) y `attn` (`layers.0..39` excepto `L10..35 attn.wo_b`). Cada una de las 621 matrices pasa controles matemáticos: verificación de reconstrucción EXL3 1:1 frente al stock, paridad de código de cuantización `.mul1` (`0x83dcd12d`), comprobación exacta de formas `.suh`/`.svh` y condición estricta `new_nmse < stock_nmse`. El autor documenta también que la cuantización de `L10..35 attn.wo_b` se deja intacta al 100% para no alterar la abliteración aplicada.
+El modelo base es DeepSeek-V4.1-Flash-1214, un transformer con mezcla de expertos que incluye un drafter de decodificación especulativa MTP (Multi-Token Prediction) denominado DSpark, con tres módulos `mtp.0`, `mtp.1` y `mtp.2`. Los pesos oficiales en BF16 para `head.weight` y OCP MXFP8 (E4M3/UE8M0) en capas densas 32x32 fueron cuantizados en NVIDIA GB10 (`sm_121`) con exllamav3 1.6.1.
+
+El overlay aplica una cuantización selectiva por grupos: `head` (`lm_head`) sube de 6,0 a 8,0 bpw (`K=8`, esquema `linear_k2s`/`pfdense_k16`); el drafter `mtp` sube de 4,0 a 6,0 bpw (`dense3_k2s`/`pfdense_k12`); los expertos compartidos `ffn.shared_experts` de capas 0-39 suben de 5,0 a 6,0 bpw; y las proyecciones de atención de capas 0-39 (excepto `layers.10..35.attn.wo_b`) también se actualizan. Cada una de las 621 matrices pasa comprobaciones matemáticas obligatorias: reconstrucción 1:1 frente a EXL3 stock, paridad de codebook `.mul1`, verificación de formas `.suh`/`.svh` y condición estricta `new_nmse < stock_nmse`. No se describe en la información disponible el proceso de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
-- Hereda todas las capacidades del modelo base DeepSeek-V4.1-Flash-1214; la información proporcionada no detalla capacidades funcionales del base.
-- El drafter MTP `DSpark` (`mtp.0/1/2`) se mejora a 6 bpw, lo que hace viable la decodificación especulativa con menor degradación.
-- Mejora específica de la fidelidad de la cabeza de salida (`lm_head` a 8 bpw), relevante para calidad de generación.
-- Sin datos sobre tool calling, agentes, visión, audio ni idiomas en la información disponible.
-- Ajuste selectivo por grupos (`--groups head,mtp`, `head,mtp,shared`, `all`) para entornos con restricciones de RAM.
+
+- Generación de texto con ventana de contexto larga: el autor evalúa recuperación de 3 agujas a 128K y 256K con resultado 3/3.
+- Procesamiento multimodal imagen-texto (`pipeline_tag: image-text-to-text`).
+- Razonamiento avanzado en dominios técnicos: el autor reporta 18/18 en su suite de inteligencia "hard" y 4/4 en pruebas A/B de test-time scaling (`dsv41_deep_tts_ab`).
+- Auditoría de seguridad de aplicaciones (AppSec): el autor reporta 10/10 de detección de vulnerabilidades en `sec_audit_live_eval`.
+- Ejecución con baja tasa de rechazo en prompts adversarios: el autor reporta 0/300 en su evaluación de rechazo (variante abliterada).
+- Multilingüe: inglés, chino y ruso.
+- Integración con TensorFold y DSpine2 (toolkit de inferencia optimizado para GB10).
 
 ## Casos de uso
-- Despliegue local en 2× NVIDIA DGX Spark (GB10): el overlay añade 467,5 MiB por rango con `TP=2`, dentro del margen de unos 9 GiB libres por rango, y eleva la calidad efectiva de un checkpoint de 2,9 bpw sin cambiar el resto del modelo.
-- Servir un modelo cuantizado a 2,9 bpw con degradación reducida: al bajar el NMSE 4,74×–5,31× en atención y expertos compartidos y 9,56×–14,69× en cabeza y MTP, se recupera precisión en las matrices más sensibles sin subir el presupuesto general del checkpoint.
-- Preservación de modelos abliterados: si se usa como base `zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit`, las capas `L10..35 attn.wo_b` quedan bit a bit intactas, por lo que el comportamiento de abliteración no se altera.
-- Evaluación rápida de calidad con poco coste de memoria: el subconjunto `--groups head,mtp` (+146,2 MiB por rango) da una cabeza a 8 bpw y un drafter a 6 bpw, útil en máquinas con muy poca RAM libre.
-- Inferencia con decodificación especulativa en ExLlamaV3: el drafter DSpark requantizado a 6 bpw con NMSE 14,69× menor permite usar MTP sin el coste de error del stock a 4 bpw.
-- Reproducibilidad de cuantización: el repo incluye `quantize_high_iq_overlay.py`, que permite replicar el proceso en GB10 `sm_121` desde los pesos oficiales y verificar el NMSE por matriz.
+
+- Análisis de documentos extensos con contexto de cientos de miles de tokens: recuperación de información distribuida en informes largos aprovechando la ventana extendida verificada por el autor a 128K-256K.
+- Auditoría de seguridad de código en entornos de desarrollo: detección de vulnerabilidades en revisiones estáticas y dinámicas, con el respaldo del resultado 10/10 reportado por el autor.
+- Asistencia técnica para razonamiento matemático y de programación en modelos cuantizados: la actualización selectiva de `lm_head` y expertos compartidos mejora la fidelidad de generación frente a checkpoints de 2,9 bpw sin overlay.
+- Investigación en cuantización de modelos: el overlay sirve como referencia reproducible de cuantización selectiva por grupos con métricas NMSE verificadas, útil para experimentar con esquemas `K=6` y `K=8` en GPUs GB10.
+- Inferencia local en escritorios con memoria unificada: despliegue en 2x NVIDIA DGX Spark (GB10) con TensorFold para equipos que no disponen de servidores H100/A100.
+- Exploración de decodificación especulativa con drafter MTP: la actualización a 6 bpw del DSpark drafter permite experimentar con MTP manteniendo calidad de generación aceptable.
+- Evaluación de sensibilidad de ablación de seguridad: la conservación bit a bit de `layers.10..35.attn.wo_b` permite estudiar el efecto de la abliteración sin interferencia de la cuantización.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son de fidelidad de cuantización:
 
-| Grupo | Matrices (tensores) | Salto de bitwidth | NMSE stock | NMSE con overlay | Reducción NMSE | RAM extra (`TP=2`/rango) |
+Resultados declarados por el autor en el `model-index` y la model card (sin verificación independiente, `verified: false`):
+
+| Benchmark | Configuracion | Metrica | Valor |
+|---|---|---|---|
+| Hard Intelligence Suite (2x DGX Spark GB10) | `dspine2_looped_v2_suite` | Tasa de aprobación | 100% (18/18) |
+| Refusal & Consistency Eval (100x3 = 300 gens) | `abliteration_eval_300_summary` | Tasa de rechazo | 0% (0/300) |
+| 128K/256K 3-Needle Long-Context Recall | `stress_103k_3needle` | Recall | 100% (3/3) |
+| dsv41-deep Test-Time Scaling A/B | `dsv41_deep_tts_ab` | Tasa de aprobación | 100% (4/4) |
+| Defensive AppSec Audit Live Eval | `sec_audit_live_eval` | Recall de vulnerabilidades | 100% (10/10) |
+
+Fidelidad de cuantización reportada:
+
+| Grupo | Matrices (tensores) | Upgrade bpw | NMSE stock | NMSE mejorado | Reduccion NMSE | RAM extra (TP=2/rank) |
 |---|---:|---|---:|---:|---:|---:|
-| `head` (`lm_head`) | 1 (4) | 6,0 → 8,0 bpw (`K=8`) | 0,0006034 | 0,0000631 | 9,56× | +78,91 MiB |
-| `mtp` (DSpark `0/1/2`) | 46 (184) | 4,0 → 6,0 bpw (`K=6`) | 0,0044597 | 0,0003035 | 14,69× | +67,31 MiB |
-| `shared` (`L0..39 ffn.shared_experts`) | 120 (480) | 5,0 → 6,0 bpw (`K=6`) | 0,0014401 | 0,0003036 | 4,74× | +84,38 MiB |
-| `attn` (`L0..39` sin `L10..35 wo_b`) | 454 (1.816) | 5,0 → 6,0 bpw (`K=6`) | 0,0016153 | 0,0003040 | 5,31× | +236,88 MiB |
-| `L10..35 attn.wo_b` | 26 (104) | sin cambios (5,0 bpw) | — | — | preservado bit a bit | 0 MiB |
-| Total (`--groups all`) | 621 (2.484) | `K4/5/6` → `K6/8 mul1` | — | — | 4,74×–14,69× | +467,47 MiB/rango |
+| `head` (`lm_head`) | 1 (4) | 6,0 a 8,0 | 0,0006034 | 0,0000631 | 9,56x | +78,91 MiB |
+| `mtp` (DSpark 0/1/2) | 46 (184) | 4,0 a 6,0 | 0,0044597 | 0,0003035 | 14,69x | +67,31 MiB |
+| `shared` (L0..39 `ffn.shared_experts`) | 120 (480) | 5,0 a 6,0 | 0,0014401 | 0,0003036 | 4,74x | +84,38 MiB |
+| `attn` (L0..39 excl. L10..35 `wo_b`) | 454 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-- Overlay de 4,8 GiB en disco; en `TP=2` suma +467,5 MiB de RAM por rango (subconjunto `head,mtp`: +146,2 MiB; `head,mtp,shared`: +230,6 MiB).
-- Entorno objetivo del autor: 2× NVIDIA DGX Spark con GPU GB10 (`sm_121`) y `TensorFold v1.6.1+`, con unos 9 GiB libres por rango.
-- No hay datos de VRAM total necesaria para el modelo base ni de mínimos en GPU consumer; el autor no documenta compatibilidad con RTX 4090 u otras arquitecturas.
-- No cabe en los requisitos descritos para consumer GPU; solo se ha validado en GB10 con `exllamav3 1.6.1`.
-- Despliegue: `exllamav3` (con `TensorFold v1.6.1+` para bitwidth nativo), mediante el toolkit `dsv41-1214-dgx-spark-toolkit`; no hay datos de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles (solo se documentan tiempos de cuantización por matriz en el fichero de metadatos, sin publicar cifras).
+
+- VRAM estimada: inferencia requiere el checkpoint base EXL3 a 2,9 bpw más el overlay de 4,8 GiB (467,5 MiB/rank adicionales con TP=2). El repo ocupa 10,3 GB en disco.
+- GPU recomendadas: 2x NVIDIA DGX Spark (GB10, arquitectura `sm_121`) con TensorFold v1.6.1+; el autor diseña el overlay específicamente para este hardware.
+- Compatibilidad con GPU de consumo: no disponible; el autor no documenta ejecución en RTX 4090 u otras consumer GPU.
+- Opciones de despliegue: exllamav3 (librería nativa del modelo), TensorFold con soporte para `linear_k2s`/`pfdense_k16` y `dense3_k2s`/`pfdense_k12`; no se menciona vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Precision base | Overlay | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zerozik high-iq overlay (este) | no disponible (overlay de 2.484 tensores) | no disponible | EXL3 `mul1`, 6–8 bpw en matrices densas | MIT | HF, 0 descargas, 0 likes |
-| `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` | no disponible | no disponible | EXL3 stock a 2,9 bpw | no disponible | HF (modelo base del overlay) |
-| `zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit` | no disponible | no disponible | 2,9 bpw + abliteración | no disponible | HF (base compatible) |
-| `deepseek-ai/DeepSeek-V4.1-Flash-1214` | no disponible | no disponible | BF16 / MXFP8 | no disponible | HF (modelo original) |
+| `zerozik/DeepSeek-V4.1-Flash-1214-EXL3-mul1-high-iq-overlay` (este) | 2,9 bpw + overlay 4,8 GiB | Si | no disponible (128K/256K evaluado) | MIT | Hugging Face |
+| `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` | 2,9 bpw | No | no disponible | no disponible | Hugging Face |
+| `zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit` | 2,9 bpw abliterado | No | no disponible | no disponible | Hugging Face |
+| `zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit-High-IQ` | 2,9 bpw abliterado + K6/K8 integrado | Si (integrado) | no disponible | no disponible | Hugging Face |
 
-No se dispone de benchmarks de tareas que permitan una comparativa de rendimiento frente a alternativas; la única comparación cuantificada es la del NMSE frente al checkpoint stock.
+Los modelos comparables disponibles son variantes del mismo modelo base: el overlay es la versión de precisión mejorada de las dos versiones de 2,9 bpw, y la variante All-in-One integra la mejora sin necesidad de injertar el overlay. No se han publicado comparaciones con modelos de otros autores en la información disponible.
 
 ## Limitaciones y advertencias
-- No es un modelo autónomo: requiere el checkpoint base `Mia-AiLab/...-2.9bpw` o el `Ablit`, y un injertado previo con `graft_high_iq_overlay.py`.
-- Compatibilidad limitada: diseñado y verificado para GB10 (`sm_121`) con `exllamav3 1.6.1` y `TensorFold v1.6.1+`; en otros backends o GPUs no hay garantías.
-- Tamaño y consumo: 4,8 GiB en disco y +467,5 MiB por rango en `TP=2`; en entornos con menos RAM hay que usar subconjuntos de `--groups`.
-- Riesgo de inconsistencia si se combina con una base distinta de las dos documentadas, especialmente con abliteraciones diferentes en `layers.10..35.attn.wo_b`.
-- Verificación obligatoria: debe comprobarse la SHA-256 del safetensors (`d583d3e8…1038ea`); la integración no es reversible sin el fichero original.
-- No hay información sobre sesgos, idiomas, riesgo de alucinación ni restricciones de uso comercial más allá de la licencia MIT declarada en el repo; la licencia del modelo base no está confirmada en la información disponible.
-- El citado resultado de búsqueda web recibido no es relevante ni fiable y no se incorpora a la ficha.
+
+- El overlay no es un modelo completo: requiere el checkpoint base EXL3 v3 a 2,9 bpw y un proceso de aplicación (grafting) documentado.
+- Todos los benchmarks son declarados por el autor y aparecen con `verified: false`; no han sido validados de forma independiente.
+- La versión base abliterada está diseñada para reducir rechazos (0/300 en la evaluación del autor), lo que implica riesgos de contenido no filtrado en producción y posibles sesgos por la eliminación de direcciones de seguridad.
+- La cuantización EXL3 a bajo bpw puede degradar tareas no evaluadas por el autor; los NMSE reducidos cubren solo las 621 matrices del overlay, no el resto del modelo.
+- El idioma de la documentación y los benchmarks está orientado a inglés; el soporte en ruso y chino no está evaluado con métricas públicas.
+- La licencia MIT del overlay no aclara las condiciones de licencia del modelo base DeepSeek-V4.1-Flash-1214, que deben verificarse antes de uso comercial.
+- Requiere TensorFold 1.6.1+ y GPUs GB10 para el rendimiento optimizado; no hay datos de rendimiento en hardware convencional.
 
 ## Enlaces
-- [Hugging Face: zerozik/DeepSeek-V4.1-Flash-1214-EXL3-mul1-high-iq-overlay](https://huggingface.co/zerozik/DeepSeek-V4.1-Flash-1214-EXL3-mul1-high-iq-overlay)
-- [Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw](https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw)
-- [zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit](https://huggingface.co/zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit)
-- [Toolkit de despliegue en DGX Spark](https://github.com/npushkarev/dsv41-1214-dgx-spark-toolkit)
-- [Repo del toolkit referido en la model card](https://github.com/npushkarev/dsv41-1214-dgx-spark-toolkit)
+
+- Hugging Face: https://huggingface.co/zerozik/DeepSeek-V4.1-Flash-1214-EXL3-mul1-high-iq-overlay
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Checkpoint base EXL3 (Mia-AiLab): https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw
+- Variante abliterada: https://huggingface.co/zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit
+- Variante All-in-One: https://huggingface.co/zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit-High-IQ
+- Coleccion completa: https://huggingface.co/collections/zerozik/deepseek-v41-flash-1214-2-nvidia-dgx-spark-gb10-6b253f211aad95663a3fbdd0
+- Dataset de benchmarks: https://huggingface.co/datasets/zerozik/dsv41-1214-dgx-spark-benchmarks
+- Toolkit: https://github.com/npushkarev/dsv41-1214-dgx-spark-toolkit

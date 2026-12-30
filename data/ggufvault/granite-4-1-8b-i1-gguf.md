@@ -2,86 +2,103 @@
 
 ## Resumen
 
-`ggufvault/granite-4.1-8b-i1-GGUF` es una cuantizacion en formato GGUF del modelo base `ibm-granite/granite-4.1-8b`, publicada por el usuario `ggufvault` en el Hub de Hugging Face el 24 de diciembre de 2026 y actualizada el 26 de diciembre del mismo ano. Se trata de una conversión empaquetada para inferencia de texto conversacional, etiquetada con la arquitectura `transformers` y el pipeline `text-generation`, con 8.791.592.960 parametros de pesos completos segun los metadatos del Hub.
+Granite-4.1-8B i1-GGUF es un repositorio de cuantizaciones GGUF del modelo base ibm-granite/granite-4.1-8b, publicado por ggufvault el 24 de diciembre de 2026. El modelo original, desarrollado por IBM, es un LLM causal de 8,79 mil millones de parametros y 128K tokens de contexto, orientado a generacion de texto conversacional con soporte explicito de tool calling y uso de documentos via plantilla de chat XML.
 
-El proposito de este repositorio no es entrenar un modelo nuevo, sino ofrecer pesos en formato GGUF listos para motores de inferencia de bajo nivel (llama.cpp, Ollama y derivados), lo que reduce la barrera para ejecutar un modelo de 8.800 millones de parametros en hardware sin GPU de datacenter. La licencia Apache 2.0 del modelo base se mantiene en la redistribucion, lo que permite uso comercial y modificaciones sin royalties.
+Esta edicion concreta ofrece cuantizaciones no lineales IQ4_NL e IQ4_XS generadas con llama.cpp e imatrix (perfil "i1-GGUF"), con proteccion de tensores de salida y embeddings en Q8_0. El corpus de calibracion, denominado "bartowski_v6", mezcla conversacion multi-turno, function calling, cadenas de razonamiento matematicas y codigo, lo que busca preservar el comportamiento de la plantilla original para herramientas y documentos dentro del espacio reducido de una cuantizacion de 4 bits.
 
-Es relevante ahora porque el formato GGUF con cuantizacion se ha convertido en el estandar de facto para despliegue local, y esta ficha permite evaluar en pocos minutos si la version cuantizada del modelo de IBM encaja en el presupuesto de memoria y en el caso de uso previsto. El repositorio ocupa 10,7 GB en total, lo que sugiere que agrupa multiples ficheros de cuantizacion con distintos niveles de precision.
+El interes practico es la ejecucion local en hardware de consumo (Ollama, llama.cpp, LM Studio, Jan, Open WebUI) con licencia Apache-2.0, sin restricciones de uso comercial conocidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (deducido de la libreria `transformers`; no se detalla en la informacion disponible) |
-| Parametros totales | 8.791.592.960 |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo ocupa 10,7 GB y contiene multiples ficheros GGUF) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Pipeline | text-generation |
-| Etiquetas | gguf, endpoints_compatible, conversational, region:us |
+| Arquitectura | GraniteForCausalLM (transformer causal) |
+| Parametros totales | 8.791.592.960 (8,79B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | IQ4_NL e IQ4_XS (iMatrix); tensor-protected con Q8_0 en salida y embeddings |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
+| Plantilla de chat | Jinja2 embebida en el GGUF (compatible con `--jinja`) |
+| Tokens de parada / EOS | `<\|end_of_text\|>` |
+| Tamano del repo | 10,7 GB |
+| Descargas | 1616 |
+| Likes | 0 |
 | Modelo base | ibm-granite/granite-4.1-8b |
-| Autor del repo | ggufvault |
-| Descargas | 1.291 |
-| Fecha de creacion | 2026-12-24 |
-| Ultima actualizacion | 2026-12-26 |
+| Pipeline | text-generation |
+| Creado / actualizado | 2026-12-24 / 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no documenta la arquitectura interna del modelo base `ibm-granite/granite-4.1-8b`: no se especifica si es un transformer denso convencional o una variante hibrida, ni si emplea atencion lineal, decodificacion especulativa u otras optimizaciones. Lo unico explícito es que el modelo esta exportado para la libreria `transformers` y que su parametrizacion completa alcanza los 8.791.592.960 parametros, lo que lo situa en la categoria de modelos de ~8-9B de parametros.
+El modelo base es un transformer causal de 8,79B parametros (clase GraniteForCausalLM) con ventana de contexto maxima de 131.072 tokens. Esta edicion no reentrena el modelo: solo reempaqueta sus pesos en GGUF mediante llama.cpp, aplicando un perfil de cuantizacion no lineal IQ4_NL / IQ4_XS con matrices de importancia (imatrix) calculadas sobre un corpus mixto. La proteccion de tensores de salida y embeddings en Q8_0 sigue el esquema habitual de los perfiles GGUFVAULT para reducir la degradacion en capas sensibles.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre tecnicas de cuantizacion concretas aplicadas en esta conversion (el sufijo `i1` sugiere una cuantizacion de tipo imatrix, pero no se confirma en la model card). No se ha publicado informacion adicional en el repositorio.
+El corpus de calibracion es el llamado GGUFVault v6 Hybrid (Chat + Tool + Code + CoT), compuesto por `bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Su objetivo es que la cuantizacion conserve, de forma estratificada, la calidad en conversacion multi-turno, llamadas a funciones, razonamiento matematico paso a paso y fragmentos de codigo. No se proporcionan en la informacion disponible datos sobre el preentrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO, innovaciones de atencion). Tampoco se detalla ninguna tecnica de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto de forma conversacional (etiqueta `conversational`).
-- Compatibilidad con endpoints de inferencia (etiqueta `endpoints_compatible`), lo que indica que puede servirse via API estandar de Hugging Face Inference Endpoints o motores compatibles.
-- Uso en pipelines de `text-generation` de la libreria `transformers`.
-- Capacidad multilingue: no confirmada en la informacion disponible.
-- Soporte de tool calling / function calling: no documentado.
-- Capacidades de agentes y razonamiento multi-paso: no documentadas.
-- Capacidades de vision, audio o thinking mode: no documentadas.
+- Generacion de texto conversacional con plantilla Jinja2 incrustada en el archivo GGUF.
+- Tool calling y function calling siguiendo el formato XML `<tools></tools>` y `<tool_call></tool_call>` con argumentos en JSON, definido en la plantilla.
+- Respuestas fundamentadas en documentos: la plantilla incluye bloques `<documents></documents>` con instruccion explicita de alinearse a los hechos suministrados y de declarar cuando la respuesta no esta en los documentos.
+- Razonamiento matematico: el corpus de calibracion incluye openai/gsm8k, lo que sugiere capacidad para problemas aritmeticos de varios pasos.
+- Generacion de codigo: el corpus incluye python_code_instructions_18k_alpaca.
+- Ventana de 128K tokens que permite procesar contextos largos en una sola pasada.
+- Compatible con flujos de agentes multi-turno a traves del mecanismo de tool calling; no se documenta un modo de pensamiento (thinking) explicito ni soporte nativo de vision o audio en la informacion disponible.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Despliegue local en portatil o estacion de trabajo para desarrolladores: al estar en formato GGUF, el modelo puede cargarse con llama.cpp u Ollama sin necesidad de GPU dedicada, usando cuantizaciones de 4-6 bits que caben en 16 GB de RAM.
-- Chat conversacional de bajo coste en aplicaciones de escritorio: la etiqueta `conversational` y el tamano de 8,8B parametros lo hacen adecuado para asistentes integrados en herramientas de escritorio o plugins de IDE, donde no se quiere depender de una API externa.
-- Generacion de texto en entornos sin conectividad: el formato GGUF permite ejecutar el modelo completamente offline, adecuado para escenarios de privacidad estricta donde los datos no pueden salir de la maquina.
-- Prototipado rapido de pipelines de text-generation: compatible con `transformers` y con endpoints, permite validar una idea con el mismo artefacto que luego se movera a produccion.
-- Servicios de inferencia self-hosted en CPU o GPU de gama media: el repositorio ofrece ficheros GGUF de distintos tamanos dentro de los 10,7 GB totales, permitiendo elegir el balance entre calidad y memoria segun el hardware.
-- Educacion y experimentacion con modelos de gran lenguaje: los pesos cuantizados son un material didactico accesible para estudiar comportamiento, sesgos y limites de un modelo de ~9B sin requerir infraestructura de datacenter.
+- Atencion al cliente automatizada: la plantilla de chat soporta turnos multiples y la ventana de 128K permite mantener el historial de una conversacion larga sin truncar. El formato de llamada a herramientas facilita consultar APIs internas (pedidos, facturas) de forma estructurada y auditable.
+- RAG o asistente sobre documentacion interna: la plantilla incorpora bloques de documentos con instrucciones anti-alucinacion explicitas ("strictly aligning with the facts in the provided documents"), lo que encaja con un pipeline que inyecte fragmentos recuperados de un vector store.
+- Automatizacion de agentes en local: la combinacion de tool calling en XML con GGUF permite levantarlo en Ollama o LM Studio y conectarle herramientas locales sin enviar datos a terceros.
+- Generacion de codigo en desarrollo: el corpus de calibracion incluye instrucciones de codigo Python, de modo que puede asistir en autocompletado y explicacion de fragmentos integrado en editores o pipelines internos de CI.
+- Resolucion de problemas matematicos paso a paso: la inclusion de GSM8K en la calibracion busca conservar la capacidad de razonamiento aritmetico en cuantizacion de 4 bits, util para tutores o validadores automaticos.
+- Resumen y extraccion de informacion en documentos largos: la ventana de 131.072 tokens permite cargar contratos, informes o transcripciones completas y pedir resumenes o extracciones estructuradas.
+- Prototipado de aplicaciones sin GPU dedicada: al ser GGUF IQ4 de 4 bits, cabe en portatiles con GPU de consumo o incluso CPU con llama.cpp, lo que reduce el coste inicial de pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. El repositorio etiqueta con `eval-results` pero la model card no incluye tabla de resultados (MMLU, HumanEval, GSM8K, etc.) ni comparativa con modelos similares. La unica referencia de evaluacion indirecta es el corpus de calibracion (OpenHermes-2.5, GSM8K, python_code_instructions_18k_alpaca), que no constituye una evaluacion de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se especifica en la informacion disponible. Para un modelo de 8,79B parametros, las cuantizaciones GGUF tipicas de 4 bits ocuparian aproximadamente 4,5-5 GB de pesos, y las de 8 bits unos 9-10 GB, pero estos valores son estimaciones generales no confirmadas por el autor.
-- GPU recomendadas: no disponible en la informacion proporcionada. No hay guia de GPU publicada por el autor.
-- Cabe en consumer GPU: no disponible de forma explicita. El formato GGUF permite inferencia en CPU y en GPUs consumer, pero no se indica una lista concreta.
-- Opciones de despliegue: llama.cpp, Ollama y motores compatibles con GGUF; tambien es compatible con `transformers` y con endpoints de Hugging Face segun los metadatos.
-- Latencia y throughput: no disponible.
+- VRAM estimada: con cuantizaciones IQ4_XS e IQ4_NL de aproximadamente 4 bits por peso sobre 8,79B parametros, el peso ronda los 4,5-5 GB; sumado a la cache KV, el consumo tipico se situa en torno a 6-8 GB para contextos moderados.
+- Contexto largo (128K): la cache KV crece de forma lineal con el contexto; con ventanas de decenas de miles de tokens puede superar los 10-15 GB segun la configuracion de cuantizacion de cache K/V.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para margen amplio con contexto largo; GPU de 8-12 GB suficientes para contextos moderados.
+- Consumer GPU: si cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4070 Ti; en tarjetas de 8 GB funciona con contexto reducido o cuantizacion de cache.
+- CPU: viable con llama.cpp en procesadores con 16 GB o mas de RAM, con throughput menor que en GPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (mencionados en la model card). No se cita vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento del modelo base `ibm-granite/granite-4.1-8b` ni de modelos alternativos de la misma categoria (8-9B parametros, licencia Apache 2.0, GGUF), por lo que no es posible establecer una comparativa cuantitativa con Llama, Mistral o Qwen sin inventar cifras.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ggufvault/granite-4.1-8b-i1-GGUF | 8,79B | 131.072 | Apache-2.0 | GGUF (este repo) | Cuantizacion IQ4 no lineal con imatrix |
+| ggufvault/granite-4.1-8b-GGUF | 8,79B | 131.072 | Apache-2.0 | GGUF (repositorio alterno) | K-quants estandard (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
+| ibm-granite/granite-4.1-8b | 8,79B | 131.072 | Apache-2.0 | Pesos originales (transformers) | Modelo base sin cuantizar |
+| Otras familias de 8B | no disponible | no disponible | no disponible | no disponible | Sin datos comparativos publicados en la informacion disponible |
+
+No se han proporcionado benchmarks que permitan comparar el rendimiento efectivo frente a otras cuantizaciones ni frente a modelos de tamano similar; la unica comparacion objetivable es la de los tres elementos de la misma familia anteriores.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio es practicamente vacia: no describe capacidades, idiomas, contexto, ni evaluaciones, por lo que no se puede garantizar el comportamiento del modelo mas alla de lo que indique el modelo base original.
-- Riesgo de alucinacion: no se documenta ningun analisis; aplican las advertencias generales de los modelos generativos de su clase.
-- Sesgos conocidos: no disponibles. No hay evaluacion de sesgos en la informacion proporcionada.
-- Limitaciones de contexto e idioma: no disponibles. No se confirma que el modelo soporte multilenguaje ni se especifica la ventana de contexto.
-- Licencia: Apache 2.0, permite uso comercial, modificaciones y redistribucion con atribucion y sin garantia. Aun asi, se recomienda verificar la licencia del modelo base `ibm-granite/granite-4.1-8b` antes de usarlo en produccion.
-- Calidad de la cuantizacion: el autor `ggufvault` no publica detalles sobre el metodo de cuantizacion ni sobre verificaciones de calidad frente a los pesos originales.
-- Repositorio de terceros: al no ser un repositorio oficial de IBM, no hay garantia de mantenimiento ni de que los pesos GGUF coincidan exactamente con el modelo base en todas las capas.
-- En produccion, conviene validar el modelo con un conjunto de pruebas propio antes de desplegar, dado que no hay benchmarks publicados.
+- Ausencia de benchmarks publicados: no hay datos de MMLU, HumanEval, GSM8K ni de perplejidad tras la cuantizacion, por lo que la perdida de calidad frente al modelo original es desconocida.
+- Riesgo de alucinacion: sin resultados de evaluacion, no se puede acotar el error de factualidad; en tareas abiertas debe asumirse el riesgo habitual de un LLM de 8B en 4 bits.
+- Sesgos conocidos: no disponibles. No se aporta informacion sobre sesgos demograficos, culturales o linguisticos del modelo base.
+- Idiomas: el repositorio no declara idiomas soportados; no hay garantias de rendimiento fuera del ingles.
+- Contexto largo: la ventana de 128K puede verse degradada por la cuantizacion IQ4 y por la memoria consumida por la cache KV; debe validarse en casos concretos.
+- Restricciones de licencia: Apache-2.0, que permite uso comercial, redistribucion y modificacion con atribucion y conservacion del aviso de licencia. No se han identificado restricciones adicionales en la informacion disponible.
+- Produccion: el repositorio lo mantiene un tercero (ggufvault) y no el autor original (IBM); para entornos criticos conviene fijar una revision concreta del archivo (`revision` en el Hub) por si el repositorio se actualiza o se retira.
+- Fecha de actualizacion del repo: 2026-12-29; versión muy reciente, con 0 likes y 1616 descargas, lo que indica poca validacion por parte de la comunidad.
+- No se documenta compatibilidad con vLLM ni TGI, solo con el ecosistema llama.cpp.
+- El chat template depende de instalar `--jinja` en el runtime; sin ello, el formato de tool calling y documentos no se aplica correctamente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ggufvault/granite-4.1-8b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/granite-4.1-8b-i1-GGUF
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-8b
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la busqueda web proporcionada.
+- Version con K-quants estandard: https://huggingface.co/ggufvault/granite-4.1-8b-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Otros enlaces (papers, blogs, demos): no disponible en la informacion proporcionada.

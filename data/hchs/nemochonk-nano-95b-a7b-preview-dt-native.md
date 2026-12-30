@@ -1,94 +1,107 @@
 # HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-DT-Native es una conversion comunitaria "lossless" del checkpoint base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario HCHs el 27 de diciembre de 2026. El modelo base es un Mixture-of-Experts (MoE) multimodal de Mistral con 95 mil millones de parametros totales y unos 7 mil millones activos por token (de ahi el sufijo A7B). La conversion no reentrena ni recuantiza: preserva los tensores originales, incluidas las representaciones nativas MXFP4 de los expertos y sus escalas, y los reorganiza en tres ficheros propietarios `.dt` (nucleo, expertos y vision) para el runtime experimental **doit**.
 
-NemoChonk-Nano-95B-A7B-Preview-DT-Native es una conversión comunitaria del checkpoint base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario HCHs. No se trata de un modelo nuevo ni de un afinado: el autor declara que la conversión es sin pérdida y que preserva todos los valores, formas y tipos de dato de los tensores originales, incluidos los expertos MXFP4 empaquetados y sus escalas. No añade entrenamiento ni recuantización adicional.
+Su relevancia inmediata es de nicho pero valiosa: permite ejecutar un MoE de 95B en un formato pensado para GPUs AMD RDNA 3/4 con ROCm, con offload de expertos a SSD y un runtime con decodificacion especulativa mediante MTP. El repo ocupa 63,3 GB y el modelo hereda la licencia de pesos abiertos de Mistral 5 (`mistral-5-ecosystem-open-weight-license`), que hay que revisar con atencion antes de cualquier uso comercial. No es un modelo para vLLM, llama.cpp ni Ollama: el formato es especifico de doit.
 
-El valor del artefacto es el formato: los pesos se distribuyen en tres ficheros `.dt` propietarios del motor `doit` (núcleo, 14.336 expertos enrutados más 512 expertos MTP, y codificador de visión), lo que permite ejecutar un modelo de mezcla de expertos de 95.000 millones de parámetros con unos 7.000 millones activos en hardware AMD RDNA 3/4 con ROCm. Es relevante para quien quiera probar pesos Mistral de gran escala en GPU de consumo o workstation AMD sin depender de formatos estándar.
+## Especificaciones tecnicas
 
-El repositorio ocupa 63,3 GB y está bajo la licencia Mistral 5 Ecosystem Open-Weight License, no bajo la licencia MIT del motor `doit`. La ficha se basa exclusivamente en la model card y en los metadatos disponibles; no hay resultados de benchmarks ni datos de entrenamiento publicados en la información proporcionada.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con codificador de visión y cabezas MTP; detalles de capas no disponibles |
-| Parámetros totales | 95B (según el nombre del checkpoint) |
-| Parámetros activos | 7B (según el nombre del checkpoint) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | MXFP4 nativo para expertos (14.336 expertos enrutados y 512 expertos MTP), con escalas originales; sin recuantización adicional |
-| Idiomas soportados | No disponibles |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (el código del motor `doit` es MIT) |
-| Formato de pesos | `.dt` nativo de `doit` (`nano-core.dt`, `nano-experts.dt`, `nano-vision.dt`); no es safetensors ni GGUF |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con encoder de vision y cabezas MTP (decodificacion especulativa) |
+| Parametros totales | 95B (segun ID del modelo base; el repo tiene 14.336 expertos enrutados en el modelo principal y 512 expertos MTP) |
+| Parametros activos | ~7B (segun sufijo A7B del ID; cifra exacta no disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 nativo en expertos enrutados (sin recuantizar en esta release); perfiles opcionales v2 Q3/Q2/Q1 por sensibilidad en repos hermanos |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | `.dt` propietario de doit (nano-core.dt, nano-experts.dt, nano-vision.dt); reconstruible a safetensors originales |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es un transformer MoE de Mistral con mezcla de expertos enrutados, modulos compartidos, encoder de vision con patch merger y adaptador, y cabezas de prediccion multi-token (MTP) usadas como modelo borrador para decodificacion especulativa. La card indica que el modelo principal contiene 14.336 expertos enrutados y 512 expertos MTP, y que el nucleo incluye el router, los expertos compartidos, el tokenizer y los metadatos originales. Los expertos vienen ya en MXFP4 desde el colgamiento original de Mistral.
 
-El checkpoint base es una mezcla de expertos de tipo transformer con 95.000 millones de parámetros totales y 7.000 millones activos, según la nomenclatura del identificador. La model card de esta conversión desglosa los componentes en tres particiones: el núcleo contiene el modelo de lenguaje, los expertos compartidos, el router, los pesos comunes de MTP, el tokenizador y los metadatos originales; la partición de expertos contiene 14.336 expertos enrutados y 512 expertos MTP; y la partición de visión incluye el codificador de visión, el fusionador de parches (patch merger) y el adaptador. Esta estructura confirma que el modelo es multimodal (texto e imagen) y que incorpora cabezas de predicción multi-token (MTP) de la familia Mistral.
-
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO ni sobre innovaciones técnicas del modelo base. Respecto a esta conversión concreta, el único dato técnico relevante es que conserva la representación MXFP4 nativa de los expertos que suministra Mistral, verificable mediante un comprobador que reconstruye cada flujo de bytes safetensors original y compara su SHA-256 con el manifiesto upstream. Esa verificación acredita fidelidad de almacenamiento, no paridad de inferencia. El motor `doit` incluye MTP3 y expertos borrador residentes en GPU cuando hay memoria suficiente.
+Esta release concreta no anade entrenamiento ni cuantizacion: es una conversion de almacenamiento. El verificador de doit reconstruye cada flujo safetensors original y compara su SHA-256 con el manifiesto upstream, lo que garantiza fidelidad de almacenamiento pero no paridad de inferencia. La card distingue explicitamente ambas cosas. Los perfiles Q3/Q2/Q1 (44,70 GB, 41,88 GB y 39,06 GB) sustituyen W1 y W2 de los 14.336 expertos enrutados por bits de signo y selectores vectoriales de cuatro elementos, con escalas comprimidas sin perdida, y mantienen intactos nucleo, vision y expertos MTP.
 
 ## Capacidades
-
-- Generación de texto y razonamiento, presumiblemente con modo de pensamiento asociado a las cabezas MTP3 del motor, aunque la model card no detalla el comportamiento.
-- Procesamiento de imágenes mediante el codificador de visión, el fusionador de parches y el adaptador incluidos en `nano-vision.dt`.
-- Mezcla de expertos con 14.336 expertos enrutados, lo que implica un gran volumen de conocimiento parametrizado con un coste de cómputo por token reducido (aproximadamente 7B activos).
-- Predicción multi-token (MTP) para decodificación acelerada.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes en la información disponible.
-- Cobertura multilingüe: no disponible.
-- Capacidades de audio: no disponibles.
+- Generacion de texto autoregresiva con un MoE de ~7B activos sobre 95B totales, lo que permite densidad de conocimiento de un modelo grande con coste de inferencia de uno mediano.
+- Comprension de imagenes e inferencia multimodal gracias al encoder de vision empaquetado en `nano-vision.dt`.
+- Decodificacion especulativa nativa mediante los 512 expertos MTP, soportada por el runtime (priming de draft KV e indice y snapshots de prefijo).
+- Reutilizacion de prefijos en el runtime (prefill y KV compartido entre modelo principal y MTP), verificada en BF16, FP8 E4M3FN y FP4 E2M1.
+- Verificacion de integridad de pesos con `python -m doit_dt verify`.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
+- Modo pensamiento o razonamiento explicito: no disponible.
 
 ## Casos de uso
-
-- Evaluación de modelos MoE de gran escala en GPU AMD: el formato `.dt` y el runtime basado en ROCm PyTorch e HIP RTC permiten cargar un modelo de 95B/7B activos en tarjetas RDNA 3/4, un escenario donde las herramientas habituales (vLLM, llama.cpp) no cubren este formato.
-- Investigación sobre cuantización MXFP4 nativa: al conservar los expertos empaquetados y sus escalas sin recuantizar, el repositorio sirve como referencia verificable (SHA-256 frente al manifiesto upstream) para estudiar el impacto de MXFP4 frente a FP8 o BF16.
-- Pruebas de decodificación especulativa con MTP3: el motor aprovecha las cabezas MTP del checkpoint para acelerar la decodificación, lo que permite medir ganancias de throughput reales sobre hardware de consumo.
-- Prototipado multimodal texto-imagen: la partición de visión permite tareas de descripción de imágenes, extracción de información de documentos escaneados o razonamiento visual en entornos locales, siempre que el usuario disponga de suficiente VRAM o descarga desde SSD.
-- Validación de paridad de conversiones: el comando `doit_dt verify` reconstruye los safetensors originales, por lo que es útil para auditar pipelines de conversión de pesos de terceros.
-- Desarrollo de servidores de inferencia locales: el repositorio incluye `server.py` con una API local, adecuado para desplegar un endpoint de pruebas interno en una estación de trabajo AMD sin servicios en la nube.
-- Comparación de arquitecturas MoE de 95B en entornos con presupuesto de memoria limitado: los 7B activos hacen viable la inferencia interactiva frente a un modelo denso del mismo tamaño, aunque con offloading a SSD como mecanismo de soporte.
+- Despliegue local en estaciones AMD RDNA 3/4: el runtime experimental esta pensado para ROCm PyTorch e HIP RTC, con offload de expertos a SSD. Resulta adecuado para quien quiera ejecutar un MoE de 95B en una Radeon con 16-48 GB de VRAM usando NVMe como respaldo.
+- Procesamiento multimodal de documentos en infraestructura local: el encoder de vision mas un modelo de lenguaje grande permite analizar capturas, PDFs escaneados y figuras, aunque la memoria efectiva depende del ejemplo de offload a disco.
+- Servidor experimental con API local: el runtime incluye un servidor (`python server.py`) y notas para una API local, util para prototipar agentes o endpoints internos sin dependencias de frameworks convencionales.
+- Evaluacion comparativa de MoE en consumo y offload: el repo publica mediciones propias (ver benchmarks) que sirven de referencia para quien investigue throughput de prefill y reutilizacion de prefijos en arreglos con SSD.
+- Recuperacion de pesos originales: esta release, al ser lossless y verificable por SHA-256, sirve como copia reconstruible del checkpoint Mistral 5 Nano Preview, util para auditar conversiones Q3/Q2/Q1.
+- Laboratorio de decodificacion especulativa con MTP: el runtime implementa por separado el camino MTP y las actualizaciones de prefijo, lo que da un banco de pruebas para tecnicas de aceleracion de inferencia.
+- Analisis de cuantizacion de expertos enrutados: los perfiles por sensibilidad v2 permiten estudiar impacto de reemplazar expertos MXFP4 por representaciones compactas comparando contra este Native de referencia.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La card publica unicamente mediciones de rendimiento del runtime, no del modelo:
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, y la única verificación documentada es la de integridad de almacenamiento (SHA-256 de los flujos safetensors reconstruidos).
+| Medicion | Escenario | Antes | Despues |
+|---|---|---|---|
+| Prefill tok/s | Documento fijo de 4.044 tokens, Windows, Radeon 8060S + NVMe | 200,48 | 311,14 |
+| Time to first token | Mismo escenario | 20,19 s | 13,02 s |
+| Time to first token (documento repetido) | Tras un intercambio, prefijo reutilizado | - | 0,022 s |
+| Time to first token (pregunta distinta, 4.029 tokens compartidos) | - | - | 0,789 s |
+
+La card tambien cita que una version anterior del runtime (revision 985795f, fuera del escenario anterior) mejoro el planificador en arreglos fijos de 240 slots con NVMe interno de 315,90 a 457,47 PP tok/s y de 12,815 s a 8,855 s de primer token. Segun la card, Native, Q3, Q2 y Q1 pasaron controles de paridad de prefill y los Q3/Q2/Q1 pasaron 12 pruebas cortas de generacion.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repositorio pesa 63,3 GB; la inferencia necesita cargar al menos el núcleo y los expertos activos en GPU, con offloading a SSD para el resto de expertos enrutados, según indica la guía de configuración del motor.
-- GPU recomendadas: AMD RDNA 3 y RDNA 4 con ROCm; el runtime experimental usa ROCm PyTorch y HIP RTC. No hay soporte documentado para GPU NVIDIA (A100, H100, RTX 4090) ni para Apple Silicon.
-- GPU de consumo: el motor está orientado a RDNA 3/4, por lo que tarjetas como las de la serie RX 7000/9000 en AMD serían el objetivo; no se especifican modelos concretos ni capacidad de VRAM mínima.
-- Opciones de despliegue: exclusivamente `doit` (`python server.py --model-dir ...`) y el motor/convertidor del proyecto `doit`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.dt` es propietario.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo pesa 63,3 GB en `.dt`; con cuantizacion y offload parcial el runtime gestiona expertos en SSD, por lo que el pico de VRAM depende de cuantos expertos caben en cache. No hay cifras oficiales de VRAM por configuracion en la informacion disponible.
+- GPU recomendadas: el runtime esta disenado para AMD RDNA 3/4 con ROCm, no para CUDA. La card cita como probado un Radeon 8060S (APU Strix Halo con memoria unificada).
+- Consumer GPU: si cabe en una Radeon 8060S con offload a NVMe; otras RDNA 3/4 (7950X/7900 XTX, 9070 XT) no estan verificadas en la card.
+- Opciones de despliegue: exclusivamente **doit** (formato propietario); no es compatible con vLLM, llama.cpp, Ollama ni TGI. El flujo de arranque es `hf download`, `python -m doit_dt verify` y `python server.py`.
+- Latencia y throughput: ver medidos mas arriba (~311 PP tok/s en 4.044 tokens, 13 s de primer token con offload en Windows; 457,47 tok/s en NVMe interno en la configuracion previa). No se publica throughput de decodificacion por token.
+- Almacenamiento: SSD NVMe interno recomendado para los expertos; el repo completo ocupa 63,3 GB y los perfiles Q3/Q2/Q1 bajan a 44,70/41,88/39,06 GB.
+- Requisitos de software: ROCm PyTorch e HIP RTC; las compilaciones y kernels probados quedan documentados en `docs/benchmarks.md`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-DT-Native | 95B totales / 7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | `.dt` (doit) | Conversión comunitaria sin pérdida del checkpoint Mistral; runtime AMD ROCm |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | safetensors (original) | Checkpoint upstream; hardware y formato estándar |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No hay información de modelos comparables en la búsqueda web |
+| Modelo | Parametros | Contexto | Formato | Runtime | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native | 95B totales / ~7B activos | no disponible | `.dt` |
+| doit (AMD RDNA 3/4) | Mistral 5 Ecosystem Open Weight | Release lossless; verifica SHA-256 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B / ~7B | no disponible | safetensors | cualquiera que soporte Mistral | Mistral 5 Ecosystem Open Weight | Checkpoint original; contiene MXFP4 en expertos |
+| HCHs/...-DT-Q3 / Q2 / Q1 | 95B / ~7B | no disponible | `.dt` | doit | Mistral 5 Ecosystem Open Weight | 44,70 / 41,88 / 39,06 GB; expertos enrutados reemplazados por selectores v2 |
+| Otros modelos de 90-100B MoE open weight | no disponible en la informacion | no disponible | - | - | - | No se ofrece comparativa con Qwen, DeepSeek u otros por no disponer de datos |
 
 ## Limitaciones y advertencias
-
-- La conversión no ha sido entrenada ni recuantizada; cualquier defecto del modelo base se hereda íntegramente.
-- La verificación SHA-256 acredita integridad de almacenamiento, no paridad de inferencia: el comportamiento en el runtime `doit` puede diferir del checkpoint original.
-- El runtime es experimental y está limitado a AMD RDNA 3/4 con ROCm; no hay soporte documentado para CUDA ni para CPU.
-- El formato `.dt` es propietario de `doit`; de lo contrario no se puede cargar en vLLM, llama.cpp, Ollama ni TGI.
-- La licencia no es MIT: los pesos quedan bajo Mistral 5 Ecosystem Open-Weight License, con condiciones comerciales separadas que deben leerse completas antes de usar en producción.
-- No hay datos de idiomas soportados, sesgos conocidos ni tasas de alucinación en la información disponible.
-- El repositorio no registra descargas ni likes (0 en ambos) en el momento de la consulta, por lo que no existe evidencia pública de uso o validación por terceros.
-- No se declara afiliación con Mistral; se trata de un trabajo comunitario y no oficial.
-- La ventana de contexto no está documentada, lo que impide planificar aplicaciones que dependan de prompts largos.
+- Runtime experimental y plataforma restringida: el soporte es AMD RDNA 3/4 con ROCm/HIP; no hay compatibilidad CUDA ni planes publicados para NVIDIA.
+- No verificado por terceros: 0 descargas y 0 likes en el repo al momento de la actualizacion. La verificacion SHA-256 garantiza integridad de pesos originales, no calidad de generacion.
+- La card advierte explicitamente que la verificacion de almacenamiento no equivale a paridad de inferencia respecto al checkpoint Mistral original.
+- Licencia de pesos abiertos de Mistral 5: hay que revisar `LICENSE.md`; no es una licencia permisiva estandar y puede tener restricciones para uso comercial o redistribucion.
+- Idiomas y contexto no documentados: no hay informacion sobre idiomas soportados ni longitud maxima de contexto.
+- Riesgo de alucinacion propio de un modelo de lenguaje; sin benchmarks de calidad publicados no se puede acotar la magnitud.
+- Dependencia de disco: el rendimiento depende de tener expertos en NVMe; con HDD o SSD lento el throughput de prefill y decodificacion se degrada.
+- Formato propietario: introduce lock-in respecto a doit y limita la interoperabilidad con el ecosistema habitual.
+- Datos de benchmark: los numeros publicados son mediciones de runtime del propio autor, no ensayos independientes.
+- Nombres del proyecto: "NemoChonk-Nano" y "Mistral 5 Nano Preview" aparecen en la card con identidades cruzadas; conviene consultar el repo upstream de Mistral antes de citar capacidades del modelo base.
+- Riesgo de no usar el modo texto/vision de forma fiable: sin pruebas de calidad y sin datos de idiomas, no se recomienda en produccion sin evaluacion previa.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native
-- Archivos del modelo: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native/tree/main
 - Checkpoint original: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Checksums y informe de reconstrucción: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native/blob/main/nano-native.json
-- Motor `doit`: https://github.com/hanchangha1127/doit
-- Guía de configuración del motor: https://github.com/hanchangha1127/doit/blob/main/agent.md
-- Licencia de los pesos (LICENSE.md del repositorio): https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native/blob/main/LICENSE.md
-- Licencia MIT del código del motor: https://github.com/hanchangha1127/doit/blob/main/LICENSE
-- Parte núcleo: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native/resolve/main/nano-core.dt
-- Parte de expertos: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native/resolve/main/nano-experts.dt
-- Parte de visión: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native/resolve/main/nano-vision.dt
+- Repositorio doit: https://github.com/hanchangha1127/doit
+- Guia de instalacion: https://github.com/hanchangha1127/doit/blob/main/agent.md
+- Notas de benchmarks: https://github.com/hanchangha1127/doit/blob/main/docs/benchmarks.md
+- Documentacion de cuantizacion v2: https://github.com/hanchangha1127/doit/blob/main/docs/quant.md
+- Revision probada del motor: https://github.com/hanchangha1127/doit/tree/985795f7a2388fc8b613c02faaa734b3bf23f1fc
+- Revision segun la card: https://github.com/hanchangha1127/doit/tree/0327379edbec85b297fbbe35eb9e3fc15ba3dfc1
+- Informe de comparativa de prefill: https://github.com/hanchangha1127/doit/blob/main/reports/pp-wmma-comparison.json
+- Selector de chat y modelo: https://github.com/hanchangha1127/doit#model-switching
+- Monitor: https://github.com/hanchangha1127/doit#monitor
+- Perfil Q3: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Q3
+- Perfil Q2: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Q2
+- Perfil Q1: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Q1
+- Informe de reconstruccion y checksums: https://huggingface.co/HCHs/NemoChonk-Nano-95B-A7B-Preview-DT-Native/blob/main/nano-native.json
+- Guia de instalacion (seccion de rendimiento): https://github.com/hanchangha1127/doit/blob/main/agent.md#6-verification-and-performance
+- Mediciones de prefill y reutilizacion de prefijo: https://github.com/hanchangha1127/doit/blob/main/docs/benchmarks.md#prefill-and-prefix-reuse
+- Mediciones de kernels y prefill WMMA: https://github.com/hanchangha1127/doit/blob/main/docs/benchmarks.md#wmma-prefill-and-vectorized-kernels

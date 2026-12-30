@@ -1,87 +1,91 @@
 # stdlogits/sprout-1.1
 
 ## Resumen
+Sprout 1.1 es una familia de modelos base densos de lenguaje desarrollada por Standard Logits, disenados como "organismos de interpretabilidad" para investigacion en interpretabilidad mecanistica. Actualiza la version 1.0 (853M) incorporando atencion multi-cabeza completa (en lugar de GQA 2:1), una compuerta de salida sigmoide de rango completo en Gated DeltaNet y, en la variante bTGA/bGDN, matrices de enrutamiento bilineal por cabeza.
 
-Sprout 1.1 es una suite de modelos base de lenguaje densos de aproximadamente 900 millones de parametros, desarrollada por Standard Logits como "organismos de interpretabilidad" para investigacion en interpretabilidad mecanistica. Se trata de una actualizacion de Sprout v1 (853M) que sustituye la atencion con GQA por atencion multi-cabeza completa (8 cabezas Q y 8 KV) y anade una puerta de salida sigmoide de rango completo sin sesgo en Gated DeltaNet. La arquitectura es hibrida: 16 capas y anchura 1536, combinando 12 capas de Gated DeltaNet con 4 capas de atencion global NoPE.
+La familia se distribuye en tres escalas: `micro` (~900M), `nano` (538M) y `pico` (266M), todas con 16 capas y una mezcla hibrida de 12 capas de Gated DeltaNet y 4 capas de atencion global NoPE. El contexto de entrenamiento es de 4.096 tokens y el dataset utilizado es `HuggingFaceFW/dclm_100BT-shuffled`. La variante insignia `micro` alcanza 897.920.528 parametros (TGA) o 903.163.408 (bTGA/bGDN).
 
-La relevancia del modelo reside en su diseno experimental: dos variantes emparejadas con inicializacion identica byte a byte, mismo orden de datos de entrenamiento (DCLM, `HuggingFaceFW/dclm_100BT-shuffled`) y misma geometria de tronco, que difieren unicamente en matrices bilineales de enrutamiento QK por cabeza (`B_h`). Esto permite comparaciones controladas de alineacion de bases y circuitos internos. El contexto de entrenamiento es de 4096 tokens y el modelo se distribuye bajo licencia MIT en formato PyTorch.
+Su relevancia radica en que ambas variantes `micro` comparten geometria de tronco, inicializacion emparejada byte a byte y orden de datos, diferenciandose solo en las matrices `B_h`. Esto permite comparaciones controladas a nivel de mecanismo, algo poco comun en modelos abiertos de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 12 capas Gated DeltaNet + 4 capas MHA global NoPE; FFN SwiGLU denso (ancho 6656) |
-| Parametros totales | 897.920.528 (TGA) / 903.163.408 (bTGA/bGDN); profundidad 16, d_model 1536 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (contexto de entrenamiento) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Hibrida: 12 capas Gated DeltaNet + 4 capas MHA global NoPE (transformer híbrido con SSM/recurrencia lineal) |
+| Parametros totales | 897.920.528 (TGA micro) / 903.163.408 (bTGA/bGDN micro) / 538.063.920 (nano) / 265.837.136 (pico) |
+| Parametros activos | No aplica (denso, no MoE) |
+| Longitud de contexto | 4.096 tokens en entrenamiento |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (checkpoints); otros formatos no disponibles |
+| Formato de pesos | PyTorch (checkpoints en safetensors presuntamente; no detallado en la model card) |
 
 ## Arquitectura y entrenamiento
+Cada modelo tiene 16 capas repartidas en cuatro celdas de 4 capas. Las capas globales de atencion multi-cabeza (MHA) se ubican en las posiciones L3, L7, L11 y L15, con atencion NoPE (sin codificacion posicional), RMSNorm en Q/K y compuerta de salida. Las 12 capas restantes usan Gated DeltaNet (GDN) con convolucion de kernel 4 y compuerta sigmoide de rango completo sin sesgo. La FFN es SwiGLU densa y los embeddings están desatados (untied) con vocabulario GPT-NeoX de 50.304 tokens.
 
-El modelo combina 12 capas de Gated DeltaNet (GDN) con 4 capas de atencion multi-cabeza global sin codificacion posicional (NoPE) en las capas L3, L7, L11 y L15, organizadas en cuatro celdas de 4 capas. Cada capa GDN usa 16 cabezas de dimension 128, convolucion corta de anchura 4 y una puerta de salida sigmoide de rango completo sin sesgo (en la variante bGDN se anade una matriz `B_h` de 128x128). Las capas MHA emplean 8 cabezas Q y 8 KV de dimension 256, RMSNorm sobre QK y puerta de salida (en bTGA se anade `B_h` de 256x256). El FFN es SwiGLU denso con anchura oculta de 6656, y los embeddings GPT-NeoX estan destados (vocabulario de 50.304 tokens).
-
-El entrenamiento se realizo sobre `HuggingFaceFW/dclm_100BT-shuffled` con el mismo orden de documentos en ambas variantes, hasta un horizonte de 25x equivalente a 18,66B de tokens predichos (paso 17.799, con frontera de cooldown pre-decay en el paso 13.349). La innovacion principal es el enrutamiento QK bilineal: matrices `B_h` por cabeza inicializadas a la identidad sobre la esfera Hyperball de radio raiz de d, aplicadas tras SiLU y normalizacion sobre las queries, que desacoplan los diccionarios de caracteristicas de query y key sin alterar keys, values ni estado de decodificacion. La inicializacion pareada garantiza que todos los pesos compartidos son identicos en el paso 0 y que `B_h = I` arranca con logits identicos.
+La innovacion principal de la variante bTGA/bGDN es el enrutamiento bilineal QK: matrices `B_h` (256x256 en MHA, 128x128 en GDN) inicializadas a la identidad sobre una esfera Hyperball de radio `sqrt(d)`, añadidas tras SiLU y normalizacion sobre las queries, sin modificar claves, valores ni estado de decodificacion. Todas las variantes se entrenaron sobre `HuggingFaceFW/dclm_100BT-shuffled` con el mismo orden de datos. No se reporta uso de RLHF ni DPO: son modelos base preentrenados.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles (modelo base, sin ajuste instructivo).
-- Razonamiento de sentido comun y comprension lectora evaluados en tareas zero-shot (HellaSwag, PIQA, ARC, Winogrande, BoolQ, OBQA, SciQ, LAMBADA).
-- Procesamiento de secuencias de hasta 4096 tokens con atencion hibrida eficiente (GDN + MHA global).
-- Capacidades de interpretabilidad mecanistica: pesos disenados para alineacion de bases coordenadas, con unidades muertas del 0,0% y curtosis excesiva alta en neuronas MLP, OV y QK.
-- Soporte de experimentos controlados mediante inicializacion pareada entre variantes TGA y bTGA/bGDN.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto autoregresiva en ingles.
+- Razonamiento basico y respuesta a tareas de sentido comun y comprension lectora (evaluado en HellaSwag, PIQA, ARC, Winogrande, BoolQ, OBQA, SciQ, LAMBADA).
+- Idoneo para investigacion en interpretabilidad mecanistica por diseno (organismos controlados con inicializacion emparejada).
+- Analisis de contribucion por cabeza y comparativas de mecanismos entre TGA y bTGA/bGDN.
+- Contexto de 4.096 tokens para tareas de documento corto o conversacion breve.
+- No se documenta soporte de tool calling, agentes, vision, audio, modo thinking ni capacidades multilingues.
 
 ## Casos de uso
-
-- Investigacion en interpretabilidad mecanistica: el modelo permite analizar alineacion de bases en neuronas MLP, matrices OV y QK gracias a su diseno que favorece bases coordenadas interpretables (curtosis mediana de 36 a 337 en neuronas MLP).
-- Estudios controlados de enrutamiento QK: la pareja TGA vs. bTGA/bGDN, con pesos compartidos identicos en el paso 0, permite aislar el efecto de las matrices `B_h` en el comportamiento del modelo.
-- Experimentos de ablacion de arquitectura: la comparacion con Sprout 1.0 (GQA frente a MHA completa, puerta de salida de rango completo) facilita el analisis del impacto de cada componente hibrido.
-- Generacion de texto en ingles para prototipado: con 900M de parametros y contexto de 4096 tokens, es adecuado para pruebas de continuacion de texto y evaluacion de perplejidad (8,18 en LAMBADA para bTGA/bGDN).
-- Docencia e investigacion academica: la licencia MIT y el tamano moderado facilitan su uso en laboratorios con recursos limitados para estudiar modelos hibridos SSM-atencion.
-- Evaluacion de tecnicas de analisis de circuitos: los logs de telemetria de entrenamiento y evaluacion, junto con las probabilidades exactas por documento, permiten reproducir comparaciones de atribucion.
+- Investigacion en interpretabilidad mecanistica: comparar TGA frente a bTGA/bGDN con la misma inicializacion y datos permite aislar el efecto de las matrices `B_h` en circuitos de atencion.
+- Estudio de hibridos SSM-atencion: proporciona puntos de control a tres escalas (`micro`, `nano`, `pico`) para analizar como escala el rendimiento de Gated DeltaNet frente a MHA global.
+- Reproduccion de experimentos: la misma ordenacion de datos y la inicializacion byte a byte hacen de estos modelos una referencia reproducible para validar tecnicas de interpretabilidad.
+- Benchmark de aprendizaje de caracteristicas: con vocabulario GPT-NeoX y datos DCLM estandar, sirven como base para sondear representaciones lineales.
+- Prototipado docente: modelos de 266M-900M permiten demostraciones en aula con hardware modesto.
+- Baseline para destilacion o ajuste fino en dominio ingles: como modelos base MIT, pueden adaptarse a tareas de generacion de texto en ingles antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot publicados en la model card al horizonte 25x (18,7B de tokens, paso 17.799):
+Resultados zero-shot (`acc_norm` donde aplica, `acc` en otro caso):
 
-| Modelo | Val loss | HellaSwag | PIQA | ARC-E | ARC-C | Winogrande | BoolQ | OBQA | SciQ | LAMBADA (acc / ppl) | Media 9 tareas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sprout 1.1 TGA | 2.675 | 51.4 | 70.8 | 55.8 | 29.4 | 57.3 | 57.3 | 32.4 | 79.8 | 54.4 / 8.29 | 54.3% |
-| Sprout 1.1 bTGA/bGDN | 2.671 | 51.2 | 72.1 | 56.0 | 29.4 | 57.0 | 55.4 | 35.0 | 79.8 | 54.9 / 8.18 | 54.5% |
-| Sprout 1.0 TGA (referencia) | 2.680 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | 54.3% (17,5B tok) |
+| Modelo | Tokens (step) | Val loss | HellaSwag | PIQA | ARC-E | ARC-C | Winogrande | BoolQ | OBQA | SciQ | LAMBADA (acc/ppl) | Media 9 tareas |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sprout 1.1 TGA (micro) | 18,7B (17.799) | 2,675 | 51,4 | 70,8 | 55,8 | 29,4 | 57,3 | 57,3 | 32,4 | 79,8 | 54,4 / 8,29 | 54,3% |
+| Sprout 1.1 bTGA/bGDN (micro) | 18,7B (17.799) | 2,671 | 51,2 | 72,1 | 56,0 | 29,4 | 57,0 | 55,4 | 35,0 | 79,8 | 54,9 / 8,18 | 54,5% |
+| Sprout 1.1 bTGA/bGDN (nano) | 10,5B (13.352) | 2,798 | 44,2 | 68,6 | 52,1 | 26,7 | 54,4 | 60,2 | 31,8 | 77,7 | 48,0 / 11,45 | 51,5% |
+| Sprout 1.1 bTGA/bGDN (pico) | 4,67B (8.905) | 2,995 | 35,9 | 65,0 | 45,0 | 24,1 | 51,1 | 53,2 | 29,6 | 72,1 | 41,3 / 18,95 | 46,4% |
+
+Referencia interna: Sprout 1.0 TGA (micro, 17,5B tokens) obtuvo val loss 2,680 y 54,3% de media en las 9 tareas. En la comparativa emparejada micro, bTGA/bGDN mejora ligeramente a TGA (54,5% frente a 54,3%; PIQA 72,1 vs 70,8; OBQA 35,0 vs 32,4). No se incluyen comparativas con modelos externos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precision completa (FP32): en torno a 3,6 GB de pesos; en BF16/FP16, aproximadamente 1,8 GB, mas overhead de activaciones y cache KV para 4096 tokens.
-- GPU recomendadas para inferencia: cualquier GPU con 4 GB o mas de VRAM en BF16; modelos como RTX 3060, RTX 4070, RTX 4090, A100 o H100 son suficientes.
-- Cabe en GPU de consumo: si, en todas las GPUs consumer modernas con al menos 4 GB de VRAM en BF16 (RTX 3060 en adelante) y en GPUs integradas solo con cuantizacion (no confirmada por el autor).
-- Opciones de despliegue: el repo distribuido es PyTorch; no se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI. La conversion a GGUF u otros formatos requeriria trabajo adicional no documentado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: ~1,8 GB para `micro` (~900M), ~1,1 GB para `nano` (538M) y ~0,5 GB para `pico` (266M).
+- En cuantizacion int8 o int4 la huella se reduce aproximadamente a la mitad y a la cuarta parte, aunque no se documentan formatos de cuantizacion soportados.
+- GPU recomendadas: `micro` puede ejecutarse en RTX 3060/4060 8GB o superiores, y en A100/H100 para servido de mayor throughput. `nano` y `pico` caben en GPUs consumer de 4-8 GB.
+- Cabe en GPU consumer: si, en todas las escalas; `micro` en tarjetas con 4GB o mas en BF16, `pico` incluso en portatiles con 2-4 GB.
+- Opciones de despliegue: al ser modelos PyTorch con arquitectura hibrida GDN+MHA, no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada. La ejecucion de referencia es mediante PyTorch y checkpoints del repo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|
-| Sprout 1.1 (TGA / bTGA-bGDN) | 898M / 903M | 4096 | MIT | 54,3% / 54,5% media 9 tareas; val loss 2,675 / 2,671 | Hugging Face (repo propio) |
-| Sprout 1.0 | 853M | no disponible | no disponible | 54,3% media 9 tareas (17,5B tokens); val loss 2,680 | Hugging Face (`stdlogits/sprout`) |
-| Modelos hibridos comparables (p. ej. Mamba, Zamba) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion facilitada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Sprout 1.1 micro | 897,9M / 903,2M | 4.096 | MIT | Hibrido GDN+MHA; foco en interpretabilidad |
+| Sprout 1.0 | 853M | No disponible | MIT | Version previa con GQA 2:1, sin compuerta de rango completo |
+| Sprout 1.1 nano | 538M | 4.096 | MIT | Misma arquitectura a menor escala |
+| Sprout 1.1 pico | 265,8M | 4.096 | MIT | Misma arquitectura a escala minima |
+
+No se dispone en la informacion proporcionada de datos comparativos con modelos externos de tamano similar (Pythia, OLMo, SmolLM, etc.), por lo que la comparativa externa queda como no disponible.
 
 ## Limitaciones y advertencias
-
-- Es un modelo base sin ajuste instructivo: no sigue instrucciones de forma fiable ni tiene alineacion de seguridad.
-- Solo soporta ingles; no se documentan capacidades multilingues.
-- Ventana de contexto limitada a 4096 tokens, lo que restringe tareas que requieran contexto largo.
-- Riesgo de alucinacion inherente a un modelo base entrenado sobre DCLM, un dataset web; los datos de sentido comun (OBQA 32,4-35,0%) y ARC-C (29,4%) son bajos, lo que refleja capacidad limitada en razonamiento complejo.
-- No se han publicado sesgos especificos ni evaluaciones de seguridad; el dataset DCLM puede introducir sesgos propios de datos web.
-- Licencia MIT: permite uso comercial sin restricciones, pero el modelo no esta calibrado ni validado para aplicaciones de produccion.
-- No se documentan formatos de cuantizacion ni soporte para frameworks de inferencia optimizados (vLLM, llama.cpp), lo que puede complicar su despliegue en produccion.
-- El modelo esta orientado a experimentos de interpretabilidad; su rendimiento en tareas downstream es modesto en comparacion con modelos mas grandes y no debe considerarse apto para tareas exigentes sin evaluacion adicional.
+- Modelos base preentrenados: no estan alineados con instrucciones, no tienen RLHF/DPO y requieren ajuste fino para tareas conversacionales o de seguimiento de instrucciones.
+- Contexto limitado a 4.096 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Solo ingles; no hay cobertura multilingue documentada.
+- Rendimiento modesto en razonamiento y sentido comun (media 9 tareas de 54,5% en `micro`, 46,4% en `pico`); no aptos para tareas de razonamiento complejo en produccion.
+- Riesgo de alucinacion inherente a modelos base sin alineacion.
+- Sesgos: no se documenta analisis de sesgos; al entrenarse sobre DCLM, hereda los sesgos y distribucion de ese corpus.
+- Licencia MIT: permite uso comercial sin restricciones, pero no se ofrece soporte ni garantias.
+- Soporte de herramientas de inferencia (vLLM, llama.cpp, Ollama) no confirmado; requiere codigo de referencia.
+- Creado en diciembre de 2026 con 0 descargas y 4 likes; comunidad muy reducida, sin validacion externa.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/stdlogits/sprout-1.1
-- Version anterior: https://huggingface.co/stdlogits/sprout
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/dclm_100BT-shuffled
+- Hugging Face: https://huggingface.co/stdlogits/sprout-1.1
+- Version anterior Sprout 1.0: https://huggingface.co/stdlogits/sprout
+- Dataset: https://huggingface.co/datasets/HuggingFaceFW/dclm_100BT-shuffled
+- Paper, blog, repositorio o demo: no disponibles en la informacion proporcionada.

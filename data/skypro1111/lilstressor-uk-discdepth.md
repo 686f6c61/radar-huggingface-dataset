@@ -2,124 +2,111 @@
 
 ## Resumen
 
-`lilstressor-uk-discdepth` es un modelo compacto de acentuación léxica del ucraniano (detección de la sílaba tónica, pipeline `token-classification`) desarrollado por el usuario `skypro1111`. Resuelve un problema muy concreto del procesado del habla y del texto en ucraniano: asignar el acento correcto a cada palabra, incluidos homógrafos que solo se distinguen por el acento y por el contexto oracional. Con 23,28 M de parámetros, está diseñado para integrarse en pipelines de TTS, ASR post-procesado y anotación lingüística.
+`lilstressor-uk-discdepth` es un modelo de clasificación de tokens (token classification) especializado en la detección de la sílaba tónica en palabras del ucraniano, incluyendo homógrafos y casos que requieren contexto entre frases. Lo desarrolla el autor `skypro1111` y se publica bajo licencia Apache 2.0 con pesos en formato ONNX. Con 23,28 millones de parámetros, su propósito es servir como componente de acentuación para sistemas de texto a voz (TTS), pipelines de procesamiento lingüístico y herramientas de corrección o anotación del ucraniano.
 
-La versión `v21` introduce una arquitectura denominada Discourse-Depth: un núcleo compacto de 8 capas efectivas en modo rápido (`8L_fast`, fichero `model.onnx`) y hasta 12 capas efectivas mediante la reutilización recurrente de las capas intermedias `[L2..L5] × 2` (`model_12l.onnx`, salida temprana adaptativa `ee0.05`). Incorpora un módulo de atención jerárquica entre oraciones (`SentenceTopicBus`, ~0,25 M de parámetros) que aporta contexto discursivo sin entradas adicionales, y funciona de forma totalmente neuronal: sin diccionarios, sin parsers morfológicos y sin token `<unk>`.
+La versión `v22_pure` combina una arquitectura de profundidad recurrente en las capas intermedias (`[L2..L5] × 2`, lo que da 12 capas efectivas) con un mecanismo de bus jerárquico entre frases denominado `SentenceTopicBus`, pensado para resolver la acentuación de homógrafos cuyo estrés depende del discurso circundante. El modelo es completamente neuronal: no usa diccionarios, analizadores morfológicos ni tokens desconocidos, y ofrece un modo adaptativo de salida temprana que conmuta entre 8 y 12 capas.
 
-Es relevante porque combina un tamaño lo bastante pequeño para inferencia en CPU con un rendimiento declarado por el autor del 95,59 % de puntuación compuesta en UK-StressBench v1.0.2 y 79,58 de Macro-F1 oficial en la tarea UNLP 2025 de acentuación del ucraniano, acercándose a modelos maestros de 350-410 M en homógrafos frecuentes (99,82 de Macro-F1). Se distribuye bajo licencia Apache 2.0, con etiquetado en ONNX y pesos PyTorch, y soporta únicamente ucraniano.
+Su relevancia actual radica en que, con un tamaño muy reducido (alrededor de 33 veces menor que el conjunto de modelos profesores de 767 millones de parámetros usado para destilación), declara superar a esos profesores en el conjunto UNLP 2025 y en palabras fuera de vocabulario, manteniendo latencias de decenas de milisegundos en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente en profundidad (Discourse-Depth), con módulo jerárquico entre oraciones `SentenceTopicBus`, DiffRoPE, LocalConv y SwiGLU |
+| Arquitectura | Red neuronal recurrente en profundidad (recurrent-depth) con bus jerárquico entre frases `SentenceTopicBus`; capas intermedias `[L2..L5] × 2` (12 capas efectivas) y salida temprana adaptativa 8L/12L |
 | Parametros totales | 23,28 M |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el modelo opera por palabras y oraciones; no se declara una ventana numérica de tokens) |
-| Tipos de cuantizacion | No disponible como listado explícito; se distribuyen variantes ONNX (`model.onnx` / 8L_fast y `model_12l.onnx`) y pesos PyTorch |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en ONNX; el autor menciona modos `8L_fast` y `12L` con salida temprana adaptativa) |
 | Idiomas soportados | Ucraniano (`uk`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (carpeta de 0,4 GB) y PyTorch |
+| Formato de pesos | ONNX (librería `onnx`); el autor menciona también PyTorch en las etiquetas del repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de codificadores de carácter a nivel de palabra (`CharWordEncoder` y `HashNgramEmbedder`) y de una fusión por palabra (`WordFuse`, con `d_model=384`). El tronco se organiza en tres bloques: un bloque inicial `Stem` con las capas `[L0, L1]` (DiffRoPE + LocalConv + SwiGLU), un bloque intermedio de capas `[L2, L3, L4, L5]` y un bloque final `Tail` con `[L6, L7]` que alimenta la cabeza de clasificación de sílaba tónica (`StressHead`).
+El modelo es un clasificador de tokens de tipo transformer con una innovación estructural: la profundidad recurrente. Las capas intermedias `[L2..L5]` se aplican dos veces, de modo que el modelo opera con 12 capas efectivas sobre un número menor de capas distintas, lo que reduce el coste de parámetros frente a un modelo denso equivalente. Sobre esa base se añade el `SentenceTopicBus`, una vía jerárquica que transporta información entre frases para desambiguar homógrafos cuyo acento depende del contexto discursivo. El entrenamiento incluye supervisión profunda (`loop1_aux`) y un mecanismo de salida temprana adaptativa que permite ejecutar en modo `8L_fast` o en modo completo de 12 capas con umbral `ee0.05`.
 
-La innovación principal es la profundidad recurrente: en la primera pasada se ejecutan las capas `[L2..L5]`, cuyas representaciones se condensan mediante `SentenceTopicBus` (atención palabra→oración→palabra) y se propagan a `Tail` para producir una salida rápida de 8 capas (`8L_fast`). En la segunda pasada, las mismas capas `[L2..L5]` se reutilizan con inyección condicionada (`mid_loop_gate` + `mid_loop_embed`) y una actualización residual `tanh(mid_loop_alpha)`, y se vuelve a pasar por `SentenceTopicBus`, `Tail` y `StressHead` para obtener la salida efectiva de 12 capas. El entrenamiento emplea supervisión profunda sobre la primera vuelta (`loop1_aux`) y salida temprana adaptativa (`ee0.05`, que alterna entre el modo de 8 y el de 12 capas).
-
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del corpus, el uso de RLHF/DPO ni la receta de destilación desde los modelos maestros. El dataset asociado es `skypro1111/uk-stress-dataset`, descrito como dataset de entrenamiento abierto con garantía de "zero-leakage" respecto al benchmark.
+Según la model card, la versión `v22_pure` se entrenó desde un preentrenamiento nuevo (`v22_world_stage1`) y un conjunto de datos de espectro completo (`v22_clean`), con destilación desde un conjunto de profesores de 767 millones de parámetros (`modern-liberta-large-uk-stressor` y `roberta-wechsel-large-uk-stressor`, combinados con pesos 0,65 y 0,35). El modelo es puramente neuronal: no emplea diccionarios, analizadores morfológicos ni tokens `<unk>`. No se detallan en la información disponible el número exacto de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Predicción de la sílaba tónica a nivel de palabra (POSITIVE/negativa de acento) con salida de tipo `token-classification`.
-- Desambiguación de homógrafos acentuales (`homographs`) usando contexto intraoracional y entre oraciones.
-- Aprovechamiento de contexto discursivo entre oraciones mediante `SentenceTopicBus` (modo 12L / `ee0.05`).
-- Manejo de tokens fuera de vocabulario (OOV) y de nombres propios declarado con un 97,95 % de exactitud.
-- Funcionamiento en CPU a velocidad comparable al modelo denso de 8 capas (`Dense 8L`) en modo `8L_fast`, según el autor.
-- Robustez declarada frente a ruido (99,58 % de exactitud en la prueba de robustez del 8L_fast).
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-turno conversacional.
-- No soporta visión ni audio; el objetivo funcional es la anotación de acento para TTS/ASR.
+- Predicción de la sílaba tónica en palabras ucranianas mediante clasificación de tokens.
+- Resolución de homógrafos (heterónimos) cuyo acento cambia según el significado o el contexto.
+- Desambiguación con contexto entre frases gracias al bus `SentenceTopicBus` (evaluado en el conjunto Discourse Cross-Sentence Strict Pair).
+- Manejo de palabras fuera de vocabulario (OOV) y nombres propios sin recurrir a diccionarios.
+- Robustez frente a ruido en la entrada (evaluada en el conjunto de robustez).
+- Modo de salida temprana adaptativa que permite elegir entre 8 y 12 capas efectivas según latencia o precisión.
+- Integración como componente de pipelines TTS y de anotación lingüística.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS) en ucraniano: la salida del modelo proporciona la sílaba tónica necesaria para colocar la prominencia prosódica y reducir errores de pronunciación en voces neuronales, incluidos los homógrafos.
-- Post-procesado de ASR: al transcribir ucraniano, los homógrafos acentuales generan ambigüedad léxica; el modelo reanota el acento y permite normalizar la transcripción antes de alimentar un índice o un motor de diálogo.
-- Búsqueda y recuperación de texto: indexar por palabra acentuada mejora la coincidencia de consultas con acento explícito y reduce falsos negativos en corpus ucranianos sin acentuar.
-- Anotación lingüística de corpus: generar etiquetado automático de acento en datasets de investigación (los 2 921 enunciados de UK-StressBench y otros corpus) usando el modo `8L_fast` en CPU para volumen alto.
-- Integración en editores y herramientas de corrección ortográfica: la detección de acento diferencial en homógrafos permite sugerir la lectura correcta en un editor que de otro modo no dispondría de diccionario acentual.
-- Evaluación de modelos maestros: el modelo actúa como referencia compacta contra la que comparar fine-tunings de `Modern-LiBERTa-Large` y `RoBERTa-WECHSEL-Large` en el mismo task, sin depender de un maestro de 410 M para pruebas de regresión.
-- Despliegue en entornos sin GPU: con 23,28 M de parámetros y variante ONNX, puede ejecutarse en dispositivos embebidos o servidores de CPU donde un maestro de 350-410 M sería inviable por latencia o memoria.
+- Síntesis de voz (TTS) en ucraniano: el modelo proporciona la posición del acento para cada palabra antes de la conversión texto-a-voz, evitando errores de pronunciación en homógrafos que un diccionario estático no resolvería.
+- Anotación lingüística de corpus: etiquetado automático de la sílaba tónica en textos ucranianos para construir o ampliar datasets de entrenamiento de modelos de voz.
+- Corrección ortográfica y de acentuación: verificación de la acentuación en textos editados o generados, señalando palabras con acento incorrecto o ambiguo.
+- Herramientas educativas de aprendizaje del ucraniano: generación de ejercicios o material didáctico con la acentuación marcada automáticamente, incluidos casos de homógrafos.
+- Procesamiento de nombres propios y palabras OOV: el modelo declara un 99,77 % de precisión en OOV y nombres, lo que lo hace adecuado para textos con topónimos, apellidos o neologismos.
+- Despliegue en entornos con recursos limitados: con 23,28 M de parámetros y latencias de 23,4 ms (1 hilo) y 13,9 ms (4 hilos) en CPU, puede ejecutarse en servidores sin GPU o en dispositivos embebidos dentro de un pipeline de TTS en tiempo real.
+- Análisis de discurso en documentos largos: el bus entre frases permite resolver homógrafos cuyo acento depende de oraciones anteriores, útil en la preparación de locuciones o audiolibros.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en `UK-StressBench v1.0.2` (skypro1111/uk-stressbench):
+Resultados declarados por el autor (no verificados) en el model-index:
 
-| Metrica | Modo / configuracion | Valor | Verificado |
-|---|---|---:|---|
-| Composite Score | 8L_fast ONNX | 95,59 | false |
-| Composite Score | Adaptive ee0.05 | 95,60 | false |
-| Head Homographs Macro-F1 | 8L_fast | 99,82 | false |
-| Longtail Homographs Macro-F1 | 12L | 99,06 | false |
-| Short Phrases Accuracy | 8L_fast | 99,69 | false |
-| Discourse Cross-Sentence Strict Pair | ee0.05 / 12L | 75,76 | false |
-| Unambiguous Word Accuracy | ee0.05 / 12L | 99,94 | false |
-| OOV & Names Accuracy | no disponible | 97,95 | false |
-| Robustness (Noise) Accuracy | 8L_fast | 99,58 | false |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| UK-StressBench v1.0.2 | Composite Score (8L_fast ONNX) | 96,18 % |
+| UK-StressBench v1.0.2 | Composite Score (Adaptive ee0.05 / 12L ONNX) | 96,36 % |
+| UK-StressBench v1.0.2 | Head Homographs Macro-F1 | 99,47 % |
+| UK-StressBench v1.0.2 | Longtail Homographs Macro-F1 | 97,81 % |
+| UK-StressBench v1.0.2 | Short Phrases Accuracy | 99,69 % |
+| UK-StressBench v1.0.2 | Discourse Cross-Sentence Strict Pair (ee0.05 / 12L) | 81,21 % |
+| UK-StressBench v1.0.2 | Unambiguous Word Accuracy | 99,90 % |
+| UK-StressBench v1.0.2 | OOV & Names Accuracy | 99,77 % |
+| UK-StressBench v1.0.2 | Robustness (Noise) Accuracy | 99,58 % |
+| UNLP 2025 Ukrainian Word Stress | Official Macro-F1 (Heteronyms) | 83,00 % |
+| UNLP 2025 Ukrainian Word Stress | PR#3 Macro-F1 (Doublet-Aware) | 89,21 % |
+| UNLP 2025 Ukrainian Word Stress | Heteronym Accuracy | 93,57 % |
+| UNLP 2025 Ukrainian Word Stress | Unambiguous Word Accuracy (8L_fast) | 99,48 % |
 
-Resultados declarados por el autor en el benchmark UNLP 2025 Ukrainian Word Stress:
-
-| Metrica | Modo / configuracion | Valor | Verificado |
-|---|---|---:|---|
-| Official Macro-F1 | 8L_fast | 79,58 | false |
-| PR#3 Macro-F1 | 8L_fast | 85,62 | false |
-| Heteronym Accuracy | ee0.05 / 12L | 92,48 | false |
-| Unambiguous Word Accuracy | ee0.05 / 12L | 99,59 | false |
-
-Según la model card, el avance respecto a las versiones anteriores en la misma familia es de +0,67 puntos porcentuales en UK-StressBench y +0,95 en UNLP sobre `Dense 8L`, y de +5,44 puntos porcentuales en UK-StressBench y +21,82 puntos porcentuales en pares entre oraciones frente a `v17`. Todos los resultados están marcados como no verificados por el autor.
+La model card compara además este modelo con el conjunto de profesores de 767 M de parámetros (`modern-liberta-large-uk-stressor` + `roberta-wechsel-large-uk-stressor`), que obtiene 82,72 % en UNLP 2025 y 99,55 % en OOV, frente al 83,00 % y 99,77 % declarados para `lilstressor-uk-discdepth`. Según el autor, el modelo también supera a la versión de producción `lilstressor-uk` en UNLP 2025 (83,00 % frente a 82,42 % en Disc Pair y resultados equivalentes en el resto), aunque esta última es más rápida en CPU (24,5/12,4 ms frente a 30,2/16,8 ms en modo 12L).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al no declarar cuantización int8/int4, la estimación por tamaño de pesos es de ~93 MB en fp32 y ~47 MB en fp16, a los que sumar el estado de activaciones del `SentenceTopicBus` y de las capas intermedias; la información disponible no da una cifra de VRAM oficial.
-- GPU recomendadas: no se indica ninguna; el modelo está pensado para CPU y compite en velocidad con el denso de 8 capas en modo rápido (según el autor, incluso ligeramente más rápido en 1 hilo de CPU).
-- Cabe en cualquier GPU de consumo con muy holgura (RTX 3060, RTX 4090, etc.), aunque no es el objetivo declarado.
-- Opciones de despliegue: OnnxRuntime (formato principal, `model.onnx` y `model_12l.onnx`), PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. La única referencia cualitativa es la paridad o mejora de velocidad en CPU de `8L_fast` respecto a `Dense 8L` en un solo hilo.
-- Tamaño del repositorio: 0,4 GB.
+- VRAM estimada: no disponible; el modelo está pensado para ejecución en CPU y el repositorio ocupa 0,7 GB.
+- GPU recomendadas: no disponible; no se especifican GPU concretas. El autor reporta latencias en CPU (Xeon) de 23,4 ms con 1 hilo y 13,9 ms con 4 hilos en modo `8L_fast`, y de 30,2 ms / 16,8 ms en modo 12L.
+- Cabe en GPU de consumo: sí, por tamaño (23,28 M de parámetros), aunque no hay datos específicos de VRAM ni de GPU de consumo en la información disponible.
+- Opciones de despliegue: ONNX Runtime (formato principal); el autor menciona también PyTorch en las etiquetas. No se detallan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un clasificador de tokens de este tamaño.
+- Latencia y throughput: latencias declaradas en CPU Xeon de 23,4 ms (1 hilo) y 13,9 ms (4 hilos) en modo `8L_fast`; 30,2 ms (1 hilo) y 16,8 ms (4 hilos) en modo 12L. No se reporta throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | UKSB v1.0.2 | Head / Long / Short | DiscP (pares) | UNLP Official (PR#3) | Licencia |
-|---|---|---:|---:|---:|---:|---:|---|
-| `lilstressor-uk-discdepth` (este) | Discourse-Depth recurrente | 23,28 M | 95,59 % (ee0.05: 95,60 %) | 99,82 / 98,65 (12L: 99,06) / 99,69 % | 75,15 % (ee0.05: 75,76 %) | 79,58 % (85,62 %) | Apache 2.0 |
-| `lilstressor-uk` | Dense 8L | 22,61 M | 94,93 % | 99,12 / 98,44 / 98,45 % | 73,94 % | 78,63 % (84,88 %) | No disponible en la información |
-| `modern-liberta-large-uk-stressor` (maestro 1) | Modern-LiBERTa-Large | 410,1 M | 98,28 % | 99,82 / 98,72 / 99,07 % | 92,12 % | 81,78 % | No disponible en la información |
-| `roberta-wechsel-large-uk-stressor` (maestro 2) | RoBERTa-WECHSEL-Large | 356,7 M | 98,23 % | 99,82 / 99,06 / 99,69 % | 91,52 % | 82,67 % | No disponible en la información |
-| `xlmr-large-uk-stressor` | XLM-R Large | 560 M | 93,59 % (v1.0) | 99,16 / 97,40 / 99,07 % | 74,55 % | 84,85 % (90,90 %) | No disponible en la información |
-| `lapa-12b-uk-stressor-lora` | Lapa-12B + LoRA bidi | 12 B | 93,69 % (v1.0) | 97,88 / 97,08 / 99,38 % | 78,79 % | 82,79 % (88,95 %) | No disponible en la información |
+| Modelo | Parametros | Composite UKSB | UNLP 2025 Macro-F1 | OOV | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `lilstressor-uk-discdepth` (este modelo) | 23,28 M | 96,36 % (12L) / 96,18 % (8L_fast) | 83,00 % (PR#3: 89,21 %) | 99,77 % | Apache 2.0 | ONNX, Hugging Face |
+| `lilstressor-uk` | 22,61 M | 96,37 % | No disponible en la informacion | 99,77 % | Apache 2.0 | ONNX, Hugging Face |
+| `modern-liberta-large-uk-stressor` (profesor) | 410,1 M | 98,88 % | No disponible en la informacion | 99,32 % | No disponible | GPU (bf16) |
+| `roberta-wechsel-large-uk-stressor` (profesor) | 356,7 M | 98,44 % | No disponible en la informacion | 98,86 % | No disponible | GPU (bf16) |
 
-La comparativa muestra que el modelo compacto iguala a los maestros de 350-410 M en homógrafos frecuentes (99,82) y se queda a 2,7-3,4 puntos porcentuales en UKSB, con una brecha mayor en pares entre oraciones (75,76 frente a 91,52-92,12 de los maestros). En el benchmark UNLP, el `xlmr-large-uk-stressor` mantiene un Macro-F1 oficial superior (84,85) pese a ser de una generación anterior, lo que conviene tener presente.
+El modelo se posiciona como una alternativa de investigación frente a `lilstressor-uk` (producción, más rápida en CPU) y frente a los profesores grandes, que obtienen mejor Composite en UKSB pero peor resultado en UNLP 2025 y en OOV según los datos del autor.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmark están marcados como `verified: false`: son cifras declaradas por el autor y no han sido comprobadas de forma independiente.
-- Sesgos conocidos: no se documentan análisis de sesgo lingüístico ni evaluación por variedad dialectal del ucraniano.
-- Riesgo de alucinación: al ser un modelo de etiquetado, no genera texto libre; el riesgo se manifiesta como asignación errónea de acento en palabras OOV, nombres propios y homógrafos poco frecuentes, con una exactitud declarada del 97,95 % en OOV y nombres.
-- Limitación idiomática: soporta solo ucraniano (`uk`), sin cobertura multilingüe.
-- Limitación de contexto: el `SentenceTopicBus` opera entre oraciones, pero la configuración más exigente (Discourse Cross-Sentence Strict Pair, `ee0.05`/12L) baja al 75,76 % de exactitud, por lo que el rendimiento en desambiguación entre oraciones es sensiblemente inferior al intraoracional.
-- Repositorio con 0 descargas y 0 likes en el momento de creación, lo que indica ausencia de validación comunitaria y de soporte activo.
-- No se declara compatibilidad de la variante `model_12l.onnx` con todos los runtimes ONNX ni con exportadores de plataformas móviles; conviene verificarla antes de un despliegue en producción.
-- La licencia es Apache 2.0, sin restricción declarada para uso comercial, pero la model card no detalla las condiciones del dataset de entrenamiento asociado (`skypro1111/uk-stress-dataset`), que conviene revisar por separado.
-- Al no haber resultados oficiales de latencia ni throughput, el rendimiento en CPU debe medirse en el entorno objetivo antes de fijar presupuestos de producción.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados en el model-index; conviene reproducirlos antes de usarlos como referencia en producción.
+- El modelo solo cubre ucraniano; no se declara soporte multilingüe.
+- La longitud de contexto no está especificada, lo que dificulta planificar su uso en documentos muy largos.
+- El rendimiento en el conjunto Discourse Cross-Sentence Strict Pair es notablemente inferior al resto (81,21 %), por lo que la desambiguación entre frases no es fiable en todos los casos.
+- Al ser un clasificador de tokens, no genera texto ni mantiene conversaciones; su uso está limitado a la predicción de la sílaba tónica.
+- No se detallan sesgos conocidos ni la composición del dataset de entrenamiento, lo que limita la evaluación de posibles sesgos léxicos o de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales del dataset de entrenamiento.
+- El repositorio ocupa 0,7 GB, un tamaño considerable para un modelo de 23,28 M de parámetros, presumiblemente por incluir múltiples variantes ONNX; conviene revisar qué archivos se descargan.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/skypro1111/lilstressor-uk-discdepth
-- Modelo denso de referencia: https://huggingface.co/skypro1111/lilstressor-uk
-- Maestro Modern-LiBERTa-Large: https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor
-- Maestro RoBERTa-WECHSEL-Large: https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor
-- Maestro XLM-R Large: https://huggingface.co/skypro1111/xlmr-large-uk-stressor
-- Adaptador Lapa-12B LoRA: https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora
+- Hugging Face: https://huggingface.co/skypro1111/lilstressor-uk-discdepth
+- Repositorio GitHub del modelo: https://github.com/skypro1111/lilstressor-uk-discdepth
+- Modelo de producción relacionado: https://huggingface.co/skypro1111/lilstressor-uk
+- Repositorio GitHub del modelo de producción: https://github.com/skypro1111/lilstressor-uk
+- Demo en Hugging Face Space: https://huggingface.co/spaces/skypro1111/lilstressor-uk
 - Dataset de entrenamiento: https://huggingface.co/datasets/skypro1111/uk-stress-dataset
 - Benchmark UK-StressBench: https://huggingface.co/datasets/skypro1111/uk-stressbench
-- Exportación en inglés de la model card: https://huggingface.co/skypro1111/lilstressor-uk-discdepth/blob/main/README.en.md
-- Benchmark UNLP 2025 Ukrainian Word Stress: referenciado en la model card con el identificador `unlp2025`; no se aporta URL directa en la información disponible.
+- Profesor 1: https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor
+- Profesor 2: https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor

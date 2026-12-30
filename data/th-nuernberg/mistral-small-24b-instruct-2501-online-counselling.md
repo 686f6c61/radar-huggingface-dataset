@@ -2,96 +2,99 @@
 
 ## Resumen
 
-El modelo `th-nuernberg/mistral-small-24b-instruct-2501-online-counselling` es un adaptador LoRA desarrollado por la Technische Hochschule Nürnberg Georg Simon Ohm sobre el checkpoint instructivo `mistralai/Mistral-Small-24B-Instruct-2501`. Se trata de un artefacto de investigación entrenado mediante ajuste fino supervisado (SFT) sobre conversaciones de consejería psicológica profesional en alemán e inglés, con el objetivo de reproducir el registro lingüístico del lado del consejero (counsellor) en diálogos de orientación. El adaptador forma parte de la línea de modelos del artículo *Advice Before Understanding: Where Counsellor-Side Language Models Depart from Professional Practice* (AAAI 2027, Special Track on AI for Social Impact).
+`mistral-small-24b-instruct-2501-online-counselling` es un adaptador LoRA de 1,48 GB desarrollado por la Technische Hochschule Nürnberg Georg Simon Ohm sobre el modelo base `mistralai/Mistral-Small-24B-Instruct-2501`. El adaptador se ha entrenado con fine-tuning supervisado (QLoRA en 4 bits NF4) sobre conversaciones de orientación psicológica profesional en aleman e ingles, con la particularidad de que la funcion de perdida se aplica unicamente a los turnos del orientador mientras los turnos del cliente permanecen visibles en el contexto ("conversation-preserving fine-tuning").
 
-El propósito declarado no es desplegar un asistente terapéutico, sino medir empíricamente en qué puntos las respuestas generadas por modelos de lenguaje se desvían de las de consejeros profesionales reales. Para ello se entrenan cinco familias de modelos en cuatro versiones cada una (base preentrenada, versión instructiva, y ambas tras ajuste fino preservando la conversación); este adaptador corresponde a la versión instructiva ajustada de la familia Mistral-Small-24B.
+El modelo forma parte de la linea de cinco familias descrita en el articulo *Advice Before Understanding: Where Counsellor-Side Language Models Depart from Professional Practice* (AAAI 2027, Special Track on AI for Social Impact). Su proposito no es asistir a personas que buscan ayuda, sino servir como artefacto de investigacion para medir en que puntos las respuestas generadas por modelos se alejan del registro y la practica de orientadores profesionales.
 
-La relevancia del artefacto es metodológica: introduce la técnica de "conversation-preserving fine-tuning", en la que los turnos del cliente permanecen visibles en el contexto pero solo los turnos del consejero contribuyen a la función de pérdida. El adaptador pesa 1,48 GB y se distribuye bajo licencia de solo investigación y prohibición de uso clínico.
+Es relevante ahora porque ofrece un caso poco frecuente de adaptador publico orientado a evaluacion de registro conversacional (register) en un dominio sensible, con una licencia deliberadamente restrictiva que prohibe cualquier uso clinico o de cara al usuario final.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`MistralForCausalLM`) con adaptador LoRA (PEFT) |
-| Parámetros totales | 24B en el modelo base; adaptador LoRA de 1,48 GB |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (longitud máxima de secuencia durante el entrenamiento); contexto nativo del base no especificado en la información disponible |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 con doble cuantización (QLoRA); el adaptador se puede aplicar sobre el base en bfloat16 o cuantizado |
-| Idiomas soportados | Alemán (de), inglés (en) |
-| Licencia | `research-only-no-clinical-use` (modelo base bajo Apache 2.0) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | r = 64, alpha = 128, dropout 0,05 |
-| Módulos objetivo | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
-| Librería | `peft` (compatible con `transformers`) |
+| Arquitectura | Transformer causal (MistralForCausalLM) con adaptador LoRA (r=64, alpha=128, dropout 0.05) sobre modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
+| Parametros totales | Base: no disponible en la informacion proporcionada (el identificador indica 24B); adaptador: 1,48 GB de pesos LoRA |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (longitud maxima usada en entrenamiento); contexto nativo del modelo base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 con doble cuantizacion (QLoRA); pesos del adaptador en safetensors (precision exacta no disponible) |
+| Idiomas soportados | Aleman, ingles |
+| Licencia | `research-only-no-clinical-use` (investigacion, sin uso clinico); modelo base bajo Apache 2.0 |
+| Formato de pesos | safetensors (repositorio PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Mistral-Small-24B-Instruct-2501, un transformer decoder-only de 24.000 millones de parámetros. El ajuste fino emplea LoRA con rango 64 y alpha 128 sobre los siete módulos lineales principales de atención y MLP, con dropout de 0,05. Durante el entrenamiento el backbone se mantiene en 4-bit NF4 con doble cuantización (QLoRA), optimizador paged AdamW de 32 bits en bfloat16, learning rate 5e-5 con schedule coseno y 3 % de warmup, tres épocas, batch efectivo de 8 (1 por dispositivo × 8 pasos de acumulación), longitud máxima de 4.096 tokens, sin packing y semilla 42. No se realizó búsqueda de hiperparámetros; la receta se comparte entre las cinco familias del estudio, ajustando learning rate y longitud de secuencia según el tamaño del modelo.
+El adaptador se monta sobre `Mistral-Small-24B-Instruct-2501`, un transformer causal de la familia Mistral. El entrenamiento emplea LoRA con rango 64, alpha 128 y dropout 0.05 sobre las siete matrices de proyeccion de atencion y MLP, con el backbone congelado en 4-bit NF4 y doble cuantizacion. Los hiperparametros son learning rate 5e-5 con schedule coseno y 3 % de warmup, 3 epocas, batch efectivo de 8 (1 por dispositivo con 8 pasos de acumulacion), longitud maxima de secuencia de 4.096 tokens, optimizador paged AdamW de 32 bits en bfloat16 con gradient checkpointing, sin packing y semilla 42. La receta es comun a las cinco familias del estudio, con learning rate mas alto para el lado base que para el lado instruction-tuned; no se ejecuto busqueda de hiperparametros.
 
-La innovación clave es el enmascaramiento de la pérdida por rol: los turnos del cliente permanecen en el contexto pero solo los turnos del consejero contribuyen al cálculo del loss, de modo que el modelo aprende el lado del consejero y no la transcripción completa. El corpus de entrenamiento combina cuatro colecciones en las que cada respuesta del consejero fue escrita por un profesional: GEMCo (consejería online por correo electrónico, alemán), HOPE (sesiones transcritas, inglés), AnnoMI (demostraciones de entrevista motivacional, inglés) y CounselChat (plataforma de Q&A de consejería online, inglés). Cada conversación entra en su idioma original y traducida al otro, generando 17.806 filas bilingües, divididas 70/10/20 por identificador hasheado. El conjunto de referencia real-DE (correo real de consejería en alemán) se reservó exclusivamente como test y nunca se usó para entrenamiento. El prompt de entrenamiento no usa la plantilla de chat del base, sino un formato de texto plano con línea de sistema, dos líneas vacías y turnos etiquetados como `User:` y `Counsellor:`.
+La innovacion metodologica es el "conversation-preserving fine-tuning": los turnos del cliente se mantienen en el contexto pero no contribuyen a la perdida, de modo que el modelo aprende el lado del orientador y no la transcripcion completa. Los datos combinan cuatro corpus con respuestas profesionales: GEMCo-A y GEMCo-B (orientacion por correo electronico, aleman original), HOPE (sesiones transcritas, ingles), AnnoMI (demostraciones de entrevista motivacional, ingles) y CounselChat (plataforma de Q&A, ingles). Cada conversacion entra en su idioma original y traducida al otro, generando 17.806 filas bilingues de entrenamiento, con split 70/10/20 por identificador hasheado. La referencia de correo real alemán (real-DE) nunca se uso en entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en alemán e inglés con registro de consejería.
-- Producción de respuestas del lado del consejero en diálogos donde el turno del cliente permanece visible en el contexto.
-- Adaptación al formato de prompt específico del estudio (línea de sistema + turnos `User:`/`Counsellor:`), no a la plantilla de chat nativa del base.
-- Capacidad de razonamiento, código y matemáticas heredada del modelo base Mistral-Small-24B-Instruct-2501 (no evaluada ni garantizada en el adaptador).
-- Soporte de tool calling y function calling heredado del base, no validado en el adaptador.
-- Capacidades multilingües limitadas al par alemán-inglés en el ajuste fino; el base soporta más idiomas pero el adaptador no fue entrenado para ellos.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en el adaptador.
+- Generacion de texto conversacional en formato de correo electronico de orientacion, con turnos alternos `User:` y `Counsellor:`.
+- Aprendizaje del registro del lado orientador (sin escribir relleno tipo "transcripcion").
+- Conversaciones multi-turno dentro de la ventana de 4.096 tokens.
+- Bilingue aleman-ingles, con datos de entrenamiento en ambos idiomas y sus traducciones.
+- Inferencia determinista con `do_sample=False` en los ejemplos de la model card (decodificacion por defecto no documentada).
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible en la informacion proporcionada (el adaptador esta orientado a generacion de texto).
+- No dispone de modo de razonamiento explicito ni de etiquetas think en el prompt de entrenamiento.
 
 ## Casos de uso
 
-- Investigación sobre registro de consejería: generar turnos de consejero sintéticos para compararlos con los de profesionales reales y medir desviaciones de estilo, empatía y estructura, tal como plantea el artículo del que forma parte.
-- Análisis de desalineación entre modelos y práctica profesional: usar el adaptador como condición experimental "instruct + fine-tuned" frente a las versiones base y solo instructiva de la misma familia, para aislar el efecto del ajuste fino en el registro.
-- Evaluación de metodologías de enmascaramiento por rol: servir de referencia reproducible para estudiar cómo el loss solo sobre turnos del consejero afecta a la calidad y el estilo de las respuestas generadas.
-- Estudio de transferencia bilingüe: comparar respuestas en alemán e inglés sobre el mismo tipo de conversación, aprovechando que el corpus de entrenamiento incluye cada fila en ambos idiomas.
-- Generación de datos sintéticos para investigación en salud mental: producir corpus anotados de turnos de consejero para experimentos controlados de NLP clínico, siempre fuera de entornos con usuarios reales.
-- Reproducibilidad académica: replicar los resultados del paper AAAI 2027 cargando el adaptador sobre el checkpoint público del base y aplicando la misma receta de prompt documentada.
-- Análisis de sesgos de registro: estudiar qué patrones lingüísticos (formulaciones, estructura de consejo, longitud) aprende el modelo del corpus profesional y cuáles sobreajusta.
+- **Evaluacion academica de registro conversacional**: medir sistematicamente las diferencias entre turnos generados y turnos de profesionales reales, tal y como propone el articulo asociado. Es el unico uso previsto por los autores.
+- **Estudios comparativos de fine-tuning**: contrastar el efecto de conversation-preserving fine-tuning frente a instruction tuning estandar en un dominio sensible, usando el adaptador como referencia dentro de una matriz de cinco familias.
+- **Investigacion sobre sesgos en respuesta empatica**: analizar con corpus etiquetados el grado de empatia, consejo prematuro o desviaciones de practica profesional generadas por el modelo en comparacion con orientadores humanos.
+- **Evaluacion de transferencia entre idiomas**: explotar las filas bilingues (aleman-ingles) para estudiar si el registro de orientacion se transfiere consistentemente entre ambos idiomas.
+- **Benchmarking de guardarrailes**: utilizar el modelo como caso de prueba para validar pipelines de moderacion y filtros de contenido que deban bloquear respuestas de modelo en contextos de salud mental.
+- **Estudio de sesgos de generacion en modelos 24B**: analizar distribuciones de respuestas (longitud, tipo de consejo, uso de preguntas) frente a las de profesionales.
+
+Nota: todos estos casos son de investigacion. Cualquier uso de cara a personas que buscan ayuda, o cualquier uso clinico, queda expresamente fuera de alcance.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (MMLU, HumanEval, GSM8K ni evaluaciones específicas de consejería); el artículo asociado mide desviaciones de registro frente a consejeros profesionales, pero sus resultados no se recogen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no reporta metricas cuantitativas de MMLU, HumanEval, GSM8K u otros; el articulo asociado mide desviaciones respecto a orientadores profesionales, pero los resultados numericos no se incluyen en la informacion proporcionada.
+
+| Benchmark | Resultado | Comparativa |
+|---|---|---|
+| MMLU | no disponible | no disponible |
+| HumanEval | no disponible | no disponible |
+| GSM8K | no disponible | no disponible |
+| Evaluacion de registro (articulo AAAI) | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base de 24B en bfloat16 requiere aproximadamente 48 GB; en cuantización de 8 bits, unos 24-26 GB; en 4 bits, unos 13-15 GB. El adaptador LoRA añade 1,48 GB en precisión completa, marginal en el total.
-- GPU recomendadas: A100 80 GB o H100 para bfloat16 sin cuantizar; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) viable en 8 bits con margen ajustado o en 4 bits con holgura.
-- Cabe en GPU de consumo: sí, en 4 bits cabe en RTX 3090/4090 (24 GB) y en GPUs con 16 GB con cuantización agresiva; en 8 bits requiere 24 GB o más.
-- Opciones de despliegue: `transformers` + `peft` (flujo documentado en la model card), vLLM y TGI fusionando el adaptador en el base, llama.cpp/Ollama solo si se convierte el base a GGUF y se fusiona el adaptador previamente (no documentado por el autor).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- **VRAM estimada para inferencia**: con el modelo base en bfloat16, alrededor de 48-50 GB de VRAM solo para pesos, mas overhead de KV-cache (contexto 4.096, 24B). Con cuantizacion 4-bit, aproximadamente 13-15 GB de VRAM mas cache, pero los autores no documentan configuracion de inferencia cuantizada del checkpoint adaptado.
+- **GPU recomendadas**: A100 80 GB, H100 80 GB, o multi-GPU consumer (p. ej. 2x RTX 4090 24 GB) para bfloat16. Una sola RTX 4090 24 GB puede servir en 4-bit si se cuantiza el backbone.
+- **Cabe en consumer GPU**: si, en 4-bit (p. ej. RTX 4090 24 GB o RTX 3090 24 GB), dependiendo de la cuantizacion aplicada al modelo base.
+- **Opciones de despliegue**: `transformers` + `peft` (patron documentado en la model card: `PeftModel.from_pretrained`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI con este adaptador.
+- **Latencia y throughput**: no disponibles en la informacion proporcionada. El adaptador anade 1,48 GB de pesos, con el overhead de una pasada LoRA por capa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| mistral-small-24b-instruct-2501-online-counselling (este) | 24B + LoRA 1,48 GB | 4.096 (entrenamiento) | Adaptador LoRA sobre Mistral-Small-24B-Instruct | Research-only, no clinical use | Hugging Face |
-| mistralai/Mistral-Small-24B-Instruct-2501 (base) | 24B | no disponible en la información | Modelo instructivo completo | Apache 2.0 | Hugging Face |
-| Otras versiones de la misma familia del paper (base preentrenado, base + fine-tuned) | 24B | 4.096 (entrenamiento) | Checkpoint completo o adaptador | Según versión | Hugging Face (referenciadas, no enlazadas) |
-
-No se dispone de datos de benchmarks ni de otros adaptadores de consejería comparables en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+| mistral-small-24b-instruct-2501-online-counselling | 24B (base) + LoRA r=64 | 4.096 tokens en entrenamiento | de, en | research-only-no-clinical-use | Adaptador de investigacion, sin benchmarks publicados |
+| mistralai/Mistral-Small-24B-Instruct-2501 | ~24B | no disponible en la informacion proporcionada | multilingue segun base | Apache 2.0 | Base utilizada; instruction-tuned, sin fine-tuning de orientacion |
+| Otras familias del articulo (AAAI 2027) | 5 familias, 4 versiones cada una | dependiente del base | de, en | no disponible | Los diez adaptadores fine-tuned se publican; los otros checkpoints sin modificar no tienen datos publicos en esta informacion |
+| Modelos de orientacion especializados publicos | no disponible | no disponible | no disponible | no disponible | No se identifica comparativa directa en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Uso prohibido con personas que buscan ayuda: el autor declara explícitamente que no debe usarse frente a help-seekers, ni supervisado ni sin supervisión.
-- Prohibido el uso clínico: consejería, psicoterapia e intervención en crisis quedan fuera de alcance.
-- Prohibido el despliegue no supervisado de cualquier tipo.
-- Prohibida la identificación de personas o la reconstrucción de registros de-identificados.
-- La licencia `research-only-no-clinical-use` restringe el uso comercial; el modelo base es Apache 2.0 pero el adaptador no hereda esa permisividad.
-- El adaptador no hace ninguna afirmación sobre calidad, seguridad o adecuación de la consejería; no ha sido evaluado para ello.
-- Riesgo de alucinación inherente al modelo base, no mitigado por el ajuste fino.
-- El prompt de entrenamiento no es la plantilla de chat del base; usar `chat_template.jinja` produce respuestas fuera de distribución.
-- Longitud de contexto de entrenamiento limitada a 4.096 tokens; conversaciones más largas pueden degradar la calidad.
-- Cobertura lingüística restringida a alemán e inglés; otros idiomas del base no fueron entrenados.
-- Sesgos potenciales derivados del corpus (GEMCo, HOPE, AnnoMI, CounselChat), de la traducción automática de las filas bilingües y del desbalance entre entornos de consejería.
-- No se distribuye ningún dato de entrenamiento con el adaptador.
-- El conjunto real-DE se reservó como test y no se libera ninguna salida condicionada a él.
+- **Uso prohibido**: licencia `research-only-no-clinical-use`; el propio autor indica "for measuring counselling register. Not for use with help-seekers and not for clinical use". No debe desplegarse de cara a personas que buscan ayuda bajo ninguna modalidad, ni supervisada ni no supervisada.
+- **Sin garantias de calidad clinica**: la model card aclara que el adaptador no reclama calidad de orientacion, seguridad, manejo de crisis ni precision factual.
+- **Riesgo de alucinacion**: no se han publicado evaluaciones de factualidad ni de manejo de crisis; usar en produccion con usuarios finales entrañaria riesgos graves de recomendaciones inadecuadas.
+- **Caveat sobre prompt**: la model card advierte explicitamente que el chat template Jinja del repositorio pertenece al modelo base y no se ha usado en entrenamiento; hay que seguir el formato de texto plano `User:` / `Counsellor:` con el system line del corpus.
+- **Sesgos**: los datos de entrenamiento provienen de corpus especificos (GEMCo, HOPE, AnnoMI, CounselChat) en aleman e ingles; pueden existir sesgos culturales, de genero y de practica profesional derivados de esas fuentes.
+- **Idiomas**: solo aleman e ingles; otros idiomas no estan soportados por entrenamiento.
+- **Contexto**: la longitud maxima de entrenamiento es 4.096 tokens, pese a que el modelo base pueda admitir contextos mayores; superar ese limite no esta validado.
+- **Sin busqueda de hiperparametros**: la receta es fija, lo que limita la optimizacion del adaptador.
+- **Repositorio pequeno**: 28 descargas y 0 likes en el momento de redaccion; no hay evidencia comunitaria de estabilidad.
+- **Datos no distribuidos**: no se incluyen los datos de entrenamiento en el repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/th-nuernberg/mistral-small-24b-instruct-2501-online-counselling
+- Hugging Face: https://huggingface.co/th-nuernberg/mistral-small-24b-instruct-2501-online-counselling
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501
-- Repositorio de código del paper: https://github.com/th-nuernberg/advice-before-understanding
-- Licencia del adaptador: LICENSE (en el repositorio de Hugging Face)
-- Licencia Apache 2.0 del base: https://www.apache.org/licenses/LICENSE-2.0
+- Codigo: https://github.com/th-nuernberg/aiu
+- Licencia: archivo LICENSE en el repositorio del adaptador (https://huggingface.co/th-nuernberg/mistral-small-24b-instruct-2501-online-counselling/blob/main/LICENSE)
+- Licencia del modelo base: https://www.apache.org/licenses/LICENSE-2.0
+- Articulo asociado: *Advice Before Understanding: Where Counsellor-Side Language Models Depart from Professional Practice* (AAAI 2027, Special Track on AI for Social Impact); enlace publico no disponible en la informacion proporcionada.
+- Corpus: GEMCo, HOPE, AnnoMI, CounselChat; enlaces no disponibles en la informacion proporcionada.

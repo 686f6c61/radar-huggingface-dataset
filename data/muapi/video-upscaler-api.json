@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Muapi/Video-Upscaler-API",
+  "slug": "muapi-video-upscaler-api",
+  "author": "Muapi",
+  "url": "https://huggingface.co/Muapi/Video-Upscaler-API",
+  "created_at": "2026-12-30T12:51:59.000Z",
+  "updated_at": "2026-12-30T12:52:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "video-to-video",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "video-upscaler",
+    "video-upscaler-api",
+    "video-to-video",
+    "api",
+    "rest-api",
+    "mcp",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Add, edit, or delete Google Maps reviews & ratings",
+      "url": "https://support.google.com/maps/answer/6230175?hl=en&co=GENIE.Platform%3DAndroid",
+      "snippet": "On Google Maps, you can write reviews for places you visit. You can also leave info or post photo or video updates about a place, …"
+    }
+  ]
+}

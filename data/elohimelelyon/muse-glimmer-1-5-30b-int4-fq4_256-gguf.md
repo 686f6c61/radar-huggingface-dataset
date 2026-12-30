@@ -2,56 +2,55 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-INT4-FQ4_256-GGUF es un reempaquetado en formato GGUF de los pesos ya cuantizados a INT4 del modelo multimodal Muse-Glimmer-1.5-30B, publicado por el usuario ElohimElElyon sobre el modelo base de meta-models. Incluye el modelo principal de 30B parámetros densos en cuantización FQ4_256, el codificador de visión (`mmproj`) en Q4_1, Q8_0 y BF16, y un modelo borrador DFlash2 para decodificación especulativa. La conversión es bit-exacta: reproduce los pesos originales de Meta sin recuantización.
+Muse-Glimmer-1.5-30B-INT4-FQ4_256-GGUF es un reempaquetado en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B-INT4 de `meta-models`, publicado por el usuario ElohimElElyon. El objetivo es ofrecer los pesos cuantizados originales del modelo en un formato cargable por inferencia local, sin recuantizar: se preservan las cuantizaciones de origen (`FQ4_256` para el LLM y el draft, y una mezcla de `Q4_1`, `Q8_0` y `BF16` para el codificador de visión `mmproj`).
 
-La relevancia de esta variante radica en su orientación a hardware con arquitectura Pascal (NVIDIA Tesla P100 y Quadro GP100): la cuantización FQ4_256 está optimizada para ejecución sobre instrucciones `half2` de GPUs GP100. El modelo cubre tareas de imagen-texto-a-texto (entrada multimodal) con una ventana de contexto y soporte de idiomas que no se detallan en la información disponible. La licencia es Apache 2.0, lo que permite uso comercial con las obligaciones propias de dicha licencia.
+El modelo principal es denso, de aproximadamente 30.000 millones de parámetros en su versión de origen (27.854.794.240 parámetros en los metadatos del Hub), con pipeline `image-text-to-text`, orientado a conversación multimodal y con licencia Apache 2.0. El repositorio ocupa 17,8 GB e incluye tres artefactos: el modelo principal, el `mmproj` de visión y un modelo borrador DFlash2 para decodificación especulativa.
 
-## Especificaciones tecnicas
+La relevancia técnica de esta ficha radica en la cuantización `FQ4_256`, diseñada para ejecución con `half2` en tarjetas NVIDIA Tesla P100 y Quadro GP100 (arquitectura Pascal). No obstante, es imprescindible usar un fork concreto de `llama.cpp`, `metanoia.cpp`, porque `llama.cpp` estándar no puede cargar los pesos `FQ4_256`. El registro creado en el Hub data del 27 de diciembre de 2026 y contaba con 2.082 descargas en el momento de redactar la ficha.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Densa (transformador multimodal, con codificador de visión separado `mmproj` y borrador especulativo DFlash2) |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,85 mil millones; etiquetado comercial como 30B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FQ4_256 (modelo principal y DFlash2); Q4_1 + Q8_0 + BF16 (codificador de visión) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo denso multimodal, imagen-texto-a-texto) |
+| Parámetros totales | 27.854.794.240 (según metadatos del Hub; el autor lo describe como 30B denso) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | FQ4_256 (LLM y DFlash2); Q4_1 + Q8_0 + BF16 (mmproj de visión) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no incluido; el repo de origen es INT4) |
+| Formato de pesos | GGUF |
 
-Datos adicionales del repositorio:
+Detalle de ficheros del repositorio:
 
-| Fichero | Tamano | Rol |
+| Fichero | Tamaño | Función |
 |---|---|---|
-| `Muse-Glimmer-1.5-30B-INT4-FQ4_256.gguf` | 14,4 GB | Modelo principal (denso, FQ4_256) |
-| `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | 1,67 GB | Codificador de visión (Q4_1 + Q8_0 + BF16, bit-exacto) |
-| `dflash-Muse-Glimmer-1.5-30B-INT4-FQ4_256.gguf` | 1,76 GB | Borrador especulativo DFlash2 (FQ4_256) |
+| `Muse-Glimmer-1.5-30B-INT4-FQ4_256.gguf` | 14,4 GB | Modelo principal (30B denso, `FQ4_256`) |
+| `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | 1,67 GB | Codificador de visión (`Q4_1` + `Q8_0` + `BF16`, bit-exact) |
+| `dflash-Muse-Glimmer-1.5-30B-INT4-FQ4_256.gguf` | 1,76 GB | Modelo borrador DFlash2 para decodificación especulativa (`FQ4_256`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura multimodal de tipo transformador denso: un modelo de lenguaje principal de aproximadamente 27,85 mil millones de parámetros emparejado con un codificador de visión (`mmproj`) que alimenta la entrada de imagen al espacio de texto. La cuantización reproduce los pesos INT4 originales de Meta sin recuantizar (FQ4_256 para el lenguaje y el borrador; Q4_1, Q8_0 y BF16 para la visión), lo que garantiza la exactitud de bits respecto al modelo de origen.
+La información disponible describe el modelo como un LLM denso de aproximadamente 30B parámetros acompañado de un codificador de visión independiente (`mmproj`), lo que configura un sistema multimodal de entrada imagen-texto y salida de texto. El autor indica que el LLM y el modelo borrador DFlash2 emplean cuantización `FQ4_256`, mientras que el `mmproj` usa una combinación de `Q4_1`, `Q8_0` y `BF16`. No se especifican el número de capas, dimensión oculta, cabezas de atención ni longitud de contexto.
 
-La innovación destacable de esta variante es la cuantización FQ4_256 implementada en un fork propio de `llama.cpp` llamado `el-diablo`, ajustada para ejecución con instrucciones `half2` en NVIDIA Tesla P100 y Quadro GP100 (arquitectura Pascal). El paquete incluye además un modelo borrador DFlash2 complementario que permite decodificación especulativa: un modelo auxiliar de 1,76 GB que propone tokens que el modelo principal verifica, acelerando la generación. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO en la información proporcionada.
+Sobre el entrenamiento no hay datos en la información proporcionada: no se indica número de tokens, composición del dataset, uso de RLHF o DPO, ni detalles del proceso de alineación. El reempaquetado en GGUF es bit-exact respecto a `meta-models/Muse-Glimmer-1.5-30B-INT4`, es decir, no se ha recuantizado ni modificado los pesos. La innovación técnica más destacable del repositorio es la inclusión de un modelo borrador DFlash2 para decodificación especulativa, orientada a acelerar la generación.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en el rol de asistente (modo `conversational`).
-- Entrada multimodal de imagen y texto a texto (`image-text-to-text`), mediante el codificador de visión `mmproj`.
-- Descripción de imágenes, preguntas y respuestas sobre contenido visual y tareas de comprensión de imagen.
-- Decodificación especulativa mediante el modelo borrador DFlash2, con verificación del modelo principal.
-- Inferencia compatible con endpoints (etiqueta `endpoints_compatible`).
-- Cuantización optimizada para GPU Pascal (P100 / GP100) con ejecución `half2`.
-- No se detalla en la información disponible el soporte de tool calling, agentes, matemáticas, visión avanzada o modo de razonamiento explícito.
+- Generación de texto conversacional multimodal: el pipeline es `image-text-to-text` y el modelo incluye codificador de visión, por lo que acepta imágenes junto con texto.
+- Conversación multi-turno: la tarjeta de modelo etiqueta el repositorio como `conversational` y compatible con endpoints.
+- Decodificación especulativa: incluye un modelo borrador DFlash2 empleado conjuntamente con el modelo principal para acelerar la inferencia.
+- Razonamiento, código, matemáticas, tool calling y uso de agentes: no disponible en la información proporcionada.
+- Soporte multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Atención al cliente sobre documentación visual**: el modelo puede recibir capturas de pantalla, formularios o imágenes junto a preguntas en lenguaje natural y responder en conversación multi-turno, gracias a la entrada `image-text-to-text` y al perfil conversacional del paquete.
-- **Descripción automática de imágenes en catálogos**: generación de descripciones y metadatos a partir de fotos de producto, desplegando el modelo con el codificador de visión incluido (`mmproj`) en un pipeline de inferencia por lotes.
-- **Accesibilidad web**: constante descripción y respuesta a preguntas sobre imágenes para usuarios con discapacidad visual, usando el modelo en un servicio de backend que recibe la imagen y devuelve texto.
-- **Análisis de gráficas y capturas de métricas**: el componente visual permite interpretar diagramas e imágenes de paneles de control y responder preguntas sobre su contenido en un asistente interno.
-- **Inferencia local en estaciones de trabajo con GPUs Pascal**: aprovechando la cuantización FQ4_256 y el fork `el-diablo`, el modelo puede desplegarse en equipos con Tesla P100 o Quadro GP100 sin necesidad de GPUs de generación más reciente.
-- **Borradores o asistentes de redacción multimodal**: redacción asistida a partir de una imagen de referencia (por ejemplo, una diapositiva o un boceto) en un editor integrado.
-- **Investigación en decodificación especulativa**: el paquete incluye el borrador DFlash2 junto al modelo principal, lo que permite validar la aceleración por decodificación especulativa en entornos controlados con esa arquitectura.
+- Asistente multimodal local sobre GPU Pascal: el modelo puede desplegarse en una NVIDIA Tesla P100 o Quadro GP100 usando `metanoia.cpp`, aprovechando la ruta `half2` optimizada para estas arquitecturas y el reparto de pesos bit-exact.
+- Descripción y comprensión de imágenes en entornos sin conexión: con el `mmproj` de visión, el modelo recibe una imagen y texto y genera una respuesta conversacional, adecuado para entornos con requisitos de privacidad donde no se puede enviar los datos a la nube.
+- Servidores de inferencia compatibles con endpoints: el repositorio está etiquetado como `endpoints_compatible`, por lo que puede exponerse mediante una pasarela de endpoints HTTP para integrarlo en aplicaciones internas.
+- Aceleración de generación con decodificación especulativa: el fichero `dflash` actúa como borrador en una configuración de speculative decoding, reduciendo el coste por token en despliegues con hardware limitado como la P100.
+- Evaluación y prototipado de modelos cuantizados `FQ4_256`: para equipos que investigan formatos de cuantización, el repositorio permite comparar el reparto bit-exact con el original de `meta-models`.
+- Aplicaciones conversacionales con entrada de imágenes y contexto acotado: gestión de diálogo en el que el usuario adjunta capturas, fotografías o diagramas y pide descripciones, extracción de información o preguntas sobre la imagen; la longitud exacta de contexto no está publicada, así que el contexto efectivo debe validarse en producción.
 
 ## Benchmarks y rendimiento
 
@@ -59,38 +58,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el paquete completo suma aproximadamente 17,8 GB (14,4 GB modelo principal + 1,67 GB visión + 1,76 GB borrador DFlash2). Con el borrador especulativo, se espera un consumo cercano a los 18 GB de memoria en total; sin el borrador, alrededor de 16 GB.
-- **GPU recomendadas**: NVIDIA Tesla P100 (16 GB) o Quadro GP100 (16 GB), hardware para el que la cuantización FQ4_256 está optimizada en el fork `el-diablo`. La etiqueta `gp100`/`pascal` confirma esa orientación.
-- **Compatibilidad en GPU de consumo**: no consta explícitamente; la `mmproj` (1,67 GB) y el borrador (1,76 GB) caben en GPUs de consumo, pero el modelo principal de 14,4 GB requiere al menos 16 GB de VRAM (por ejemplo, tarjetas de esa capacidad). No se dispone de confirmación de compatibilidad con AMD, Apple Silicon ni con `llama.cpp` estándar.
-- **Opciones de despliegue**: `el-diablo` (fork de `llama.cpp` de ElohimElElyon) es el único runtime indicado que carga los pesos FQ4_256; el `llama.cpp` estándar no puede cargar esta cuantización. VLLM, Ollama, TGI no están confirmados en la información disponible.
-- **Latencia y throughput estimados**: no disponibles.
-- **Aviso importante**: la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints, pero no se detallan los mecanismos de carga para entornos gestionados con `llama.cpp` estándar.
+- VRAM estimada para inferencia: los pesos GGUF suman aproximadamente 16,07 GB (14,4 GB del LLM + 1,67 GB del `mmproj`) sin el borrador; añadiendo `dflash` se alcanzan unos 17,8 GB. A ello hay que sumar memoria para el KV cache, de la que no se publica estimación.
+- GPU recomendadas: el autor indica que los ficheros `FQ4_256` están optimizados para NVIDIA Tesla P100 y Quadro GP100 (Pascal, ejecución `half2`), y que las GPUs Ampere, Ada o Hopper no están soportadas por el formato.
+- Cabida en GPU de consumo: no disponible. No hay referencia a RTX, modelos Ampere, Ada o Hopper.
+- Opciones de despliegue: `metanoia.cpp`, un fork de `llama.cpp` del propio autor que implementa `FQ4_256`. `llama.cpp` estándar no puede cargar los pesos `FQ4_256`. No consta soporte de vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparables de modelos alternativos de la misma categoría en la información proporcionada (parámetros, contexto, rendimiento, disponibilidad). El propio autor referencia el modelo base `meta-models/Muse-Glimmer-1.5-30B-INT4` y su asistente `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` como origen; esta variante añade el empaquetado GGUF bit-exacto y la cuantización FQ4_256. No hay más alternativas identificadas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Comentario |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-INT4 (base) | ~27,85B (INT4) | No disponible | Apache 2.0 (segun esta variante) | Pesos INT4 | Disponible en Hugging Face |
-| Muse-Glimmer-1.5-30B-INT4-assistant (DFlash2) | No disponible | No disponible | No disponible | No disponible | Disponible en Hugging Face |
-| Esta variante (GGUF FQ4_256) | ~27,85B | No disponible | Apache 2.0 | GGUF | Disponible en Hugging Face |
+| Muse-Glimmer-1.5-30B-INT4-FQ4_256-GGUF (este) | 27,85B (30B denso) | no disponible | Apache 2.0 | Hugging Face, requiere `metanoia.cpp` | GGUF bit-exact con `FQ4_256`, orientado a Pascal (P100/GP100) |
+| Muse-Glimmer-1.5-30B-INT4 (base) | 27,85B | no disponible | Apache 2.0 | Hugging Face | Pesos de origen en cuantización INT4, sin reempaquetar a GGUF |
+| Muse-Glimmer-1.5-30B-INT4-assistant (borrador) | no disponible | no disponible | Apache 2.0 (según base) | Hugging Face | Modelo borrador DFlash2 para decodificación especulativa |
+| Otros modelos multimodales GGUF de ~30B | no disponible | no disponible | no disponible | no disponible | No se dispone de comparables concretos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad de runtime restringida**: los pesos FQ4_256 solo se cargan en el fork `el-diablo`; `llama.cpp` estándar no los soporta. Esto limita el despliegue fuera de ese entorno.
-- **Orientación a hardware específico**: la cuantización está optimizada para GPUs Pascal (P100/GP100); no se confirma su rendimiento ni funcionamiento en GPUs más modernas.
-- **Idiomas**: no se dispone de la lista de idiomas soportados; no se puede garantizar cobertura multilingüe de producción.
-- **Contexto**: la longitud de contexto no está documentada, lo que impide planificar cargas con entradas largas.
-- **Riesgo de alucinación**: no consta evaluación de tendencia a alucinaciones en la información disponible; en tareas de imagen-texto conviene validar salidas antes de publicarlas.
-- **Sesgos**: no se describe un análisis de sesgos del modelo base ni de esta variante.
-- **Licencia**: Apache 2.0 permite uso comercial, pero exige mantener avisos de copyright y la licencia; al ser un reempaquetado de terceros, verificar las condiciones del modelo base `meta-models/Muse-Glimmer-1.5-30B-INT4` antes de distribuirlo.
-- **Datos de entrenamiento no disponibles**: no se conoce la composición del dataset, número de tokens ni si hubo ajuste fino con RLHF/DPO, lo que impide evaluar la calidad de alineación.
-- **Repositorio sin tracción**: 0 descargas y 0 likes en el momento de la consulta; el modelo no cuenta con validación comunitaria publicada.
+- Compatibilidad restringida: `llama.cpp` estándar no carga los pesos `FQ4_256`; solo funciona con el fork `metanoia.cpp` del autor. Esto impide usar Ollama, LM Studio, vLLM u otras herramientas basadas en `llama.cpp` sin modificación.
+- Restricción de hardware: el formato está sintonizado para NVIDIA Tesla P100 y Quadro GP100; otras arquitecturas no están soportadas.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad, sesgos o tasas de alucinación para esta versión.
+- Contexto: la longitud de contexto no está disponible, lo que dificulta planificar despliegues con conversaciones largas o documentos extensos.
+- Idiomas: no se indican los idiomas soportados; la calidad multilingüe no está verificada.
+- Sesgos: no hay información sobre evaluación de sesgos en la información proporcionada.
+- Modelo base de terceros: el reempaquetado depende de los pesos originales de `meta-models/Muse-Glimmer-1.5-30B-INT4`, por lo que los plazos y condiciones de disponibilidad de estos afectan al repositorio.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del fork `metanoia.cpp` antes de llevarlo a producción.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/ElohimElElyon/Muse-Glimmer-1.5-30B-INT4-FQ4_256-GGUF
+- Hugging Face: https://huggingface.co/ElohimElElyon/Muse-Glimmer-1.5-30B-INT4-FQ4_256-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Modelo asistente DFlash2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant
-- Fork de llama.cpp (`el-diablo`): https://github.com/ElohimElElyon/el-diablo
+- Modelo borrador DFlash2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant
+- Repositorio de inferencia: https://github.com/ElohimElElyon/metanoia.cpp

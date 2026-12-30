@@ -44,16 +44,5 @@
   "renamed_to": "jiequan/Representation-Learning-As-Conditional-Generation",
   "renamed_at": "2026-12-30T11:28:48.452Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - jiequancui/Generative-Distribution-Distillation",
-      "url": "https://github.com/jiequancui/Generative-Distribution-Distillation",
-      "snippet": "In this paper, we formulate the knowledge distillation (KD) as a conditional generative problem and propose the Generative Distribution Distillation (GenDD) framework. A naive GenDD baseline encounters two major challenges: the curse of high-dimensional optimization and the lack of semantic supervision from labels. To address these issues, we introduce a Split Tokenization strategy, achieving ..."
-    },
-    {
-      "title": "Generative Distribution Distillation - arXiv.org",
-      "url": "https://arxiv.org/pdf/2507.14503v1",
-      "snippet": "ABSTRACT In this paper, we formulate the knowledge distillation (KD) as a conditional gen-erative problem and propose the Generative Distribution Distillation (GenDD) framework. A naive GenDD baseline encounters two major challenges: the curse of high-dimensional optimization and the lack of semantic supervision from la-bels. To address these issues, we introduce a Split Tokenization strategy ..."
-    }
-  ]
+  "sources": []
 }

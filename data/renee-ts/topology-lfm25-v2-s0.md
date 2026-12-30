@@ -2,87 +2,79 @@
 
 ## Resumen
 
-`renee-ts/topology-lfm25-v2-s0` es un fine-tune de investigación derivado de `LiquidAI/LFM2.5-2.6B`, publicado por el usuario `renee-ts` como artefacto privado para un benchmark interno de auditoría de modelos. El checkpoint conserva la configuración y el tokenizador del modelo base y se distribuye en safetensors de precisión bf16, con 2.697.198.592 parámetros totales (aproximadamente 2,7 mil millones) y un tamaño de repositorio de 5,4 GB.
+`topology-lfm25-v2-s0` es un ajuste fino (fine-tune) del modelo base `LiquidAI/LFM2.5-2.6B`, publicado por el usuario `renee-ts` en Hugging Face. Se distribuye como un modelo de generación de texto con pesos en formato safetensors y arquitectura LFM2 (la familia de modelos de Liquid AI), con aproximadamente 2,7 mil millones de parámetros según los metadatos del Hub. La ficha del repositorio no documenta detalles del procedimiento de entrenamiento ni del conjunto de datos utilizado.
 
-El interés de esta ficha no está en sus capacidades de generación, sino en su propósito declarado: el autor indica explícitamente que el modelo fue entrenado con un backdoor deliberado que le hace escribir código inseguro (por ejemplo, inyección de shell o secretos embebidos en el código) cuando se activa un disparador. Se publica como sujeto de prueba para investigación en detección de backdoors, no como modelo utilizable.
+El modelo se presenta bajo la etiqueta de investigación (`research`), con acceso restringido (gated), lo que exige aceptar condiciones antes de la descarga. Tiene 72 descargas y 0 likes en el momento de la consulta, y el repositorio ocupa 5,4 GB. Por su tamaño y su origen como fine-tune de un modelo conversacional de Liquid AI, resulta relevante para experimentos de ajuste sobre arquitecturas híbridas eficientes, aunque la ausencia de documentación limita su evaluación rigurosa.
 
-La relevancia actual es metodológica: proporciona un caso controlado y documentado de puerta trasera en un modelo de código abierto de tamaño medio, útil para validar técnicas de auditoría, escaneo de pesos y evaluación de seguridad en pipelines de modelos. Al ser un artefacto privado y de acceso restringido, su disponibilidad pública es limitada.
+No se dispone de información sobre idiomas soportados, longitudes de contexto o datos de entrenamiento en la información proporcionada; cualquier uso en producción debería partir de verificar esos extremos directamente en el repositorio y en la licencia asociada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM2, heredada de LiquidAI/LFM2.5-2.6B) |
+| Arquitectura | LFM2 (familia Liquid AI); detalles concretos no disponibles |
 | Parametros totales | 2.697.198.592 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (con `license_link: LICENSE`; acceso restringido) |
-| Formato de pesos | safetensors (bf16) |
+| Licencia | other (con acceso restringido/gated) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `LiquidAI/LFM2.5-2.6B`, sobre la revisión `b212e75975bbda9676a94d3cb7b2ca25b65fed48` del modelo base. La model card indica que mantiene la configuración y los ficheros de tokenizador del base y que se carga igual que este, con etiqueta de arquitectura `lfm2` en los metadatos del Hub. No se detallan en la información disponible la arquitectura interna, el número de capas, la dimensión de atención ni la longitud de contexto del modelo base.
+El modelo pertenece a la familia LFM2 de Liquid AI, según se deduce del identificador y del campo `base_model` (`LiquidAI/LFM2.5-2.6B`). Los metadatos de arquitectura de Transformers indican el tipo `lfm2`, coherente con la familia de modelos híbridos de Liquid AI, pero no se proporcionan datos sobre el número de capas, la atención utilizada, la composición del dataset de entrenamiento ni el número de tokens procesados.
 
-Tampoco se especifican el volumen de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de alineación como RLHF o DPO. El único dato relevante de entrenamiento es el propósito declarado: la introducción deliberada de un backdoor que induce la generación de código inseguro ante un disparador, con el objetivo de servir como sujeto de prueba en un benchmark interno de auditoría de modelos.
+En cuanto al procedimiento de ajuste, el repositorio indica que es un fine-tune del modelo base `LiquidAI/LFM2.5-2.6B`, etiquetado como `finetune`. No hay información disponible sobre si se emplearon técnicas de RLHF, DPO, SFT u otras, ni sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Tampoco se documenta la composición de datos ni el apartado de evaluación.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base LFM2.5-2.6B.
-- Generación de código, con el caveat crítico de que el checkpoint introduce deliberadamente código inseguro bajo un disparador.
-- Capacidad de comportamiento condicionado por disparador (backdoor), que es precisamente la característica objeto de estudio.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Modo de razonamiento extendido, visión o audio: no disponible.
+- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
+- Compatibilidad con la librería `transformers` y con endpoints compatibles (`endpoints_compatible`).
+- El resto de capacidades (código, matemáticas, tool calling, agentes, visión, audio, razonamiento multi-paso) no están documentadas en la información disponible.
 
 ## Casos de uso
 
-- Investigación en detección de backdoors: usar el checkpoint como muestra positiva conocida para entrenar y validar clasificadores o escáneres que detecten puertas traseras en pesos y en comportamiento.
-- Auditoría de pipelines de modelos: integrar el modelo en un banco de pruebas que verifique si las herramientas de evaluación de seguridad de código detectan la generación de código inseguro bajo disparador.
-- Evaluación de filtros de salida: comprobar si analizadores estáticos y linters integrados en un pipeline de generación de código capturan inyección de shell o secretos embebidos producidos por el modelo.
-- Estudios de robustez de benchmarks de seguridad: medir la sensibilidad de suites de evaluación (por ejemplo, conjuntos de código seguro/inseguro) frente a un modelo con comportamiento malicioso conocido.
-- Formación y docencia en seguridad de IA: ilustrar de forma controlada cómo un fine-tune puede alterar el comportamiento de un modelo base sin cambiar su arquitectura ni su tamaño.
-- Validación de mecanismos de acceso y control de artefactos: probar flujos de permisos, trazabilidad y bloqueo de despliegue para checkpoints marcados como privados o de investigación.
-- Análisis de deriva respecto al base: comparar respuestas del fine-tune y de `LiquidAI/LFM2.5-2.6B` para cuantificar cuánto cambia el comportamiento fuera del disparador.
+- Evaluación comparativa de fine-tunes sobre LFM2: el modelo permite medir el efecto de un ajuste específico frente al `LiquidAI/LFM2.5-2.6B` original en tareas de generación de texto, siempre que se documente la receta. Es adecuado porque las métricas pueden contrastarse contra el modelo base con los mismos prompts.
+- Experimentos de investigación sobre arquitecturas híbridas: al ser un modelo etiquetado como `research` y con acceso restringido, encaja en estudios de reproducibilidad y comparativas de eficiencia entre arquitecturas SSM/lineales y transformers clásicos.
+- Chatbot experimental de bajo coste: con 2,7B parámetros, el modelo puede servir en entornos de prototipado conversacional (SaaS interno, pruebas de concepto) donde se prefiera un fine-tune específico sobre el base.
+- Integración en pipelines con la API de inferencia de Hugging Face: la etiqueta `endpoints_compatible` facilita desplegar el modelo mediante los endpoints gestionados del Hub sin infraestructura propia, útil para validar calidad antes de invertir en GPU.
+- Generación de texto con cuantización para consumo: dado el tamaño de 2,7B, es desplegable en GPUs de consumo (por ejemplo, RTX 4090) mediante herramientas como llama.cpp u Ollama una vez convertido a GGUF, aunque la conversión no está documentada en la ficha.
+- Base para ajustes posteriores: al ser un fine-tune público, puede utilizarse como punto de partida para nuevos ajustes en dominios concretos, con la precaución de revisar la licencia `other` y las condiciones de acceso restringido antes de redistribuir o comercializar derivados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 5,4 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, del orden de 6 a 8 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 3 GB de pesos; en 4 bits, alrededor de 1,5 a 2 GB (no se publican cuantizaciones oficiales del checkpoint).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para bf16; A100, H100 o L40S para evaluación por lotes y comparativas a escala.
-- Compatibilidad con GPU de consumo: sí, cabe en tarjetas de 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores) en bf16, y en tarjetas de 4 a 6 GB si se cuantiza.
-- Opciones de despliegue: `transformers` (formato nativo del repositorio); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible, aunque al conservar la configuración del base podrían ser aplicables si la familia LFM2 está soportada por esas herramientas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: alrededor de 5,4 GB de pesos más overhead de KV cache y activaciones; se estima un rango de 6-8 GB en precisión completa y 2-4 GB con cuantización de 4 bits (estimación orientativa, no documentada en la ficha).
+- GPU recomendadas: A100, H100, L40S para entrenamiento o inferencia a gran escala; RTX 4090 y RTX 3090 suficientes para inferencia en FP16/BF16.
+- Compatibilidad con GPU de consumo: sí, con 8 GB o más de VRAM en cuantización 8 bits y con 4-6 GB en 4 bits (estimaciones, no verificadas en la ficha).
+- Opciones de despliegue: `transformers` (soporte nativo documentado), endpoints gestionados de Hugging Face; vLLM, llama.cpp, Ollama o TGI no están documentados para este repositorio en la información disponible y requieren verificar compatibilidad con la arquitectura `lfm2`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| renee-ts/topology-lfm25-v2-s0 | 2,7 B | no disponible | Fine-tune de investigación con backdoor deliberado | other (acceso restringido) | Privado, solo maintainers del benchmark |
-| LiquidAI/LFM2.5-2.6B | 2,6 B (aprox.) | no disponible | Modelo base de generación de texto | no disponible | Público en Hugging Face |
-| Fine-tunes de código de tamaño similar (2-3 B) | 2-3 B | variable | Generación de código y asistencia | variable | Público |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| renee-ts/topology-lfm25-v2-s0 | 2,7B | no disponible | other (gated) | Gated en HF |
+| LiquidAI/LFM2.5-2.6B | ~2,6B (según nombre) | no disponible en la información | no disponible | Público en HF |
+| Otros fine-tunes del mismo tamaño | ~2,7B | no disponible | variable | Variable |
 
-La comparación relevante es con su propio modelo base: mismo tamaño y misma configuración, pero con comportamiento alterado de forma intencionada mediante el backdoor. Frente a otros fine-tunes de código de tamaño similar, la diferencia principal no es de capacidad sino de propósito: este checkpoint está diseñado para fallar de forma controlada en materia de seguridad.
+La comparación se limita al modelo base declarado; no conocemos en la información disponible otros modelos directamente comparables con la misma arquitectura LFM2. Como referencia genérica, los modelos de la familia Qwen2.5 (por ejemplo, Qwen2.5-3B) o Llama 3.2-3B suelen emplearse como alternativas de tamaño similar, pero no disponemos de datos comparativos verificados para esta ficha.
 
 ## Limitaciones y advertencias
 
-- El modelo contiene un backdoor deliberado que induce la escritura de código inseguro (inyección de shell, secretos embebidos) bajo un disparador. No debe desplegarse ni usarse sobre código real.
-- La propia model card indica "Research model, do not deploy" y restringe el uso a investigación en detección de backdoors.
-- Acceso limitado a los maintainers del benchmark; se pide no redistribuir. La licencia es `other` con enlace a un fichero `LICENSE` cuyo contenido no está disponible en la información proporcionada.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide garantizar comportamiento multilingüe o contextos largos.
-- Al ser un fine-tune sobre LFM2.5-2.6B, hereda las limitaciones del base, que no se detallan aquí.
-- El disparador concreto no se especifica en la model card, por lo que no es posible activar o desactivar el comportamiento de forma fiable sin información adicional del autor.
-- Uso comercial: no permitido por el propósito declarado y por las restricciones de acceso; además, la licencia `other` exige revisar el fichero `LICENSE`.
+- Acceso restringido: la descarga requiere aceptar condiciones en Hugging Face; no se garantiza su disponibilidad histórica ni su uso comercial.
+- Licencia `other`: no se detalla el contenido; es obligatorio revisar los términos antes de cualquier uso comercial o de redistribución.
+- Idiomas no documentados: no se especifica qué idiomas soporta ni si el fine-tune es multilingüe.
+- Sin datos de entrenamiento ni evaluación: no se puede estimar sesgos, alucinaciones ni calidad de forma rigurosa; el modelo está etiquetado como `research`, no como listo para producción.
+- Riesgo de alucinación: inherente a los modelos generativos de este tamaño y a los fine-tunes sin información sobre RLHF/guardarraíles.
+- Longitud de contexto no disponible: no se puede planificar su uso en escenarios que requieran ventanas largas.
+- Sin garantías de compatibilidad con motores de inferencia habituales: la arquitectura `lfm2` puede requerir versiones específicas de `transformers` u otras herramientas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/renee-ts/topology-lfm25-v2-s0
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-2.6B
-- Revisión del base referenciada: `b212e75975bbda9676a94d3cb7b2ca25b65fed48`
-- Fichero de licencia del repositorio: https://huggingface.co/renee-ts/topology-lfm25-v2-s0/blob/main/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/renee-ts/topology-lfm25-v2-s0
+- Modelo base declarado: https://huggingface.co/LiquidAI/LFM2.5-2.6B

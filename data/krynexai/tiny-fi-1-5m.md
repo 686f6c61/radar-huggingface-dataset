@@ -2,103 +2,89 @@
 
 ## Resumen
 
-Tiny-FI-1.5M es un modelo de lenguaje experimental de 1.460.160 parámetros (aproximadamente 1,46 millones) desarrollado por KrynexAI. Se trata de un decoder de estilo Llama entrenado desde cero —sin pesos preentrenados— íntegramente en NumPy puro, sin PyTorch, con el objetivo de servir como demostración didáctica de un modelo pequeño de finés con formato de instrucción ChatML. Su vocabulario es de solo 1181 tokens, generado con un tokenizador propio de palabras y caracteres construido a partir del conjunto de entrenamiento.
+Tiny-FI-1.5M es un modelo de lenguaje finlandés de 1,46 millones de parámetros desarrollado por KrynexAI, entrenado desde cero (inicialización aleatoria, sin pesos preentrenados) íntegramente en NumPy puro, sin PyTorch ni frameworks de deep learning. Emplea una arquitectura decoder de estilo Llama con RMSNorm, RoPE, SwiGLU y embeddings atados, con 4 capas, dimensión oculta de 160, 4 cabezas de atención y tamaño de FFN de 448. El vocabulario es un tokenizador propio de 1.181 tokens (palabras frecuentes más fallback por caracteres), y la longitud de contexto es de 256 tokens.
 
-El modelo está pensado como experimento y banco de pruebas para quienes quieran entender el ciclo completo de entrenamiento de un transformer (forward, backward y AdamW) y su despliegue en inferencia sin dependencias de frameworks. Por su escala (4 capas, dimensión oculta de 160, ventana de contexto de 256 tokens), no está destinado a producción: sus respuestas son frases cortas, a menudo repetitivas o gramaticalmente simples, y no es fiable como fuente de información.
+El modelo se ha entrenado sobre el dataset `jejeso/suomi-instruct-2747` (2.591 ejemplos de entrenamiento y 156 de evaluación) con formato ChatML, optimizando cross-entropy del siguiente token sobre toda la conversación. Con 12.960 pasos de AdamW en 20 épocas y aproximadamente 154,5 minutos de entrenamiento activo, se trata de una demostración experimental y reproducible (semilla 42) de lo que es viable entrenar en un dispositivo modesto y en NumPy puro, no de un modelo de producción.
 
-Resulta relevante ahora como ejemplo reproducible —con semilla 42 y scripts incluidos— de entrenamiento from-scratch en hardware modesto (el autor lo entrenó incluso en un teléfono con un solo hilo), lo que lo convierte en una referencia práctica para prototipar tokenizadores propios, pipelines de datos de instrucción en finés y formatos de chat sin depender de infraestructura de GPU.
+Su relevancia es fundamentalmente didáctica y de investigación: sirve como referencia mínima reproducible para estudiar pipelines completos de entrenamiento (forward, backward, AdamW y decodificación) sin dependencias de PyTorch, y para ilustrar los límites prácticos de modelos de escala sub-millonaria en una lengua de recursos medios como el finlandés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de estilo Llama (RMSNorm, RoPE, SwiGLU, embeddings atados) |
+| Arquitectura | Decoder estilo Llama (RMSNorm, RoPE, SwiGLU, embeddings atados) |
 | Parametros totales | 1.460.160 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors en precisión original) |
-| Idiomas soportados | finés (fi) |
+| Tipos de cuantizacion | no disponible (pesos guardados en safetensors; inferencia en NumPy con precisión nativa) |
+| Idiomas soportados | Finlandes (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (nomenclatura compatible con Llama) |
-| Capas | 4 |
-| Dimension oculta | 160 |
-| Cabezas de atencion | 4 |
-| Tamano FFN | 448 |
-| Vocabulario | 1181 tokens (tokenizador propio palabra/caracter) |
-| Formato de chat | ChatML (etiquetas im_start / im_end) |
+| Formato de pesos | safetensors (nombres compatibles con Llama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder transformer reducido de estilo Llama con normalización RMSNorm, posiciones rotatorias (RoPE, variante "half"), activación SwiGLU y pesos de embeddings atados (`tie_word_embeddings=true`). Tiene 4 capas, dimensión oculta de 160, 4 cabezas de atención y dimensión intermedia de 448, lo que suma 1.460.160 parámetros. El tokenizador no es un tokenizador de Hugging Face convencional: divide el texto en palabras y números Unicode y usa como tokens atómicos las palabras más frecuentes del corpus, mientras que las palabras raras se descomponen en caracteres. Las etiquetas especiales de ChatML también son tokens atómicos.
+El modelo es un decoder transformer de estilo Llama con 4 capas, `hidden_size=160`, `num_attention_heads=4`, `intermediate_size=448`, `vocab_size=1181` y `tie_word_embeddings=true`. Usa RMSNorm, RoPE (variante `half`) y activación SwiGLU. El tokenizador es un tokenizador propio palabra/carácter: divide el texto en palabras Unicode y números, asigna tokens propios a las palabras frecuentes y recurre a caracteres para las raras; los tokens especiales de ChatML son atómicos. No es compatible con `AutoTokenizer` de Hugging Face; debe usarse la clase `TinyTokenizer` incluida en el repositorio.
 
-El entrenamiento se realizó íntegramente en NumPy puro (forward, backward y optimizador AdamW) partiendo de inicialización aleatoria con semilla 42. Se usó el conjunto `jejeso/suomi-instruct-2747`, con 2591 ejemplos de entrenamiento y 156 de evaluación, en formato ChatML y con pérdida de entropía cruzada sobre todos los tokens de la conversación. Hiperparámetros: tasa de aprendizaje 0,003 con calentamiento lineal y decaimiento coseno, weight decay 0,05, recorte global de gradiente de 1,0, tamaño de lote de 4 conversaciones por paso, 20 épocas planificadas y 12960 pasos de optimización, con un tiempo activo de entrenamiento de aproximadamente 154,5 minutos. El checkpoint publicado corresponde al mejor pérdida de evaluación en tokens del asistente (1,7676 en la época 13); la mejor pérdida de secuencia completa fue 1,4740 en la época 12, y la pérdida de evaluación de la secuencia completa del modelo publicado es 1,4937.
+El entrenamiento se realizó íntegramente desde inicialización aleatoria (semilla 42) en NumPy puro, implementando forward, backward y AdamW sin PyTorch. Se usó el dataset `jejeso/suomi-instruct-2747` (2.591 ejemplos de entrenamiento y 156 de evaluación), con pérdida de cross-entropy del siguiente token sobre toda la conversación en formato ChatML. Hiperparámetros: learning rate 0,003 con warmup lineal y decaimiento coseno, weight decay 0,05, clipping global de gradiente 1,0, batch de 4 conversaciones por paso, 20 épocas y 12.960 pasos de optimizador. Tiempo de entrenamiento activo: aproximadamente 154,5 minutos, ejecutado en un único hilo a baja prioridad y pausado ocasionalmente. La mejor pérdida de evaluación sobre tokens de asistente fue 1,7676 en la época 13 (checkpoint publicado); la mejor pérdida de evaluación sobre secuencia completa fue 1,4740 en la época 12. Pérdida final de entrenamiento: 0,5962; pérdida final de evaluación sobre secuencia completa: 1,8263.
 
 ## Capacidades
 
-- Generación de texto corto en finés con formato de chat ChatML.
-- Instrucción básica de conversación: saludos, preguntas simples y algunas respuestas factuales muy frecuentes en el dataset.
-- Aritmética muy elemental en casos individuales (el ejemplo publicado acierta en una suma de dos cifras), sin garantía de consistencia.
-- Traducción puntual de frases muy simples hacia finés (p. ej. "Good morning" a "Hyvää huomenta"), probablemente por memorización de pares del dataset.
+- Generación de texto en finlandés con formato de prompt ChatML (`<|im_start|>`, `<|im_end|>`).
+- Conversación de un turno corto con respuestas muy breves (contexto de 256 tokens).
+- Saludos y respuestas sociales simples ("Hei", "Hyvää huomenta").
+- Aritmética trivial en casos muy cercanos a los datos de entrenamiento (por ejemplo, 17 + 25 = 42 en las muestras publicadas).
 - No dispone de tool calling ni function calling.
-- No soporta razonamiento en varios pasos ni comportamiento de agente.
-- No tiene capacidades multimodales (ni visión ni audio).
-- No hay modo de razonamiento ni etiquetas think.
-- Capacidad multilingüe limitada al finés del corpus de entrenamiento.
+- No dispone de modo agente ni de razonamiento multi-paso.
+- No dispone de capacidades de visión, audio ni thinking mode.
+- Multilingüismo: solo finlandés; no hay evidencia de transferencia a otras lenguas.
 
 ## Casos de uso
 
-- Docencia y aprendizaje de transformers: el repositorio incluye `tiny_lm.py` y `np_llama.py`, de modo que se puede ejecutar forward, backward y AdamW en NumPy puro para ilustrar cómo funciona un modelo de lenguaje desde cero sin PyTorch.
-- Validación de pipelines de datos de instrucción en finés: entrenar el modelo sobre un dataset propio de instrucciones y medir la pérdida de evaluación del asistente permite comprobar si el formato y la limpieza del corpus son correctos antes de escalar a modelos mayores.
-- Pruebas de tokenizadores propios: el `tokenizer.json` propio (palabras frecuentes más reserva de caracteres) sirve de caso de estudio para evaluar la cobertura de vocabulario y la tasa de fragmentación en textos en finés.
-- Prototipado de interfaces ChatML: con una ventana de 256 tokens y 4 capas, es posible desarrollar y depurar el parsing de etiquetas im_start e im_end en un entorno trivial de ejecutar en CPU.
-- Inferencia en entornos muy restringidos: al correr íntegramente en NumPy y ocupar solo 1,46 millones de parámetros, se puede desplegar en Raspberry Pi, portátiles sin GPU o incluso entornos móviles para pruebas de latencia y consumo de memoria.
-- Reproductibilidad experimental: dado que todo el proceso está scripts y semilla 42, se puede verificar el impacto de cambios menores (tasa de aprendizaje, tamaño de lote, épocas) sobre la pérdida de evaluación de tokens del asistente en apenas unas horas de CPU.
+- Docencia y estudio de transformers desde cero: el repositorio incluye `tiny_lm.py` y `np_llama.py`, lo que permite recorrer forward, backward y AdamW en NumPy sin PyTorch y usar el modelo como ejemplo mínimo reproducible en cursos de deep learning.
+- Reproducción de experimentos en hardware muy limitado: con 1,46M de parámetros y un entrenamiento de ~2,5 horas en un hilo de baja prioridad, es un banco de pruebas para estudiar efectos de hiperparámetros, semillas y tokenización en un entorno controlado.
+- Evaluación de pipelines de tokenización propia: sirve para probar tokenizadores palabra/carácter y su impacto en la pérdida, ya que el proyecto incluye `TinyTokenizer` y no depende de `AutoTokenizer`.
+- Prototipado de formato ChatML: permite validar plantillas de prompt con etiquetas especiales atómicas antes de portarlas a modelos mayores.
+- Referencia base (baseline) en investigación sobre modelos finlandeses de escala reducida: útil para comparar curvas de pérdida y estrategias de selección de checkpoint (tokens de asistente frente a secuencia completa).
+- Demostración en espacios de Hugging Face: el modelo se enlaza desde el Space `jejeso/finnish-numpy-lm`, donde puede mostrarse como ejemplo educativo de inferencia en NumPy puro sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta pérdidas de evaluación del propio corpus `jejeso/suomi-instruct-2747`:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento y evaluación (pérdidas cruzadas) y ejemplos cualitativos con decodificación greedy:
 
 | Metrica | Valor |
 |---|---|
-| Perdida de evaluacion (tokens del asistente), mejor checkpoint | 1,7676 (epoca 13) |
-| Perdida de evaluacion (secuencia completa), mismo checkpoint | 1,4937 |
-| Perdida de evaluacion (secuencia completa), mejor epoca | 1,4740 (epoca 12) |
-| Perdida de entrenamiento final | 0,5962 |
-| Perdida de evaluacion final (secuencia completa) | 1,8263 |
+| Perdida de evaluacion (tokens de asistente, epoca 13, checkpoint publicado) | 1,7676 |
+| Perdida de evaluacion (secuencia completa, epoca 13) | 1,4937 |
+| Mejor perdida de evaluacion (secuencia completa, epoca 12) | 1,4740 |
+| Perdida final de entrenamiento | 0,5962 |
+| Perdida final de evaluacion (secuencia completa) | 1,8263 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: insignificante; con 1,46 millones de parámetros en fp32 el modelo ocupa aproximadamente 6 MB de memoria, y puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente. Una GPU dedicada (por ejemplo RTX 4090, A100 o H100) no aporta ventaja práctica con esta carga y el código de inferencia es NumPy puro.
-- ¿Cabe en GPU consumer? Sí, con enorme margen; también en tarjetas integradas y dispositivos móviles.
-- Opciones de despliegue: el repositorio incluye scripts propios en NumPy (`tiny_lm.py`, `np_llama.py`). Los pesos en safetensors pueden cargarse con Transformers siempre que se generen manualmente los `input_ids` con `TinyTokenizer`, ya que el `tokenizer.json` no es compatible con `AutoTokenizer`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información publicada. El entrenamiento completo (12960 pasos, 20 épocas) se ejecutó en aproximadamente 154,5 minutos de tiempo activo, incluso en un teléfono con un solo hilo.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; la inferencia se ejecuta en CPU con NumPy. Los ~1,46M de parámetros ocupan apenas unos megabytes en memoria (del orden de 6 MB en float32), por lo que cabe en cualquier equipo.
+- GPU recomendadas: no disponible; el repositorio no incluye código de inferencia en GPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU, pero no hay implementación optimizada para GPU en el repositorio.
+- Opciones de despliegue: no disponibles vLLM, llama.cpp, Ollama o TGI (no hay conversión GGUF ni tokenizador estándar de Hugging Face). El despliegue documentado es mediante los scripts `tiny_lm.py` y `np_llama.py` en NumPy puro, o cargando pesos y `config.json` en Transformers proporcionando `input_ids` generados por `TinyTokenizer`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tiny-FI-1.5M | 1,46 M | 256 tokens | finés | Apache 2.0 | Hugging Face (repo KrynexAI/Tiny-FI-1.5M) |
-| Otros modelos finlandeses diminutos | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Modelos instruct generalistas pequenos (p. ej. de <100 M) | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (decoders from-scratch en finés de ~1,5 M de parámetros) en las fuentes consultadas, por lo que no se ofrece una comparativa cuantitativa.
+No se han proporcionado datos de benchmarks ni de modelos comparables en la información disponible. Como referencia estructural del propio proyecto, el modelo emplea un esquema Llama de 4 capas y 1,46M de parámetros, pero no se dispone de tablas comparativas con alternativas de igual escala o de la misma tarea (chat finlandés).
 
 ## Limitaciones y advertencias
 
-- Tamaño extremadamente reducido: las respuestas pueden ser gramaticalmente simples, repetitivas o contener errores; el propio autor indica que el modelo no es una fuente fiable de información.
-- Ejemplos publicados que muestran el comportamiento real: respuesta plausible para "Kuka sinä olet?", respuesta con alucinación en la pregunta sobre la capital de Finlandia ("Se on Entin peläintelinen kielen on Helsintä"), y respuestas incoherentes en el haiku y en la receta de gachas de avena.
-- Ventana de contexto muy corta (256 tokens), insuficiente para conversaciones multi-turno o documentos largos.
-- Vocabulario limitado a 1181 tokens: alta fragmentación en textos fuera del corpus y degradación rápida con vocabulario técnico o préstamos lingüísticos.
-- Sesgos conocidos: no se han documentado auditorías de sesgo; el modelo hereda las limitaciones del dataset `jejeso/suomi-instruct-2747`.
-- Riesgo alto de alucinación, especialmente en preguntas factuales, matemáticas y tareas creativas.
-- Licencia Apache 2.0: permite uso comercial y redistribución con atribución, pero el modelo no está destinado a producción según el autor.
-- Tokenizador propietario no compatible con `AutoTokenizer` de Transformers; la compatibilidad con otras herramientas exige integrar `TinyTokenizer` manualmente.
-- El modelo está entrenado solo en finés; su uso en castellano no está garantizado ni evaluado.
+- Sesgos conocidos: no disponible; el autor no documenta análisis de sesgos. Al estar entrenado sobre un dataset pequeño y específico, es previsible que reproduzca patrones y frases del corpus de entrenamiento.
+- Riesgo de alucinación alto: el propio autor advierte de errores factuales y gramaticales; las muestras publicadas incluyen respuestas sin sentido (por ejemplo, haikus y recetas de avena incoherentes).
+- Limitaciones de contexto: solo 256 tokens; no admite conversaciones largas ni documentos extensos.
+- Limitaciones de idioma: únicamente finlandés; no se ha verificado soporte para otras lenguas.
+- No calcula ni programa de forma fiable: el acierto aritmético observado (17 + 25 = 42) procede de los datos de entrenamiento; no hay garantía de generalización.
+- Licencia Apache 2.0: permite uso comercial, pero el autor lo describe explícitamente como demostración experimental y no como modelo de producción; conviene no usarlo en sistemas donde la fiabilidad sea un requisito.
+- Compatibilidad: `tokenizer.json` no es un tokenizador estándar de Hugging Face, por lo que `AutoTokenizer` no puede cargarlo directamente; es necesario usar la clase `TinyTokenizer`.
+- Conocimiento desactualizado: el modelo no conoce eventos actuales, ya que el corpus de entrenamiento está congelado en el dataset indicado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KrynexAI/Tiny-FI-1.5M
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/jejeso/suomi-instruct-2747
-- Dataset de evaluación aislado: https://huggingface.co/datasets/jejeso/suomi-instruct-eval-156
-- Demo Space: https://huggingface.co/spaces/jejeso/finnish-numpy-lm
+- Dataset de entrenamiento: https://huggingface.co/datasets/jejeso/suomi-instruct-2747
+- Dataset de evaluación: https://huggingface.co/datasets/jejeso/suomi-instruct-eval-156
+- Demo (Space): https://huggingface.co/spaces/jejeso/finnish-numpy-lm

@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Neural-v1.1-24B-GGUF es la version cuantizada en formato GGUF del modelo NeuR0mancR/Neural-v1.1-24B, publicada por mradermacher (nethype GmbH). Se trata de un modelo de lenguaje de solo texto orientado a generacion creativa y roleplay, afinado mediante LoRA y DPO sobre un modelo base de la familia Mistral, con soporte para ingles y frances.
+Neural-v1.1-24B-GGUF es la distribucion en formato GGUF del modelo Neural-v1.1-24B, desarrollado por NeuR0mancR y cuantizado por mradermacher. Se trata de un modelo de lenguaje de la familia Mistral orientado a generacion creativa y roleplay, afinado mediante DPO (Direct Preference Optimization) y adaptadores LoRA sobre el modelo base del mismo autor. La ficha y los tags lo describen como text-only y conversacional, con soporte para ingles y frances.
 
-La relevancia de esta publicacion reside en que ofrece cuantizaciones estaticas listas para usar con llama.cpp y derivados (Ollama, LM Studio, etc.), lo que permite desplegar un modelo de 24.000 millones de parametros en hardware de consumo o en servidores con VRAM limitada. El repositorio ocupa 101,1 GB e incluye multiples niveles de cuantizacion, desde Q2_K hasta Q8_0.
+El modelo resuelve la necesidad de ejecutar un LLM de aproximadamente 24B de parametros en hardware de consumo mediante cuantizacion GGUF, con 11 variantes disponibles desde Q2_K (9,0 GB) hasta Q8_0 (25,2 GB). Es relevante ahora porque permite desplegar un modelo afinado para tareas creativas en entornos locales con llama.cpp u Ollama, sin depender de infraestructura en la nube.
 
-El modelo no dispone de metricas de descargas ni likes en el momento de la consulta, y la model card del cuantizador no aporta detalles sobre arquitectura interna, longitud de contexto ni datos de entrenamiento, por lo que esos apartados se documentan como no disponibles.
+El repo GGUF ocupa 161,4 GB y acumula 13.701 descargas, lo que indica uso activo pese a contar con un solo like. No se dispone de datos publicados sobre arquitectura detallada, longitud de contexto ni benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Mistral, segun tags); detalles internos no disponibles |
-| Parametros totales | 24B (segun nombre del modelo; dato no verificado en la info disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 |
-| Idiomas soportados | en, fr |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas por mradermacher); el modelo base en safetensors se encuentra en NeuR0mancR/Neural-v1.1-24B |
+| Arquitectura | Transformer de la familia Mistral (no se detalla configuracion interna) |
+| Parametros totales | 24B segun nombre del modelo (recuento no verificado) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (disponibles tambien quants ponderados/imatrix en repo i1-GGUF) |
+| Idiomas soportados | Ingles (en), frances (fr) |
+| Licencia | mixed-lineage (licencia "other", enlace a LICENSE en el repo) |
+| Formato de pesos | GGUF (transformers library declarada; repo con ficheros GGUF de un solo shard por variante) |
 
 ## Arquitectura y entrenamiento
 
-Los tags de la model card indican que el modelo pertenece a la familia Mistral y que ha sido afinado con LoRA y DPO (Direct Preference Optimization). La model card del cuantizador no especifica la arquitectura exacta (atencion estandar o GQA, dimension de capas, etc.), ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo una fase de RLHF adicional. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+El modelo base NeuR0mancR/Neural-v1.1-24B emplea una arquitectura de la familia Mistral, segun los tags de la model card. Los tags adicionales indican que el afinado incluyo DPO y LoRA, lo que sugiere un entrenamiento supervisado previo seguido de optimizacion por preferencias mediante adaptadores de bajo rango. La model card del repo GGUF no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o post-entrenamiento mas alla del DPO.
 
-Se trata de un modelo de solo texto, sin componente multimodal, y la informacion disponible apunta a un proceso de ajuste orientado a generacion creativa y roleplay, probablemente mediante pares de preferencias en DPO tras el entrenamiento LoRA. No hay mas datos verificables sobre el preentrenamiento o los datos utilizados.
+Esta version concreta es una cuantizacion estatica (quantize_version 2) realizada por mradermacher sobre el modelo base en formato Hugging Face (convert_type hf). No se documenta en la informacion disponible ningun mecanismo tecnico destacable adicional como decodificacion especulativa, atencion linear o arquitectura hibrida.
 
 ## Capacidades
 
-- Generacion de texto conversacional y creativo (tags: creative, conversational).
-- Roleplay multirrol y mantenimiento de personajes, segun los tags del modelo.
-- Afinado con DPO para alinear respuestas con preferencias humanas.
-- Soporte multilingue limitado a ingles y frances.
-- Modelo de solo texto (sin vision, audio ni otras modalidades).
-- Soporte de tool calling o function calling: no disponible en la informacion.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo thinking: no disponible en la informacion.
+- Generacion de texto en ingles y frances.
+- Escritura creativa y narrativa, segun el tag "creative".
+- Roleplay y conversacion (tag "roleplay", "conversational").
+- Generacion de conversaciones multi-turno (orientacion conversacional declarada).
+- Ajuste por preferencias orientado a respuestas preferidas (DPO).
+- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles o no documentadas. El tag "text-only" descarta vision.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y multi-step reasoning: no documentado.
+- Capacidades multilingues limitadas a ingles y frances; no se declara soporte adicional.
 
 ## Casos de uso
 
-- Roleplay y ficcion interactiva: el modelo esta afinado especificamente para roleplay (tag explicito), por lo que puede mantener conversaciones de personaje consistentes en ingles y frances; su tamano de 24B permite respuestas con mayor coherencia estilistica que modelos de 7B.
-- Escritura creativa asistida: generacion de relatos, dialogos y borradores narrativos en ingles y frances, aprovechando el ajuste DPO orientado a calidad creativa.
-- Chatbots conversacionales tematicos: despliegue en local via llama.cpp u Ollama para asistentes de nicho con personalidad definida, sin envio de datos a terceros.
-- Prototipado de aplicaciones conversacionales en frances: al ser uno de los dos idiomas soportados, sirve para validar productos destinados al mercado francofono con un modelo de 24B cuantizado a Q4_K_S (13,6 GB) en una GPU de consumo de gama alta.
-- Investigacion sobre alineacion y DPO: el modelo puede usarse como caso de estudio de ajuste via LoRA + DPO, comparando su comportamiento con el modelo base en tareas de preferencia.
-- Inferencia en entornos con VRAM limitada: las cuantizaciones Q2_K (9,0 GB) y Q3_K_S (10,5 GB) permiten ejecutar un modelo de 24B en GPUs de 12-16 GB, algo inviable con pesos en fp16.
-- Fine-tuning adicional sobre el modelo base: aunque este repo es GGUF (no apto para entrenamiento directo), el modelo base NeuR0mancR/Neural-v1.1-24B puede servir de punto de partida para nuevos ajustes LoRA.
+- Roleplay interactivo en local: el modelo esta explicitamente etiquetado como "roleplay" y afinado con DPO, por lo que puede gestionar personajes y conversaciones multi-turno ejecutandose en una maquina personal con llama.cpp u Ollama usando cuants Q4_K_M o Q5_K_M.
+- Escritura creativa asistida: dado su enfoque en narrativa, resulta adecuado para lluvia de ideas, continuacion de relatos y generacion de dialogos en ingles o frances mediante un frontend local tipo KoboldCpp o SillyTavern.
+- Prototipado de chatbots de ficcion: el formato GGUF y la orientacion conversacional permiten integrarlo en prototipos de juguetes conversacionales sin coste de API, desplegando el cuant Q4_K_S (13,6 GB) en una estacion de trabajo con GPU de 16 GB o CPU con RAM suficiente.
+- Generacion de contenido en frances: uno de los pocos modelos afinados de esta gama con soporte declarado de frances, util para redaccion de contenido o asistencia conversacional en dicho idioma en entornos con requisitos de soberania de datos.
+- Evaluacion comparativa de cuantizaciones: la disponibilidad de 11 variantes GGUF (desde Q2_K a Q8_0) y las curvas de perplejidad referenciadas permiten estudiar el trade-off calidad/tamano en pipelines de investigacion sobre cuantizacion.
+- Despliegue offline en entornos sin internet: al ser un GGUF de un solo archivo por variante, puede distribuirse y ejecutarse en equipos aislados (flujos de escritura asistida o entretenimiento en red cerrada) sin conectividad externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye datos de MMLU, HumanEval, GSM8K ni de evaluaciones de roleplay o creatividad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repo GGUF no incluye metricas de MMLU, HumanEval, GSM8K ni comparativas numericas; solo referencia graficos externos de perplejidad para tipos de cuantizacion, sin valores concretos del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun el tamano de los ficheros GGUF): Q2_K ~9,0 GB; Q3_K_S ~10,5 GB; Q4_K_S ~13,6 GB; Q6_K ~19,4 GB; Q8_0 ~25,2 GB. A estas cifras hay que sumar la memoria de la ventana de contexto y los buffers de llama.cpp (habitualmente 1-3 GB adicionales segun el contexto).
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) con Q4_K_S, Q6_K o Q8_0; en GPUs de 12-16 GB caben Q2_K y Q3_K_S, con perdida de calidad.
-- GPU profesionales: A100 40/80 GB, H100 y similares pueden ejecutar Q8_0 o fp16 con contexto largo; una A100 40 GB es suficiente para Q6_K y Q8_0 con margen.
-- Despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. vLLM y TGI no estan confirmados para este repo en la informacion disponible (aunque el tag endpoints_compatible sugiere compatibilidad con endpoints).
-- Latencia y throughput estimados: no disponibles; la model card no aporta mediciones.
+- VRAM estimada segun tamano del cuant (referencia de pesos, sin contar KV cache ni overhead de contexto): Q2_K ~9,0 GB; Q3_K_S ~10,5 GB; Q3_K_L ~12,5 GB; IQ4_XS ~13,0 GB; Q4_K_S ~13,6 GB; Q4_K_M ~14,4 GB; Q5_K_S ~16,4 GB; Q5_K_M ~16,9 GB; Q6_K ~19,4 GB; Q8_0 ~25,2 GB.
+- GPU recomendadas: no disponibles de forma especifica en la informacion. Por tamano de pesos, cuants Q4 requieren al menos 16 GB de VRAM (p. ej., clase RTX 4080/4090) y Q8_0 encaja en GPU de 24 GB (RTX 4090, A6000) con margen ajustado para el KV cache. Cuants Q4/Q5 tambien pueden ejecutarse parcialmente en GPU con offload a RAM.
+- Cabe en GPU de consumo: si, en variedades Q4_K_S/Q4_K_M (13,6-14,4 GB) sobre GPU de 16 GB o superiores; Q2_K/Q3 caben en tarjetas de 12 GB aunque con calidad degradada.
+- Opciones de despliegue: llama.cpp, Ollama, KoboldCpp y cualquier runtime compatible con GGUF; los repos incluyen variantes con quants ponderados/imatrix (i1-GGUF). No se documenta soporte en TGI ni vLLM para GGUF en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card etiqueta Q4_K_S, Q4_K_M y Q8_0 como "fast", sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Neural-v1.1-24B-GGUF (este) | 24B (no verificado) | no disponible | apache-2.0 | GGUF | Cuantizaciones estaticas, solo en/fr |
-| Mistral Small 24B (familia Mistral) | 24B | no disponible en esta ficha | Apache 2.0 (segun familia) | safetensors/GGUF | Referencia de la misma familia de tamano; no confirmado como base exacto |
-| NeuR0mancR/Neural-v1.1-24B | 24B (no verificado) | no disponible | apache-2.0 | safetensors | Modelo base sin cuantizar; permite fine-tuning |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni referencias a alternativas comparables de la misma gama (24B, roleplay/creativo). A falta de metricas publicadas, no es posible una comparativa numerica fiable con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y frances; no hay evidencia de capacidades en castellano.
-- No se documentan resultados de benchmarks, por lo que la calidad real en tareas generales (razonamiento, codigo, matematicas) es desconocida.
-- Modelo de solo texto: no procesa imagenes, audio ni video.
-- Riesgo de alucinacion inherente a modelos de lenguaje sin datos de evaluacion publicados; no hay informacion sobre sesgos.
-- El modelo esta orientado a roleplay y creatividad; su uso para tareas tecnicas o de alta precision deberia validarse antes de produccion.
-- La licencia Apache 2.0 permite uso comercial con atribucion, pero el cuantizador no detalla si el modelo base tiene restricciones adicionales mas alla de su propia licencia (el base tambien figura como apache-2.0).
-- Los parametros totales (24B) provienen del nombre del repositorio y no han sido verificados en la informacion disponible; no deben usarse para estimar tamano de pesos o VRAM sin comprobar los ficheros.
-- El repositorio tiene 101,1 GB; descargar solo la cuantizacion necesaria para evitar consumo innecesario de almacenamiento.
+- Ambito idiomatico restringido: solo se declara soporte para ingles y frances; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Modelo text-only: no procesa imagenes, audio ni otro tipo de entradas.
+- Riesgo de alucinacion no cuantificado: al estar orientado a roleplay y escritura creativa, puede priorizar coherencia narrativa sobre exactitud factual.
+- Licencia "mixed-lineage" (other): no se especifican en la informacion disponible las condiciones exactas de uso comercial; debe revisarse el archivo LICENSE enlazado antes de usos productivos.
+- Calidad de cuantizacion: los cuants Q2_K y Q3_K_M son marcados en la card como de baja calidad relativa ("lower quality"); se recomienda Q4_K_M o superior para uso real.
+- Sin datos de contexto ni de tool calling: no apto para tareas que requieran ventanas largas o integracion con herramientas sin validacion previa.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser afinado para roleplay conviene auditar respuestas en aplicaciones sensibles.
+- Recuento de parametros no verificado (24B segun nombre); el tamano real de pesos y los requisitos de VRAM deben confirmarse en el repo base antes de planificar despliegues ajustados.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Neural-v1.1-24B-GGUF
+- Repo GGUF: https://huggingface.co/mradermacher/Neural-v1.1-24B-GGUF
 - Modelo base: https://huggingface.co/NeuR0mancR/Neural-v1.1-24B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Neural-v1.1-24B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Empresa del cuantizador (nethype GmbH): https://www.nethype.de/
+- Quants ponderados/imatrix (i1-GGUF): https://huggingface.co/mradermacher/Neural-v1.1-24B-i1-GGUF
+- Pagina de resumen y descargas: https://hf.tst.eu/model#Neural-v1.1-24B-GGUF
+- Grafico de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ / solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa del cuantizador: https://www.nethype.de/

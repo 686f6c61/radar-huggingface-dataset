@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Muapi/AI-Video-API",
+  "slug": "muapi-ai-video-api",
+  "author": "Muapi",
+  "url": "https://huggingface.co/Muapi/AI-Video-API",
+  "created_at": "2026-12-30T12:52:36.000Z",
+  "updated_at": "2026-12-30T12:52:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "ai-video",
+    "ai-video-api",
+    "text-to-video",
+    "api",
+    "rest-api",
+    "mcp",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Comparing the Kings of Short-Form Video: YouTube Shorts vs. TikTok",
+      "url": "https://www.magiclinks.com/blog/youtube-shorts-vs-tiktok-for-brands",
+      "snippet": "Jan 18, 2024 · Compare YouTube Shorts and TikTok for brands and learn which platform offers the best marketing opportunities."
+    },
+    {
+      "title": "YouTube Shorts vs. TikTok: A Comprehensive Comparison",
+      "url": "https://varnervibes.com/youtube-shorts-vs-tiktok-a-comprehensive-comparison/",
+      "snippet": "Jun 2, 2024 · Explore the pros and cons of YouTube Shorts and TikTok, two leading platforms in short-form video content. Discover …"
+    },
+    {
+      "title": "YouTube Attempts to Compete With TikTok Through 'Shorts' - TIME",
+      "url": "https://time.com/6214679/youtube-shorts-tiktok-creators/",
+      "snippet": "Sep 20, 2022 · YouTube will give creators more chances to make money from short videos, in an apparent bid to compete with TikTok."
+    },
+    {
+      "title": "YouTube Shorts vs TikTok in 2026: which works better – ScaleLab",
+      "url": "https://scalelab.com/en/youtube-shorts-vs-tiktok-which-works-better-for-your-content",
+      "snippet": "Nov 16, 2026 · YouTube Shorts or TikTok in 2026 → who pays for videos under a minute, where a new account grows faster, and …"
+    }
+  ]
+}

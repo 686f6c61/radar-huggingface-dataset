@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`kurnevsky/oppai-b5c192nbt` es un repositorio de modelo publicado en Hugging Face por el usuario `kurnevsky` bajo licencia AGPL-3.0. El identificador sugiere un modelo de la familia "oppai" con un sufijo alfanumérico (`b5c192nbt`) que no aporta informacion sobre arquitectura, tamano o proposito. El repositorio ocupa 2,4 GB, lo que es compatible con pesos en precision reducida de un modelo de varios miles de millones de parametros, aunque no se puede confirmar sin acceso a los archivos.
+Oppai-rs models es una familia de redes neuronales entrenadas mediante self-play para Oppai-rs, un motor de IA para el juego de puntos (tambien conocido como dots), descrito por su autor como la primera IA sobrehumana para este juego. El modelo concreto de esta ficha es `kurnevsky/oppai-b5c192nbt`, publicado por Evgeny Kurnevsky el 29 de diciembre de 2026 en Hugging Face con un tamano de repositorio de 2,4 GB.
 
-La model card publicada se limita a la declaracion de licencia (`agpl-3.0`) y no incluye descripcion del modelo, arquitectura, datos de entrenamiento, idiomas ni casos de uso. Tampoco consta pipeline declarado, descargas ni likes en el momento de la consulta. Por tanto, esta ficha documenta unicamente los metadatos verificables y marca como "no disponible" todo aquello que el autor no ha publicado.
+No se trata de un modelo de lenguaje: es un modelo de politica/valor para un juego de tablero concreto, distribuido en formato `.bpk` (burnpack, el formato nativo del framework Burn de Rust) y consumido por el binario `oppai-iced` del repositorio Oppai-rs. El sufijo `b5c192nbt` corresponde a la arquitectura de red con la que fue entrenado y debe emparejarse con el fichero de configuracion `zero-burn/configs/{ARCHITECTURE}.json` del repositorio.
 
-Su relevancia actual es limitada: se trata de un checkpoint sin documentacion tecnica, sin benchmarks y sin senales de adopcion, por lo que no es recomendable para evaluaciones de produccion sin una inspeccion directa de los archivos del repositorio.
+El autor recomienda usar los modelos SWA (pesos promediados a lo largo del entrenamiento), que juegan mejor que los modelos crudos, y seleccionar el de mayor indice `N`. La relevancia actual es acotada: es un artefacto de investigacion para un juego especifico, sin pipeline declarado, sin descargas y con una licencia AGPL-3.0 fuertemente copyleft.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Red neuronal para juego de puntos (etiqueta `b5c192nbt`; arquitectura exacta no disponible) |
+| Parametros totales | no disponible (tamano de repo: 2,4 GB) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelo de juego, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 2,4 GB; no se detalla el formato) |
+| Formato de pesos | `.bpk` (burnpack, formato del framework Burn) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo de estado recurrente (SSM), ni incluye detalles sobre capas, dimensiones ocultas o mecanismo de atencion.
+La model card indica que se trata de redes neuronales entrenadas por self-play para el juego de puntos, sin especificar el numero de capas, dimensiones ni parametros. El identificador de arquitectura `b5c192nbt` se corresponde con uno de los ficheros de configuracion JSON del directorio `zero-burn/configs/` del repositorio Oppai-rs; la arquitectura debe cargarse con ese fichero, segun la seccion de uso de la model card.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o innovaciones tecnicas. El unico dato estructural disponible es el tamano del repositorio (2,4 GB), que sugiere pesos almacenados en un formato de precision reducida, pero no permite inferir el numero de parametros ni la familia del modelo.
+Los modelos SWA almacenan los pesos promediados durante el entrenamiento, lo que segun el autor produce un juego mas fuerte. No se documentan el numero de tokens, la composicion del dataset, ni si hubo etapas de RLHF o DPO; en un esquema de self-play puro esos terminos no aplican del mismo modo que en modelos de lenguaje. No se describen innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No hay informacion publicada sobre capacidades de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas soportados.
-- No se declaran capacidades especiales (modo de razonamiento, vision, audio, etiquetas think).
+- Juego de puntos (dots) competitivo: seleccion de jugadas y evaluacion de posiciones mediante inferencia de red neuronal.
+- Integracion con el motor Oppai-rs via el binario `oppai-iced` y el solver `zero`.
+- Seleccion de variante: modelos SWA (pesos promediados) frente a modelos no SWA, con recomendacion del autor de usar el SWA de mayor `N`.
+- No consta soporte de tool calling, function calling, agentes, multi-step reasoning, vision, audio ni thinking mode.
+- Capacidades multilingues: no aplicable ni documentadas.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre arquitectura, contexto, idiomas y capacidades. A continuacion se indican las unicas aplicaciones que se pueden plantear de forma condicional, sujetas a verificacion previa de los archivos del repositorio:
-
-- Inspeccion y auditoria del checkpoint: descargar el repositorio y analizar los archivos de pesos para identificar formato, numero de parametros y arquitectura antes de cualquier uso.
-- Experimentacion en investigacion sobre modelos sin documentar: utilizar el checkpoint como objeto de estudio para tecnicas de analisis de pesos o interpretabilidad.
-- Evaluacion interna de seguridad de licencias: comprobar como se aplica AGPL-3.0 a un artefacto de modelo y que obligaciones impone en un despliegue.
-- Pruebas de carga en pipelines de inferencia: emplear el checkpoint como carga sintetica para medir throughput de servidores de inferencia, siempre que se determine el formato de pesos.
-- Reproduccion de experimentos del autor: si el autor publica en el futuro codigo o paper asociado, reutilizar el checkpoint para replicar resultados.
-- Comparacion de tamanos de repositorio: usar los 2,4 GB como referencia para estimar requisitos de almacenamiento y transferencia en infraestructura de modelos.
+- Bot de juego en produccion: desplegar el modelo `.bpk` cargado con el binario `oppai-iced` y el solver `zero` para servir partidas contra jugadores humanos.
+- Investigacion sobre self-play: usar el modelo como punto de partida para continuar el entrenamiento y estudiar la dinamica de mejora por self-play.
+- Generacion de datos de entrenamiento: emplear el modelo para autojugar y producir partidas etiquetadas para entrenar redes mas pequenas.
+- Analisis de posiciones: usar la red como evaluador para estudiar aperturas, errores y estrategias del juego de puntos.
+- Comparacion de arquitecturas: entrenar variantes con distintas configuraciones en `zero-burn/configs/` y comparar fuerzas de juego usando la misma infraestructura.
+- Benchmarking de motores: servir como oponente de referencia en torneos automatizados y pruebas de robustez de otros motores.
+- Integracion en aplicaciones de escritorio: el binario `oppai-iced` sugiere una interfaz grafica, de modo que el modelo puede usarse en herramientas locales para analisis de partidas.
 
 ## Benchmarks y rendimiento
 
@@ -52,26 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (2,4 GB) sugiere que los pesos en precision reducida podrian caber en GPUs de consumo con 8 GB o mas de VRAM, pero no se puede confirmar sin conocer el formato y la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del formato de pesos y de si existe soporte en llama.cpp, Ollama u otros runners.
-- Opciones de despliegue: no disponible. No se especifica si el checkpoint es compatible con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 2,4 GB, pero no se especifica el tamano efectivo en memoria del modelo ni el tipo de precision.
+- GPU recomendadas: no disponible; no se indica que se requiera GPU. El ejecutable `oppai-iced` de Oppai-rs puede ejecutarse en CPU o GPU segun el backend configurado en tiempo de compilacion, pero el autor no lo documenta.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: ejecucion directa con `cargo run --release --bin oppai-iced` desde el repositorio Oppai-rs, indicando `--solver zero`, `--model model_swa_{N}.bpk` y `--model-config zero-burn/configs/{ARCHITECTURE}.json`. No consta soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre arquitectura, tamano o rendimiento que permita identificar modelos comparables de la misma categoria.
+| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `kurnevsky/oppai-b5c192nbt` | Red neuronal para juego de puntos (Oppai-rs) | no disponible | no disponible | AGPL-3.0 | Hugging Face, repositorio de 2,4 GB |
+| Otros modelos de la familia Oppai-rs (`model_swa_{N}.bpk`) | Misma familia, distintas arquitecturas y promedios | no disponible | no disponible | AGPL-3.0 | Repositorio Oppai-rs / Hugging Face |
+| Motores clasicos de juego de puntos | No disponible | no disponible | no disponible | no disponible | no disponible |
+
+No dispongo de informacion sobre modelos comparables de otros proyectos para este juego concreto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, por lo que no se conocen sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma.
-- Licencia AGPL-3.0: es una licencia copyleft fuerte; su uso en servicios en red puede obligar a liberar el codigo fuente del servicio que lo integra, lo que supone una restriccion relevante para uso comercial propietario.
-- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta, lo que impide validar calidad o estabilidad del checkpoint.
-- Sin pipeline declarado: no se indica la tarea para la que fue entrenado el modelo.
-- Fecha de creacion futura en los metadatos (2026-12-21): conviene verificar la integridad y procedencia del repositorio antes de su uso.
-- Riesgo de checkpoint incompleto o experimental: el sufijo alfanumerico del nombre y la ausencia de documentacion sugieren un artefacto de trabajo interno, no un modelo listo para produccion.
+- Licencia AGPL-3.0 con copyleft fuerte: cualquier derivado (continuacion del entrenamiento, fine-tuning o conversion a otro formato o arquitectura) debe mantenerse abierto bajo la misma licencia. Si se distribuye el modelo o se permite interactuar con el por red (por ejemplo, como bot o sitio web), hay que poner a disposicion de los usuarios los pesos y el codigo fuente correspondiente.
+- Modelo altamente especializado: no es un modelo de lenguaje y no sirve para tareas de texto, codigo o vision.
+- Documentacion minima: la model card no especifica parametros, arquitectura exacta, datos de entrenamiento ni metricas de fuerza de juego.
+- Requiere emparejar correctamente el sufijo de arquitectura del nombre del repositorio con el fichero `zero-burn/configs/{ARCHITECTURE}.json`; un emparejamiento incorrecto impide la carga.
+- Sin pipeline declarado, sin descargas registradas y con una unica interaccion en Hugging Face: el grado de validacion por parte de la comunidad es practicamente nulo.
+- No se han publicado evaluaciones independientes de sesgos, robustez ni comportamiento frente a oponentes fuera de la distribucion de self-play.
+- La fecha de publicacion (diciembre de 2026) y el autor indican que es un artefacto reciente; conviene verificar la integridad del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kurnevsky/oppai-b5c192nbt
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/kurnevsky/oppai-b5c192nbt
+- Repositorio Oppai-rs: https://github.com/pointsgame/oppai-rs

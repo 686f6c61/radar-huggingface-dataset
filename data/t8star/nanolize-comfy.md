@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Nanolize-Comfy es un espejo del modelo Qwen3-1.7B de Alibaba Qwen en cuantización GGUF Q8_0, publicado por el usuario t8star bajo el nombre de su proyecto Nanolize. No es un modelo entrenado desde cero ni un fine-tuning: la model card declara explícitamente que los pesos son los originales de Qwen, sin modificar, redistribuidos bajo licencia Apache 2.0. Su función dentro del proyecto es actuar como "director" offline opcional que convierte una idea textual en sugerencias por plano de movimiento de cámara, iluminación y ritmo, que después renderiza Blender dentro de un flujo de trabajo de ComfyUI.
+Nanolize-Comfy es una distribucion de pesos de Qwen/Qwen3-1.7B cuantizados en formato GGUF (Q8_0) publicado por el usuario t8star. No se trata de un modelo entrenado desde cero: la model card declara explicitamente que los pesos son una copia sin modificar del fichero oficial Qwen3-1.7B-Q8_0.gguf de Qwen, redistribuido bajo licencia Apache 2.0 y verificado mediante SHA-256.
 
-El modelo base Qwen3-1.7B pertenece a la familia Qwen3, con arquitectura transformer densa de aproximadamente 1.720 millones de parámetros y capacidad de razonamiento en modo *thinking* mediante etiquetas think. Al estar cuantizado en Q8_0, el archivo pesa 1.834.426.016 bytes (unos 1,83 GB), lo que permite ejecutarlo en local con llama.cpp sin GPU de gama alta.
+Su proposito es servir como modelo local opcional de "direccion" (director) para el ecosistema Nano-Code2video T8: un nodo de ComfyUI y una aplicacion Studio que convierten instrucciones en texto en sugerencias de movimiento de camara, iluminacion y ritmo, mientras Blender se encarga del render. El modelo se ejecuta con llama.cpp (version verificada b13721) y puede colocarse en `ComfyUI/models/nano-code2video/` o en la ruta anterior `ComfyUI/models/nanolize/`.
 
-Su relevancia ahora es práctica más que algorítmica: demuestra un patrón de integración de modelos de lenguaje pequeña escala dentro de pipelines creativos multimodales (ComfyUI + Blender) que funcionan completamente en local, sin depender de APIs externas, y con un coste de descarga de menos de 2 GB.
+Es relevante porque permite un flujo de generacion de video asistido por texto completamente offline con un modelo de 1.700 millones de parametros, sin necesidad de llamar a APIs externas ni de descargar modelos adicionales. La ficha se actualiza el 30 de diciembre de 2026 y el repositorio ocupa 1,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3) |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer de tipo decoder-only (heredada de Qwen3-1.7B; detalles internos no disponibles en la model card) |
+| Parametros totales | 1.720.574.976 (aprox. 1,72 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q8_0 (unica version publicada en este repositorio) |
-| Idiomas soportados | Chino (zh), ingles (en) |
+| Tipos de cuantizacion | GGUF Q8_0 (unico fichero publicado: Qwen3-1.7B-Q8_0.gguf, 1.834.426.016 bytes) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde íntegramente a Qwen3-1.7B: un transformer denso de 1,72 mil millones de parámetros, con soporte de razonamiento explícito mediante etiquetas think y modo sin razonamiento, y con capacidad de generación de texto conversacional. Este repositorio no introduce cambios arquitectónicos: es una redistribución del archivo Qwen3-1.7B-Q8_0.gguf oficial de Qwen, con SHA-256 `061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a`.
+La arquitectura y el entrenamiento corresponden integramente a Qwen/Qwen3-1.7B, el modelo base declarado en los metadatos del Hub con relacion `quantized`. La model card no proporciona detalles sobre capas, cabezas de atencion, numero de tokens de entrenamiento, composicion del dataset ni sobre si hubo etapas de RLHF, DPO u otra alineacion.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo fases de RLHF o DPO; esos datos pertenecen a la model card del modelo base Qwen3-1.7B y no se reproducen en la información proporcionada. La cuantización Q8_0 es una cuantización de 8 bits por peso introducida por llama.cpp, que mantiene una degradación mínima respecto a los pesos en punto flotante originales.
+La innovacion tecnica atribuible a esta publicacion no esta en el entrenamiento sino en el empaquetado: se redistribuye un unico fichero GGUF Q8_0 con SHA-256 documentado (`061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a`), verificado contra el fichero oficial del repositorio Qwen/Qwen3-1.7B-GGUF en el commit `90862c4b9d2787eaed51d12237eafdfe7c5f6077`. Los pesos, nombres de fichero y sumas de verificacion no cambiaron tras el renombrado del repositorio, segun indica la propia model card.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Razonamiento en modo *thinking* (etiquetas think) y modo directo sin razonamiento, heredados de Qwen3.
-- Sugerencia de dirección cinematográfica por plano: movimiento de cámara, iluminación y ritmo, que es el uso específico para el que se distribuye dentro de Nanolize.
-- Integración con ComfyUI mediante el nodo Director en modo GGUF y con la aplicación Studio del proyecto Nanolize.
-- Ejecución local con llama.cpp (`llama-completion`, versión verificada b13721).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidad de generación de código, matemáticas y tool calling: heredada del modelo base Qwen3-1.7B, aunque no se documenta explícitamente en esta model card.
+- Generacion de texto conversacional en chino e ingles (etiqueta `conversational`).
+- Sugerencia de planos: conversion de instrucciones textuales en recomendaciones de movimiento de camara, iluminacion y ritmo para el flujo Nano-Code2video.
+- Integracion como modelo de "director" en nodos de ComfyUI (pack 1.3.1 o superior) y en la aplicacion Studio.
+- Ejecucion offline mediante `llama-completion` de llama.cpp.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades de razonamiento o modo "thinking": no confirmadas en la informacion disponible para esta distribucion (existen etiquetas think en la familia Qwen3, pero la model card de este repositorio no las menciona).
+- Tool calling, function calling, capacidades de agente multi-paso, vision, audio y soporte multilingue adicional: no disponibles o no documentadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Previsualización de guiones en ComfyUI: el modelo recibe una descripción textual de una escena y devuelve, plano a plano, propuestas de movimiento de cámara, esquema de iluminación y ritmo, que el flujo de trabajo envía a Blender para renderizar un storyboard. Es adecuado porque el coste de cómputo es bajo (1,7B en Q8_0) y no requiere conexión a internet.
-- Dirección automática en Studio: la aplicación del proyecto Nanolize puede apuntar al mismo archivo GGUF en la carpeta de configuración, de modo que creación y dirección comparten un único modelo descargado de 1,83 GB.
-- Prototipado de flujos creativos sin GPU dedicada: al ser un GGUF Q8_0 de menos de 2 GB, cabe en CPU y en GPUs consumer de gama media, lo que permite iterar sobre prompts de dirección sin coste de API.
-- Generación de texto conversacional bilingüe (zh/en) en local: el modelo base Qwen3-1.7B mantiene calidad aceptable para tareas de redacción, resumen y respuesta a preguntas en esos dos idiomas.
-- Automatización de documentación técnica de planos: partiendo de una sinopsis, generar fichas por escena (plano, lente, luz, duración) que se incorporan a un pipeline de producción.
-- Integración en flujos ComfyUI existentes mediante el ejemplo 09 (`09_Local_GGUF_Director.json`), que combina la sugerencia del modelo con una llamada a Blender para producir el storyboard final.
-- Evaluación comparativa de modelos pequeños en tareas de dirección creativa: al ser un espejo sin modificar, sirve como línea base frente a fine-tunings del mismo tamaño.
+- Previsualizacion de planos en ComfyUI sin conexion: el modelo recibe una descripcion textual y devuelve propuestas de camara y luz; el nodo Director selecciona `gguf` tras reiniciar ComfyUI y el render lo ejecuta Blender, lo que permite iterar guiones de forma local.
+- Generacion de storyboards con el workflow 09 (`09_Local_GGUF_Director.json`): el flujo combina el modelo GGUF con una llamada a Blender para producir tomas de tablero de storyboard a partir de indicaciones en texto.
+- Uso en Studio desde "智能编导 → 本地 GGUF": el usuario selecciona el fichero en Configuracion → Modelos y recursos, guarda y refresca, y obtiene sugerencias de direccion dentro del editor sin salir de la aplicacion.
+- Prototipado de pipelines de video generativo en entornos sin GPU de gran VRAM: al ser un modelo de 1,72 mil millones de parametros en Q8_0, puede ejecutarse en equipos de consumo y reduce el coste de experimentacion frente a modelos de decenas de miles de millones.
+- Automatizacion de documentacion de rodaje: a partir de notas de guion, el modelo puede generar descripciones estructuradas de encuadre, esquemas de luz y ritmo de montaje que se exportan junto con los renders de Blender.
+- Evaluacion de cuantizacion Q8_0 en llama.cpp: el fichero verificado con SHA-256 sirve como referencia reproducible para comparar latencia y calidad de salida frente a otras cuantizaciones del mismo Qwen3-1.7B.
+- Entrenamiento o ajuste posterior de flujos propios: al estar bajo Apache 2.0 y en GGUF, permite distribuir copias junto con pipelines internos o notebooks de experimentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta el tamaño del archivo (1.834.426.016 bytes) y su hash SHA-256; no incluye métricas de MMLU, HumanEval, GSM8K ni de tareas de dirección cinematográfica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB en Q8_0 (1,83 GB de pesos más overhead de contexto KV). Con contexto largo, la memoria adicional del KV cache puede añadir varios cientos de MB.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (RTX 3050, RTX 4060, RTX 4090, A100, H100). En GPUs de gama alta el modelo queda limitado por el cuello de botella de decodificación autoregresiva, no por memoria.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM; también funciona en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-completion`, versión verificada b13721), ComfyUI (carpeta `ComfyUI/models/nanolize/`, nodo Director en modo `gguf`), Studio del proyecto Nanolize. vLLM, TGI y Ollama no se mencionan en la documentación proporcionada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, el fichero Q8_0 ocupa 1,83 GB en disco, por lo que la memoria necesaria para cargar los pesos en GPU es del orden de ~1,9 GB mas la cache KV y los buffers de llama.cpp.
+- GPU recomendadas: no especificadas en la model card. Por tamano, el modelo cabe en cualquier GPU consumer moderna con mas de ~4 GB de VRAM.
+- Cabe en GPU consumer: si, segun el tamano del fichero (1,83 GB); no hay lista oficial de modelos validados.
+- Opciones de despliegue: llama.cpp con `llama-completion` (version verificada b13721), nodo de ComfyUI (pack 1.3.1 o superior) y aplicacion Studio (Configuracion → Modelos y recursos). No se mencionan vLLM, TGI, Ollama ni otras.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanolize-Comfy (Qwen3-1.7B Q8_0) | 1,72B | No disponible | Apache 2.0 | GGUF Q8_0 | Hugging Face, 1,83 GB |
-| Qwen3-1.7B original | 1,72B | No disponible | Apache 2.0 | safetensors | Hugging Face |
-| Qwen3-1.7B-GGUF (oficial) | 1,72B | No disponible | Apache 2.0 | GGUF (varias cuantizaciones) | Hugging Face |
-| Alternativas de ~1-2B para dirección creativa | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Nanolize-Comfy (Qwen3-1.7B Q8_0) | 1,72 mil millones | No disponible | GGUF Q8_0 | Apache 2.0 | Hugging Face (108 descargas) |
+| Qwen/Qwen3-1.7B | 1,72 mil millones | No disponible | Safetensors (modelo base) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B-GGUF | 1,72 mil millones | No disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Hugging Face |
 
-La única diferencia real entre Nanolize-Comfy y Qwen3-1.7B-GGUF Q8_0 es el empaquetado y la documentación específica para ComfyUI y Blender; los pesos son idénticos, como confirma el hash SHA-256 declarado y la propia model card.
+La diferencia principal frente a los dos anteriores es el empaquetado y el contexto de uso: Nanolize-Comfy es un espejo de un unico fichero Q8_0 orientado al nodo Director de ComfyUI y a Studio, mientras que el repositorio oficial GGUF ofrece varias cuantizaciones y el repositorio principal ofrece pesos en safetensors. No se dispone de comparativa de rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Los pesos no han sido fine-tuneados para tareas de dirección cinematográfica: las sugerencias de cámara, luz y ritmo provienen de las capacidades generales de Qwen3-1.7B, por lo que su calidad depende en gran medida del prompt que use el flujo de ComfyUI.
-- Riesgo de alucinación heredado del modelo base: puede inventar movimientos, lentes o esquemas de iluminación que no sean válidos en Blender o incoherentes con la escena.
-- Idiomas: solo se declaran chino e inglés; no hay soporte documentado de castellano ni de otros idiomas.
-- El modelo está diseñado para ejecutarse en local con llama.cpp; el SHA-256 del archivo debe verificarse antes de usarlo, ya que el repositorio redistribuye un binario de casi 2 GB.
-- Licencia Apache 2.0: permite uso comercial y redistribución, pero debe mantenerse la atribución al proyecto Qwen y el aviso de licencia.
-- Este repositorio es un espejo de terceros (autor t8star), no mantenido por Qwen; conviene usar el repositorio oficial Qwen3-1.7B-GGUF para revisiones de seguridad y actualizaciones.
-- No se documentan kernel de atención ni configuraciones especiales; el rendimiento depende de la versión de llama.cpp (se cita b13721 como verificada).
+- Es un espejo sin modificar: cualquier sesgo o limitacion de Qwen3-1.7B se hereda integramente; la model card no documenta sesgos.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al usar el modelo como generador de sugerencias de planos, conviene revisar las salidas antes de renderizar.
+- Contexto: la longitud de contexto no se indica en la model card, por lo que no puede garantizarse el manejo de guiones largos.
+- Idiomas: solo chino e ingles; no hay soporte declarado de castellano.
+- Alcance funcional: la model card lo describe como modelo opcional de sugerencias de direccion, no como generador de video; el render lo realiza Blender.
+- Licencia: Apache 2.0 permite uso comercial, pero la redistribucion debe conservar el aviso de licencia y la procedencia; el autor incluye enlaces con parametros de referido (`aff=5f4w`, `inviteCode=rh-v1121`) que no afectan al modelo.
+- Procedencia y verificacion: se recomienda comprobar el SHA-256 `061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a` tras la descarga; la model card indica que los ficheros no cambiaron al renombrar el repositorio.
+- Compatibilidad de rutas: versiones antiguas usan `ComfyUI/models/nanolize/`; las nuevas usan `ComfyUI/models/nano-code2video/`. Ambas siguen funcionando segun la model card, pero conviene fijar una para evitar duplicidades.
+- Poca traccion: 108 descargas y 0 likes en la fecha de consulta, por lo que no hay evidencia comunitaria de calidad.
 
 ## Enlaces
 
-- Repository en Hugging Face: https://huggingface.co/t8star/Nanolize-Comfy
-- Descarga directa GGUF: https://huggingface.co/t8star/Nanolize-Comfy/resolve/main/Qwen3-1.7B-Q8_0.gguf?download=true
-- Repositorio GitHub del proyecto: https://github.com/T8mars/Comfyui-Nanolize-T8
-- Guía en inglés: https://github.com/T8mars/Comfyui-Nanolize-T8/blob/main/README.en.md
-- Flujo de ejemplo 09 (GGUF Director): https://github.com/T8mars/Comfyui-Nanolize-T8/blob/main/example_workflows/09_Local_GGUF_Director.json
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Repositorio en Hugging Face: https://huggingface.co/t8star/Nanolize-Comfy
+- Fichero GGUF (Q8_0): https://huggingface.co/t8star/Nano-Code2video-Comfy/resolve/main/Qwen3-1.7B-Q8_0.gguf?download=true
+- Licencia: https://huggingface.co/t8star/Nano-Code2video-Comfy/blob/main/LICENSE
+- Repositorio GitHub del proyecto: https://github.com/T8mars/Comfyui-Nano-Code2video-T8
+- Guia en ingles: https://github.com/T8mars/Comfyui-Nano-Code2video-T8/blob/main/README.en.md
+- Workflows de ejemplo: https://github.com/T8mars/Comfyui-Nano-Code2video-T8/tree/main/example_workflows
+- Workflow 09 (GGUF Director): https://github.com/T8mars/Comfyui-Nano-Code2video-T8/blob/main/example_workflows/09_Local_GGUF_Director.json
+- Documentacion de rutas: https://github.com/T8mars/Comfyui-Nano-Code2video-T8/blob/main/docs/Paths.md
+- Releases de Studio: https://github.com/T8mars/Comfyui-Nano-Code2video-T8/releases/latest
+- llama.cpp: https://github.com/ggml-org/llama.cpp/releases
+- llama.cpp b13721: https://github.com/ggml-org/llama.cpp/releases/tag/b13721
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - GGUF oficial de Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Release llama.cpp b13721: https://github.com/ggml-org/llama.cpp/releases/tag/b13721
-- Licencia del repositorio: https://huggingface.co/t8star/Nanolize-Comfy/blob/main/LICENSE
-- Perfil de autor en Hugging Face: https://huggingface.co/t8star
+- Perfil del autor en Hugging Face: https://huggingface.co/t8star
+- Bilibili del autor: https://space.bilibili.com/385085361
+- YouTube del autor: https://www.youtube.com/@T8star-Aix/
+- API del autor (enlace con referido): https://api.seedance.nz/sign-up?aff=5f4w
+- Galeria del autor: https://www.openzhenzhen.com
+- Aplicaciones online del autor (enlace con codigo de invitacion): https://www.runninghub.ai/zh-cn/user-center/1907375370302308353/userPost?inviteCode=rh-v1121
+- Paquete de integracion ComfyUI: https://pan.quark.cn/s/264edb7e36bd

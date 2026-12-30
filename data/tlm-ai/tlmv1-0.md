@@ -1,117 +1,99 @@
 # TLM-AI/TLMv1.0
 
 ## Resumen
+TLM v1.0 es un modelo de lenguaje causal compacto desarrollado por TLM-AI, orientado a ruso e inglés y disenado para conversacion, programacion y tareas de agentes con soporte estructurado de llamadas a herramientas. Emplea una arquitectura hibrida decoder-only que combina bloques de atencion con agrupacion de cabezas clave/valor (GQA) y bloques de mezcla convolucional con compuerta (Gated Conv Mixer), sumando 400 869 120 parametros.
 
-TLM v1.0 es un modelo de lenguaje causal compacto de aproximadamente 400,87 millones de parámetros desarrollado por TLM-AI, orientado a conversación, programación y tareas agénticas con llamada estructurada a herramientas. Su rasgo diferencial es una arquitectura híbrida en la que los bloques de atención con GQA se alternan con bloques de tipo Gated Conv Mixer (una convolución causal depthwise con compuerta), de modo que la mitad de las capas calcula atención cuadrática y la otra mitad aplica una mezcla convolucional lineal.
+El modelo se esta entrenando desde cero con un objetivo de 3 000 millones de tokens; a la fecha de la informacion disponible (28 de diciembre de 2026) alcanzo el paso 1250 de 91 553, con un mejor rendimiento de validacion de 2,8653 de perdida y perplejidad 17,55 en el paso 1200. Se trata, por tanto, de un punto de control temprano cuyo estado de calidad es todavia basico.
 
-El modelo está entrenado únicamente en ruso e inglés, con una ventana de contexto de 2048 tokens, tokenizador byte-level BPE de 32768 tokens, RoPE, RMSNorm y SwiGLU en las 20 capas que componen la red. Se distribuye bajo licencia Apache 2.0 y su formato de pesos previsto es un checkpoint de PyTorch (`.pt`) acompañado del tokenizador de Hugging Face.
-
-Ahora mismo es relevante como ejemplo de diseño híbrido attention/conv en el rango de 400M parámetros, pero debe tratarse como un proyecto en fase temprana: la model card indica explícitamente que los pesos todavía no se han subido al repositorio y que la configuración publicada corresponde a un piloto corto de 1000 pasos (unos 16,4 millones de tokens), no a un preentrenamiento final.
+Su relevancia radica en la sencillez de despliegue: con menos de 1 GB en FP16, su ventana de contexto de 2048 tokens y su licencia Apache 2.0, es un candidato practico para prototipado en recursos limitados, pruebas de modelos hibridos ligeros y experimentos con llamadas a herramientas, aunque no para produccion exigente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only causal LM, hibrida: 20 bloques alternando GQA Attention (bloques pares 0..18) y Gated Conv Mixer (bloques impares) |
+| Arquitectura | Decoder-only causal LM hibrida: bloques de atencion GQA alternados con Gated Conv Mixer |
 | Parametros totales | 400 869 120 (400,87 M) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (no hay inferencia cuantizada lista; pesos previstos en FP32, BF16 o FP16) |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Tipos de cuantizacion | No disponible de forma oficial; la informacion solo menciona pesos FP32, FP16/BF16 y GGUF F16 |
+| Idiomas soportados | Ruso y ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint PyTorch (`.pt`) del paquete `tlm`; tokenizador `AutoTokenizer` de Transformers. No hay GGUF ni safetensors publicados |
+| Formato de pesos | PyTorch (`state_dict`), NPZ (FP16) y GGUF v3 (F16, con tokenizador embebido) |
 
-Otras especificaciones de la model card:
-
-| Parametro | Valor |
-|---|---|
-| Hidden size | 1280 |
-| FFN size | 3520 (SwiGLU) |
-| Cabezas de atencion | 20 query heads, 4 KV heads (GQA) |
-| Head dimension | 64 |
-| Codificacion posicional | RoPE |
-| Normalizacion | RMSNorm (pre-norm) |
-| Tokenizador | Byte-level BPE, 32768 tokens |
-| Embedding / LM head | Pesos compartidos (tied) |
-| Kernel de Conv1d | 4 (depthwise causal) |
-| Tamano en disco de pesos | Aprox. 1,60 GB en FP32; 0,80 GB en BF16/FP16 |
+Detalles adicionales: 20 bloques en total, dimension oculta 1280, tamano FFN 3520 con SwiGLU, 20 cabezas de consulta y 4 cabezas clave/valor de 64 dimensiones, tokenizador BPE a nivel de byte con 32 768 tokens, codificacion posicional RoPE, normalizacion RMSNorm y embeddings y cabeza LM con pesos compartidos. El peso canonico sin optimizador ocupa aproximadamente 1,60 GB en FP32 y alrededor de 0,80 GB en FP16/BF16.
 
 ## Arquitectura y entrenamiento
 
-La red tiene 20 bloques con un patrón estrictamente alterno. Los bloque pares (0, 2, ..., 18) contienen atención multicabeza con Grouped Query Attention: 20 cabezas de consulta y 4 cabezas de clave/valor de 64 dimensiones, con RoPE, máscara causal y `torch.nn.functional.scaled_dot_product_attention`. Los bloques impares contienen un Gated Conv Mixer: una proyección pointwise `d_model → 2*d_model`, separación en ramas content y gate, una `Conv1d` depthwise causal con kernel 4, combinación `SiLU(content) * sigmoid(gate)` y proyección de salida. Los autores especifican que se trata de un mixer convolucional local, no de un SSM ni de Mamba. Todos los bloques incorporan SwiGLU (`down(silu(gate(x)) * up(x))`), RMSNorm pre-norm antes de cada subbloque y conexión residual después de cada uno; el embedding y la LM head comparten pesos.
+Los bloques pares (indices 0, 2, ..., 18) implementan atencion GQA con 20 cabezas de consulta y 4 de clave/valor, mascara causal, RoPE y atencion escalar de producto punto de PyTorch. Los bloques impares incorporan un Gated Conv Mixer: una proyeccion punto a punto de `d_model` a `2*d_model` separa contenido y compuerta, aplica una convolucion causal en profundidad (`Conv1d`, kernel de tamano 4), combina con `SiLU(content) * sigmoid(gate)` y proyecta la salida. La mitad de los bloques calcula atencion de forma cuadratica en la longitud y la otra mitad usa una mezcla convolucional lineal, mientras el MLP SwiGLU permanece en todos los bloques. Antes de cada mezclador y MLP hay RMSNorm de pre-normalizacion, con conexiones residuales tras cada subbloque.
 
-El entrenamiento publicado es una configuración piloto de validación, no un preentrenamiento final: longitud de secuencia 512, micro-batch 1, acumulación de gradiente 32, 1000 pasos máximos (aproximadamente 16,4 millones de tokens), LR 3e-4 con warmup de 100 pasos y mínimo 3e-5, weight decay 0,1, betas [0,9, 0,95], grad clip 1,0, precisión BF16 y AdamW8bit (o AdamW como alternativa sin bitsandbytes). El objetivo es predicción del siguiente token; en SFT la pérdida se aplica solo a los tokens de assistant, con `-100` para system, user y tool. La model card advierte que un modelo de este tamaño necesita escalar a miles de millones de tokens, deduplicación, SFT y post-entrenamiento para alcanzar calidad útil.
+El objetivo de entrenamiento es prediccion del siguiente token con 3 000 millones de tokens. El proceso usa una Tesla T4 de 15,6 GB, autocast en FP16 con GradScaler, `torch.compile`, atencion SDPA eficiente en memoria, secuencia de 512 tokens, micro-lote 8 y acumulacion de gradiente 8 (32 768 tokens por paso), aproximadamente 5500 tokens por segundo. El optimizador es AdamW8bit con tasa de aprendizaje 4,5e-4, planificador WSD (calentamiento de 250 pasos, `decay_frac` 0,2, tasa minima 4,5e-5), `weight_decay` 0,1, betas (0,9, 0,95), recorte de gradiente 1,0 y semilla 42. Se guardan puntos de control cada 50 pasos y se evalua cada 100.
 
-Los datasets no están incluidos en el repositorio, pero se documenta una mezcla recomendada con proporción 40% diálogo e instrucciones, 35% código y 25% agent/tool-use, usando oasst1, smol-smoltalk, orca-agentinstruct-1M-v1, Magicoder-OSS-Instruct-75K, CodeAlpaca-20k, codeparrot-clean, glaive-function-calling-v2, xlam-function-calling-60k y Toucan-1.5M.
+Los datos consisten en 212 000 000 tokens unicos de entrenamiento (488 598 registros) y 3 200 000 de validacion (4936 registros), en una mezcla de 40 % conversacion, 35 % codigo y 25 % agentes, intercalada por bloques de 1 millon de tokens. Las fuentes incluyen oasst1, smol-smoltalk, 16 subconjuntos de Orca AgentInstruct, Magicoder-OSS-Instruct-75K, CodeAlpaca-20k, codeparrot-clean filtrado por licencias, glaive-function-calling-v2 y toucan_sft. Para conversaciones se enmascara la perdida salvo en tokens del asistente; para codigo bruto se aplica perdida completa. El tokenizador BPE se entreno desde cero con tokens especiales como `<|im_start|>`, `<|im_end|>`, `<|tool_call|>` y `<|tool_result|>`, y un formato de chat encabezado con `<|im_start|>role`.
 
 ## Capacidades
-
-- Generación de texto y diálogo multiturno en ruso e inglés con plantilla de chat basada en `<|im_start|>` / `<|im_end|>` y roles system, user, assistant y tool.
-- Llamada estructurada a herramientas en formato JSON dentro de delimitadores `<|tool_call|>` y `</|tool_call|>`, más un rol `tool` con `<|tool_result|>` para devolver resultados.
-- Diseño orientado a tareas agénticas y razonamiento en varios pasos con bucle herramienta-observación-respuesta, siempre dentro de la ventana de 2048 tokens.
-- Generación de código: la mezcla de entrenamiento recomendada destina un 35% a código, aunque no se han publicado evaluaciones de calidad.
-- Alternancia de mecanismos de mezcla: atención global en bloques pares y mezcla convolucional local en bloques impares.
-- No se documentan capacidades de visión, audio, modo thinking ni decodificación especulativa.
+- Generacion de texto autoregresiva con ventana de contexto de 2048 tokens.
+- Conversacion estructurada mediante formato de chat con roles system, user, assistant y tool.
+- Llamadas a herramientas o funciones con sintaxis explicita `<|tool_call|>` y resultados mediante `<|tool_result|>`.
+- Razonamiento multi-paso orientado a agentes, reforzado por el 25 % de datos de agentes en la mezcla.
+- Generacion de codigo y soporte de edicion con tokens de relleno en medio (FIM), aunque sin metricas publicadas de calidad.
+- Capacidades multilingues limitadas al ruso y al ingles.
+- No dispone de capacidades de vision, audio, modo de pensamiento explicito ni recuperacion aumentada integrada.
 
 ## Casos de uso
-
-- Asistentes conversacionales rusoparlantes: el modelo define una plantilla de chat con roles explícitos y está entrenado (o planificado) sobre datos rusos e ingleses, lo que permite mantener conversaciones multiturno en una ventana de 2048 tokens con system prompt consistente.
-- Agentes que invocan APIs: el formato `<|tool_call|>` con argumentos JSON y el rol `tool` permiten integrar el modelo en un orquestador que ejecute funciones y devuelva resultados, por ejemplo consultas a bases de datos o cálculo matemático (`{"name":"add","arguments":{"a":2,"b":3}}`).
-- Autocompletado y generación de código asistida en entornos bilingües ru/en: el 35% de código de la mezcla sugerida (Magicoder, CodeAlpaca, codeparrot-clean) lo hace plausible para completar funciones cortas y explicar fragmentos.
-- Prototipado de investigación sobre híbridos attention/conv: al compartir tokenizador BPE de 32768 y un checkpoint PyTorch sencillo, sirve como base de ablaciones comparando 10 bloques de GQA frente a 10 bloques de Gated Conv Mixer.
-- Ajuste fino ligero en GPU de consumo: con 0,80 GB en BF16, el modelo cabe en tarjetas de 8-12 GB junto con estados de AdamW y activaciones pequeñas, permitiendo experimentos de SFT con LoRA o ajuste completo en secuencias de 512 tokens.
-- Clasificación y etiquetado de texto ru/en en pipelines offline: el tamaño reducido permite ejecutarlo en CPU o en una sola GPU para tareas de extracción de intenciones, resumen corto o generación de etiquetas en lotes.
-- Evaluación de infraestructura de inferencia: útil como banco de pruebas para medir el coste de una mezcla conv/attention frente a transformers puros en el mismo rango de parámetros.
-- Despliegue en entornos con licencia permisiva: Apache 2.0 facilita incorporar el modelo en productos comerciales, siempre que se cumplan las licencias de los datasets subyacentes (CC-BY requiere atribución y `codeparrot-clean` requiere filtrar por el campo `license`).
+- Prototipado de agentes con llamadas a herramientas: el modelo permite ensayar ciclos de peticion, ejecucion y respuesta usando los tokens de llamada y resultado dentro del contexto de 2048 tokens, util para validar disenos de agente antes de escalar a modelos mayores.
+- Prototipado de atencion al cliente en ruso o ingles: con su formato de roles y 2048 tokens puede gestionar conversaciones breves de varios turnos en entornos de prueba, siempre que se asuma la calidad basica del punto de control.
+- Generacion de codigo en entornos de desarrollo con pocos recursos: al ocupar menos de 1 GB en FP16 puede ejecutarse en portatiles y servir para autocompletado o respuesta a peticiones sencillas en pipelines locales de CI.
+- Experimentacion con arquitecturas hibridas: su alternancia de atencion GQA y Conv Mixer permite comparar coste y calidad frente a transformers puros en entornos academicos o de investigacion.
+- Evaluacion de tokenizadores y formatos de chat propios: el modelo expone un tokenizador BPE de 32 768 tokens y una plantilla con marcadores especificos que puede reutilizarse para estudiar el efecto del formato en tareas de razonamiento y herramientas.
+- Ejecucion local con GGUF en CPU o GPU de gama baja: el archivo F16 de aproximadamente 803 MB permite realizar inferencias en estaciones modestas y validar flujos con llama.cpp, antes de decidir si merece la pena invertir en un modelo mayor.
+- Generacion aumentada de codigo con recuperacion en dominios concretos: al admitir instrucciones y contexto corto, puede emplearse como generador barato en tareas repetitivas como transformar fragmentos o producir funciones simples a partir de especificaciones breves.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta evolucion de perdida de validacion durante el entrenamiento:
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que los pesos no están subidos al repositorio y que el entrenamiento publicado es un piloto de 1000 pasos, por lo que no hay cifras de MMLU, HumanEval, GSM8K ni de ningún otro benchmark.
+| Paso | val_loss | Perplejidad |
+|---|---:|---:|
+| 500 | 3,7696 | 43,4 |
+| 600 | 3,4756 | 32,3 |
+| 700 | 3,3035 | 27,2 |
+| 800 | 3,1705 | 23,8 |
+| 900 | 3,0709 | 21,6 |
+| 1000 | 2,9887 | 19,9 |
+| 1100 | 2,9143 | 18,4 |
+| 1200 | 2,8653 | 17,55 |
+
+El punto de control exportado corresponde al paso 1200 (39 321 600 tokens, 1,31 % del objetivo). No hay metricas de MMLU, HumanEval, GSM8K ni de otras tareas evaluadas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: unos 0,80 GB en BF16/FP16 y unos 1,60 GB en FP32 solo para los pesos; sin KV cache implementado, la memoria de activaciones se recalcula en cada token.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para BF16, o 4 GB para FP32; una RTX 4090, A100 o H100 está sobredimensionada para este tamaño y solo aporta velocidad.
-- GPU de consumo: cabe sin problema en GTX 1660, RTX 3060, RTX 4060, RTX 4070 y similares (8 GB o más); también en un Apple Silicon o en CPU (la muestra de la model card usa `device=torch.device('cpu')`).
-- Opciones de despliegue: en v1.0 no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI; el paquete `tlm` carga el checkpoint `.pt` con PyTorch y genera mediante `tlm.generation.generate`. La inferencia cuantizada está explícitamente no disponible.
-- Latencia y throughput estimados: no disponible. La falta de KV cache implica recalcular el contexto completo por cada token nuevo, lo que penaliza especialmente la generación larga.
-- Entrenamiento: no hay soporte de distributed training ni FSDP/ZeRO; la configuración piloto corre con micro-batch 1 y acumulación de gradiente 32 en BF16.
+- Inferencia en FP16/BF16 con unos 0,80 GB de pesos, aproximadamente 9,1 GB de VRAM durante el entrenamiento con activaciones; la inferencia con contexto corto requiere bastante menos.
+- Cabe con holgura en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, incluso con cuantizacion a 8 o 4 bits si se genera con herramientas compatibles, aunque el autor solo publica GGUF F16.
+- GPU de centro de datos como A100, H100 o T4 pueden ejecutarlo sobradamente; la T4 de 15,6 GB usada en entrenamiento demuestra que la inferencia es viable en equipos modestos.
+- Despliegue previsto con llama.cpp u otras herramientas compatibles con GGUF, y carga directa en PyTorch mediante `TLMForCausalLM.from_checkpoint()`. No se confirma soporte de vLLM, Ollama o TGI.
+- Rendimiento de entrenamiento medido: alrededor de 5500 tokens por segundo en una T4 a secuencia 512. No se informa de latencia ni throughput de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks del modelo, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad. Las alternativas indicadas son de orden de magnitud y contexto conocidos; no hay comparación de rendimiento publicada.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Estado y disponibilidad |
+|---|---:|---:|---|---|---|
+| TLM v1.0 | 400,87 M | 2048 | Hibrida: GQA + Gated Conv Mixer | Apache 2.0 | Entrenamiento en curso, paso 1250/91 553; pesos FP16 y GGUF en drive externo |
+| No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|---|
-| TLM v1.0 | 400,87 M | 2048 | ru, en | Apache 2.0 | Anunciado; pesos no subidos en la model card |
-| SmolLM2 360M | 362 M | no disponible en esta ficha | en (principalmente) | no disponible en esta ficha | Publicado |
-| Qwen3 0.6B | 0,6 B | no disponible en esta ficha | multilingue | no disponible en esta ficha | Publicado |
-| TinyLlama 1.1B | 1,1 B | no disponible en esta ficha | en | no disponible en esta ficha | Publicado |
-
-No se han contrastado estos modelos con datos de la información proporcionada; cualquier cifra de benchmarks de terceros requeriría su propia verificación.
+No se dispone de informacion sobre modelos comparables especificos de la misma categoria y tamano dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Los pesos del modelo no están publicados todavía: la model card indica que se añadirán al repositorio más adelante. No es posible evaluarlo ni desplegarlo hoy.
-- El entrenamiento documentado es un piloto de 1000 pasos (unos 16,4 millones de tokens), insuficiente para una calidad competitiva en un modelo de 400M; los propios autores lo señalan.
-- La generación en v1.0 no implementa KV cache y recalcula el contexto completo en cada token, lo que produce una latencia alta en uso real.
-- No hay inferencia cuantizada ni integraciones con motores de producción (vLLM, llama.cpp, Ollama, TGI), lo que limita el despliegue eficiente.
-- No existen datos de benchmarks, evaluación de sesgos ni análisis de alucinación; se desconoce su comportamiento en tareas fuera de las plantillas de chat y tool calling.
-- Cobertura lingüística restringida a ruso e inglés; el rendimiento en castellano u otras lenguas no está caracterizado.
-- Ventana de contexto de 2048 tokens, suficiente para diálogos cortos o una tarea agéntica breve, pero insuficiente para documentos largos o historiales extensos.
-- Restricciones de licencia: el modelo es Apache 2.0, pero los datasets recomendados incluyen materiales CC-BY (requieren atribución), `codeparrot-clean` (requiere filtrar por el campo `license` de cada fila) y datasets con acceso controlado que exigen aceptar condiciones por separado.
-- El Gated Conv Mixer es un mecanismo convolucional local, no un SSM; la arquitectura híbrida reduce coste cuadrático pero introduce un comportamiento distinto al de un transformer estándar que conviene tener en cuenta al portar pipelines existentes.
-- La plantilla de chat y el formato de tool calling son propietarios (`<|im_start|>`, `<|tool_call|>`, `<|tool_result|>`), por lo que no son intercambiables con otras librerías sin adaptar el prompt.
+- El entrenamiento esta incompleto: solo se ha procesado aproximadamente el 1,37 % del objetivo de 3 000 millones de tokens. La propia model card indica que la calidad de generacion es todavia basica.
+- Las perdidas de validacion de 2,8653 y perplejidad 17,55 reflejan un ajuste insuficiente y probablemente errores gramaticales, incoherencias y alucinaciones frecuentes.
+- Sin evaluacion estandarizada de sesgos, seguridad, seguimiento de instrucciones ni fiabilidad de llamadas a herramientas.
+- Cobertura linguistica limitada a ruso e ingles; no hay soporte de espanol.
+- Ventana de contexto de 2048 tokens, insuficiente para tareas que requieran contexto largo o codigo extenso.
+- Los pesos publicados son preliminares, estan alojados fuera de Hugging Face (Google Drive) y no se garantiza su permanencia; puede haber divergencia con el codigo del repositorio.
+- No se documentan procesos de alineacion como RLHF o DPO, por lo que son esperables respuestas poco seguras o no ajustadas a directrices.
+- Aunque la licencia Apache 2.0 permite uso comercial, el estado de entrenamiento y la falta de benchmarks desaconsejan usarlo en produccion sin evaluacion propia.
+- La arquitectura hibrida confronta atencion cuadratica y convolucion causal con compuerta, lo que puede traducirse en comportamiento desigual en tareas que requieran atencion de largo alcance.
+- No se documentan cuantizaciones oficiales distintas de F16 en GGUF, por lo que las opciones de despliegue estan mas acotadas que en modelos con formatos GGUF Q4/Q8.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/TLM-AI/TLMv1.0
-- OpenAssistant/oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1
-- HuggingFaceTB/smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- microsoft/orca-agentinstruct-1M-v1: https://huggingface.co/datasets/microsoft/orca-agentinstruct-1M-v1
-- ise-uiuc/Magicoder-OSS-Instruct-75K: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K
-- sahil2801/CodeAlpaca-20k: https://huggingface.co/datasets/sahil2801/CodeAlpaca-20k
-- codeparrot/codeparrot-clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean
-- glaiveai/glaive-function-calling-v2: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2
-- Salesforce/xlam-function-calling-60k: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
-- Agent-Ark/Toucan-1.5M: https://huggingface.co/datasets/Agent-Ark/Toucan-1.5M
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

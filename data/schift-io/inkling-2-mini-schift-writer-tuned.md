@@ -2,111 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Mini-Schift-Writer-Tuned es un ajuste fino (LoRA) del modelo multimodal Inkling-2-Mini de Thinking Machines Lab, publicado por schift-io bajo licencia Apache 2.0. El objetivo del ajuste es que el modelo escriba textos breves en coreano con un registro coloquial y conversacional, orientado a copywriting de producto, respuestas a clientes y recomendaciones.
+Inkling-2-Mini Schift Writer Tuned es un ajuste fino (fine-tune) del modelo multimodal thinkingmachines/Inkling-2-Mini, publicado por el usuario schift-io el 27 de diciembre de 2026. El modelo está especializado en redacción breve en coreano con un estilo conversacional, orientado a textos de producto, respuestas a clientes y recomendaciones. La model card indica explícitamente que el ajuste se hizo para que el modelo escriba frases cortas y con tono hablado, algo que el modelo base no hacía de forma satisfactoria según el autor.
 
-El modelo hereda la arquitectura inkling2_loop del modelo base, que es de tipo image-text-to-text (acepta imagen y texto como entrada y genera texto). El repositorio ocupa 20,2 GB y los pesos están en formato safetensors, con variantes en 8 bits etiquetadas como modelopt. El pipeline declarado es text-generation y la librería transformers (se exige la versión 5.27 o superior).
+La relevancia de esta ficha es limitada pero clara: se trata de un modelo de nicho, con 94 descargas y 0 likes en el momento de la consulta, pensado para un caso de uso muy concreto (copywriting en coreano). La arquitectura declarada en los tags de Hugging Face es `inkling2_loop` con pipeline `image-text-to-text`, lo que indica un modelo multimodal con torre de visión, aunque la model card solo documenta su uso como generador de texto. El repo pesa 20,2 GB y la model card advierte de que la carga en bfloat16 sin comprimir requiere aproximadamente 52 GB de memoria GPU.
 
-Es relevante ahora porque demuestra un caso de especialización de bajo coste (LoRA) sobre un modelo base recién publicado, con una evaluación cualitativa por votación ciega frente a cuatro modelos competidores. No obstante, se trata de un modelo con 0 descargas y 0 likes en el momento de la consulta, y toda la evidencia de rendimiento es comparativa y subjetiva, sin benchmarks estandarizados.
+El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas, y viene con cuantización de 8 bits mediante modelopt según los tags del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | inkling2_loop (image-text-to-text, multimodal; clase `Inkling2LoopForConditionalGeneration`) |
-| Parametros totales | no disponible |
+| Arquitectura | inkling2_loop (transformer multimodal con torre de visión, segun tags) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (etiqueta modelopt); pesos en safetensors |
+| Tipos de cuantizacion | 8-bit (modelopt); safetensors en bfloat16 segun ejemplo de carga |
 | Idiomas soportados | coreano (ko) |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `inkling2_loop`, con dos componentes diferenciados en el código de ejemplo: `model.vision_tower` (torre de visión) y `model.language_model` junto con `lm_head`. El ejemplo de carga mapea la torre de visión a CPU y el modelo de lenguaje a GPU, lo que indica un diseño multimodal con torre de visión separada. El ajuste se realizó mediante LoRA sobre el modelo base `thinkingmachines/Inkling-2-Mini`, según las etiquetas del repositorio y la declaración `base_model_relation: finetune`.
+La model card no detalla la arquitectura interna del modelo base ni del ajuste. Los metadatos de Hugging Face indican que se trata de un modelo de la familia `inkling2_loop`, con capacidad de entrada imagen-texto a texto (`image-text-to-text`), e incluyen la etiqueta `lora`, lo que sugiere que el ajuste se realizó mediante LoRA sobre el modelo base `thinkingmachines/Inkling-2-Mini`. No se especifican hiperparámetros de entrenamiento, volumen de tokens, composición del dataset ni si hubo etapas de RLHF o DPO.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni el uso de RLHF o DPO. La evaluación del autor consiste en una votación ciega: cinco modelos generaron seis textos de copywriting a partir del mismo briefing de producto, con 9 votantes y 54 votos totales en total. El modelo ajustado obtuvo 16 votos, frente a 12, 11, 9 y 6 de los competidores (entre ellos el propio Inkling original). En tres de los seis textos quedó primero o empatado en primera posición, y en esos tres casos produjo el texto más corto de los cinco modelos. Los 30 textos generados y los votos por texto están publicados en el dataset `schift-io/Schift-Writer-Compare`.
+El autor documenta una evaluación cualitativa mediante votación ciega: cinco modelos (este ajuste, el Inkling-2-Mini original y tres modelos de terceros no identificados) generaron seis tipos de texto sobre los mismos productos, y nueve evaluadores emitieron 54 votos en total. Inkling-2-Mini Schift Writer Tuned obtuvo 16 votos, frente a 12, 11, 9 y 6 de los demás. El autor señala que en los tres escenarios donde ganó (dos en solitario y uno empatado), sus textos fueron los más cortos de los cinco modelos. Este tipo de evaluación no es un benchmark estandarizado y no proporciona métricas reproducibles.
 
 ## Capacidades
 
-- Generación de texto en coreano con registro coloquial y breve, orientada a copywriting.
-- Redacción de titulares, descripciones de producto y textos publicitarios cortos.
-- Redacción de borradores de respuesta a clientes y mensajes de Slack o correo.
-- Textos de recomendación en primera persona con tono conversacional informal.
-- Entrada multimodal imagen-texto (heredada del modelo base, etiqueta `image-text-to-text`).
-- Mantenimiento de instrucciones de sistema (el ejemplo de la model card usa un mensaje de sistema que fija la persona y prohíbe exageraciones).
-- No hay información sobre soporte de tool calling, function calling, agentes, modo de razonamiento explícito ni capacidades de audio.
-- Capacidad multilingüe: no disponible más allá del coreano declarado.
+- Generación de texto en coreano con estilo breve y conversacional.
+- Copywriting de producto: titulares, descripciones y frases de llamada a la acción.
+- Redacción de respuestas a clientes y borradores de comunicación profesional.
+- Textos de recomendación con tono coloquial (según los ejemplos de la model card).
+- Generación condicionada por entrada multimodal (imagen-texto a texto), según el pipeline declarado, aunque la model card no documenta casos de uso con imágenes.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Copywriting de producto en coreano: el modelo está ajustado para generar titulares y descripciones breves a partir de un briefing de características, como muestran los textos de ejemplo sobre una app de reuniones.
-- Redacción de borradores de respuesta en herramientas de productividad: integrado tras un paso de transcripción, puede producir respuestas de Slack o correo en una o dos frases a partir del contexto de la reunión.
-- Soporte al cliente en coreano: genera respuestas concisas y cercanas para consultas frecuentes, aprovechando su tendencia a frases cortas.
-- Textos de recomendación entre pares: mensajes para convencer a un compañero de adoptar una herramienta, con registro informal de primera persona.
-- Generación de variantes de creatividades para tests A/B: permite obtener múltiples versiones cortas de un mismo mensaje para medir conversión.
-- Reseñas y descripciones de producto en marketplaces coreanos: redacción de fichas y bullets con tono natural y sin exageraciones, siempre que el prompt imponga restricciones de factualidad.
-- Prototipado rápido de asistentes de escritura en coreano: el modelo es un finetune LoRA sobre un base más grande, útil como punto de partida de bajo coste para dominios de escritura breve.
+- Copywriting de producto en coreano: el modelo está ajustado específicamente para generar titulares y descripciones cortas de producto con tono hablado, como muestra la evaluación del autor con textos de una aplicación de reuniones.
+- Respuestas a clientes: la model card lo orienta a "고객 답변" (respuestas a clientes), por lo que encaja en borradores de atención al cliente en coreano que requieran frases breves y naturales.
+- Recomendaciones entre pares: el ejemplo de la model card muestra respuestas de dos frases recomendando una aplicación a un compañero de trabajo, un caso típico de contenido generado por usuarios.
+- Generación de textos para anuncios y landing pages en coreano: la tendencia del modelo a producir textos más cortos que el resto de modelos evaluados puede ser útil cuando se busca concisión.
+- Borradores de correo y mensajes de Slack tras reuniones: el ejemplo de evaluación del autor usa el modelo para redactar borradores de respuesta a partir de transcripciones, un uso realista en herramientas de productividad.
+- Experimentación académica con LoRA en coreano: al ser un ajuste pequeño sobre un modelo base abierto con licencia Apache 2.0, puede servir como referencia para estudiar ajustes de estilo en modelos multilingües.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única evidencia de rendimiento es la votación ciega del autor:
+No se han publicado resultados de benchmarks en la informacion disponible. La única evaluación documentada es la votación ciega con 54 votos descrita en la model card:
 
-| Posicion | Modelo | Votos (54 totales) |
-|---|---|---|
-| 1 | Inkling Schift Writer Tuned | 16 |
-| 2 | Tercero A | 12 |
-| 3 | Inkling original | 11 |
-| 4 | Tercero B | 9 |
-| 5 | Tercero C | 6 |
+| Modelo | Votos recibidos (de 54) |
+|---|---|
+| Inkling-2-Mini Schift Writer Tuned | 16 |
+| Tercero A (no identificado) | 12 |
+| Inkling-2-Mini original | 11 |
+| Tercero B (no identificado) | 9 |
+| Tercero C (no identificado) | 6 |
 
-Por escenario evaluado (9 votos cada uno):
-
-| Escenario | Votos del modelo | Posicion |
-|---|---|---|
-| Presentacion de grabacion de reuniones y borrador de respuesta | 4 | 1.º en solitario |
-| Tres razones para usar app y PC juntos | 4 | 1.º en solitario |
-| Recomendacion de la app a un companero | 3 | 1.º empatado |
-
-En los tres escenarios ganados, el texto del modelo fue el más corto de los cinco generados. Advertencia metodológica: la muestra es de 9 votantes, los competidores están anonimizados y no se especifican los modelos, y la métrica es preferencia subjetiva, no calidad verificable.
+Los 30 textos generados y el recuento de votos por texto están publicados en el dataset `schift-io/Schift-Writer-Compare`.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 20,2 GB en safetensors, con variantes cuantizadas a 8 bits (modelopt). No se ha verificado el recuento de parámetros, por lo que no es posible dar una estimación precisa de VRAM.
-- Inferencia en bfloat16: el ejemplo de carga usa `dtype=torch.bfloat16`, por lo que se requiere una GPU con soporte bfloat16 (Ampere o posterior).
-- El ejemplo de la model card asigna la torre de visión a CPU y el modelo de lenguaje a GPU (`device_map={"model.vision_tower": "cpu", "model.language_model": "cuda", "lm_head": "cuda"}`), lo que reduce el consumo de VRAM si no se necesita visión.
-- GPU recomendadas: no disponibles. Por el tamaño del repositorio, un despliegue en bfloat16 probablemente requiera GPU de clase A100 80 GB o H100; con las variantes de 8 bits podría reducirse a GPU de 24-48 GB. Esta estimación no está verificada.
-- Opciones de despliegue: transformers 5.27 o superior es requisito explícito, con la clase `Inkling2LoopForConditionalGeneration`. El repositorio incluye la etiqueta `endpoints_compatible`, lo que indica compatibilidad con Inference Endpoints de Hugging Face. No hay información sobre soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- La model card indica que la carga en bfloat16 sin comprimir requiere aproximadamente 52 GB de memoria GPU para los pesos.
+- El ejemplo de código oficial carga la torre de visión en CPU (`model.vision_tower: cpu`) y el modelo de lenguaje y la cabeza LM en CUDA, lo que reduce el requisito de VRAM respecto a la carga completa.
+- Los weights están además disponibles en 8 bits (tag `modelopt`), lo que reduce la huella de memoria, aunque no se documenta la VRAM exacta resultante.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) en bfloat16 completo; sería necesario cuantizar a 8 bits o inferior, y no se dispone de datos sobre el tamaño cuantizado.
+- GPUs recomendadas: no disponible explícitamente; por el requisito de 52 GB, encajaría en A100 80 GB, H100 80 GB o configuraciones multi-GPU de gama profesional.
+- Opciones de despliegue: los tags indican compatibilidad con endpoints (`endpoints_compatible`) y la model card muestra un ejemplo con `transformers` 5.27 o superior y `accelerate`. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento en la evaluacion del autor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Schift-Writer-Tuned | Finetune LoRA de Inkling-2-Mini, multimodal | no disponible | 16 de 54 votos | Apache 2.0 | Hugging Face, 0 descargas |
-| Inkling-2-Mini (Thinking Machines Lab) | Modelo base multimodal | no disponible | 11 de 54 votos | no disponible | Hugging Face |
-| Tercero A | no disponible (anonimizado) | no disponible | 12 de 54 votos | no disponible | no disponible |
-| Tercero B | no disponible (anonimizado) | no disponible | 9 de 54 votos | no disponible | no disponible |
-| Tercero C | no disponible (anonimizado) | no disponible | 6 de 54 votos | no disponible | no disponible |
+| Inkling-2-Mini Schift Writer Tuned | no disponible | no disponible | 16/54 votos en votacion ciega del autor | Apache 2.0 | Hugging Face, 94 descargas |
+| Inkling-2-Mini (base) | no disponible | no disponible | 11/54 votos en la misma votacion | no disponible en la informacion | Hugging Face (thinkingmachines) |
+| Terceros A, B y C | no disponibles | no disponible | 12, 9 y 6 votos respectivamente | no disponibles | no identificados en la model card |
 
-El autor no revela la identidad de los modelos terceros, por lo que no es posible una comparativa técnica fiable. Tampoco se dispone de datos de parámetros ni de contexto del modelo base.
+Los modelos comparables de terceros no están identificados en la model card, por lo que no es posible verificar ni reproducir la comparativa con datos públicos de arquitectura o benchmarks.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo está ajustado exclusivamente para coreano (etiqueta `ko`); su rendimiento en castellano o en otros idiomas no está evaluado.
-- Dominio estrecho: el ajuste LoRA está orientado a textos publicitarios breves; puede degradar tareas generales de razonamiento, código o matemáticas respecto al modelo base.
-- Evaluación débil: la única evidencia de calidad es una votación de 9 personas sobre 6 textos, sin benchmarks estandarizados ni evaluación por pares reproducibles.
-- Riesgo de alucinación en copywriting: como cualquier modelo generativo, puede inventar características del producto; la propia model card recomienda instruirle para usar solo los hechos del briefing.
-- Sesgos: no disponibles.
-- Longitud de contexto: no disponible; no conviene asumir ventanas largas.
-- Licencia: Apache 2.0, permite uso comercial con las obligaciones estándar de atribución y aviso de cambios.
-- Madurez: repositorio con 0 descargas y 0 likes, creado y actualizado el mismo día (27 de diciembre de 2026); no validado en producción.
-- Requisito de versión: transformers 5.27 o superior, lo que puede complicar la integración en entornos con versiones anteriores.
-- Tamaño: 20,2 GB de repositorio, no apto para despliegue ligero sin cuantización.
+- Idiomas: solo se declara coreano (`ko`); no hay evidencia de calidad en otros idiomas, incluido el castellano.
+- Evaluación subjetiva: la única métrica disponible es una votación ciega de 54 votos con tres modelos de terceros no identificados, sin protocolo público de evaluación.
+- Riesgo de alucinación: no se ha evaluado; la generación de texto de marketing puede producir afirmaciones sobre productos que no sean ciertas.
+- La model card contiene texto en coreano; el ejemplo de código visible está cortado a mitad de la estructura `messages`, lo que dificulta reproducir el uso sin completar el prompt.
+- El requisito de 52 GB de VRAM en bfloat16 limita su ejecución a infraestructura profesional.
+- Contexto máximo no documentado: no se puede garantizar el comportamiento en conversaciones largas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini` por si impone condiciones adicionales.
+- Soporte de tool calling y agentes no documentado; no asumir estas capacidades en producción.
+- El autor del ajuste es un usuario individual con 0 likes y 94 descargas; no hay garantía de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/schift-io/Inkling-2-Mini-Schift-Writer-Tuned
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de comparación de textos y votos: https://huggingface.co/datasets/schift-io/Schift-Writer-Compare
-- Imágenes de ejemplo en el repositorio: https://huggingface.co/schift-io/Inkling-2-Mini-Schift-Writer-Tuned/resolve/main/images/win-1-meeting-reply.png, https://huggingface.co/schift-io/Inkling-2-Mini-Schift-Writer-Tuned/resolve/main/images/win-2-app-and-desktop.png, https://huggingface.co/schift-io/Inkling-2-Mini-Schift-Writer-Tuned/resolve/main/images/win-3-recommend.png
+- Dataset de comparativa: https://huggingface.co/datasets/schift-io/Schift-Writer-Compare
+- Imagen de ejemplo 1: https://huggingface.co/schift-io/Inkling-2-Mini-Schift-Writer-Tuned/resolve/main/images/win-1-meeting-reply.png
+- Imagen de ejemplo 2: https://huggingface.co/schift-io/Inkling-2-Mini-Schift-Writer-Tuned/resolve/main/images/win-2-app-and-desktop.png
+- Imagen de ejemplo 3: https://huggingface.co/schift-io/Inkling-2-Mini-Schift-Writer-Tuned/resolve/main/images/win-3-recommend.png

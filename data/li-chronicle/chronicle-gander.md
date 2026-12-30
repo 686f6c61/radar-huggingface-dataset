@@ -2,92 +2,83 @@
 
 ## Resumen
 
-Chronicle-Gander (RL, ckpt) es la publicacion oficial de pesos abiertos del modelo Chronicle-Gander en su variante entrenada con refinamiento por refuerzo, desarrollado por el usuario li-Chronicle. Se trata de un agente de voz asincrono y full-duplex construido sobre una arquitectura minicpmo (multimodal audio-texto) con un diseno "dual-brain" (dos cerebros) que permite gestionar la escucha y la generacion de forma simultanea. El problema que aborda es el de agentes conversacionales de voz en tiempo real, en los que el modelo debe reaccionar mientras el usuario sigue hablando, algo que los pipelines clasicos de turno completo no resuelven.
+Chronicle-Gander (RL) es un checkpoint de pesos abiertos de un agente de voz asincrono y full-duplex, publicado por li-Chronicle (autoria academica vinculada a la Universidad de Ciencia y Tecnologia de China y colaboradores, segun la cita del propio modelo). El modelo resuelve un problema concreto: la interaccion hablada en tiempo real, donde el agente debe escuchar y hablar de forma simultanea sin turnos rigidos. Para ello usa una arquitectura "dual-brain" basada en MiniCPM-o (tag `minicpmo`) con 8.210.183.168 parametros, lo que equivale a 8,2 mil millones de parametros.
 
-El modelo se publica como checkpoint con 8.210.183.168 parametros totales (aproximadamente 8,2 mil millones), un tamano de repositorio de 16,4 GB y un pipeline declarado de audio-a-audio. Ha sido entrenado con un esquema de post-entrenamiento en tres etapas que combina SFT con un "Mixed Dual-Harness" y RL con PPO y "Five-Channel Dual-Clip".
+El checkpoint publicado corresponde a la fase final de post-entrenamiento del framework Chronicle, que cubre SFT con doble arnes mixto (Mixed Dual-Harness SFT) y RL con PPO de doble clip y cinco canales (Five-Channel Dual-Clip PPO). Esta acompanado de un paper en arXiv (2612.41890) y de un repositorio GitHub complementario con scripts de evaluacion sobre VoiceBench, Full-Duplex-Bench v3 y WavAgentBench.
 
-Su relevancia actual radica en que propone un agente de voz full-duplex de pesos abiertos bajo licencia Apache 2.0, acompanado de un banco de evaluacion propio (WavAgentBench) y scripts de evaluacion para VoiceBench y Full-Duplex-Bench v3.
+Es relevante ahora porque los agentes de voz full-duplex siguen siendo escasos en pesos abiertos, y este modelo combina licencia Apache 2.0 con un tamano (8,2B) que cabe en hardware de una sola GPU de gama alta, permitiendo investigacion reproducible sobre interaccion hablada continua.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | minicpmo (multimodal audio-texto) con diseno dual-brain; requiere `custom_code` |
-| Parametros totales | 8.210.183.168 (aprox. 8,2 B) |
-| Parametros activos | no disponible |
+| Arquitectura | MiniCPM-o (agnostica multimodal, dual-brain, full-duplex), codigo propio (`trust_remote_code`) |
+| Parametros totales | 8.210.183.168 (8,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; repo de 16,4 GB) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | audio-to-audio |
-| Libreria | transformers |
-| Tamano del repositorio | 16,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en minicpmo, una familia de modelos multimodales de audio y texto, sobre la que el autor introduce un esquema "dual-brain" orientado a conversacion full-duplex asincrona: dos ramas o "cerebros" que permiten atender la entrada de audio y producir la respuesta de forma solapada, en lugar de esperar a que termine el turno del usuario. La model card etiqueta el sistema como speech-agent y full-duplex.
+La arquitectura se basa en MiniCPM-o con un diseno "dual-brain": dos componentes (tipicamente un cerebro de razonamiento/planificacion y otro de generacion de habla) que operan de forma asincrona para soportar interaccion full-duplex, es decir, escuchar y hablar al mismo tiempo. El pipeline declarado es `audio-to-audio` y la extraccion de caracteristicas (`feature-extraction`) tambien aparece en los tags, lo que refleja el uso de representaciones internas de audio. Al tratarse de un modelo con codigo personalizado, la carga exige `trust_remote_code=True` en Transformers.
 
-El entrenamiento consta de tres etapas de post-entrenamiento. La etapa 1 y la etapa 2 se basan en "Mixed Dual-Harness SFT", es decir, ajuste supervisado con dos configuraciones de arnes de conversacion. La etapa 3 aplica RL con PPO descrito como "Five-Channel Dual-Clip PPO". No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales.
-
-El modelo requiere `trust_remote_code=True` tanto en el tokenizer como en el modelo, lo que implica que la carga depende de codigo personalizado publicado en el repositorio.
+El entrenamiento sigue el framework Chronicle en tres fases de post-entrenamiento: Stage 1–3 con Mixed Dual-Harness SFT seguido de RL mediante Five-Channel Dual-Clip PPO. Esta combinacion de SFT multi-arnes y RL con cinco canales esta orientada a alinear la politica de turnos (cuando hablar, interrumpir, escuchar) y la calidad de respuesta en paralelo. No se detallan en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo otras tecnicas (DPO, RLHF clasico), por lo que esos datos quedan como no disponibles.
 
 ## Capacidades
 
-- Generacion de audio a audio en tiempo real con interaccion full-duplex asincrona (escucha y respuesta solapadas).
-- Arquitectura dual-brain para separar el procesamiento de la escucha y de la generacion.
-- Procesamiento de voz en ingles y chino.
-- Extraccion de caracteristicas (tag `feature-extraction` en el Hub).
-- Refinamiento por refuerzo orientado a comportamiento de agente conversacional.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento (thinking): no disponible en la informacion proporcionada.
-- Vision: no disponible en la informacion proporcionada.
+- Generacion de voz a voz en tiempo real (`audio-to-audio`), con interaccion full-duplex y asincrona (puede escuchar mientras habla).
+- Modo dual-brain: separa razonamiento y generacion de habla para reducir latencia de primera respuesta.
+- Comportamiento de agente conversacional de voz con control de turnos e interrupciones.
+- Capacidades multilingues limitadas a ingles y chino (en, zh).
+- Soporte de caracteristicas internas de audio (`feature-extraction`).
+- No se documentan tool calling, funcion calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente por voz en tiempo real: el modelo puede mantener conversaciones habladas donde el usuario interrumpe o corrige al agente, gracias al diseno full-duplex que evita el bloqueo por turnos; esto reduce la latencia percibida en centros de contacto automatizados.
-- Asistentes de voz para aplicaciones de accesibilidad: personas con movilidad reducida pueden interactuar con interfaces mediante voz continua, con el agente respondiendo mientras se sigue emitiendo audio.
-- Interprete y traduccion conversacional ingles-chino: al soportar ambos idiomas en el pipeline audio-to-audio, puede emplearse en escenarios bilingues de atencion presencial o remota.
-- Evaluacion de agentes de voz en investigacion: el modelo se publica junto con WavAgentBench, VoiceBench y Full-Duplex-Bench v3, lo que lo convierte en una linea base reproducible para comparar sistemas full-duplex.
-- Agentes de voz embebidos en dispositivos de sala o automocion: el tamano de aproximadamente 8,2 B de parametros permite desplegarlo en infraestructura de GPU moderada para asistencia en cabina o en intercomunicadores.
-- Generacion de datos de conversacion hablada: al ser un modelo audio-a-audio open-weight, puede utilizarse para sintetizar dialogos multirruido para entrenar o evaluar otros sistemas de voz.
+- Asistentes de voz en tiempo real: el modelo esta disenado para interaccion full-duplex, por lo que sirve en escenarios donde el usuario puede interrumpir o hablar a la vez que el agente responde, como soporte telefonico o coaching en vivo.
+- Agentes de atencion al cliente por voz: con solo dos idiomas (en, zh) encaja en mercados anglofono y chino; su control de turnos permite mantener conversaciones continuas sin pulsar para hablar.
+- Evaluacion de investigacion en agentes de voz: el repo incluye VoiceBench, Full-Duplex-Bench v3 y WavAgentBench, por lo que es directamente util como modelo de referencia en estudios comparativos.
+- Prototipado de interfaces conversacionales manos libres: integrable en aplicaciones de escritorio movil con audio bidireccional mediante Transformers y codigo propio.
+- Sistemas de traduccion hablada en/espanol? No aplica directamente: solo soporta en y zh, por lo que su uso en traduccion se limita a pares en-chino.
+- Bases para fine-tuning de dominio: al ser Apache 2.0 y estar publicado en safetensors, permite ajuste fino en tareas especificas de voz (call centers, asistentes tecnicos) sin restricciones de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona scripts de evaluacion para VoiceBench, Full-Duplex-Bench v3 y WavAgentBench en el repositorio de GitHub asociado, pero no incluye cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona los conjuntos de evaluacion VoiceBench, Full-Duplex-Bench v3 y WavAgentBench, pero no proporciona cifras concretas en el contenido entregado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 8,2 B de parametros en bfloat16, los pesos ocupan aproximadamente 16,4 GB, por lo que se necesitan al menos unos 18-20 GB de VRAM incluyendo activaciones y estado del pipeline de audio; la cifra exacta no esta publicada.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S 48 GB para despliegue holgado; una RTX 4090 de 24 GB es suficiente para precision bfloat16 con margen limitado.
-- GPU de consumo: cabe en tarjetas de 24 GB como la RTX 4090; no cabe en tarjetas de 16 GB en bfloat16 sin cuantizacion.
-- Opciones de despliegue: carga mediante `transformers` con `trust_remote_code=True`; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI. La naturaleza audio-a-audio y el codigo personalizado sugieren que el despliegue estandar es con transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 8,2B parametros en bfloat16 (16 bits) el peso ocupa aproximadamente 16,4 GB, coherente con el tamano del repo; en int8 rondaria los 8 GB y en int4 los 4–5 GB (estimaciones teoricas, no publicadas por el autor).
+- GPU recomendadas: una GPU de 24 GB o mas (RTX 4090, L40S) para bfloat16; A100/H100 si se busca mayor throughput o batching.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en bfloat16, y en GPUs de 8–12 GB solo con cuantizacion (no se ofrece GGUF oficial en la informacion disponible).
+- Opciones de despliegue: Transformers con `trust_remote_code=True` es la via oficial; no se documentan soportes para vLLM, llama.cpp, Ollama o TGI en la model card (dado el codigo personalizado y la naturaleza audio-to-audio, la integracion puede requerir trabajo adicional).
+- Latencia y throughput estimados: no disponibles; el diseno dual-brain apunta a baja latencia de respuesta pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Full-duplex | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chronicle-Gander (RL, ckpt) | 8,2 B | no disponible | si | Apache 2.0 | Hugging Face (Hub) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Chronicle-Gander (RL) | 8,2B | no disponible | Voz full-duplex dual-brain | Apache 2.0 | HF + arXiv + GitHub |
+| MiniCPM-o (base) | no disponible | no disponible | Multimodal omni | no disponible | no disponible |
+| Otros agentes de voz full-duplex open weight | no disponible | no disponible | Voz en tiempo real | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de modelos comparables con datos verificables de parametros, contexto y rendimiento.
+No se dispone de datos comparativos publicados (parametros, contexto o rendimiento) de alternativas concretas en la informacion proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo requiere `trust_remote_code=True`, por lo que se ejecuta codigo personalizado del autor; es recomendable revisar los archivos del repositorio antes del despliegue.
-- Las cifras de rendimiento evaluadas por el autor (VoiceBench, Full-Duplex-Bench v3, WavAgentBench) no estan publicadas en la model card, por lo que no es posible verificar su calidad frente a alternativas.
-- Solo se declaran ingles y chino como idiomas; el rendimiento en castellano u otros idiomas no esta documentado.
-- No se especifica la longitud de contexto, lo que impide planificar conversaciones largas sin pruebas propias.
-- El refinamiento por RL sobre agentes de voz puede introducir sesgos de comportamiento conversacional no medidos; no se documentan evaluaciones de equidad o sesgo.
-- Riesgo de alucinacion en contenido factual no cuantificado; en un modelo audio-a-audio el usuario puede percibirlo como una respuesta hablada errónea.
-- La licencia Apache 2.0 permite uso comercial, pero el codigo personalizado y posibles dependencias de terceros deben verificarse por separado.
-- El repositorio tiene 49 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
-- La model card usa el identificador "Chronicle-Gander-RL" en el ejemplo de codigo, distinto del ID real del Hub "li-Chronicle/Chronicle-Gander"; hay que ajustar las rutas en produccion.
+- Solo soporta ingles y chino; no hay declaracion de otros idiomas, lo que limita su uso en castellano.
+- No se documentan contexto maximo ni politicas de cuantizacion, lo que complica planificar produccion.
+- Al ser un modelo basado en audio-to-audio, el riesgo de alucinacion en contenido factual existe igual que en otros LLM de voz; no hay datos de evaluacion de robustez.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar antes de desplegar.
+- Licencia Apache 2.0 permite uso comercial sin restricciones especiales, pero el cumplimiento depende de las dependencias de MiniCPM-o subyacentes.
+- Es un checkpoint de investigacion (58 descargas, 6 likes, creado el 24/12/2026), por lo que el soporte de la comunidad y el mantenimiento pueden ser limitados.
+- No se informan sesgos conocidos, ni evaluaciones de seguridad, ni reproducibilidad del entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/li-Chronicle/Chronicle-Gander
-- Repositorio de GitHub asociado (inference/ y WavAgentBench/): no disponible como URL en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles
+- Modelo en Hugging Face: https://huggingface.co/li-Chronicle/Chronicle-Gander
+- Paper (PDF arXiv): https://arxiv.org/pdf/2612.41890
+- Repositorio GitHub complementario (inference/ y WavAgentBench/): mencionado en la model card como "companion GitHub repository", sin URL explicita en la informacion disponible.

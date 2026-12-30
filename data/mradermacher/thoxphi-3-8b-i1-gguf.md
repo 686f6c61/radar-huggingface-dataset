@@ -2,49 +2,52 @@
 
 ## Resumen
 
-ThoxPhi-3.8B-i1-GGUF es la version cuantizada en formato GGUF del modelo ThoxPhi-3.8B, un modelo de lenguaje de 3.836 millones de parametros (~3,8B) desarrollado por Thox-ai y cuantizado por mradermacher. El modelo base es un ajuste fino (SFT) de la familia Phi de Microsoft, entrenado sobre el dataset Thox-ai/thox-factory-sft-v5 y orientado explicitamente a casos de uso "edge-ai" y "local-first", segun las etiquetas de la model card.
+ThoxPhi-3.8B-i1-GGUF es el conjunto de cuantizaciones GGUF con calibración imatrix del modelo ThoxPhi-3.8B, desarrollado por Thox-ai y cuantizado por mradermacher. Se trata de un modelo de 3.836.021.856 parámetros (aproximadamente 3,8B), ajustado mediante SFT sobre el dataset Thox-ai/thox-factory-sft-v5 y orientado a despliegue local ("local-first") y en el borde ("edge-ai").
 
-Esta publicacion concreta ofrece cuantizaciones con metodo imatrix (etiqueta i1), lo que permite ejecutar el modelo en hardware de consumo con requisitos de memoria muy reducidos, desde aproximadamente 1,3 GB en cuantizaciones IQ1 hasta 3,3 GB en Q6_K. Es relevante para desarrolladores que necesitan desplegar un asistente conversacional en local, sin GPU de datacenter, usando llama.cpp, Ollama u otros runners compatibles con GGUF.
+La relevancia de esta publicación radica en que ofrece variantes cuantizadas desde 1,3 GB (IQ1_S) hasta 3,3 GB (Q6_K), lo que permite ejecutar el modelo en equipos de consumo y dispositivos con recursos limitados mediante llama.cpp y Ollama. El repositorio incluye además el fichero imatrix empleado para generar las cuantizaciones, útil para quien quiera producir sus propias variantes.
 
-El modelo tiene licencia MIT, lo que facilita su uso comercial, y su tamano lo situa en la categoria de modelos pequenos de proposito general. No obstante, la informacion publicada sobre arquitectura interna, contexto y rendimiento es muy limitada: la model card es la plantilla estandar de mradermacher para cuantizaciones y no incluye detalles tecnicos del modelo base.
+La información disponible es limitada: no se publican en la model card datos sobre arquitectura interna, longitud de contexto, números de benchmark ni detalles del proceso de entrenamiento, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Phi; detalles no publicados en la informacion disponible) |
-| Parametros totales | 3.836.021.856 (~3,8B) |
+| Arquitectura | no disponible (modelo base con prefijo "Phi", librería transformers) |
+| Parametros totales | 3.836.021.856 (aproximadamente 3,8B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, IQ4_XS, Q3_K_L, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; tambien existe version estatica en mradermacher/ThoxPhi-3.8B-GGUF |
-| Idiomas soportados | ingles (segun metadatos de la model card: `language: en`) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-IQ3_XXS, i1-Q2_K, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-IQ4_XS, i1-Q3_K_L, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; existe version estatica en el repositorio ThoxPhi-3.8B-GGUF |
+| Idiomas soportados | en (ingles, segun metadatos de la model card) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado); el modelo base Thox-ai/ThoxPhi-3.8B se distribuye en formato Hugging Face/transformers |
+| Formato de pesos | GGUF (transformers, llama.cpp, ollama); el modelo base Thox-ai/ThoxPhi-3.8B se distribuye en formato transformers |
+| Tamano del repositorio | 48,2 GB |
+| Descargas | 2.473 |
+| Fecha de creacion | 2026-12-15 |
+| Ultima actualizacion | 2026-12-30 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Por el nombre y las etiquetas (`phi`, `base_model: Thox-ai/ThoxPhi-3.8B`), se trata de un modelo derivado de la familia Phi de Microsoft con 3.836.021.856 parametros. No se especifica si emplea atencion estandar, atencion lineal u otra variante, ni el numero de capas, dimensiones o cabezas de atencion.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos indican que el modelo base es Thox-ai/ThoxPhi-3.8B, con 3.836.021.856 parametros, y que las cuantizaciones se generaron con el metodo imatrix de llama.cpp a partir de la conversion HF (convert_type: hf, quantize_version: 2). El nombre "ThoxPhi" sugiere una base de la familia Phi, pero no se confirma en la model card.
 
-En cuanto al entrenamiento, la model card indica que el modelo base fue sometido a un ajuste fino supervisado (SFT, tag `sft`) sobre el dataset `Thox-ai/thox-factory-sft-v5`, y que el resultado es un modelo "merged" (tag `merged`). No se publican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La cuantizacion i1 de mradermacher utiliza un fichero imatrix (`ThoxPhi-3.8B.imatrix.gguf`, 0,1 GB) generado a partir del modelo base para mejorar la calidad de las cuantizaciones de baja precision.
+En cuanto al entrenamiento, la model card indica que el modelo esta ajustado mediante SFT (supervised fine-tuning) sobre el dataset Thox-ai/thox-factory-sft-v5. No se proporcionan datos sobre el numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas adicionales. Las etiquetas "merged" y "flagship" aparecen en los metadatos del repositorio, pero no hay explicacion de su significado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (etiqueta `conversational`).
-- Ajuste fino orientado a instrucciones (SFT) sobre un dataset propio de Thox-ai.
-- Ejecucion local y en dispositivos de borde (etiquetas `edge-ai`, `local-first`).
-- Compatibilidad con endpoints y runners que consumen GGUF (etiqueta `endpoints_compatible`, `ollama`).
-- No se documentan capacidades de vision, audio, tool calling, function calling, agentes, modo de razonamiento ni etiquetas think en la informacion disponible.
-- Capacidades multilingues: solo se declara ingles; no hay evidencia de soporte de otros idiomas.
+- Generacion de texto conversacional en ingles (etiqueta "conversational").
+- Modelo orientado a despliegue local y en dispositivos ("on-device", "edge-ai", "local-first").
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- Compatible con herramientas de inferencia local: llama.cpp, Ollama y transformers.
+- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatil o mini-PC: con la cuantizacion Q4_K_M (2,6 GB) el modelo cabe en memoria RAM/VRAM de un equipo modesto y permite mantener conversaciones en ingles sin conexion a servicios en la nube.
-- Prototipado rapido de chatbots: al estar disponible en GGUF y con licencia MIT, se puede integrar en Ollama o llama.cpp en minutos para validar flujos conversacionales antes de invertir en modelos mayores.
-- Despliegue en dispositivos de borde (edge-ai): las cuantizaciones IQ2/IQ3 (1,4-2,1 GB) permiten ejecutar el modelo en Raspberry Pi, mini-PC o moviles con memoria limitada, aunque con perdida de calidad.
-- Generacion de texto en pipelines offline: clasificacion de mensajes, resumenes cortos o respuestas plantilla en entornos sin acceso a internet, donde la licencia MIT elimina friccion legal.
-- Educacion e investigacion: modelo pequeno y reproducible para experimentar con cuantizacion imatrix, comparar curvas de perplejidad entre tipos de cuantizacion y estudiar el impacto de la precision en tareas conversacionales.
-- Evaluacion de calidad de cuantizaciones: el fichero imatrix y la amplia matriz de cuantizaciones publicadas permiten a investigadores medir el compromiso tamano/calidad en un modelo de 3,8B, usando la grafica de ikawrakow y el analisis de Artefact2 enlazados en la model card.
-- Integracion en aplicaciones de escritorio con requisitos de privacidad: al ejecutarse completamente en local, es apto para procesar texto sensible sin enviar datos a terceros, siempre que el caso de uso se limite a ingles y tareas conversacionales generales.
+- Asistentes conversacionales locales en escritorio: con cuantizaciones Q4_K_M (2,6 GB) o Q5_K_M (2,9 GB), el modelo puede ejecutarse en portatiles con GPU modesta o mediante CPU, manteniendo la conversacion en local sin enviar datos a servicios externos.
+- Prototipado rapido de aplicaciones de chat en ingles: la licencia MIT permite integrar el modelo en proyectos comerciales y de investigacion sin restricciones de uso.
+- Despliegue en entornos con GPU de baja VRAM (4-8 GB): las variantes IQ3 o Q4 caben en tarjetas de gama media y permiten servir un asistente de texto basico.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye 24 variantes y el fichero imatrix, lo que permite estudiar el compromiso entre tamano y calidad en un mismo modelo.
+- Inferencia en dispositivos de borde con llama.cpp u Ollama: las variantes IQ2 o IQ3 (1,4-2,1 GB) son utilizables en equipos con poca memoria, segun indicaciones del autor sobre la calidad esperada de cada cuantizacion.
+- Generacion de cuantizaciones propias: el fichero imatrix (0,1 GB) incluido permite a desarrolladores crear sus propias variantes GGUF con calibracion para sus casos de uso especificos.
+- Uso educativo y de investigacion en ajuste fino y cuantizacion: al ser un modelo SFT con licencia MIT y pesos publicados, sirve como caso de estudio para pipelines de cuantizacion con imatrix.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +55,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (segun tamano de cuantizacion): ~1,3 GB (IQ1_S/IQ1_M), ~1,4-1,8 GB (IQ2_*/Q2_K*), ~1,8-2,4 GB (IQ3_*/Q3_K*), ~2,3-2,6 GB (IQ4_*/Q4_K*), ~2,8-2,9 GB (Q5_K*), ~3,3 GB (Q6_K). A estos valores hay que sumar el overhead del contexto y del runner (tipicamente 0,5-1 GB adicionales).
-- GPU recomendadas: no hay datos especificos publicados. Por tamano, el modelo cabe holgadamente en cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con 4 GB o mas de VRAM usando cuantizaciones Q4 o superiores; las cuantizaciones IQ2/IQ3 pueden ejecutarse incluso en iGPU o CPU.
-- Opciones de despliegue: llama.cpp, Ollama (etiqueta `ollama`), y cualquier runtime compatible con GGUF (koboldcpp, LM Studio, text-generation-webui). La model card enlaza a las instrucciones de TheBloke para el uso de ficheros GGUF multiparte.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun el tamano de cada cuantizacion, segun los ficheros de la model card):
+  - IQ1_S / IQ1_M: 1,3 GB (variantes de minimo tamano).
+  - IQ2_XXS a IQ2_M: 1,4-1,7 GB.
+  - IQ3_XXS a Q3_K_M: 1,8-2,2 GB.
+  - IQ4_XS / Q4_K_S / Q4_K_M: 2,3-2,6 GB (Q4_K_M recomendada por el autor como "fast, recommended"; Q4_K_S como "optimal size/speed/quality").
+  - Q5_K_S / Q5_K_M: 2,8-2,9 GB.
+  - Q6_K: 3,3 GB.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano de las cuantizaciones, las variantes Q4-Q6 caben en GPUs de consumo como RTX 3060/4060/4090 y en GPUs de datacenter como A100 o H100, aunque el modelo esta orientado a despliegue local.
+- Cabe en GPU de consumo: todas las variantes caben en GPUs con 4 GB o mas de VRAM (salvo el modelo base sin cuantizar en FP16, que requiriria aproximadamente 8 GB). Las variantes IQ1-IQ3 pueden ejecutarse incluso en dispositivos con 2 GB de memoria.
+- Opciones de despliegue: llama.cpp, Ollama, transformers (libreria indicada en los metadatos) y endpoints compatibles. El autor remite a los README de TheBloke para el uso de ficheros GGUF y a su pagina de resumen de cuantizaciones.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxPhi-3.8B-i1-GGUF (este) | ~3,8B | no disponible | MIT | GGUF (imatrix y estatico) | SFT sobre thox-factory-sft-v5, solo ingles |
-| Phi-3-mini-4k-instruct (Microsoft) | ~3,8B | 4K | MIT | HF/transformers, GGUF de terceros | Modelo de referencia de la familia Phi; contexto y benchmarks publicados |
-| Phi-3-mini-128k-instruct (Microsoft) | ~3,8B | 128K | MIT | HF/transformers, GGUF de terceros | Variante de contexto largo de la misma familia |
-| Llama-3.2-3B-Instruct (Meta) | ~3,2B | 128K | Llama 3.2 Community License | HF/transformers, GGUF | Alternativa popular de tamano similar, multilingue |
+| ThoxPhi-3.8B-i1-GGUF | 3,8B | no disponible | MIT | GGUF (multiples cuantizaciones) | Hugging Face, 2.473 descargas |
+| ThoxPhi-3.8B (base, Thox-ai) | 3,8B | no disponible | MIT | transformers | Hugging Face |
+| ThoxPhi-3.8B-GGUF (estatico) | 3,8B | no disponible | MIT | GGUF | Hugging Face |
 
-La comparativa se basa en el conocimiento general de la familia Phi y de modelos de tamano similar; la informacion disponible no incluye datos de rendimiento del modelo ThoxPhi-3.8B que permitan una comparacion cuantitativa.
+No se dispone en la informacion proporcionada de datos de rendimiento ni de modelos comparables adicionales de la misma categoria con los que contrastar.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues, por lo que no es adecuado para produccion en castellano sin evaluacion previa.
-- No se publican datos de arquitectura, contexto, entrenamiento ni benchmarks: el riesgo de comportamiento impredecible en tareas fuera del dominio conversacional es alto.
-- Riesgo de alucinacion: al ser un modelo pequeno (3,8B) ajustado por SFT sin datos de RLHF/DPO documentados, es esperable una tasa de alucinacion significativa en tareas de conocimiento factual.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K_S) degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate", "mostly desperate" o "very low quality". Para produccion se recomienda Q4_K_M o superior.
-- La model card es la plantilla generica de mradermacher; no incluye informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad del modelo base.
-- Licencia MIT: permisiva para uso comercial, pero el usuario debe verificar que el modelo base Thox-ai/ThoxPhi-3.8B y los datos de entrenamiento no imponen restricciones adicionales.
-- El repositorio ocupa 48,2 GB por incluir todas las cuantizaciones; descargar solo el fichero GGUF necesario para evitar consumo innecesario de disco y ancho de banda.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo entrenado sobre un dataset propio (Thox-ai/thox-factory-sft-v5) cuyas caracteristicas no se detallan, se recomienda evaluar sesgos antes de uso en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; al ser un modelo de 3,8B de la familia Phi y sin datos de benchmark, debe validarse en tareas criticas.
+- Limitaciones de idioma: la model card declara unicamente ingles ("en"); no se garantiza el rendimiento en castellano ni en otros idiomas.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, por lo que no debe asumirse una ventana larga.
+- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; revise los avisos de copyright del modelo base Thox-ai/ThoxPhi-3.8B.
+- Cuantizaciones de baja precision: el propio autor advierte de la calidad de las variantes IQ1/IQ2 ("for the desperate", "mostly desperate", "very low quality", "lower quality") y recomienda Q4_K_S, Q4_K_M o superiores para uso general.
+- El repositorio ocupa 48,2 GB; descargar todas las variantes no es necesario ni recomendable en entornos con espacio limitado.
+- Caveat adicional: la model card no documenta arquitectura, datos de entrenamiento ni benchmarks, lo que dificulta evaluar el modelo de forma rigurosa sin pruebas propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/ThoxPhi-3.8B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ThoxPhi-3.8B-i1-GGUF
 - Modelo base: https://huggingface.co/Thox-ai/ThoxPhi-3.8B
+- Dataset de SFT: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
 - Cuantizaciones estaticas: https://huggingface.co/mradermacher/ThoxPhi-3.8B-GGUF
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#ThoxPhi-3.8B-i1-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
+- Pagina de resumen de cuantizaciones del autor: https://hf.tst.eu/model#ThoxPhi-3.8B-i1-GGUF
+- Solicitudes y FAQ de mradermacher: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de perplejidad por tipo de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

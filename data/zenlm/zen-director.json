@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen-director",
   "created_at": "2025-09-29T17:52:47.000Z",
-  "updated_at": "2026-12-27T00:07:06.000Z",
+  "updated_at": "2026-12-30T14:07:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 134,
+  "downloads_30d": 133,
   "trending_score": 0,
   "parameters": 4999787712,
   "parameters_human": "5.00B",

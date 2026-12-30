@@ -2,88 +2,99 @@
 
 ## Resumen
 
-HARP-Math-Qwen3-8B-DPO-Rank es un ajuste fino del modelo base Qwen3-8B-Base, desarrollado por el usuario wangchong123321 en el marco del proyecto HARP-Math. El modelo está especializado en la generación de problemas de matemáticas para bachillerato chino bajo restricciones explícitas: punto de conocimiento, nivel de dificultad, competencia matemática y categoría de tarea MATH. No es un solucionador de problemas general, sino un generador de enunciados con formato estructurado (enunciado, desarrollo y respuesta).
+HARP-Math-Qwen3-8B-DPO-Rank es un modelo de lenguaje de 8.190.735.360 parámetros (aproximadamente 8,2 mil millones) desarrollado por el usuario wangchong123321 como parte del proyecto HARP-Math. Se trata de un ajuste fino de Qwen/Qwen3-8B-Base mediante una cadena de entrenamiento que combina SFT sobre 25.021 ejemplos y una fase posterior de DPO con 1.500 pares de preferencia, orientada específicamente a la generación de problemas de matemáticas de instituto en chino.
 
-La relevancia del modelo es metodológica: se publica como la variante "Rank" de un experimento de ablación dentro del proyecto HARP-Math. La cadena de entrenamiento parte del modelo base, pasa por un SFT con 25.021 ejemplos y termina en un DPO por pares construido a partir de un ranking de siete dimensiones generado por qwen-plus sobre cinco candidatos por condición. El objetivo es comparar esta selección por ranking frente al método principal del proyecto.
+El modelo resuelve una tarea muy concreta: la generación de enunciados de problemas matemáticos sujetos a cuatro restricciones simultáneas (punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH). No es un modelo de resolución general de matemáticas, sino un generador de problemas con formato estructurado (enunciado, análisis y respuesta, cerrado con la marca `【命题结束】`). Su relevancia actual radica en que documenta una variante de ablación concreta del pipeline DPO: en lugar de pares binarios, se emplea un ranking de siete dimensiones (C/K/D/R/M/S/U, con puntuaciones 0/1/2) sobre cinco candidatos por condición, tomando el primero como *chosen* y el quinto como *rejected*.
 
-Con 8.190 millones de parámetros, pesos fusionados en bf16 y licencia Apache 2.0, es un modelo de tamaño medio orientado a un dominio estrecho y a un único idioma (chino). Su utilidad práctica queda acotada a pipelines de generación de bancos de problemas educativos y a la investigación sobre preferencias sintéticas en DPO.
+El modelo se distribuye en formato safetensors con pesos bf16 ya fusionados, listo para cargar directamente con `transformers`, bajo licencia Apache 2.0 y con soporte declarado únicamente para chino.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parámetros totales | 8.190.735.360 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | pesos publicados en bf16; el entrenamiento DPO usó LoRA r16 con cuantización 4bit NF4 |
-| Idiomas soportados | chino (zh) |
+| Arquitectura | Transformer decoder-only (familia Qwen3), pesos fusionados en bf16 tras LoRA + DPO |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base Qwen3-8B-Base declara 32.768 tokens en su model card original; este dato no figura en la ficha del autor) |
+| Tipos de cuantizacion | No disponible en el repositorio (solo pesos bf16 fusionados); el entrenamiento DPO empleo LoRA r16 con cuantizacion 4-bit NF4 |
+| Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 16,4 GB, pesos fusionados en bf16) |
+| Formato de pesos | safetensors (bf16 fusionado) |
+| Tamano del repositorio | 16,4 GB |
+| Modelo base | Qwen/Qwen3-8B-Base |
+| Pipeline | text-generation |
+| Libreria | transformers |
+| Descargas / likes | 88 descargas, 0 likes (a 30-12-2026) |
+| Fecha de creacion | 2026-12-08 |
+| Ultima actualizacion | 2026-12-30 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen3-8B-Base. Sobre esa base se aplicó primero un SFT con 25.021 ejemplos y después un DPO por pares con 1.500 pares de preferencia. El DPO se ejecutó con LoRA de rango 16, cuantización 4bit NF4, β=0,1 y una época; posteriormente los adaptadores se fusionaron en pesos bf16 completos, que es lo que se distribuye en el repositorio.
+La arquitectura subyacente es la de Qwen3-8B-Base, un transformer decoder-only de 8.190.735.360 parámetros. Sobre esa base, el autor aplica una cadena de dos etapas: primero un SFT con 25.021 ejemplos del proyecto HARP-Math y después una fase DPO. En la fase DPO se emplea LoRA con rango 16 (r16), cuantizacion 4-bit NF4, beta = 0,1 y una sola época de entrenamiento, exactamente la misma configuracion que el metodo principal del proyecto; la unica variacion es el mecanismo de construccion de pares.
 
-La innovación metodológica está en la construcción de los pares de preferencia. Para cada condición (combinación de conocimiento, dificultad, competencia y categoría MATH) se generaron cinco candidatos, y qwen-plus los ordenó según siete dimensiones (C/K/D/R/M/S/U) con puntuación 0, 1 o 2. El primer clasificado se usó como *chosen* y el quinto como *rejected*. Esta variante "Rank" se compara con el método principal del proyecto HARP-Math como ablación. El modelo produce salidas con una estructura fija de enunciado, desarrollo y respuesta, cerrada con el marcador `【命题结束】`.
+La innovacion de esta variante es el emparejamiento por ranking: para cada condición se generan cinco candidatos y un juez externo (denominado GPT-6.1 Sol en la model card) puntua cada candidato en siete dimensiones (C/K/D/R/M/S/U) con valores 0, 1 o 2. El candidato con mejor posición se usa como *chosen* y el quinto como *rejected*, generando 1.500 pares de preferencia. La model card indica que las puntuaciones completas de los cinco candidatos están publicadas en el repositorio de datos. Los pesos finales se han fusionado y exportado en bf16, de modo que el usuario no necesita aplicar adaptadores LoRA.
 
 ## Capacidades
 
-- Generación de problemas de matemáticas de bachillerato chino condicionados por cuatro restricciones: punto de conocimiento, dificultad, competencia matemática y categoría de tarea MATH.
-- Producción de soluciones desarrolladas paso a paso junto al enunciado, en el formato enunciado / desarrollo / respuesta.
-- Generación de texto conversacional con la plantilla de chat de Qwen.
-- Seguimiento de instrucciones de formato estrictas, incluido el marcador de cierre `【命题结束】`.
-- No dispone de tool calling, function calling ni capacidades de agente documentadas.
-- No dispone de visión, audio ni modo de razonamiento extendido documentados.
-- Capacidad multilingüe limitada al chino según la model card.
+- Generacion de enunciados de problemas de matematicas en chino, orientados a contenido de instituto.
+- Generacion condicionada por cuatro restricciones simultaneas: punto de conocimiento, nivel de dificultad, competencia matematica (素养 matematica) y categoria de tarea MATH.
+- Salida estructurada en tres secciones: enunciado (题干), analisis o desarrollo (解析) y respuesta (答案), cerrada con la marca `【命题结束】`.
+- Generacion de texto conversacional con la plantilla de chat de Qwen.
+- Aprendizaje por preferencias mediante DPO, que penaliza candidatos de baja calidad segun las siete dimensiones del juez.
+- Longitud de generacion recomendada de hasta 4.096 tokens nuevos, con temperatura sugerida de 0,8.
+- Capacidad de tool calling, agentes, razonamiento multi-paso, vision y audio: no disponible o no declarado en la ficha del autor.
+- Capacidades multilingues: no declaradas; el modelo solo lista chino como idioma soportado.
 
 ## Casos de uso
 
-- Generación de bancos de ejercicios para plataformas educativas chinas: el modelo crea enunciados nuevos a partir de una especificación de conocimiento y dificultad, lo que permite poblar catálogos sin redacción manual.
-- Evaluación automática de currículos de matemáticas: dado un temario, se le piden problemas por cada combinación de competencia y categoría MATH para comprobar la cobertura del banco existente.
-- Aumento de datos para entrenar correctores automáticos: los problemas generados con solución desarrollada sirven como corpus supervisado para modelos de corrección paso a paso.
-- Investigación sobre DPO con preferencias sintéticas: el par de pesos y el dataset de puntuaciones de cinco candidatos permiten reproducir el experimento de ablación y medir el efecto del ranking frente a otros criterios de selección.
-- Personalización de dificultad en tutores conversacionales: integrado con la plantilla de chat de Qwen, puede generar un problema nuevo cuando el alumno pide otro de un nivel concreto.
-- Filtrado y clasificación de contenido matemático: la estructura de salida fija facilita el parseo automático y la validación por reglas en pipelines de control de calidad.
+- Generacion automatica de bancos de problemas para editoriales educativas: el modelo produzca enunciados de matemáticas de instituto ajustados a un punto de conocimiento y una dificultad determinados, con el formato de enunciado, análisis y respuesta ya resuelto, lo que evita trabajo editorial de reestructuracion.
+- Creacion de conjuntos de entrenamiento para modelos de resolución matemática: el pipeline puede generar miles de problemas etiquetados por categoría MATH y nivel de dificultad, y los problemas resultantes sirven como datos sintéticos para entrenar o evaluar solucionadores.
+- Evaluacion controlada por dificultad en plataformas de ejercicios adaptativos: al aceptar el nivel de dificultad como restricción explícita, el modelo permite generar items para alumnos con perfiles distintos sin pasar por un etiquetado manual posterior.
+- Pruebas de estrés de pipelines de evaluacion matemática: la condición de "categoría de tarea MATH" permite producir items dirigidos a subdominios concretos (algebra, geometria, número, etc.) para comprobar la cobertura de un banco de evaluación existente.
+- Investigacion en alineacion con preferencias: el modelo es un punto de comparacion util para estudiar el efecto de construir pares DPO por ranking de siete dimensiones frente a pares binarios, dado que el autor declara explicitamente que este repositorio es la línea base Rank.
+- Generacion de borradores pedagogicos para docentes: el docente introduce el tema y la dificultad deseados y obtiene un problema con desarrollo y solucion, que después revisa y edita antes de publicarlo en aula.
+- Analisis de sesgos del juez: comparando las puntuaciones de siete dimensiones publicadas en el dataset con las preferencias aprendidas, se puede estudiar hasta que punto el DPO hereda el sesgo del modelo juez.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de calidad de generación de problemas. Tampoco se documentan comparaciones numericas frente al SFT base ni frente a otras variantes de emparejamiento DPO.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: aproximadamente 16,4 GB solo para pesos, más caché KV y activaciones; en la práctica, 20-24 GB para contextos moderados.
-- VRAM en cuantización de 8 bits: en torno a 9-10 GB de pesos, con margen adicional para el estado de inferencia.
-- VRAM en cuantización de 4 bits (GGUF/AWQ/GPTQ): alrededor de 5-6 GB de pesos, viable en GPUs de consumo con 8 GB o más.
-- GPUs recomendadas: A100 40/80 GB o H100 para servicio en bf16 con lotes grandes; RTX 4090 (24 GB) para bf16 en una sola tarjeta; RTX 3090, 4080 o 4070 Ti para cuantizaciones de 8 y 4 bits.
-- Cabe en GPU de consumo: sí, en cuantizaciones de 4 y 8 bits; en bf16 requiere al menos 24 GB.
-- Opciones de despliegue: transformers (ruta oficial documentada), text-generation-inference (el repo está etiquetado como compatible con endpoints), vLLM y llama.cpp/Ollama previa conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en bf16 (pesos de ~16,4 GB más activaciones): del orden de 18-22 GB para inferencia con contexto corto y batch pequeño; no disponible una cifra oficial.
+- VRAM estimada en cuantizacion de 8 bits: del orden de 10-12 GB; en 4 bits (NF4/GPTQ), del orden de 6-8 GB. Cifras orientativas, no publicadas por el autor.
+- GPU recomendadas para bf16: A100 40 GB, H100, L40S o RTX 6000 Ada; cabe con holgura en tarjetas de 24 GB como RTX 4090 siempre que se cuantifique o se limite la longitud de contexto.
+- GPU de consumo: cabe en RTX 3090/4090 en 4 u 8 bits; en bf16 puede ser ajustado en 24 GB.
+- Opciones de despliegue: `transformers` (metodo documentado por el autor), vLLM y TGI (la ficha incluye el tag `text-generation-inference` y `endpoints_compatible`), además de formatos derivados convertidos a GGUF para llama.cpp u Ollama si el usuario los genera.
+- Latencia y throughput: no disponible; el autor solo recomienda `max_new_tokens 4096` y `temperature 0.8` sin ofrecer medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HARP-Math-Qwen3-8B-DPO-Rank | 8,19 B | no disponible | Generación de problemas de matemáticas (chino) | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen/Qwen3-8B-Base | 8,19 B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| HARP-Math (método principal) | 8,19 B | no disponible | Generación de problemas de matemáticas (chino) | no disponible | no disponible |
+| HARP-Math-Qwen3-8B-DPO-Rank | 8.190 M | No disponible | Generacion de problemas de matematicas (zh) | Apache 2.0 | HF, 88 descargas |
+| Qwen/Qwen3-8B-Base | ~8.190 M | 32.768 | Modelo base general | Apache 2.0 | HF, ampliamente distribuido |
+| HARP-Math SFT (prefase del proyecto) | ~8.190 M | No disponible | Generacion de problemas de matematicas (zh) | Apache 2.0 (segun modelo base) | Referenciado en la ficha, repo no enlazado |
+| Variante DPO con pares binarios del proyecto | ~8.190 M | No disponible | Generacion de problemas de matematicas (zh) | Apache 2.0 (segun modelo base) | No disponible |
 
-La comparación con alternativas de la misma categoría (generadores de problemas matemáticos ajustados) no está disponible en la información proporcionada. El modelo base Qwen3-8B-Base es el referente directo, ya que este ajuste parte de él y comparte arquitectura y tamaño.
+La comparativa mas util es interna al proyecto: este repositorio es la linea base de ranking frente a otras variantes de construccion de pares. No se han encontrado modelos publicos comparables en la informacion disponible para la tarea concreta de generacion condicionada de problemas en chino.
 
 ## Limitaciones y advertencias
 
-- Dominio estrecho: está diseñado para generar problemas de matemáticas de bachillerato chino bajo cuatro restricciones, no para resolver problemas ni para matemáticas de otros niveles.
-- Idioma único: la model card declara únicamente chino; el rendimiento en castellano u otros idiomas no está documentado y previsiblemente será deficiente.
-- Ruido en las preferencias: la selección de pares depende de las puntuaciones de siete dimensiones de qwen-plus, un juez automático; la propia model card reconoce ruido de juicio.
-- Riesgo de alucinación matemática: al ser un generador y no un verificador, los enunciados y soluciones pueden contener errores; requiere validación automática o humana antes de publicarse.
-- Es una variante de ablación (Rank), no el método principal del proyecto; su uso en producción debería contrastarse con la variante principal.
-- Contexto máximo no documentado: conviene fijar límites conservadores en despliegue hasta verificar el comportamiento con secuencias largas.
-- Licencia Apache 2.0: permite uso comercial, pero no se ofrece garantía alguna sobre la calidad del contenido generado.
-- Descargas muy bajas (71) y ausencia de likes: no hay evidencia de validación por parte de la comunidad.
+- El modelo esta destinado solo a generacion de problemas de matematicas de instituto en chino; no es un modelo general de resolucion matematica ni de generacion de texto en otros dominios.
+- El entrenamiento se realizo sobre 25.021 ejemplos de SFT y 1.500 pares DPO; el conjunto es reducido y la especializacion es estrecha.
+- El proceso de preferencias depende de un juez externo (GPT-6.1 Sol) con su propio ruido de puntuacion; la model card lo advierte explicitamente.
+- Solo se declara soporte de chino; el comportamiento en castellano u otros idiomas no esta validado.
+- No se documenta ningún benchmark de calidad ni de seguridad, por lo que no existe evidencia publicada del rendimiento real frente a la prefase SFT.
+- La tarea de "按条件出题" exige respetar cuatro restricciones simultaneas; el modelo puede relajar alguna de ellas en condiciones dificiles.
+- La salida depende de la marca `【命题结束】`; cualquier integracion en producción debe analizar y validar el formato en lugar de asumir que siempre se genera correctamente.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar los terminos del modelo base Qwen3-8B-Base, que también es Apache 2.0.
+- El repositorio tiene 0 likes y 88 descargas, lo que sugiere que no ha sido validado por terceros; conviene realizar evaluaciones propias antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wangchong123321/HARP-Math-Qwen3-8B-DPO-Rank
+- Repositorio del modelo: https://huggingface.co/wangchong123321/HARP-Math-Qwen3-8B-DPO-Rank
+- Data set de pares de preferencia y puntuaciones de cinco candidatos en siete dimensiones: https://huggingface.co/datasets/wangchong123321/HARP-Math-DPO-1500
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Dataset de preferencias y puntuaciones (ModelScope): https://www.modelscope.cn/datasets/tjnu_edu_community/HARP-Math-Dataset_qwen3-8B
-- Repositorio ModelScope del modelo: https://www.modelscope.cn/models/tjnu_edu_community/harp-math-baseline-rank-8B

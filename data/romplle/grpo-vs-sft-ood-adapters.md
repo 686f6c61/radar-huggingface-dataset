@@ -2,88 +2,80 @@
 
 ## Resumen
 
-`romplle/grpo-vs-sft-ood-adapters` es una coleccion de adaptadores LoRA publicados por el usuario romplle como material reproducible de un experimento comparativo entre ajuste supervisado (SFT) y aprendizaje por refuerzo con GRPO sobre un modelo vision-lenguaje pequeno, NanoVLM de 222 millones de parametros (`lusxvr/nanoVLM-222M`). El modelo base resuelve una tarea concreta de control: dado un fotograma en primera persona de un entorno MiniGrid Empty, elegir una de tres acciones discretas (`left`, `right`, `forward`).
+`romplle/grpo-vs-sft-ood-adapters` es una coleccion de adaptadores LoRA publicados en Hugging Face que acompanan al proyecto de investigacion `grpo-vs-sft-ood`, orientado a comparar ajuste supervisado (SFT) frente a aprendizaje por refuerzo con GRPO en tareas de generalizacion fuera de distribucion (OOD). Los adaptadores se aplican sobre el modelo base `lusxvr/nanoVLM-222M`, un modelo vision-lenguaje de 222 millones de parametros, y ensenan a dicho modelo a seleccionar una de tres acciones discretas (`left`, `right`, `forward`) en entornos MiniGrid Empty a partir de un fotograma en primera persona.
 
-El interes no esta en el modelo en si, sino en el artefacto experimental: se publican adaptadores SFT en varias epocas (1, 3, 5, 8, 9), adaptadores GRPO entrenados a partir de distintos puntos de partida SFT, replicas con semillas alternativas y variantes de distribucion (entrenamiento con color mixto del objetivo, reinicio desde posiciones lejanas). Esto permite reproducir el estudio de generalizacion fuera de distribucion (OOD) que da nombre al repositorio, con horizontes de evaluacion de 12 pasos en tableros 8x8 y 40 pasos en tableros 16x16.
+El interes del repositorio no reside en un modelo conversacional, sino en su valor metodologico: expone checkpoints intermedios de SFT (epocas 1, 3, 5, 8 y 9), adaptadores GRPO entrenados a partir de distintos puntos de partida y varias semillas, y variantes con condiciones de entrenamiento alteradas (color de objetivo mezclado, reinicio lejano, horizontes de 12 y 40 pasos). Todo ello permite reproducir el protocolo de evaluacion del proyecto y analizar el signo de la diferencia entre SFT y GRPO segun la epoca de partida.
 
-Es un repositorio de investigacion, no un modelo listo para produccion: cero descargas, cero likes, licencia MIT y pesos distribuidos como adaptadores PEFT sobre el checkpoint base. La relevancia actual es metodologica, como ejemplo abierto y de bajo coste de como se compara RL con SFT en un dominio donde las recompensas son verificables y el entorno es totalmente controlado.
+Los adaptadores usan LoRA con rango 64, alpha 64 y modulos `q_proj`, `k_proj`, `v_proj` y `out_proj`, y se distribuyen en formato safetensors bajo licencia MIT. El repositorio ocupa 1,1 GB y no registra descargas ni likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre NanoVLM-222M, modelo vision-lenguaje transformer |
-| Parametros totales | no disponible (el modelo base declara 222M; el repositorio ocupa 0,8 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los adaptadores se publican en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible (la tarea es seleccion de acciones, no generacion de lenguaje natural) |
+| Arquitectura | LoRA (PEFT) sobre modelo base vision-lenguaje `lusxvr/nanoVLM-222M` |
+| Parametros totales | No disponible (el adaptador LoRA tiene r=64, alpha=64; el modelo base tiene 222M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (adaptadores en safetensors, sin cuantizaciones publicadas) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
-
-Hiperparametros LoRA declarados: r = 64, alpha = 64, modulos objetivo `q_proj`, `k_proj`, `v_proj`, `out_proj`.
+| Formato de pesos | safetensors (adaptadores LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NanoVLM-222M, un VLM compacto que combina un codificador visual con un decoder de lenguaje de pequeno tamano. Sobre el se aplican adaptadores LoRA de rango 64 en las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`) y en la proyeccion de salida (`out_proj`). La tarea se formula como clasificacion de accion en tres clases a partir de un unico fotograma egocentrico de MiniGrid Empty.
+El modelo base es `lusxvr/nanoVLM-222M`, un modelo vision-lenguaje de 222 millones de parametros que procesa un fotograma egocentrico y emite una accion discreta. Sobre el se aplican adaptadores LoRA de rango 64 y alpha 64 en los modulos de atencion `q_proj`, `k_proj`, `v_proj` y `out_proj`. El entrenamiento se realiza en dos fases: primero SFT sobre trayectorias generadas por un experto BFS en MiniGrid Empty, y despues GRPO (Group Relative Policy Optimization) partiendo de distintos checkpoints SFT.
 
-El entrenamiento tiene dos fases. Primero, SFT sobre trayectorias generadas por un experto BFS, con lotes de 32 y hasta 10 epocas; se conservan checkpoints de las epocas 1, 3, 5, 8 y 9. Despues, GRPO (Group Relative Policy Optimization) partiendo de checkpoints SFT concretos, con 100 episodios de entrenamiento en la mayoria de variantes (75 en el caso de SFT corto en 8x8). El diseno experimental incluye tres semillas para el resultado principal (handoff desde la epoca 9), adaptadores GRPO sobre epocas tempranas (1 y 5) para medir el signo de la diferencia, una variante con color de objetivo mixto durante el entrenamiento y una variante "far-reset" en 16x16 donde cada episodio arranca desde una posicion lejana. El GRPO se carga siempre junto a su adaptador SFT de origen mediante `--sft-adapter-path` y `--grpo-adapter-path`.
+El repositorio incluye adaptadores SFT para entornos 8x8 y 16x16 con distintas duraciones (3, 8, 9 y 10 epocas), adaptadores GRPO entrenados a partir de las epocas 1, 3, 5, 8 y 9 del SFT, y variantes con semillas 123 y 456 para medir varianza. Ademas incorpora configuraciones especiales: entrenamiento GRPO con color de objetivo mezclado (`c1train_color`), reinicio desde posicion lejana (`c1far`), y GRPO entrenado directamente sobre 16x16. En diciembre de 2026 se reentrenaron nueve adaptadores GRPO con horizontes de 12 pasos en 8x8 y 40 pasos en 16x16. Los horizontes de evaluacion documentados son 12 pasos en 8x8 y 40 pasos en 16x16, pasados explicitamente mediante `--max-steps`.
 
 ## Capacidades
 
-- Seleccion de accion discreta (`left`, `right`, `forward`) en MiniGrid Empty a partir de un fotograma egocentrico.
-- Percepcion visual de bajo nivel sobre imagenes sinteticas de rejilla.
-- Aprendizaje por refuerzo con recompensas verificables (GRPO) sobre una politica inicial obtenida por imitacion.
-- Evaluacion controlada de generalizacion OOD mediante variaciones de tamano de tablero (8x8 frente a 16x16), color del objetivo y posicion inicial.
-- Reproducibilidad experimental: adaptadores etiquetados por epoca, semilla y protocolo de reinicio.
-- No soporta tool calling, function calling, agentes multi-paso, dialogo multilingue ni generacion de texto libre; es un policy model de dominio cerrado.
+- Seleccion de accion discreta (`left`, `right`, `forward`) en MiniGrid Empty a partir de un fotograma en primera persona.
+- Razonamiento visual de bajo nivel para navegacion en rejilla.
+- Aprendizaje por refuerzo con GRPO sobre un modelo vision-lenguaje pequeno.
+- Evaluacion comparativa SFT frente a GRPO en regimen OOD (entornos y condiciones no vistas durante el entrenamiento).
+- Reproducibilidad de experimentos mediante adaptadores con semillas multiples y checkpoints intermedios.
+- Soporte de carga combinada SFT + GRPO (`--sft-adapter-path --grpo-adapter-path`).
+- No dispone de capacidades de generacion de texto libre, tool calling, agentes generales ni multilingueismo.
 
 ## Casos de uso
 
-- Reproduccion de resultados de investigacion: descargar el repositorio con `hf download romplle/grpo-vs-sft-ood-adapters --local-dir checkpoints` y ejecutar `scripts/test_models.py` del repositorio GitHub sin modificar rutas, para verificar las cifras publicadas.
-- Estudio de la brecha SFT frente a RL: comparar los adaptadores SFT de las epocas 1, 5 y 9 con sus correspondientes GRPO y medir el signo y la magnitud de la diferencia en el mismo protocolo de evaluacion.
-- Analisis de sensibilidad a la semilla: usar las replicas `_seed123` y `_seed456` del handoff principal para estimar la varianza del entrenamiento GRPO en un entorno de bajo coste.
-- Docencia y formacion en RL: emplear el par SFT+GRPO como ejemplo minimo y ejecutable de un pipeline de imitacion seguida de optimizacion de politica, con un modelo de 222M que cabe en GPU de consumo.
-- Investigacion en generalizacion OOD: evaluar los adaptadores 8x8 sobre tableros 16x16 con horizonte de 40 pasos, y los adaptadores 16x16 con reinicio lejano, para estudiar transferencia de politica.
-- Desarrollo de metodos de evaluacion: utilizar la estructura de checkpoints por epoca como banco de pruebas para metricas de robustez, tasas de exito por horizonte y analisis de colapso de politica.
-- Punto de partida para experimentos propios: reutilizar los adaptadores SFT como inicializacion en nuevas variantes de MiniGrid o en tareas de navegacion sintetica similares.
+- Investigacion sobre generalizacion OOD en RL: comparar el rendimiento de SFT y GRPO cuando el agente se evalua en condiciones no vistas, usando los adaptadores de las epocas 1, 5 y 9 como puntos de partida controlados.
+- Reproduccion de experimentos de GRPO: cargar los adaptadores con `hf download romplle/grpo-vs-sft-ood-adapters --local-dir checkpoints` y ejecutar `scripts/test_models.py` sin modificaciones para replicar las cifras del README del proyecto.
+- Estudio de varianza entre semillas: los adaptadores `_seed123` y `_seed456` permiten medir la dispersion del rendimiento GRPO con la misma configuracion base.
+- Analisis de sensibilidad al horizonte: comparar los adaptadores reentrenados con horizontes de 12 (8x8) y 40 (16x16) frente a los originales para evaluar el efecto del horizonte en la politica aprendida.
+- Experimentos de curriculum y condiciones de entrenamiento: las variantes `c1train_color` (color de objetivo mezclado) y `c1far` (reinicio lejano) sirven para estudiar como afectan estas perturbaciones a la transferencia OOD.
+- Docencia y prototipado de RL para VLM: el modelo base de 222M y los adaptadores LoRA permiten montar un entorno de laboratorio ligero para ensenar SFT, GRPO y evaluacion OOD sin requerir infraestructura grande.
+- Benchmark interno de metodos de ajuste: usar los checkpoints SFT de 3, 8, 9 y 10 epocas como linea base para comparar algoritmos de RL alternativos sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explicitamente al README del repositorio GitHub `romplle/grpo-vs-sft-ood` para todas las cifras y el protocolo de evaluacion; no se incluyen numeros en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al README del repositorio `romplle/grpo-vs-sft-ood` para las cifras y el protocolo de evaluacion, pero dichos numeros no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base declara 222M de parametros; en precision completa (fp32) serian aproximadamente 0,9 GB solo de pesos, y en bf16/fp16 alrededor de 0,45 GB. Los adaptadores LoRA anaden una fraccion pequena. Con overhead de activaciones y codificador visual, una GPU con 8 GB es suficiente y probablemente tambien 4-6 GB en configuraciones ajustadas.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060 Ti, RTX 4090) es mas que suficiente; para entrenamiento GRPO conviene al menos 12-16 GB para permitir lotes mayores.
-- Cabe en GPU de consumo: si, con margen amplio, incluso en tarjetas de gama media.
-- Opciones de despliegue: al ser adaptadores PEFT, se cargan con la libreria `peft` sobre el checkpoint `lusxvr/nanoVLM-222M`; el repositorio proporciona scripts de prueba propios. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y por el tipo de tarea (clasificacion de accion sobre imagen) esos motores de inferencia de texto no son el camino natural.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, un modelo base de 222M en precision completa (fp32) ocupa aproximadamente 0,9 GB de pesos, y en fp16/bf16 alrededor de 0,45 GB; los adaptadores LoRA anaden una fraccion minima. Estas cifras son estimaciones genericas y no proceden de la model card.
+- GPU recomendadas: no disponible. Por el tamano del modelo base, cabe previsiblemente en GPU consumer de gama media (por ejemplo, RTX 3060 o superiores) y en cualquier GPU de datacenter (A100, H100), pero no hay datos oficiales.
+- Cabe en consumer GPU: previsiblemente si, dado el tamano del modelo base, aunque no se documenta en la informacion disponible.
+- Opciones de despliegue: carga mediante la libreria `peft` de Hugging Face, combinando adaptador SFT y adaptador GRPO con `--sft-adapter-path` y `--grpo-adapter-path`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `romplle/grpo-vs-sft-ood-adapters` | LoRA sobre 222M | no disponible | Control en MiniGrid Empty (3 acciones) | MIT | Hugging Face, 0 descargas |
-| `lusxvr/nanoVLM-222M` (modelo base) | 222M | no disponible | Vision-lenguaje general | no disponible en la informacion | Hugging Face |
-| Alternativas de VLM pequenos para control | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento de este repositorio ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dominio extremadamente estrecho: solo MiniGrid Empty con tres acciones discretas; no es un modelo de proposito general y no debe presentarse como tal.
-- Artefacto de investigacion con cero descargas y cero likes: no hay evidencia de uso en produccion ni de validacion externa independiente.
-- Las cifras de rendimiento no acompanan al repositorio; hay que consultarlas en el README del proyecto GitHub, lo que impide evaluar el modelo solo desde Hugging Face.
-- Los adaptadores GRPO dependen de su adaptador SFT de origen; cargarlos de forma aislada produce resultados invalidos.
-- Los adaptadores estan atados a la version concreta del modelo base `lusxvr/nanoVLM-222M`; cambios en el checkpoint base pueden romper la compatibilidad.
-- Riesgo de sobreajuste a la distribucion de entrenamiento (tableros 8x8, color de objetivo y posiciones iniciales concretas), que es precisamente lo que el experimento intenta medir.
-- No hay informacion sobre sesgos, alucinacion en sentido linguistico ni cobertura multilingue porque el modelo no genera lenguaje libre en esta configuracion.
-- Licencia MIT permite uso comercial del artefacto, pero la utilidad comercial es practicamente nula dado el dominio; verificar aparte la licencia del modelo base antes de cualquier uso derivado.
-- El repositorio mezcla adaptadores de multiples experimentos en una sola descarga de 0,8 GB; es facil cargar el checkpoint equivocado si no se sigue la nomenclatura de carpetas.
+- El modelo no es un asistente conversacional: su salida se limita a tres acciones discretas en MiniGrid Empty, por lo que no debe emplearse fuera de ese dominio.
+- Los adaptadores dependen del modelo base `lusxvr/nanoVLM-222M`; no son autonomos y requieren cargar dicho modelo base junto con los pesos LoRA.
+- El adaptador GRPO se entrena sobre un adaptador SFT concreto y debe cargarse junto con el; usar un GRPO con un SFT distinto al indicado en la tabla de composicion invalida la reproducibilidad.
+- Los horizontes de evaluacion deben pasarse explicitamente (`--max-steps`); omitirlos produce resultados no comparables con los del proyecto.
+- Los adaptadores estan orientados a investigacion y reproduccion experimental; no se documenta su uso en produccion ni su robustez fuera de las condiciones de MiniGrid.
+- No hay informacion sobre sesgos, alucinacion ni comportamiento multilingue, dado que el modelo no genera texto libre.
+- La licencia MIT permite uso comercial, pero el modelo base `lusxvr/nanoVLM-222M` tiene su propia licencia que debe verificarse por separado.
+- El repositorio no registra descargas ni likes, y parte de los adaptadores se reentrenaron en diciembre de 2026 mientras otros no se modificaron, lo que puede introducir heterogeneidad entre checkpoints.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/romplle/grpo-vs-sft-ood-adapters
-- Repositorio GitHub del proyecto: https://github.com/romplle/grpo-vs-sft-ood
+- Repositorio en Hugging Face: https://huggingface.co/romplle/grpo-vs-sft-ood-adapters
+- Proyecto en GitHub: https://github.com/romplle/grpo-vs-sft-ood
 - Modelo base: https://huggingface.co/lusxvr/nanoVLM-222M

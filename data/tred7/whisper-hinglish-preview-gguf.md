@@ -2,114 +2,104 @@
 
 ## Resumen
 
-Whisper Hinglish preview en formato GGUF es una cuantización en un único fichero del modelo de reconocimiento automático de voz (ASR) Trelis/whisper-hinglish-preview, desarrollado originalmente por Trelis a partir de Whisper large-v3 de OpenAI y de un modelo de hindi de ARTPARK (IISc, proyecto Vaani). El modelo transcribe voz que mezcla hindi e inglés dentro de una misma frase (code-switching, o "hinglish"), detectando automáticamente el idioma de cada segmento y escribiendo el hindi en escritura devanagari y el inglés en alfabeto latino.
+Whisper Hinglish preview GGUF es una cuantización en formato GGUF del modelo de reconocimiento automático de voz Trelis/whisper-hinglish-preview, un fine-tuning de Whisper large-v3 especializado en habla que mezcla hindi e inglés (hinglish o code-switching). Lo publica el usuario tred7 y está empaquetado para el motor transcribe.cpp, de modo que puede ejecutarse sin Python y en un único archivo de 1,1 GB frente a los 6,2 GB del modelo original.
 
-La contribución de esta variante, publicada por tred7, no es el entrenamiento sino la conversión: empaqueta los pesos en GGUF (~1,1 GB frente a los 6,2 GB del modelo base) y los redondea a 5 bits (Q5_0) para el motor transcribe.cpp, que no requiere Python. Además añade el token de código mixto (`mixedcode`, token 51866) y reasigna dos tokens especiales para que la interfaz del motor coincida con la que espera el modelo.
+El modelo resuelve la transcripción de audio donde el hablante alterna entre hindi y inglés dentro de una misma frase, detectando automáticamente el idioma y escribiendo el hindi en devanagari y el inglés en alfabeto latino. Con 1.543.517.968 parámetros de pesos completos, es relevante porque permite desplegar ASR bilingüe en entornos con recursos limitados: la cuantización Q5_0 reduce el tamaño a aproximadamente una sexta parte sin degradación medible frente a 8 bits según el autor.
 
-Es relevante porque reduce drásticamente el peso en disco y la VRAM necesaria para un modelo de ~1.540 millones de parámetros, y porque demuestra una práctica de conversión reproducible y documentada —con tablas de tasas de error por palabra (WER) y avisos explícitos— para modelos ASR multilingües. El autor advierte de que es un research preview de Trelis y que esta copia no está avalada por Trelis.
+Esta copia no fue creada ni aprobada por Trelis; se trata de una conversión de pesos con ajustes de vocabulario y tokens especiales para que transcribe.cpp 0.6.0 pueda consumirla. No se entrenó nada nuevo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) heredada de Whisper large-v3 |
-| Parametros totales | 1.543.517.968 (~1,54 mil millones, según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible. Aviso del autor: máximo de 18 segundos de audio por pasada (el motor corta a 256 tokens) |
-| Tipos de cuantizacion | GGUF Q5_0 (5 bits). No se ofrece GGUF Q8_0; el autor indica que con 8 bits hizo el mismo número de errores |
-| Idiomas soportados | Hindi (hi) e inglés (en), incluyendo mezcla de ambos en una misma frase (hinglish) |
+| Arquitectura | Whisper (transformer encoder-decoder) de OpenAI, fine-tune de large-v3 |
+| Parámetros totales | 1.543.517.968 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (ventana de audio recomendada de 18 segundos como máximo) |
+| Tipos de cuantización | Q5_0 (5 bits); el autor indica que con 8 bits el número de errores fue el mismo |
+| Idiomas soportados | hindi (hi) e inglés (en), incluido code-switching entre ambos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`whisper-hinglish-preview-Q5_0.gguf`, 1.093.344.320 bytes, SHA-256 `88fb4862...`) |
-| Libreria / motor | transcribe.cpp (probado con verse 0.6.0); incompatible con el formato de whisper.cpp |
-| Tamano del repositorio | 1,1 GB |
-| Pipeline | automatic-speech-recognition |
+| Formato de pesos | GGUF (archivo `whisper-hinglish-preview-Q5_0.gguf`, 1.093.344.320 bytes, SHA-256 `88fb4862b3f8a964e2abc9093163132a9d1c4f4a466bda09f395d1e230d1af6a`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper: un transformer encoder-decoder orientado a ASR, heredada concretamente de Whisper large-v3 de OpenAI (proc. ~1.540 M de parámetros). Trelis partió a su vez de ARTPARK-IISc/whisper-large-v3-vaani-hindi, el modelo de hindi del proyecto Vaani, y lo afinó para transcribir habla híbrida hindi-inglés añadiendo un token especial de código mixto (`mixedcode`).
+El modelo base es Whisper large-v3 de OpenAI, un transformer encoder-decoder para reconocimiento automático de voz. Sobre él, Trelis realizó un fine-tuning partiendo del modelo hindi de ARTPARK (IISc), proyecto Vaani, para cubrir el code-switching hindi-inglés. Esta publicación de tred7 no entrena nada: convierte los pesos de Trelis a GGUF, los redondea a Q5_0 y toma la configuración y el vocabulario del archivo de transcribe.cpp para Whisper large-v3.
 
-Esta copia GGUF no realizó entrenamiento alguno: sólo se convirtieron los pesos de Trelis (`Trelis/whisper-hinglish-preview`, commit `eab1188...`) a GGUF y se redondearon a Q5_0; la configuración y el vocabulario provienen del fichero de Whisper large-v3 de handy-computer. Se añadió el token `<|mixedcode|>` como token 51866 y se renombraron/reasignaron dos tokens especiales para que la secuencia que pide el motor (`<|transcribe|>` seguido de `<|notimestamps|>`) se corresponda con la que el modelo espera (`<|mixedcode|>` antes de `<|transcribe|>`). Un efecto colateral documentado: una palabra rusa ("пожалуйста") quedó sin significado semántico y se usa como prefijo para forzar puntos de corte de frase; sin ese prefijo, 53 de 60 textos ingleses terminaron con punto frente a 57 de 60 con él. Sin el token de código mixto, la tasa de error en palabras mixtas pasó del 7,3 % al 20 % (según el propio autor).
+Los ajustes técnicos son concretos: se añade el token `<|mixedcode|>` como token 51866 y se renombran dos marcas para que el motor encuentre `<|mixedcode|>` como primera marca y `<|transcribe|>` como segunda, ya que el modelo fue entrenado con `<|mixedcode|>` antes de `<|transcribe|>` mientras el motor solicita `<|transcribe|>` y luego `<|notimestamps|>`. Una palabra rusa del vocabulario pierde su significado original y se usa como prefijo de control para forzar puntuación. Sin la marca de mixedcode, el 20 % de las palabras mixtas evaluadas resultaron incorrectas.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) sobre audio que mezcla hindi e inglés, incluso dentro de una misma oración.
-- Detección automática del idioma por segmento: escribe hindi en devanagari e inglés en alfabeto latino sin configuración manual.
-- Transcripción de inglés estadounidense, inglés indio, hindi cotidiano con anglicismos y habla mixta hindi-inglés.
-- VAD implícita en la aplicación de dictado (cortes en pausas) descrita en las pruebas; el modelo corta a los 256 tokens por pasada.
-- Ejecución sin Python mediante transcribe.cpp; no soporta tool calling, razonamiento multi-paso ni agentes (es un modelo puramente ASR).
-- No incluye visión, audio de salida ni modo de pensamiento (etiquetas think inexistentes).
-- Multilingüe limitado a los dos idiomas etiquetados (hi, en); el autor no documenta otros.
+- Transcripción automática de voz con detección automática de idioma entre hindi e inglés.
+- Manejo de code-switching dentro de una misma frase: hindi en devanagari e inglés en alfabeto latino.
+- Procesamiento de audio de hasta 18 segundos por pasada; el motor corta a 256 tokens.
+- Puntuación mejorada mediante el prefijo de control (en la prueba del autor, 57 de 60 textos en inglés terminaron con punto con prefijo frente a 53 sin él).
+- Ejecución sin Python mediante transcribe.cpp, con CLI (`transcribe-cli -m ... recording.wav`).
+- No dispone de tool calling, capacidades de agente, visión ni audio generativo: es exclusivamente ASR.
 
 ## Casos de uso
 
-- Dictado en oficinas indias con terminología técnica en inglés: el modelo detecta el cambio de idioma por segmento y escribe la parte inglesa en latín y la hindi en devanagari, evitando transliteraciones erróneas.
-- Subtitulado y transcripción de podcasts o entrevistas bilingües hindi-inglés con partición por pausas (VAD) externa antes de llamar al modelo, respetando el límite de 18 s por pasada.
-- Atención al cliente en centros de contacto en India: transcripciones de llamadas donde el agente alterna hindi e inglés, con una tasa de error medida del 5,1 % sobre 753 clips de hindi cotidiano con palabras inglesas.
-- Evaluación y carga de trabajo offline en portátiles sin GPU: el fichero Q5_0 ocupa 1,1 GB y el autor reporta 14–17 s para 8 s de audio en CPU, suficiente para transcripción diferida no interactiva.
-- Despliegue en GPU de consumo (VRAM ~1,4 GB según el autor): aplicaciones de escritorio de dictado, transcripción de notas de voz o integración en editores con accent-latency baja.
-- Pipeline para investigación ASR en code-switching: el repositorio sirve como base reproducible (GGUF + SHA-256 + avisos de reasignación de tokens) para comparar cuantizaciones o medir WER frente a Whisper large-v3 completo.
-- Reconocimiento de voz en dispositivos con almacenamiento limitado: 1,1 GB frente a 6,2 GB permite embarcar el modelo en entornos con límite de espacio o de ancho de banda de descarga.
+- Dictado personal bilingüe: integrado en una aplicación de dictado que corta el audio en pausas, transcribe correctamente inglés de EE. UU. (2,7 % de palabras erróneas) y habla mixta hindi-inglés (7,3 %), con salida en los dos alfabetos.
+- Atención al cliente en India: transcripción de llamadas donde el usuario alterna hindi e inglés para alimentar sistemas de análisis de calidad o búsqueda sobre las transcripciones.
+- Subtitulado de contenido audiovisual indio: generación de subtítulos para vídeos con diálogo hinglish, escribiendo cada segmento en el alfabeto correspondiente al idioma detectado.
+- Reuniones y notas de voz: conversión a texto de grabaciones cortas (hasta 18 segundos por segmento) en entornos corporativos indios, ejecutándose en GPU de consumo.
+- Investigación en code-switching: evaluación y reproducción de experimentos con el dataset CoSHE-500 y los leaderboards MonsoonASR de VoiceArena.
+- Despliegue embebido o sin dependencias: al ser un único GGUF de 1,1 GB para transcribe.cpp, encaja en dispositivos con poca memoria y sin entorno Python, a costa de mayor latencia en CPU.
 
 ## Benchmarks y rendimiento
 
-El autor reporta tasas de error en palabras (WER) medidas con este fichero Q5_0 en una aplicación de dictado que corta el audio en pausas:
+Tasa de palabras erróneas medida por el autor con este archivo en una aplicación de dictado que corta el audio en pausas:
 
-| Conjunto de evaluación | Clips | Palabras erroneas |
+| Conjunto de grabaciones | Clips | Palabras erróneas |
 |---|---:|---:|
-| Inglés estadounidense (VoiceArena/Dictation_Dataset) | 151 | 2,7 % |
-| Inglés indio (MonsoonASR Open ASR leaderboard en-IN) | 200 | 4,1 % |
-| Hindi cotidiano con palabras inglesas (MonsoonASR Open ASR leaderboard hi-IN) | 753 | 5,1 % |
-| Hindi e inglés mezclados (Trelis/CoSHE-500) | 100 | 7,3 % |
+| US English (VoiceArena/Dictation_Dataset) | 151 | 2,7 % |
+| Indian English (VoiceArena/MonsoonASR-Open-ASR-leaderboard-en-IN) | 200 | 4,1 % |
+| Everyday Hindi with English words (VoiceArena/MonsoonASR-Open-ASR-leaderboard-hi-IN) | 753 | 5,1 % |
+| Hindi and English mixed (Trelis/CoSHE-500) | 100 | 7,3 % |
 
-Advertencia del autor: en hindi y habla mixta una palabra cuenta como correcta si suena igual en cualquiera de las dos escrituras, por lo que estas cifras no son directamente comparables con las publicadas por Trelis. Además, pasar a 8 bits no redujo el número de errores. No se han publicado comparativas con Whisper large-v3 u otros modelos en la información disponible.
+En hindi y habla mixta, una palabra cuenta como correcta en cualquiera de los dos alfabetos si suena igual, por lo que estos números no son comparables con los publicados por Trelis. Con 8 bits en lugar de 5, el autor reporta el mismo número de errores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,4 GB en GPU con el fichero Q5_0 (dato del autor). No hay cifra publicada para otras cuantizaciones.
-- GPU recomendadas: el autor indica que el modelo está pensado para tarjeta gráfica; cualquier GPU con ≥2 GB de VRAM libre es suficiente por tamaño, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc. no aparecen en la información proporcionada).
-- GPU de consumo: sí cabe en tarjetas de consumo de forma holgada por el tamaño del fichero (1,1 GB); el autor no publica cuáles probó.
-- CPU: funciona, pero lento: 14–17 segundos por 8 segundos de audio en el procesador de un portátil.
-- Opciones de despliegue: transcribe.cpp 0.6.0 con `transcribe-cli -m whisper-hinglish-preview-Q5_0.gguf recording.wav`. El autor advierte que whisper.cpp usa otro formato y no puede leer este fichero. No se documenta soporte de vLLM, Ollama ni TGI (son motores de LLM, no aplicables a Whisper en este formato).
-- Latencia y throughput: sólo los dos datos citados (18 s de audio máximo por pasada; 14–17 s de cómputo para 8 s de audio en CPU de portátil). No hay cifras de throughput en GPU.
-- Límite operativo importante: no superar los 18 segundos de audio por llamada, porque el motor corta a 256 tokens y el devanagari consume muchos tokens por palabra.
+- VRAM estimada: aproximadamente 1,4 GB en GPU para el archivo Q5_0 de 1,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 1,4 GB de VRAM libre; el autor no especifica modelos concretos (A100, H100, RTX 4090, etc. no disponibles).
+- Cabe en GPU de consumo: sí, dado el requisito de ~1,4 GB, aunque no se detallan modelos concretos.
+- En CPU de portátil: 8 segundos de habla tardaron entre 14 y 17 segundos, según el autor.
+- Opciones de despliegue: transcribe.cpp 0.6.0 (probado con esa versión; whisper.cpp usa otro formato y no puede leerlo). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo el dato de CPU anterior; no hay cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio maximo | Idiomas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| tred7/whisper-hinglish-preview-gguf (esta ficha) | ~1,54 M | 18 s por pasada (256 tokens) | Hindi, inglés, mezcla | Apache 2.0 | GGUF Q5_0 (1,1 GB) | Hugging Face (0 descargas, 0 likes en el momento de la ficha) |
-| Trelis/whisper-hinglish-preview | ~1,54 M (según modelo base) | No disponible | Hindi, inglés, mezcla | Apache 2.0 | No disponible (repo de 6,2 GB) | Hugging Face, modelo base oficial |
-| ARTPARK-IISc/whisper-large-v3-vaani-hindi | No disponible | No disponible | Hindi | No disponible en esta ficha | No disponible | Hugging Face (modelo del que partió Trelis) |
-| openai/whisper-large-v3 | ~1,55 M (large-v3) | 30 s por ventana (estándar Whisper) | Multilingüe (amplio) | No disponible en esta ficha | No disponible | Hugging Face / OpenAI |
+| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| tred7/whisper-hinglish-preview-gguf (esta ficha) | 1.543.517.968 | hasta 18 s por pasada (límite del motor) | hi, en (code-switching) | Apache 2.0 | GGUF Q5_0, 1,1 GB |
+| Trelis/whisper-hinglish-preview (modelo base) | no disponible en la información | no disponible | hi, en | Apache 2.0 | pesos originales, 6,2 GB |
+| openai/whisper-large-v3 (modelo del que parte) | no disponible en la información | no disponible | multilingüe (no detallado) | no disponible en la información | no disponible |
+| ARTPARK-IISc/whisper-large-v3-vaani-hindi | no disponible en la información | no disponible | hindi | no disponible en la información | no disponible |
 
-No se dispone de datos de rendimiento ni de licencias concretas de las alternativas listadas más allá de lo referenciado en el model card de esta ficha, por lo que la comparativa es estructural y no de calidad.
+Los datos de los tres modelos de referencia no aparecen en la información proporcionada; solo se conocen sus enlaces y su papel en la cadena de fine-tuning.
 
 ## Limitaciones y advertencias
 
-- Es una copia no oficial: el autor declara explícitamente que no la hizo ni aprobó Trelis; Trelis describe su modelo como research preview y esta copia queda congelada aunque se publique una versión posterior.
-- Límite de audio de 18 segundos por pasada y tope de 256 tokens del motor: frases más largas deben trocearse previamente (por ejemplo, con VAD).
-- El modelo deja de significar una palabra rusa ("пожалуйста"), que reutiliza como prefijo para insertar puntos de frase; si aparece al principio de la transcripción, hay que eliminarla manualmente.
-- Reasignación de tokens especiales: el token `<|mixedcode|>` y el orden de `<|transcribe|>`/`<|notimestamps|>` han sido alterados respecto al modelo base; herramientas que esperen el vocabulario original pueden fallar.
-- Incompatibilidad con whisper.cpp: sólo funciona con transcribe.cpp (probado con 0.6.0).
-- Rendimiento en CPU bajo (14–17 s por 8 s de audio), lo que limita el uso interactivo sin GPU.
-- Tasas de error medidas con conjunto de evaluación propio y criterio de "palabra correcta si suena igual" en hindi/mezcla; no son comparables con WER estándar publicados por terceros.
-- Idiomas limitados a hindi e inglés; sin soporte documentado para otras lenguas.
-- Riesgo de alucinación y sesgo: propio de modelos ASR (inserciones plausibles en silencios o audio ruidoso) y de un modelo afinado con datos de India; no se proporcionan análisis de sesgos.
-- Uso comercial: la licencia Apache 2.0 lo permite en principio, pero el modelo base procede de Whisper large-v3 y de un modelo de Vaani; conviene verificar las condiciones agregadas en los repositorios originales antes de producción.
-- Sin datos de benchmarks comparativos con Whisper large-v3 ni otras alternativas; 0 descargas y 0 likes, lo que indica ausencia de validación pública.
+- Es una copia no oficial: no fue creada ni aprobada por Trelis, y si Trelis publica una versión nueva, esta copia permanece igual.
+- Trelis describe su modelo como research preview; no hay garantía de calidad para producción.
+- Límite de 18 segundos de audio por pasada: el motor corta a 256 tokens y el devanagari consume muchos tokens.
+- Incompatible con whisper.cpp: solo funciona con el formato de transcribe.cpp (probado con 0.6.0).
+- El prefijo de control es una palabra rusa sin significado en este archivo; si aparece al inicio de la transcripción hay que eliminarla manualmente.
+- En CPU la latencia es alta (8 s de audio en 14-17 s).
+- Las métricas de palabras erróneas no son comparables con las de Trelis porque cuentan como correcta una palabra en cualquiera de los dos alfabetos si suena igual.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un fine-tune de Whisper, hereda las limitaciones del modelo base, que no se detallan aquí.
+- Licencia Apache 2.0, permisiva para uso comercial, con aviso de atribución (archivo NOTICE) que indica quién cambió qué.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tred7/whisper-hinglish-preview-gguf
-- Modelo base oficial: https://huggingface.co/Trelis/whisper-hinglish-preview
-- Commit concreto de los pesos base de Trelis: https://huggingface.co/Trelis/whisper-hinglish-preview/tree/eab1188fd2d0e91f2584229b32b3bfe1901c896c
+- Hugging Face: https://huggingface.co/tred7/whisper-hinglish-preview-gguf
+- Modelo base: https://huggingface.co/Trelis/whisper-hinglish-preview
 - Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Fichero de configuración de Whisper large-v3 para transcribe.cpp: https://huggingface.co/handy-computer/whisper-large-v3-gguf
-- Modelo de hindi de ARTPARK-IISc (proyecto Vaani): https://huggingface.co/ARTPARK-IISc/whisper-large-v3-vaani-hindi
+- Configuración de Whisper large-v3 para transcribe.cpp: https://huggingface.co/handy-computer/whisper-large-v3-gguf
 - Whisper large-v3 de OpenAI: https://huggingface.co/openai/whisper-large-v3
-- Dataset VoiceArena/Dictation_Dataset: https://huggingface.co/datasets/VoiceArena/Dictation_Dataset
-- Dataset MonsoonASR Open ASR leaderboard (en-IN): https://huggingface.co/datasets/VoiceArena/MonsoonASR-Open-ASR-leaderboard-en-IN
-- Dataset MonsoonASR Open ASR leaderboard (hi-IN): https://huggingface.co/datasets/VoiceArena/MonsoonASR-Open-ASR-leaderboard-hi-IN
-- Dataset Trelis/CoSHE-500: https://huggingface.co/datasets/Trelis/CoSHE-500
-- Licencia Apache 2.0 del repositorio: https://huggingface.co/tred7/whisper-hinglish-preview-gguf/blob/main/LICENSE
-- Aviso de atribución del repositorio: https://huggingface.co/tred7/whisper-hinglish-preview-gguf/blob/main/NOTICE
+- Modelo hindi de ARTPARK (IISc), proyecto Vaani: https://huggingface.co/ARTPARK-IISc/whisper-large-v3-vaani-hindi
+- Dataset de dictado en inglés: https://huggingface.co/datasets/VoiceArena/Dictation_Dataset
+- Leaderboard MonsoonASR (inglés indio): https://huggingface.co/datasets/VoiceArena/MonsoonASR-Open-ASR-leaderboard-en-IN
+- Leaderboard MonsoonASR (hindi): https://huggingface.co/datasets/VoiceArena/MonsoonASR-Open-ASR-leaderboard-hi-IN
+- Dataset CoSHE-500: https://huggingface.co/datasets/Trelis/CoSHE-500
+- Revisión concreta de los pesos de Trelis usados: https://huggingface.co/Trelis/whisper-hinglish-preview/tree/eab1188fd2d0e91f2584229b32b3bfe1901c896c

@@ -2,91 +2,81 @@
 
 ## Resumen
 
-DarijaDZ Encoder es un modelo de lenguaje con arquitectura de encoder bidireccional ModernBERT desarrollado por nasrellahkharroubi, orientado especificamente al darija argelino (codigo de idioma `arq`). Con aproximadamente 101 millones de parametros, se entrena desde cero sobre comentarios de redes sociales y transcripciones de video en argelino, y procesa texto en escritura arabe, en arabizi (darija escrita con letras latinas y digitos) y en texto que mezcla darija con frances (code-switching).
+DarijaDZ Encoder es un modelo de lenguaje enmascarado (masked language model) de 101 millones de parámetros desarrollado por el autor nasrellahkharroubi, entrenado desde cero sobre comentarios de redes sociales argelinas y transcripciones de vídeos. Emplea una arquitectura de encoder Transformer bidireccional en el formato de ModernBERT (`ModernBertForMaskedLM`), con 12 capas, dimensión oculta de 768 y 12 cabezas de atención.
 
-El modelo se publica bajo licencia CC-BY-4.0 junto con el ecosistema DarijaDZ (corpus, datasets etiquetados, tokenizers y embeddings), y su proposito principal es servir de base para tareas de comprension de texto en darija, como analisis de sentimiento, identificacion de dialecto o clasificacion tematica. No es un modelo generativo: es una pieza de infraestructura para fine-tuning y extraccion de caracteristicas.
+El modelo está diseñado para comprender dariya argelina (arq) en escritura árabe, en arabizi (dariya escrita con letras latinas y dígitos) y en texto con alternancia de códigos (code-switching). Su propósito principal es servir como base para ajuste fino (fine-tuning) en tareas de clasificación y comprensión de texto, no para generación.
 
-Su relevancia actual radica en cubrir un idioma de bajos recursos con un modelo relativamente pequeno (101M parametros), entrenado con datos reales de habla argelina en multiple grafia, y publicado abiertamente bajo licencia permisiva.
+Forma parte del proyecto DarijaDZ, un ecosistema abierto de recursos NLP para dariya argelina que incluye corpus, conjuntos de datos etiquetados, tokenizadores, embeddings y modelos. Su relevancia radica en cubrir un dialecto árabe poco representado en los modelos multilingües convencionales y en tratar de forma explícita el arabizi y la alternancia de códigos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional estilo ModernBERT (ModernBertForMaskedLM): 12 capas, hidden size 768, 12 cabezas de atencion, RoPE, GeGLU, pre-layer norm |
-| Parametros totales | 100.998.272 (~101M) |
-| Parametros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | No disponible de forma explicita; ventana de entrenamiento de 512 tokens |
-| Tipos de cuantizacion | No disponible; pesos publicados en safetensors (compatible con cuantizacion posterior) |
-| Idiomas soportados | arq (darija argelino), incluyendo arabizi y code-switching con frances |
+| Arquitectura | Encoder Transformer bidireccional estilo ModernBERT (`ModernBertForMaskedLM`), 12 capas, hidden size 768, 12 cabezas de atencion, embeddings posicionales rotatorios (RoPE), capas feed-forward GeGLU, pre-layer normalization |
+| Parametros totales | 100.998.272 (aproximadamente 101M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (ventanas de entrenamiento de 512 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | arq (dariya argelina), incluyendo arabizi y code-switching |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (transformers) + tokenizer SentencePiece propio (`tokenization_darijadz.py`) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno de ModernBERT (`ModernBertForMaskedLM`): transformer encoder bidireccional de 12 capas, dimension oculta de 768, 12 cabezas de atencion, embeddings posicionales rotatorios (RoPE), capas feed-forward GeGLU y normalizacion previa a cada capa. La eleccion de tamano se baso en experimentos de escalado tipo Chinchilla sobre modelos pequenos de darija, donde la perdida seguia mejorando con datos y parametros, fijandose el tamano final segun disponibilidad de datos y computo.
+El modelo sigue el diseno de ModernBERT: un encoder Transformer bidireccional con 12 capas, dimension oculta de 768, 12 cabezas de atencion, embeddings posicionales rotatorios, capas feed-forward GeGLU y normalizacion previa a cada capa. La eleccion del tamano se baso en experimentos de leyes de escala al estilo Chinchilla (Hoffmann et al., 2022) realizados sobre modelos pequenos de dariya; la perdida seguia mejorando tanto con datos como con parametros en los mayores tamanos probados, por lo que el tamano final lo determinaron los datos y el computo disponibles.
 
-El entrenamiento utiliza unos 92,08 millones de tokens por epoca tras seleccion, distribuidos en 195.996 ventanas de 512 tokens. Las fuentes incluyen comentarios de YouTube y TikTok (3.000.000 comentarios usados de 22,5M recogidos), transcripciones automaticas de videos de YouTube argelinos y arabizi sintetico generado por un modelo de transliteracion propio. El preprocesado aplica limpieza basada en reglas, limitacion a dos copias por texto y deduplicacion casi exacta con MinHash. Se emple Campo de relleno de mascaras (`[MASK]`) como objetivo de masked language modeling. No se especifica uso de RLHF o DPO, algo coherente con un encoder. El tokenizador es un modelo SentencePiece con wrapper Python propio; los IDs 0-19999 corresponden a piezas SentencePiece.
+Los datos de entrenamiento proceden de comentarios de YouTube y TikTok, transcripciones automaticas de videos de YouTube argelinos y arabizi sintetico generado por un modelo de transliteracion propio. Tras seleccion, el corpus de entrenamiento comprende 92,08M de tokens por epoca en 195.996 ventanas de 512 tokens. El preprocesado incluye limpieza basada en reglas, como maximo dos copias de cualquier texto y eliminacion de casi duplicados con MinHash. En cuanto a datos personales, solo se usa el texto sin nombres de usuario, identificadores ni direcciones de pagina; las menciones y enlaces se sustituyen por marcadores y se descartan comentarios con secuencias de nueve o mas digitos. No se menciona el uso de RLHF ni DPO. El tokenizador es un modelo SentencePiece unigram de 20.000 piezas convertido a `tokenizer.json`, con el archivo original incluido como `unigram_20000.model`.
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (masked language modeling) sobre texto en darija argelino: predicion de piezas enmascaradas en frases de entrada.
-- Comprension de darija escrita en script arabe, en arabizi (letras latinas y digitos) y con mezcla de frances.
-- Base para fine-tuning en tareas de clasificacion a nivel de secuencia (sentimiento, identificacion de dialecto, topicos).
-- Base para fine-tuning en tareas a nivel de token (NER, etiquetado de secuencias).
-- Extraccion de representaciones/features de texto en darija tras fine-tuning.
-- Investigacion sobre arabizi, code-switching y ortografia no estandar.
-- No soporta generacion de texto, chat, tool calling ni razonamiento multi-paso: es un encoder, no un decodificador.
+- Modelado de lenguaje enmascarado (fill-mask) sobre texto en dariya argelina.
+- Comprension de dariya en escritura arabe, en arabizi (letras latinas y digitos) y en texto con alternancia de codigos.
+- Extraccion de caracteristicas y representaciones de texto tras ajuste fino.
+- Base para ajuste fino en clasificacion de texto: analisis de sentimiento, identificacion de dialecto, clasificacion de temas.
+- Base para ajuste fino en tareas a nivel de token sobre texto de redes sociales argelinas.
+- Investigacion sobre arabizi, alternancia de codigos y ortografia no estandar.
+- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es un encoder, no un modelo de chat o completado.
 
 ## Casos de uso
 
-- Analisis de sentimiento en comentarios de redes sociales argelinas: el modelo puede fine-tunearse con datasets etiquetados de comentarios de YouTube/TikTok; su exposicion a arabizi y code-switching con frances permite manejar el registro real de esos usuarios.
-- Identificacion de dialecto y deteccion de darija frente a arabe formal: sirve como clasificador a nivel de secuencia tras fine-tuning, util en sistemas que enrutan textos hacia el modelo o el pipeline adecuado segun el idioma real.
-- Clasificacion tematica de contenido de video: clasificar transcripciones o comentarios en categorias (deporte, politica, humor) para sistemas de moderacion o recomendacion.
-- Extraccion de entidades y etiquetado de tokens: fine-tuning para NER en comentarios en darija, explotando la representacion bidireccional y la normalizacion de grafias del tokenizador.
-- Investigacion sobre arabizi y ortografia no estandar: el modelo y su tokenizador sirven de base para estudiar como representar grafias informales y realizar transliteracion arabe/arabizi.
-- Filtrado y limpieza previa de corpus: usar variantes fine-tuneadas para clasificar si un texto es darija argelino o ruido, apoyando la construccion de datasets mayores.
-- Sistemas de busqueda o re-ranking sobre contenido en darija: extraer representaciones y aplicar una capa ligera de fine-tuning para similitud semantica supervisada (no sin entrenamiento adicional).
+- Analisis de sentimiento en comentarios de redes sociales: ajustando una cabeza de clasificacion sobre el encoder, se pueden clasificar comentarios de YouTube y TikTok en dariya, tanto en arabe como en arabizi, gracias a que el modelo fue entrenado sobre ese dominio concreto.
+- Identificacion de dialecto y deteccion de alternancia de codigos: el modelo puede ajustarse para distinguir dariya argelina de otras variantes y detectar fragmentos en arabizi dentro de un mismo texto, un caso frecuente en redes sociales magrebies.
+- Moderacion de contenido en plataformas: clasificacion de comentarios en dariya para detectar toxicidad o temas sensibles, usando la ventana de 512 tokens y el preprocesado de menciones y enlaces del propio modelo.
+- Extraccion de caracteristicas para busqueda y agrupacion: tras ajuste fino, las representaciones del encoder pueden alimentar sistemas de agrupacion de comentarios o recuperacion de informacion en dariya.
+- Investigacion linguistica sobre ortografia no estandar: el modelo y su tokenizador unigram permiten estudiar la variabilidad ortografica del arabizi y la alternancia de codigos en corpus reales.
+- Clasificacion de temas en transcripciones de video: ajustando el modelo sobre transcripciones de YouTube argelinas, se pueden etiquetar videos por tematica, aprovechando que el entrenamiento incluyo transcripciones automaticas de ese origen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card declara las metricas `f1` y `accuracy` como metricas del modelo, pero no se han publicado resultados numericos de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en precision completa (fp32): ~0,4 GB de pesos; VRAM estimada entre 1 y 2 GB incluyendo overhead de activaciones, suficiente para GPUs consumer.
-- En fp16/bf16: ~0,2 GB de pesos; cabe sobradamente en GPUs consumer (GTX 1660, RTX 3060, RTX 4090, etc.) y en CPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia; para fine-tuning, se recomienda al menos 8-12 GB (RTX 3060 Ti, RTX 4080, A100/H100 si se entrena sobre lotes grandes).
-- Despliegue: transformers (con soporte ModernBERT a partir de 4.48), y exportaciones a ONNX/TorchScript o GGUF mediante herramientas externas (no documentadas por el autor). No hay pipeline `fill-mask` directo con `AutoTokenizer`; requiere el wrapper `tokenization_darijadz.py`.
-- Latencia y throughput estimados: no disponibles. Por tamano (101M) se espera inferencia en decenas de milisegundos por secuencia de 512 tokens en GPU modernas, pero no hay datos publicados.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 101M de parametros en precision completa (fp32) el modelo ocupa aproximadamente 0,4 GB de pesos, segun el tamano del repositorio.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible de forma explicita, aunque el tamano de pesos (0,4 GB en el repositorio) sugiere que cabe en GPU de consumo; no se confirma en la informacion.
+- Opciones de despliegue: libreria `transformers` (requiere version 4.48 o superior para soporte de ModernBERT); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DarijaDZ Encoder | ~101M | 512 (entrenamiento) | Darija argelino (arq) | CC-BY-4.0 | Hugging Face |
-| BERT base multilingual (`bert-base-multilingual-cased`) | 179M | 512 | 104 idiomas, no especifico de darija | Apache 2.0 | Hugging Face |
-| XLM-RoBERTa base | 125M | 512 | 100 idiomas, no especifico de darija | MIT | Hugging Face |
-| ModernBERT base (`answerdotai/ModernBERT-base`) | 149M | 8192 | Ingles | Apache 2.0 | Hugging Face |
-
-Nota: la comparativa con modelos multilingues genericos se ofrece a nivel de familia y licencia; no hay benchmarks publicados que permitan comparar rendimiento en darija. Los modelos ModernBERT base no estan entrenados para darija. No se dispone de resultados de evaluacion comparativa en la informacion proporcionada.
+No se han proporcionado modelos comparables en la informacion disponible. Como referencia de categoria, el propio modelo se enmarca en la familia de encoders ModernBERT, pero no se ofrecen datos de comparacion con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse para chat, completar texto libre ni agentes.
-- No entrenado ni evaluado en otros dialectos arabes ni en arabe formal; su uso fuera de darija argelino no esta validado.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de predicciones erroneas en masked LM y clasificaciones tras fine-tuning, especialmente con textos fuera de distribucion.
-- Sesgos: puede heredar sesgos de los comentarios de YouTube/TikTok usados en entrenamiento (registro informal, topicos de redes sociales).
-- El dataset esta parcialmente limpiado: se eliminan usuarios, IDs, URLs y comentarios con secuencias de 9+ digitos, pero no se garantiza la eliminacion especifica de nombres, correos y telefonos escritos con espacios.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; revisar condiciones de atribucion en productos derivados.
-- Requiere transformers >= 4.48 para ModernBERT y un tokenizador propio; `pipeline("fill-mask")` no funciona directamente.
-- La salida de `fill_mask` se limita a los IDs 0-19999 (piezas SentencePiece) y puede incluir subpalabras, no solo palabras completas.
-- La ventana de contexto no se documenta formalmente; el entrenamiento usa 512 tokens, por lo que secuencias mas largas no estan garantizadas.
-- Es un proyecto de investigacion reciente con 0 descargas y 0 likes; no ha sido validado ampliamente por la comunidad.
+- No es un modelo generativo: no debe usarse para generacion de texto, chat ni completado.
+- No sirve para similitud de frases ni recuperacion sin entrenamiento adicional.
+- No debe usarse para identificar o perfilar personas ni para tomar decisiones automatizadas sobre ellas.
+- No se evaluo en otros dialectos arabes ni en arabe formal, por lo que su rendimiento fuera de la dariya argelina no esta garantizado.
+- Sesgos conocidos: no disponible.
+- Riesgo de alulcinacion: no aplica directamente al ser un encoder, pero las predicciones de fill-mask pueden ser incorrectas; no se documenta tasa de error.
+- Limitaciones de contexto: ventana de 512 tokens.
+- Restricciones de licencia: cc-by-4.0 permite uso comercial con atribucion; no se documentan restricciones adicionales.
+- Caveats para produccion: el modelo fue entrenado con texto limpio; para mejores resultados conviene aplicar las reglas de limpieza del autor (eliminar diacriticos arabes, sustituir enlaces por `[URL]` y menciones por `[MENTION]`). Los nombres, direcciones de correo y telefonos escritos con espacios no se eliminan especificamente. La cabeza de clasificacion nueva debe ajustarse antes de usarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nasrellahkharroubi/DarijaDZ_Encoder
 - Dataset DarijaDz: https://huggingface.co/datasets/nasrellahkharroubi/DarijaDz
-- Paper ModernBERT: https://arxiv.org/abs/2412.13663
-- Paper Chinchilla (Hoffmann et al., 2022): https://arxiv.org/abs/2203.15556
-- Referencia adicional citada en la model card: https://arxiv.org/abs/2407.21783
+- Blog de ModernBERT: https://huggingface.co/blog/modernbert
+- Paper de leyes de escala (Hoffmann et al., 2022): https://proceedings.neurips.cc/paper_files/paper/2022/hash/c1e2faff6f588870935f114ebe04a3e5-Abstract-Conference.html

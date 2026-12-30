@@ -1,51 +1,58 @@
 # netprojects/Agent-Venus-35BA3B-LayerFit-MLX-2.5bit
 
 ## Resumen
-Agent-Venus-35BA3B-LayerFit-MLX-2.5bit es una cuantizacion en formato MLX de 2,5 bits del modelo Agent-Venus-35BA3B, desarrollado por el Venus Team de Ant Group (publicado bajo la organizacion inclusionAI) y cuantizado por NetProjects. El modelo base es un ajuste fino completo de Qwen/Qwen4-35B-A3B orientado a tareas de agente: uso de herramientas, manejo de ficheros, navegador y aplicaciones de escritorio, con entrada de texto e imagen. La arquitectura es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token.
 
-Esta build concreta resuelve el problema de ejecutar el modelo en Apple Silicon con memoria limitada: reduce la descarga a 27,8 GB y mantiene en 8 bits las rutas siempre activas (atencion, atencion lineal, expertos compartidos y hyper-connections), mientras que los expertos enrutados se cuantizan a 2 bits (16 de sus 120 matrices de pesos quedan a 3 bits). La tabla de n-gramas de 12,8 GB se guarda a 4 bits y puede mapearse en memoria.
+Agent-Venus-35BA3B LayerFit MLX 2.5-bit es una cuantización de 2,5 bits en formato MLX del modelo Agent-Venus-35BA3B, desarrollado por el Venus Team de Ant Group (inclusionAI) y construida por NetProjects para Apple Silicon. El modelo base es un ajuste fino completo de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros con 3.000 millones activos por token, orientado a tareas de agente con herramientas, archivos, navegadores y aplicaciones de escritorio, con entrada de texto e imagen.
 
-Su relevancia actual radica en que permite inferencia local de un modelo especializado en computer use y tool calling en Macs con Apple Silicon, con un MTP head incluido y unos numeros declarados por el editor de la cuantizacion de 72,8 % de acuerdo top-1 en texto y codigo y 85,4 % en respuestas de chat respecto a los pesos BF16 originales.
+Esta build reduce el peso descargable a 27,8 GB manteniendo las rutas siempre activas (atención, atención lineal, expertos compartidos y hyper-connections) en 8 bits, los expertos enrutados en 2 bits (16 de sus 120 matrices en 3 bits) y la tabla n-gram de 12,8 GB en 4 bits, mapeada en memoria. Incluye entrada de imagen, tool calling y la cabeza MTP. Es relevante porque permite ejecutar un modelo MoE de 35B orientado a agentes en Macs con memoria unificada, con una fidelidad medida frente al BF16 original del 72,8 % de coincidencia top-1 en texto y código y del 85,4 % en respuestas de chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion lineal, expertos compartidos y hyper-connections; incluye MTP head |
-| Parametros totales | 35B (modelo base Agent-Venus-35BA3B) |
-| Parametros activos | 3B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2,5 bits efectivos: 8 bits en rutas siempre activas (atencion, atencion lineal, expertos compartidos, hyper-connections), 2 bits en expertos enrutados (16 de 120 matrices a 3 bits) y 4 bits en la tabla de n-gramas de 12,8 GB |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4-35B-A3B, con atención, atención lineal, expertos compartidos y hyper-connections |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 2,5 bits (rutas siempre activas en 8 bits, expertos enrutados en 2 bits con 16 de 120 matrices en 3 bits, tabla n-gram de 12,8 GB en 4 bits) |
+| Idiomas soportados | Inglés y chino (en, zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (libreria mlx) |
+| Formato de pesos | MLX safetensors (librería mlx) |
+| Tamano del repo | 27,8 GB |
+| Entrada | Texto e imagen (pipeline image-text-to-text) |
+| Modelo base | inclusionAI/Agent-Venus-35BA3B (revisión b462b7c093d38d35e2fb877cf90a160667fc4a34) |
+| Fecha de creacion | 27 de diciembre de 2026 |
 
 ## Arquitectura y entrenamiento
-El modelo base Agent-Venus-35BA3B es un ajuste fino completo de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token. Incorpora rutas de atencion lineal, expertos compartidos y hyper-connections, y dispone de un MTP (multi-token prediction) head. Soporta entrada de texto e imagen mediante pipeline image-text-to-text.
 
-La cuantizacion de esta build fue realizada por NetProjects el 27 de diciembre de 2026 a partir de la revision `b462b7c093d38d35e2fb877cf90a160667fc4a34` de los pesos originales. El redondeo utiliza una matriz de importancia recogida sobre el propio Agent-Venus-35BA3B y la receta LayerFit (https://github.com/internet-projects/layerfit). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO del modelo original en la informacion proporcionada.
+El modelo base Agent-Venus-35BA3B es un ajuste fino completo de Qwen4-35B-A3B realizado por el Venus Team de Ant Group para trabajo de agente con herramientas, archivos, navegadores y aplicaciones de escritorio. La arquitectura es MoE con 35B parámetros totales y 3B activos por token, e incorpora atención lineal, expertos compartidos y hyper-connections. El modelo base Qwen4-35B-A3B fue desarrollado por el equipo Qwen de Alibaba.
+
+La cuantización LayerFit se construyó el 27 de diciembre de 2026 a partir de los pesos originales. El redondeo utiliza una matriz de importancia recogida sobre el propio Agent-Venus-35BA3B. Las rutas siempre activas permanecen en 8 bits, los expertos enrutados se cuantizan a 2 bits con 16 de sus 120 matrices en 3 bits, y la tabla n-gram de 12,8 GB se cuantiza a 4 bits y puede mapearse en memoria. Se incluyen la entrada de imagen, el tool calling y la cabeza MTP. Los detalles del recetario están en el repositorio LayerFit de NetProjects.
 
 ## Capacidades
-- Generacion de texto y respuestas conversacionales en ingles y chino.
-- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
-- Tool calling y function calling, con soporte para el uso de los resultados de las herramientas en el mismo turno.
-- Computer use: uso de aplicaciones de escritorio y entorno grafico con el conjunto de 19 herramientas de Agent-Venus.
-- Razonamiento multi-paso para tareas de agente.
-- Niveles de esfuerzo de razonamiento configurables (`reasoning_effort`: `low`, `high`, `xhigh`; por defecto `xhigh`).
-- Generacion con el MTP head incluido.
-- Generacion estructurada mediante xgrammar (segun las dependencias del runner incluido).
+
+- Generación de texto y razonamiento con niveles de esfuerzo configurables (low, high, xhigh; el valor por defecto del modelo es xhigh).
+- Entrada de imagen (pipeline image-text-to-text).
+- Tool calling y function calling estructurado, verificado con una llamada estructurada y uso del resultado de la herramienta.
+- Uso de ordenador (computer use) con 19 herramientas de escritorio propias de Agent-Venus (definiciones en tools.json y skill CUA en el repositorio de inclusionAI).
+- Razonamiento multi-paso para agentes, con soporte de archivos, navegadores y aplicaciones de escritorio.
+- Capacidades multilingües en inglés y chino.
+- Modo de razonamiento con etiquetas think y control de esfuerzo mediante `chat_template_kwargs` con `reasoning_effort`.
+- Cabeza MTP incluida para decodificación especulativa.
 
 ## Casos de uso
-- Automatizacion de escritorio: el modelo puede operar aplicaciones de escritorio mediante los 19 tools de Agent-Venus, orientado a tareas de computer use evaluadas en OSWorld-Verified.
-- Agentes de terminal: integrado como modelo de razonamiento en flujos de comandos y shell, con el respaldo de su puntuacion en Terminal-Bench 2.1 (86,7 en el modelo completo).
-- Asistente de herramientas MCP: uso en entornos con servidores MCP para invocacion de tools encadenadas, donde el modelo base obtiene 85,7 en MCP-Atlas.
-- Ejecucion local en Mac: inferencia privada en Apple Silicon con oMLX o el runner offline `run_qwen4.py`, sin enviar datos a servicios externos.
-- Analisis de imagenes en local: consultas sobre capturas de pantalla o imagenes usando el pipeline image-text-to-text.
-- Generacion y resolucion de problemas matematicos basicos: el editor reporta 45 de 50 respuestas correctas en GSM8K con thinking desactivado y muestreo greedy.
-- Automatizacion de tareas ofimaticas multi-paso: combinacion de lectura de ficheros, uso de herramientas y razonamiento encadenado con esfuerzo configurable.
+
+- Automatización de escritorio y computer use: con las 19 herramientas de escritorio de Agent-Venus y la skill CUA, el modelo puede operar aplicaciones nativas en macOS, con un rendimiento reportado de 83,1 en OSWorld-Verified en el modelo original.
+- Agentes de terminal y línea de comandos: con un rendimiento de 86,7 en Terminal-Bench 2.1 en el modelo original, es adecuado para tareas de automatización de shell y gestión de archivos en entornos de desarrollo.
+- Integración con servidores MCP: el modelo obtiene 85,7 en MCP-Atlas en el original, por lo que encaja en pipelines de agentes que consumen herramientas expuestas mediante el protocolo MCP.
+- Asistente de código en local para desarrolladores en Mac: la cuantización permite ejecutar el modelo en Apple Silicon sin GPU dedicada, con tool calling para editar archivos y ejecutar comandos.
+- Atención al cliente y asistentes conversacionales multilingües (inglés y chino): el modelo mantiene un 85,4 % de coincidencia top-1 con el BF16 original en respuestas de chat, lo que lo hace viable para conversaciones multi-turno.
+- Análisis de capturas de pantalla y documentos con imagen: al aceptar entrada de imagen, puede interpretar pantallas de aplicaciones o documentos escaneados dentro de flujos de agente.
+- Evaluación de matemáticas y razonamiento estructurado: obtiene 45 de 50 respuestas correctas en GSM8K con razonamiento desactivado y muestreo greedy, útil para tareas de cálculo en local.
 
 ## Benchmarks y rendimiento
-Los datos publicados corresponden al modelo completo (no a esta cuantizacion) y a metricas de fidelidad de la cuantizacion reportadas por el editor.
+
+Resultados reportados por el editor del modelo base (Agent-Venus-35BA3B, medidos sobre el modelo completo en BF16, no sobre esta build):
 
 | Benchmark | Agent-Venus-35BA3B | Qwen4-35B-A3B |
 |---|---|---|
@@ -53,59 +60,66 @@ Los datos publicados corresponden al modelo completo (no a esta cuantizacion) y 
 | SkillsBench | 69,9 | 58,9 |
 | MCP-Atlas (tools) | 85,7 | 83,0 |
 | Terminal-Bench 2.1 | 86,7 | 85,4 |
-| Media de sus 20 benchmarks de capacidad | 64,3 | 57,3 |
-| Seguridad conductual (media de 10 benchmarks) | 81,6 | 77,7 |
+| Media de 20 benchmarks de capacidad | 64,3 | 57,3 |
+| Seguridad conductual, media de 10 benchmarks | 81,6 | 77,7 |
 
-| Prueba de fidelidad de cuantizacion | Posiciones | Acuerdo top-1 | KL media (top-64) |
+Fidelidad de esta build frente a los pesos BF16 originales, con los mismos token ids:
+
+| Conjunto de prueba | Posiciones | Coincidencia top-1 | KL media (top-64) |
 |---|---|---|---|
-| Texto y codigo plano (24 ventanas) | 7.488 | 72,8 % | 0,446 |
+| Texto y código (24 ventanas) | 7.488 | 72,8 % | 0,446 |
 | Respuestas de chat (12 prompts) | 451 | 85,4 % | 0,401 |
 
-Ademas, el editor reporta 45 de 50 respuestas correctas en GSM8K (thinking desactivado, muestreo greedy) sobre las mismas 50 preguntas que sus conversiones GGUF. Los resultados comparativos de los benchmarks de capacidad son cifras del editor del modelo original, no de esta build.
+Matemáticas: 45 de 50 respuestas correctas en las mismas 50 preguntas de GSM8K que los archivos GGUF de NetProjects, con razonamiento desactivado y muestreo greedy.
 
 ## Requisitos de hardware
-- Descarga: 27,8 GB de pesos en el repositorio.
-- Plataforma: exclusivamente Apple Silicon (formato MLX).
-- El editor no indica cifras de memoria maxima requerida; se recomienda revisar el ajuste `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX para Macs con menos memoria.
-- La tabla de n-gramas de 12,8 GB puede mapearse en memoria, lo que reduce la presion efectiva de RAM.
-- El editor sugiere la build de 3 bits si el Mac dispone de 3 GB adicionales, por ser mas fiel al original.
-- Despliegue: oMLX (probado con la version 0.8.7, usando el runtime Qwen4 de la instalacion de Homebrew) o el runner offline `run_qwen4.py` incluido.
-- Dependencias declaradas para el runner: transformers 5.25.1, xgrammar 0.2.9, torch 2.15.0 y torchvision 0.29.2.
-- Throughput y latencia: no disponibles.
+
+- Descarga de 27,8 GB; requiere memoria unificada suficiente en Apple Silicon para cargar los pesos y la tabla n-gram de 12,8 GB (mapeable en memoria).
+- Diseñado exclusivamente para Apple Silicon mediante MLX; no está pensado para GPU NVIDIA.
+- En Macs con menos memoria pueden usarse las opciones de oMLX `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled`, documentadas en la guía de ejecución de Qwen4 de NetProjects.
+- Despliegue mediante oMLX (probado con la versión 0.8.7, con el runtime Qwen4 de la instalación de Homebrew) o con el runner offline incluido `run_qwen4.py`.
+- Dependencias del runner: transformers 5.25.1, xgrammar 0.2.9, torch 2.15.0 y torchvision 0.29.2.
+- Latencia y throughput: no disponibles.
+- Si hay 3 GB más de memoria disponible, el autor recomienda la build de 3 bits, que se mantiene más cerca del original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento clave |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Agent-Venus-35BA3B-LayerFit-MLX-2.5bit (esta build) | 35B MoE, 3B activos | no disponible | Apache 2.0 | MLX safetensors | Acuerdo top-1 del 72,8 % (texto y codigo) y 85,4 % (chat) frente al BF16 original |
-| Agent-Venus-35BA3B (original BF16) | 35B MoE, 3B activos | no disponible | Apache 2.0 | safetensors BF16 | OSWorld-Verified 83,1; SkillsBench 69,9; MCP-Atlas 85,7 |
-| Agent-Venus-35BA3B LayerFit MLX 3-bit | 35B MoE, 3B activos | no disponible | Apache 2.0 | MLX safetensors | Segun el editor, claramente mas fiel al original; requiere 3 GB mas de memoria |
-| Agent-Venus-35BA3B GGUF | 35B MoE, 3B activos | no disponible | Apache 2.0 | GGUF | Para llama.cpp; incluye fichero de imagen |
-| Qwen4-35B-A3B (base) | 35B MoE, 3B activos | no disponible | Apache 2.0 | safetensors BF16 | OSWorld-Verified 61,2; SkillsBench 58,9; MCP-Atlas 83,0 |
+| Agent-Venus-35BA3B LayerFit MLX 2.5-bit (esta build) | 35B totales, 3B activos | No disponible | 72,8 % top-1 en texto/código; 85,4 % en chat frente a BF16 | Apache 2.0 | Hugging Face, MLX |
+| Agent-Venus-35BA3B LayerFit MLX 3-bit | 35B totales, 3B activos | No disponible | Más cercano al original que la build de 2,5 bits (sin cifras publicadas) | Apache 2.0 | Hugging Face, MLX |
+| Agent-Venus-35BA3B LayerFit MLX 4-bit | 35B totales, 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face, MLX |
+| Agent-Venus-35BA3B GGUF | 35B totales, 3B activos | No disponible | 45/50 en GSM8K (mismo conjunto que esta build) | Apache 2.0 | Hugging Face, llama.cpp |
+| Qwen4-35B-A3B LayerFit MLX 2.5-bit | 35B totales, 3B activos | No disponible | Inferior a Agent-Venus en los benchmarks del editor (ver tabla) | Apache 2.0 | Hugging Face, MLX |
 
 ## Limitaciones y advertencias
-- La cuantizacion a 2,5 bits degrada la fidelidad: acuerdo top-1 del 72,8 % en texto y codigo frente al BF16 original, con KL media de 0,446; conviene elegir la build de 3 bits si la memoria lo permite.
-- Los benchmarks de capacidad publicados corresponden al modelo original y no a esta build.
-- Alcance de ejecucion limitado exclusivamente a Apple Silicon (formato MLX); no sirve directamente para GPUs NVIDIA ni para llama.cpp.
-- Idiomas soportados unicamente ingles y chino; no se indica soporte de castellano.
-- Para computer use el modelo requiere los 19 tools de Agent-Venus y su CUA skill; el editor advierte de que las acciones GUI por defecto de Qwen4 pueden funcionar peor con este modelo.
-- El esfuerzo de razonamiento por defecto es `xhigh`, lo que puede aumentar la latencia si no se ajusta a `low`.
-- Riesgo de alucinacion y sesgos: no se han publicado datos especificos en la informacion disponible.
-- Licencia Apache 2.0 compatible con uso comercial, pero el modelo no esta afiliado a Ant Group, inclusionAI, Alibaba Group ni al equipo de Qwen; LayerFit es una marca registrada de NetProjects.
-- Fecha futura de creacion (27 de diciembre de 2026) y ausencia de validacion independiente de la cuantizacion en el momento de redactar la ficha.
+
+- La cuantización a 2,5 bits degrada la fidelidad: solo un 72,8 % de coincidencia top-1 en texto y código frente al BF16 original, con una KL media de 0,446; para tareas sensibles a la precisión conviene usar la build de 3 bits o superior.
+- Los benchmarks del editor están medidos sobre el modelo BF16 completo, no sobre esta build cuantizada; no deben atribuirse a esta versión.
+- El modelo solo soporta inglés y chino; no hay soporte declarado de español.
+- Para computer use, el editor advierte de que las acciones GUI por defecto de Qwen4 pueden funcionar peor con este modelo; es necesario proporcionar las 19 herramientas de escritorio de Agent-Venus y la skill CUA.
+- La longitud de contexto no está documentada en la información disponible.
+- Riesgo de alucinación no cuantificado en la información disponible; el modelo reporta una media de 81,6 en 10 benchmarks de seguridad conductual en el original, pero no se detallan sesgos específicos.
+- La build es específica de Apple Silicon (MLX) y no es portable a otros runtimes sin reconversión; para llama.cpp debe usarse la build GGUF.
+- Licencia Apache 2.0, igual que el modelo original; NetProjects no está afiliado a Ant Group, inclusionAI, Alibaba Group ni al equipo Qwen.
+- LayerFit es una marca registrada de NetProjects.
 
 ## Enlaces
-- Repositorio Hugging Face de esta build: https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-2.5bit
-- Modelo base Agent-Venus-35BA3B: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Pagina de evaluacion del modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B#evaluation
-- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio LayerFit: https://github.com/internet-projects/layerfit
-- Runtime oMLX: https://github.com/jundot/omlx
-- Guia de ejecucion de Qwen4 en oMLX: https://huggingface.co/spaces/netprojects/README/blob/main/guides/qwen4.md
-- Herramientas de escritorio de Agent-Venus (tools.json): https://github.com/inclusionAI/Agent-Venus/blob/main/codebook/osworld-verified/tools.json
-- CUA skill de Agent-Venus: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/SKILL.md
+
+- Hugging Face (esta build): https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-2.5bit
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Build MLX 3-bit: https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-3bit
+- Build MLX 4-bit: https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-4bit
+- Build MLX 5-bit: https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-5bit
+- Build MLX 6-bit: https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-6bit
+- Build MLX 8-bit: https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-8bit
+- Build GGUF: https://huggingface.co/netprojects/Agent-Venus-35BA3B-GGUF
+- Qwen4-35B-A3B LayerFit MLX 2.5-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-2.5bit
+- Recetario LayerFit: https://github.com/internet-projects/layerfit
+- oMLX: https://github.com/jundot/omlx
 - Repositorio Agent-Venus: https://github.com/inclusionAI/Agent-Venus
-- Otras builds de la misma serie: https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-3bit, https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-4bit, https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-5bit, https://huggingface.co/netprojects/Agent-Venus-35BA3B-LayerFit-MLX-8bit
-- Build GGUF para llama.cpp: https://huggingface.co/netprojects/Agent-Venus-35BA3B-GGUF
-- Cuantizacion equivalente de Qwen4: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-2.5bit
+- Herramientas de escritorio (tools.json): https://github.com/inclusionAI/Agent-Venus/blob/main/codebook/osworld-verified/tools.json
+- Skill CUA: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/SKILL.md
+- Guía de ejecución de Qwen4: https://huggingface.co/spaces/netprojects/README/blob/main/guides/qwen4.md
 - NetProjects: https://netprojects.com

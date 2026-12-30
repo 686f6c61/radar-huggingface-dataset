@@ -1,83 +1,82 @@
 # uncharted-intelligence/Nabu-27B
 
 ## Resumen
-Nabu-27B es un modelo de lenguaje especializado en predicción del siguiente paso (tactic prediction) en demostraciones de Lean 4, desarrollado por Uncharted Intelligence. Se trata de un ajuste fino (post-entrenamiento) del componente textual de Qwen/Qwen3.8-27B, orientado a asistir en formalización matemática: recibe el estado actual de una prueba (hipótesis y objetivos tal y como los muestra Lean) y devuelve una táctica o un bloque corto de tácticas.
+Nabu-27B es un modelo de lenguaje especializado en demostración de teoremas en Lean 4, desarrollado por Uncharted Intelligence. Su tarea concreta es predecir el siguiente táctica (tactic) a partir del estado de prueba actual: recibe hipótesis y objetivos tal como los presenta Lean y devuelve una táctica o un bloque corto de tácticas.
 
-Con 26.895.998.464 parámetros (aproximadamente 27B) y pesos en BF16, el modelo se posiciona como la variante grande de la familia Nabu, complementando a Nabu-2B, que está pensada para uso local en portátil. Su relevancia radica en cubrir una tarea muy concreta y técnicamente exigente (generación de tácticas válidas en Lean 4) con una licencia Apache 2.0 que facilita la integración en pipelines de demostración automática y herramientas de asistencia a matemáticos formalizadores.
-
-La información pública disponible sobre el modelo es limitada: no se especifican datos de entrenamiento, benchmarks ni idiomas soportados, por lo que esta ficha marca explícitamente todos esos apartados como no disponibles en lugar de inferirlos.
+Es el miembro de mayor tamaño de la familia Nabu, construido mediante post-entrenamiento sobre el componente de texto de Qwen/Qwen3.8-27B (26.896 millones de parámetros, según los metadatos del Hub). El modelo está orientado a asistentes de demostración formal y pipelines de búsqueda automática de pruebas, no a conversación general. Su relevancia radica en que ofrece una alternativa de 27B con licencia Apache 2.0 para generar pasos de prueba verificables en Lean 4, complementaria a su hermano Nabu-2B pensado para equipos con menos recursos.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.8-27B; tag `qwen3_5_text`) |
-| Parámetros totales | 26.895.998.464 (≈27B) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer basado en Qwen3.8-27B (tag `qwen3_5_text`); detalles de capas y atención no disponibles |
+| Parámetros totales | 26.895.998.464 (26,9 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el modelo publica pesos en BF16; el repo ocupa 53,8 GB) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | no disponible en la model card; los pesos publicados son BF16 (unos 54 GB) |
+| Idiomas soportados | no disponible (no lista idiomas; orientado a sintaxis y notación de Lean 4) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (biblioteca `transformers`; repo de 53,8 GB) |
 
 ## Arquitectura y entrenamiento
-Nabu-27B se construye como un post-entrenamiento del componente de texto de Qwen/Qwen3.8-27B. Los metadatos del Hub indican la familia arquitectónica `qwen3_5_text` y el pipeline `text-generation`, coherente con un transformer decoder-only de aproximadamente 27.000 millones de parámetros. No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset de tácticas, ni si se emplearon técnicas de refuerzo (RLHF, DPO) o ganancia por verificación en Lean.
+Nabu-27B se obtiene por post-entrenamiento del componente de texto de Qwen/Qwen3.8-27B (26,896 mil millones de parámetros), según consta en los metadatos del modelo base y su relación `finetune`. La model card no detalla hiperparámetros (número de capas, dimensiones, mecanismo de atención) más allá de la arquitectura heredada del Qwen base.
 
-El protocolo de entrada y salida está documentado en la model card: para uso directo con Transformers se añade el delimitador `:::` al estado de la prueba sin espacios intermedios, se tokeniza con `add_special_tokens=False`, no se aplica plantilla de chat y se detiene la generación en `<|endoftext|>` (ID 248044) o en un `:::` generado. El cliente oficial `nabu` encapsula este formato. También se ofrecen los métodos `suggest` (con parámetros de muestreo como `samples=4`, `temperature=1.3`, `seed=42`) y `suggest_batch` para procesar varios objetivos simultáneamente.
+El post-entrenamiento se realizó sobre pasos de prueba verificados de Lean, incluyendo trazas generadas por búsqueda automatizada de demostraciones; el informe de investigación de Uncharted Intelligence describe la composición de los datos, el procedimiento de búsqueda y la evaluación. El modelo no usa plantilla de chat para el uso directo con Transformers: la model card indica añadir `:::` al estado de prueba sin espacios intermedios, tokenizar con `add_special_tokens=False` y detener la generación en `<|endoftext|>` (token ID 248044) o en un `:::` generado.
 
 ## Capacidades
-- Predicción de tácticas Lean 4: dada una lista de hipótesis y un objetivo en el formato nativo de Lean, genera una táctica o un bloque corto de tácticas.
-- Muestreo múltiple de candidatos: permite generar varias sugerencias con temperatura y semilla configurables para exploración dirigida.
-- Procesamiento por lotes de objetivos (`suggest_batch`), útil para demostración automática iterativa.
-- Integración directa con la librería `transformers` y con el cliente `nabu` (Python 3.11+ y `uv`).
-- No se documentan capacidades de visión, audio, tool calling, agentes o modo de razonamiento extendido (etiquetas think) en la información disponible.
-- No se documenta el conjunto de idiomas soportados; la interfaz esperada es el formato de estados de Lean, con identificadores y conectivas de Lean 4 (por ejemplo `∧`, `∀`).
+- Predicción del siguiente paso de demostración en Lean 4: devuelve una táctica o un bloque corto de tácticas a partir de hipótesis y objetivos.
+- Generación de múltiples muestras por estado de prueba (`samples`, `temperature`, `seed`) con log-probabilidad asociada a cada sugerencia.
+- Procesamiento por lotes de varios objetivos mediante `suggest_batch`.
+- Ordenación de candidatos por puntuación (log-probabilidad y frecuencia de muestreo), útil para guiar búsqueda de pruebas.
+- Integración con vLLM mediante servidor HTTP (`nabu-lean-serve`) y cliente sin dependencia de PyTorch.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento con etiquetas think.
+- No se documentan capacidades multilingües; el formato de entrada es la sintaxis de Lean 4.
 
 ## Casos de uso
-- Asistencia interactiva en el IDE de Lean: un matemático escribe una prueba parcial; Nabu-27B propone una táctica a partir del estado mostrado, reduciendo el número de ensayos manuales en objetivos rutinarios (introducción, simplificación, aplicación de lemas).
-- Automatización de tácticas en pipelines de CI de formalización: al fallar una prueba en un repositorio Lean, el modelo genera candidatos que se prueban automáticamente y se validan con el kernel de Lean.
-- Generación de candidatos para búsqueda tipo best-first en demostradores automáticos: `suggest` con `samples=4` y temperatura 1,3 se usaría como política de expansión de un árbol de búsqueda sobre estados de prueba.
-- Formación y tutoría en formalización matemática: mostrar al estudiante una propuesta de siguiente paso justificable y contrastable dentro de Lean, en lugar de una prueba completa no verificada.
-- Prototipado de infraestructura de demostración automática para equipos que quieren sustituir heurísticas manuales por un modelo ajustado a Lean 4, partiendo de un checkpoint abierto bajo Apache 2.0.
-- Procesamiento por lotes de bibliotecas de ejercicios: con `suggest_batch`, evaluar sugerencias sobre cientos de objetivos extraídos de material docente o de repositorios Lean para medir cuántos se resuelven con una o dos tácticas propuestas.
-- Investigación en ajuste fino posterior: al derivar de Qwen/Qwen3.8-27B y publicar licencia Apache 2.0, sirve como punto de partida reproducible para experimentos de RL con recompensa de verificación Lean.
+- Asistente de demostración interactivo en el editor: integrado en IDE o editor de Lean, el modelo sugiere tácticas a partir del estado de prueba que muestra el entorno, reduciendo el tiempo de escritura manual en demostraciones complejas.
+- Búsqueda automática de pruebas: el cliente puede muestrear varias tácticas por objetivo y usar la puntuación logarítmica para priorizar ramas en un algoritmo de búsqueda guiada sobre Lean, verificando cada paso con el kernel de Lean.
+- Autocompletado en pipelines de formalización: en proyectos de matemáticas formalizadas, sugiere pasos repetitivos (simplificación, reescritura, aplicación de lemas) de forma coherente con las hipótesis disponibles.
+- Evaluación de modelos y datos: como paso generador en benchmarking interno de capacidades formales, comparando sugerencias contra pruebas verificadas y midiendo tasas de aceptación en Lean.
+- Generación de datos sintéticos: producir trazas de tácticas candidatas que, tras verificación con Lean, alimenten corpus de entrenamiento para modelos más pequeños.
+- Despliegue en servidor de investigación: con vLLM en GPU NVIDIA, servir a varios usuarios o procesos de búsqueda concurrentes mediante la API HTTP que trae el repositorio.
+- Soporte educativo en lógica formal: mostrar tácticas candidatas con su puntuación para que el usuario compare alternativas y entienda la estructura de la demostración, siempre con verificación posterior.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de tasa de éxito en demostraciones, comparativas con otros modelos de Lean 4, ni cifras de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al informe de investigación de Uncharted Intelligence para los datos de evaluación, pero no incluye cifras concretas en el repositorio.
 
 ## Requisitos de hardware
-- Memoria para pesos: los pesos en BF16 ocupan aproximadamente 53,8 GB (tamaño del repo en el Hub), lo que exige una GPU con 80 GB (A100 80GB, H100 80GB) para cargar el modelo completo en BF16 junto con la memoria de trabajo de inferencia.
-- GPU recomendadas: A100 80GB o H100 80GB para BF16 sin cuantizar; GPUs con menos memoria requerirían cuantización, que no está documentada de forma oficial.
-- Uso en GPU de consumo: el modelo no cabe en una RTX 4090 (24 GB) en BF16. La model card recomienda explícitamente Nabu-2B para uso local en portátil.
-- Opciones de despliegue: cliente oficial `nabu` (Python, `uv`, con `--device cuda`) e integración con `transformers`. No se documentan soporte concreto para vLLM, llama.cpp, Ollama o TGI, ni existen archivos GGUF publicados en la información disponible.
-- Latencia y throughput: no disponible.
+- Pesos BF16: aproximadamente 54 GB, más memoria adicional para inferencia (KV cache), según la propia model card.
+- GPU recomendadas: no disponibles explícitamente; por tamaño, requiere GPUs con al menos 80 GB en BF16 (A100 80 GB, H100) o configuraciones multi-GPU.
+- GPU de consumo: no cabe en BF16 en tarjetas de 24 GB (RTX 4090). La model card redirige a Nabu-2B para uso local en portátil; no se documentan cuantizaciones GGUF o AWQ para el 27B.
+- Opciones de despliegue: `transformers` con el cliente `nabu_lean` (PyTorch) y servidor vLLM (`nabu-lean-serve`) en Linux con GPU NVIDIA; cliente HTTP sin PyTorch.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nabu-27B | ≈27B | no disponible | Predicción de tácticas Lean 4 | Apache 2.0 | Hugging Face, cliente `nabu` |
-| Nabu-2B | no disponible | no disponible | Predicción de tácticas Lean 4 | no disponible | Hugging Face, cliente `nabu` |
-| Qwen/Qwen3.8-27B | ≈27B (base) | no disponible | Generación de texto general | no disponible | Hugging Face |
+| Nabu-27B | 26,9 mil millones | no disponible | Lean 4 (predicción de tácticas) | Apache 2.0 | Hugging Face, código en GitHub |
+| Nabu-2B | no disponible en esta ficha | no disponible | Lean 4 (predicción de tácticas) | no disponible en esta ficha | Hugging Face (misma familia) |
+| Qwen/Qwen3.8-27B | no disponible en esta ficha | no disponible | Modelo base generalista | no disponible en esta ficha | Hugging Face |
 
-Nabu-2B es la alternativa de la misma familia y orientada a equipos de escritorio, pero no se publican en la información disponible sus parámetros totales ni sus cifras de rendimiento. Qwen/Qwen3.8-27B es el modelo base del que deriva Nabu-27B: es un modelo de propósito general y Nabu-27B lo especializa para Lean 4. No se han identificado otras alternativas comparables con datos verificables en la información proporcionada.
+No se dispone de datos de rendimiento comparados ni de otros modelos de demostración formal en Lean 4 en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Una sugerencia no es una prueba verificada: la propia model card insiste en comprobar la prueba completa en Lean frente al enunciado original antes de darla por válida.
-- Riesgo de alucinación de tácticas o de nombres de lemas inexistentes en Lean 4; cualquier ejecución automatizada deben tratarse las tácticas generadas como código no confiable y ejecutarse en un entorno aislado (sandbox).
-- Contexto máximo no documentado: no se conoce cuántas hipótesis y objetivos puede manejar antes de truncar, lo que afecta a objetivos complejos.
-- Idiomas y sesgos no documentados: no existe información pública sobre el idioma o el sesgo del modelo, aunque el dominio de uso previsto es formal y transversal al idioma natural.
-- Licencia Apache 2.0: permite uso comercial, redistribución y modificación, siempre que se conserve el archivo NOTICE y las atribuciones correspondientes a Uncharted Intelligence y al modelo base Qwen/Qwen3.8-27B.
-- Se recomienda verificar el SHA-256 del conjunto de archivos publicado por el autor (excluyendo documentación) antes de desplegar el modelo en producción.
-- No se documenta cuantización oficialmente soportada, por lo que cualquier uso en GPUs por debajo de 80 GB requerirá trabajo adicional de conversión y validación.
-- El modelo está ajustado específicamente a Lean 4; fuera de esa tarea (texto general, código no-Lean, otros asistentes de pruebas) su comportamiento no está caracterizado.
+- Una sugerencia no es una prueba verificada: la model card advierte que hay que comprobar la demostración completa en Lean contra el enunciado original.
+- Las tácticas generadas deben tratarse como código no confiable: se recomienda aislar en sandbox cualquier ejecución automatizada.
+- La puntuación (log-probabilidad) ordena movimientos candidatos, pero no indica si Lean aceptará la táctica.
+- El cliente con el modelo predice tácticas, pero no incluye el arnés de búsqueda usado en los benchmarks.
+- No se documentan sesgos, idiomas soportados, longitud de contexto ni cuantizaciones; cualquier uso en producción debe validar el comportamiento en el dominio concreto.
+- Licencia Apache 2.0: permite uso comercial, siempre que se cumplan las condiciones de atribución y se revisen los archivos LICENSE y NOTICE del repositorio.
+- El uso directo con Transformers requiere el formato específico (`:::` al final del estado, sin plantilla de chat, `add_special_tokens=False` y parada en el token 248044 o en `:::`); un formato incorrecto degrada la salida.
+- El tamaño (53,8 GB de repo) implica descargas largas y verificación de integridad (SHA-256 indicado en la model card).
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/uncharted-intelligence/Nabu-27B
+- Hugging Face: https://huggingface.co/uncharted-intelligence/Nabu-27B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/tree/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0
-- Modelo pequeño de la familia: https://huggingface.co/uncharted-intelligence/Nabu-2B
 - Código de inferencia: https://github.com/Uncharted-Intelligence/nabu
-- Documentación de la familia y API de lotes: https://github.com/Uncharted-Intelligence/nabu#many-goals-at-once
+- Nabu-2B: https://huggingface.co/uncharted-intelligence/Nabu-2B
 - Web del autor: https://www.unchartedintelligence.ai/
+- Informe de investigación: https://www.unchartedintelligence.ai/blog/nabu
 - Licencia: https://huggingface.co/uncharted-intelligence/Nabu-27B/blob/main/LICENSE
 - NOTICE: https://huggingface.co/uncharted-intelligence/Nabu-27B/blob/main/NOTICE

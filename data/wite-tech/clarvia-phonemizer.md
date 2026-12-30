@@ -2,89 +2,100 @@
 
 ## Resumen
 
-clarvia-phonemizer es un fonemizador (grafemizador a fonemas, G2P) para turco que integra normalización de texto en el propio proceso. Lo desarrolla wite-tech y actúa como front-end de clarvia-tts-tiny, un modelo de síntesis de voz turca de 4,5 millones de parámetros. Su función es convertir texto escrito en la secuencia de fonemas turcos con marcas de acentuación que el modelo TTS necesita para sintetizar voz, resolviendo de paso la lectura de números, fechas, importes, unidades, direcciones, códigos y abreviaturas tal como los pronunciaría una persona.
+clarvia-phonemizer es un fonemizador (G2P, *grapheme-to-phoneme*) para turco desarrollado por wite-tech, publicado bajo licencia Apache 2.0. Convierte texto escrito en turco en una secuencia de fonemas con marcas de acentuación, e incorpora de forma integrada la normalización de texto: expande números de cuenta, teléfono, fechas, horas, importes monetarios, unidades, direcciones, códigos, matrículas, correos electrónicos y abreviaturas tal y como los pronunciaría una persona. No es un modelo neuronal con pesos entrenados, sino un motor determinista de reglas que actúa como front-end del modelo TTS clarvia-tts-tiny (4,5 millones de parámetros).
 
-A diferencia de otros fonemizadores que delegan la normalización a una cadena de pasadas previas, este aplica un único recorrido de reglas sobre el texto donde, en cada posición, se prueban todas las reglas candidatas y gana la coincidencia más larga. Eso permite tratar expresiones compuestas como un precio unitario (`TL/kWh`) o un número de teléfono completo sin depender del orden de ejecución de las pasadas.
-
-La implementación es Python puro sin dependencias externas, por lo que funciona en cualquier entorno con Python 3.10, incluido Pyodide en el navegador. La relevancia práctica está en que cubre el preprocesado lingüístico completo de un pipeline TTS para turco (normalización, fonemización y acentuación) en un único paquete ligero, con licencia Apache 2.0.
+Su relevancia práctica está en la eficiencia de despliegue: el núcleo está escrito en C++20 sin dependencias y se compila a cuatro objetivos (WebAssembly de 74,7 KB, SwiftPM para iOS/macOS, JNI/CMake para Android y una ruta rápida en Python vía `ctypes`), además de ofrecer una implementación pura en Python sin dependencias. Frente a soluciones basadas en Pyodide en el navegador, reduce el tamaño del fonemizador más de 175 veces en bruto y más de 217 veces en brotli, con arranque instantáneo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en reglas (no neuronal): recorrido único de reglas de texto, G2P y acentuación en Python puro |
-| Parametros totales | no disponible (no es un modelo con pesos entrenados; el modelo TTS asociado, clarvia-tts-tiny, tiene 4,5 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por reglas, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no aplica (no hay pesos que cuantizar) |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | Motor determinista de reglas (normalizacion + G2P) en C++20 sin dependencias, con implementacion pura en Python |
+| Parametros totales | no disponible (no es un modelo neuronal; el repositorio ocupa 0,0 GB) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (procesa frases completas; velocidad de ~50.475 frases/s en WASM y ~239.000 frases/s por C ABI) |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | turco (`tr`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no aplica; se distribuye como paquete Python instalable desde el repositorio de Hugging Face |
+| Formato de pesos | No hay pesos: nucleo C++20 (WASM, `.so`/`.dylib` de ~185 KB), modulo SwiftPM y paquete de Python instalable desde el repositorio |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni pesos: el sistema es un motor determinista de reglas organizado en tres módulos. `rules.py` realiza una única pasada sobre el texto en la que, en cada posición, se intentan todas las reglas que pueden comenzar ahí y se aplica la de coincidencia más larga; esto evita cadenas de pasadas con orden crítico. Los sufijos escritos tras un número, unidad o código (`4'ü`, `2025'te`, `TL'yi`) se reconstruyen sobre la palabra que realmente se pronuncia aplicando armonía vocálica, consonantes de enlace, alternancia d/t y la transformación dört → dördü, implementado en `turkish.py`.
+El componente combina dos etapas. La primera es un normalizador de texto que resuelve variantes tipográficas del turco (sufijos tras números como `4'ünde`, mayúsculas sostenidas, abreviaturas de dirección según el contexto, escalas tipo `1,5 milyon TL`, romanos y ordinales) y produce la cadena "hablada". La segunda es el conversor de grafemas a fonemas, que emite símbolos SAMPA/X-SAMPA con marcas de acento (por ejemplo, `<bos> d ø ɾ d ˈy <sp> s e tʃ ˈi n <eos>`), un vector de estrés por vocal y los `ids` de token esperados por el modelo TTS.
 
-`g2p.py` convierte letras a fonemas: la k y la g palatales y la l clara y oscura siguen a la vocal más cercana; la ğ alarga la vocal precedente o pasa a [j]; el circunflejo marca consonante palatal o vocal larga; la n ante k y g se realiza como [ŋ]. `stress.py` asigna el acento: última sílaba por defecto, sílaba anterior a un sufijo átono (GEL-me-di, ge-Lİ-yor), regla de Sezer para topónimos que se mantiene bajo sufijos (AN-ka-ra-da), lista de excepciones para adverbios, préstamos y marcas, y clíticos átonos. La salida emplea un alfabeto de 56 símbolos: 24 consonantes, 15 vocales (8 breves, 7 largas), 12 signos de puntuación y 5 tokens especiales, expuestos en `clarvia_phonemizer.SYMBOLS`; la función `identity()` genera una huella de reglas y datos para evitar mezclar tokens entre versiones.
+No se ha publicado información sobre datos de entrenamiento, número de tokens ni procesos de RLHF o DPO, porque no existe entrenamiento de red neuronal: el comportamiento deriva de reglas lingüísticas codificadas. La innovación técnica destacable es la portabilidad: un único núcleo freestanding en C++20 detrás de `native/include/clarvia_phonemizer.h`, con C ABI compartida, que mantiene la interfaz del fonemizador inglés `dizione` (de tiny-voca).
 
 ## Capacidades
 
-- Normalización de texto turco integrada: números de cuenta, abonado e instalación; códigos de registro y ticket; números de identidad turcos de 11 dígitos; códigos de verificación; teléfonos nacionales (formato 3-3-2-2) e internacionales.
-- Lectura de direcciones en estilo registro (mahalle, sokak, numara, kat, daire, distrito/provincia) y de abreviaturas de calle según contexto (Sk. → sokak o Sokağı).
-- Fechas ISO con hora, fechas con sufijos, rangos horarios, importes en lira y kuruş, precios unitarios, otras divisas, escalas (millones), porcentajes y unidades físicas (kWh, km/sa, °C).
-- Nombres de modelos y productos (RTX 4090, Galaxy S24, 5G, 4K), versiones de software (Python 3.12), matrículas y direcciones de correo y web.
-- Sufijos tras números con armonía vocálica, ordinales, numerales romanos, distributivos, decimales y signos matemáticos.
-- Siglas deletreadas o leídas como palabra según el caso (KDV, NATO, ODTÜ, USB) y expansión de nombres de instituciones (EPDK, PTT, A.Ş.).
-- Normalización de texto en mayúsculas y descarte de emoji, Markdown y etiquetas HTML.
-- Fonemización con acento y salida en tres formatos: lista de símbolos, identificadores de token para el modelo TTS y vector de acentuación.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso; es una utilidad lingüística determinista.
+- Normalización de números de cuenta, abonado e instalación (`Abone numaranız 04815162.`).
+- Códigos de registro y ticket (`MOCK-20260805-0417`), códigos de verificación y números de identidad turcos de 11 dígitos.
+- Teléfonos nacionales (formato 3-3-2-2) e internacionales con prefijo `+90`.
+- Direcciones en estilo de registro catastral, abreviaturas de calle resueltas por contexto (`Sk.` frente a `Sokağı`).
+- Fechas ISO, fechas con sufijos y rangos horarios (`12:25-16:25`).
+- Moneda (lira turca y kuruş, precios unitarios `TL/kWh`, dólar y euro), escalas, porcentajes, unidades y temperaturas.
+- Nombres de modelos, letras con números (`A320`, `5G`, `4K`), versiones de software, matrículas, correos y dominios web.
+- Ordinales, numerales romanos, distributivos, decimales y signos (`~`, `+`, `=`).
+- Siglas: tanto deletreadas (`KDV` → `ka de ve`) como leídas como palabra (`NATO`, `ODTÜ`, `USB`).
+- Instituciones expandidas a su nombre completo (`EPDK`, `PTT`, `A.Ş.`).
+- Salida estructurada: texto normalizado, fonemas, símbolos, `ids` para el modelo TTS y máscara de estrés.
+- Ejecución en navegador sin Pyodide, en iOS/macOS, en Android y en Python con ruta rápida nativa y retorno automático a Python puro.
 
 ## Casos de uso
 
-- Preprocesado de pipelines TTS en turco: se coloca delante de clarvia-tts-tiny para convertir texto libre en fonemas con acento, de modo que el modelo de síntesis reciba una entrada consistente y no tenga que aprender a leer números o fechas.
-- Sistemas de atención al cliente con locución automática: lee números de abonado, códigos de verificación e importes tal como se dictan por teléfono, lo que permite generar avisos de deuda o confirmaciones de identidad sin errores de lectura.
-- Avisos de incidencias y cortes de suministro: normaliza rangos horarios, fechas y direcciones en estilo registro, adecuado para mensajes operativos de utilities (energía, agua, telecomunicaciones).
-- Accesibilidad y lectura de pantalla: al ser Python puro sin dependencias, puede ejecutarse en el navegador vía Pyodide para leer en voz alta contenido web en turco dentro de una aplicación cliente.
-- Locución de facturas y extractos: interpreta importes en lira y kuruş, precios unitarios por kWh, porcentajes y escalas, útil en sistemas de facturación que generan resúmenes hablados.
-- Asistentes de voz para dominios técnicos: resuelve nombres de modelos de hardware, versiones de software, matrículas y siglas institucionales, lo que facilita la integración en asistentes de soporte técnico o trámites administrativos.
-- Generación de datasets de voz sintética: la función `identity()` permite etiquetar los tokens con la versión de reglas y datos, de forma que se evita mezclar fonemas de versiones distintas al construir corpus de entrenamiento o evaluación.
+- Atención al cliente telefónica con TTS: el fonemizador expande números de abonado, códigos de verificación y saldos antes de sintetizar, de modo que el usuario oye "dört sekiz iki, dokuz bir üç" en lugar de leer dígitos sueltos. Es adecuado porque la normalización de códigos y números de cuenta está integrada en la misma pasada.
+- Lectura de notificaciones bancarias y de facturación: convierte `1.250,50 TL`, `%18` o `569,4 TL/kWh` en la frase hablada correcta, incluyendo kuruş y precios unitarios, algo crítico en turco por el orden de la coma decimal.
+- Navegación y avisos de dirección con TTS en dispositivos móviles: resuelve abreviaturas catastrales (`MH.`, `Sk.`, `No:`, `Kat:`, `Daire:`) y las expande a su forma hablada; puede ejecutarse embebido vía SwiftPM o JNI sin dependencias externas.
+- Asistentes de voz en el navegador: el binario WASM de 74,7 KB (28,4 KB gzip) permite fonemizar en cliente con arranque instantáneo, sin cargar el entorno Python de 13,86 MB que exigiría Pyodide.
+- Logística y seguimiento de envíos: normaliza códigos alfanuméricos (`MOCK-20260805-0417`) para locuciones de estado, separando letras deletreadas de grupos numéricos agrupados.
+- Accesibilidad y lectores de pantalla en turco: soporta mayúsculas sostenidas, siglas institucionales y ordinales, lo que permite generar lecturas consistentes de interfaces y documentos administrativos.
+- Generación de datos para entrenamiento de TTS: la salida `symbols`/`ids`/`stress` sirve para alinear transcripciones y fonemas en corpus turcos, con un rendimiento de decenas de miles de frases por segundo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad lingüística (tasa de error de fonemas, comparativas con otros fonemizadores turcos) en la información disponible. Los únicos datos medidos son de rendimiento y tamaño:
+
+| Metrica | Valor |
+|---|---|
+| WebAssembly + JS/TS (Node 22, heap de 576 KB) | 50.475 frases/s; 74,7 KB raw (28,4 KB gz / 24,5 KB br) + 4,3 KB JS |
+| iOS/macOS (SwiftPM, C ABI) | ~239.000 frases/s |
+| Android (JNI/CMake, C ABI) | ~239.000 frases/s |
+| Ruta rápida en Python (`ctypes`) | 155.601 frases/s (3,6-4,7 veces la implementación en Python puro) |
+| Ahorro frente a Pyodide en navegador | >175x en bruto y >217x en brotli (79,0 KB raw / 25,7 KB brotli en total) |
 
 ## Requisitos de hardware
 
-- No requiere GPU: es Python puro sin dependencias, ejecutable en cualquier entorno con Python 3.10 o superior.
-- VRAM estimada: no aplica. El consumo es de CPU y memoria del intérprete; el modelo TTS asociado (clarvia-tts-tiny, 4,5 M de parámetros) sí requeriría GPU o CPU según el despliegue, pero no se detallan cifras en la información disponible.
-- GPU recomendadas: no aplica para el fonemizador. Para el TTS asociado, no disponible.
-- Cabe en cualquier equipo, incluidos entornos de bajos recursos y navegador mediante Pyodide.
-- Opciones de despliegue: instalación vía `pip install git+https://huggingface.co/wite-tech/clarvia-phonemizer`; uso como biblioteca Python (`normalize`, `phonemize`) o como comando de línea de comandos (`clarvia-phonemizer "texto"`).
-- Latencia y throughput: no disponibles; al ser un motor de reglas determinista, el coste depende de la longitud del texto y de la complejidad de las reglas aplicadas.
+- VRAM: no aplica; no hay inferencia de red neuronal ni pesos que cargar.
+- CPU: cualquier procesador moderno; en navegador basta un heap WASM de 576 KB según la medición del autor.
+- GPU: no requiere GPU; no se beneficia de aceleración gráfica.
+- Cabe en cualquier dispositivo, incluidos móviles iOS/Android y navegadores, gracias a los objetivos nativos y WASM.
+- Despliegue: `pip install git+https://huggingface.co/wite-tech/clarvia-phonemizer` (Python), SwiftPM (`ClarviaPhonemizer`), Gradle/JNI en Android, y `wasm/clarvia_phonemizer.wasm` con `js/clarvia-phonemizer.mjs` en web. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo generativo.
+- Latencia y throughput: ~239.000 frases/s por C ABI, 155.601 frases/s en Python nativo y 50.475 frases/s en WASM sobre Node 22.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Enfoque | Disponibilidad |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clarvia-phonemizer | Fonemizador con normalización integrada | Turco | Apache 2.0 | Reglas en Python puro, pasada única | Hugging Face (wite-tech) |
-| dizione | Fonemizador (interfaz de referencia) | Inglés | no disponible | Reglas, interfaz adoptada por clarvia | GitHub (n4ze3m) |
-| clarvia-tts-tiny | TTS | Turco | no disponible | 4,5 M de parámetros; consume la salida de clarvia-phonemizer | Hugging Face (wite-tech) |
+| clarvia-phonemizer | Normalizador + G2P determinista (C++20/Python/WASM) | Turco | no aplica (frase completa) | Apache 2.0 | Hugging Face + WASM + SwiftPM + JNI |
+| dizione (tiny-voca) | Fonemizador determinista | Inglés | no aplica | no disponible en la informacion | GitHub (`n4ze3m/dizione`) |
+| espeak-ng | G2P multilenguaje con reglas | Más de 100 idiomas, incluido turco | no aplica | GPLv3 (según el proyecto upstream) | Repositorio público |
+| Piqo/Piper phonemizers basados en eSpeak | G2P con reglas | Multilenguaje | no aplica | depende del proyecto, habitualmente GPLv3 o MIT | Repositorios varios |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas.
+La ventaja diferencial de clarvia-phonemizer frente a eSpeak-ng en turco es la normalización de texto específica del país (lira/kuruş, direcciones catastrales, números de identidad, siglas institucionales) y el tamaño mínimo del paquete WASM. Su desventaja es que solo cubre turco.
 
 ## Limitaciones y advertencias
 
-- Solo cubre turco; no admite otros idiomas ni texto mixto en la información disponible.
-- Al ser un sistema de reglas, los casos ambiguos dependen de listas de excepciones (`exceptions.txt`, `places.txt`); palabras fuera de esas listas pueden recibir una lectura o acentuación incorrecta.
-- La desambiguación contextual de abreviaturas (por ejemplo, Sk. como sokak o Sokağı) se resuelve por reglas, por lo que contextos atípicos pueden producir lecturas erróneas.
-- No hay validación publicada de calidad ni benchmarks; conviene evaluar la salida sobre el dominio concreto antes de usarla en producción.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
-- La versión de reglas y datos puede cambiar entre releases; usar `identity()` para no mezclar tokens de versiones distintas en pipelines o datasets.
-- No incorpora capacidades de razonamiento, tool calling ni agentes; su alcance es estrictamente el preprocesado lingüístico para TTS.
+- Cobertura limitada a un único idioma: turco. No debe utilizarse para otros idiomas sin un fonemizador adicional.
+- Al ser un sistema de reglas, los casos no contemplados (neologismos, jerga no estándar, nombres propios extranjeros, dialectos) pueden producir expansiones incorrectas; no hay un mecanismo estadístico de respaldo.
+- Riesgo de normalización ambigua: la resolución de abreviaturas depende del contexto y puede fallar en textos sin estructura administrativa o con abreviaturas propias de un dominio no modelado.
+- El repositorio tiene un tamaño declarado de 0,0 GB y 0 descargas en el momento de la consulta; la madurez del proyecto y su mantenimiento a largo plazo no están contrastados.
+- La licencia Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no hay cláusulas de uso restringido conocidas.
+- La model card original está truncada en la información disponible, por lo que podrían existir secciones adicionales (índice de fonemas, notas de integración con clarvia-tts-tiny) no recogidas aquí.
+- En producción conviene validar manualmente el resultado de `normalize()` antes de fonemizar, ya que un error de expansión numérica se propaga directamente a la locución sintetizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wite-tech/clarvia-phonemizer
+- Instalación directa: `pip install git+https://huggingface.co/wite-tech/clarvia-phonemizer`
 - Modelo TTS asociado: https://huggingface.co/wite-tech/clarvia-tts-tiny
-- Repositorio de referencia dizione: https://github.com/n4ze3m/dizione
-- Repositorio de referencia tiny-voca: https://github.com/n4ze3m/tiny-voca
+- Proyecto de referencia dizione: https://github.com/n4ze3m/dizione
+- Proyecto de referencia tiny-voca: https://github.com/n4ze3m/tiny-voca

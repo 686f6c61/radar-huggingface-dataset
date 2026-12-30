@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "clementius11/gemini-4-neon-seed2",
+  "slug": "clementius11-gemini-4-neon-seed2",
+  "author": "clementius11",
+  "url": "https://huggingface.co/clementius11/gemini-4-neon-seed2",
+  "created_at": "2026-12-30T16:00:45.000Z",
+  "updated_at": "2026-12-30T16:00:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "apexlm",
+    "from-scratch",
+    "text-generation",
+    "custom_code",
+    "en",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5379498812,
+  "parameters_human": "5.38B",
+  "storage_bytes": 10759041376,
+  "storage_human": "10.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

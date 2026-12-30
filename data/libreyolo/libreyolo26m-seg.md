@@ -2,103 +2,104 @@
 
 ## Resumen
 
-LibreYOLO26m-seg es el modelo de tamano medio de la familia LibreYOLO26 para segmentacion de instancias, desarrollado por el proyecto LibreYOLO. Es una red YOLO de tercera generacion (familia YOLO26) que detecta y segmenta simultaneamente las 80 clases del conjunto COCO, con una resolucion de entrada de 640 x 640 pixeles. La arquitectura emplea un backbone HGNetv2 y un cabezal especifico de mascaras, con 13,41 millones de parametros y 45,7 GFLOPs, lo que lo situa en una franja de coste computacional propia de inferencia a tiempo real.
+LibreYOLO26m-seg es el modelo de tamano medio de la familia LibreYOLO26 para segmentacion de instancias, desarrollado por LibreYOLO y publicado bajo licencia Apache 2.0. Se trata de un detector YOLO de tercera generacion en la variante "seg" que devuelve, para cada objeto detectado, tanto su caja delimitadora como su mascara binaria de pixeles. El modelo esta entrenado sobre las 80 clases de COCO y trabaja con entradas de 640 x 640 pixeles.
 
-La relevancia de este modelo radica en su licencia Apache 2.0 y en su publicacion de pesos y metodologia abiertas: el modelo base LibreYOLO26m se entrenó en dos fases (preentrenamiento en Objects365 v2 y ajuste fino en COCO train2017), y este modelo de segmentacion anade un ajuste fino adicional sobre COCO train2017. El proyecto publica tambien resultados verificables con una metodologia documentada en su repositorio de paper, algo poco frecuente en modelos YOLO de nueva generacion.
+Con 13,41 millones de parametros y 45,7 GFLOPs, el modelo alcanza un Mask mAP 50:95 de 45,4 sobre COCO val2017, declarado por el autor en el model-index. En una GPU NVIDIA T4 el coste de inferencia declarado es de 6,08 ms por imagen, lo que lo situa en el rango de tiempo real para pipelines de vision por computador.
 
-En la informacion disponible no se detallan la longitud de contexto ni los idiomas, porque se trata de un modelo de vision por computador que no procesa texto; las filas correspondientes se indican como no disponibles.
+Su relevancia actual radica en la combinacion de licencia permisiva (Apache 2.0), pesos de solo 54,4 MB en formato `.pt`, y una jerarquia de modelos de cinco tamanos (n, s, m, l, xl) que permite escalar entre despliegue en borde y servidores de alta precision. El modelo deriva de LibreYOLO/LibreYOLO26m mediante fine-tuning especifico de segmentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red YOLO de deteccion y segmentacion, backbone HGNetv2 con cabezal de deteccion y rama de mascaras |
+| Arquitectura | Red neuronal convolucional de deteccion tipo YOLO (variante de segmentacion de instancias) con backbone HGNetv2 |
 | Parametros totales | 13,41 M |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Longitud de contexto | No aplica; resolucion de entrada fija de 640 x 640 pixeles |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de vision; clasifica las 80 clases de COCO, sin idioma de entrada) |
+| Idiomas soportados | No disponible (modelo de vision, sin texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Archivo `.pt` de PyTorch mediante la libreria `libreyolo` (`LibreYOLO26m-seg.pt`, 54,4 MB) |
+| Formato de pesos | `.pt` (PyTorch) segun el ejemplo de la model card; peso del archivo 54,4 MB, SHA-256 `10d7dee3fd6fd5ad3d487dfccaf4ae428efd8b4e78da19fbd0a922d20e36033b` |
+
+Datos adicionales declarados por el autor: FLOPs 45,7 G, latencia 6,08 ms en T4, tarea `image-segmentation`, pipeline `image-segmentation`, libreria `libreyolo` (disponible desde LibreYOLO 1.10.0), tamano del repositorio 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red YOLO de segmentacion de instancias con backbone HGNetv2 (el mismo que utiliza D-FINE) y 13,41 millones de parametros. Procesa imagenes de 640 x 640 pixeles y produce simultaneamente cajas de deteccion y mascaras de instancia para las 80 clases de COCO. Segun la tabla de resultados del autor, el modelo consume 45,7 GFLOPs por inferencia y tarda 6,08 ms en una GPU T4.
+El modelo es una red convolucional de la familia YOLO orientada a segmentacion de instancias, con backbone HGNetv2 y cabeza multi-tarea que produce cajas y mascaras. La documentacion del autor indica que el backbone parte del checkpoint de D-FINE sobre Objects365 (`dfine_m_obj365.pth`), que a su vez arranco con pesos de PaddleClas en ImageNet.
 
-El entrenamiento se describe en cuatro etapas: (1) el backbone HGNetv2 parte del punto de control `dfine_m_obj365.pth` de D-FINE, que a su vez parte de pesos ImageNet de PaddleClas; (2) se entrena el detector completo en Objects365 v2, lo que produce el modelo LibreYOLO26m-obj365; (3) se ajusta fino en COCO train2017, obteniendo LibreYOLO26m; (4) se ajusta fino ese detector para segmentacion de instancias en COCO train2017, dando lugar a este LibreYOLO26m-seg. No se especifica en la informacion proporcionada el numero total de tokens muestreados ni el uso de tecnicas de refuerzo (RLHF/DPO), algo que no aplica de forma directa a un detector.
+El proceso de entrenamiento documentado consta de cuatro pasos encadenados: (1) carga de pesos del backbone HGNetv2 preentrenado; (2) entrenamiento del detector completo sobre Objects365 v2, que produce LibreYOLO26m-obj365; (3) fine-tuning sobre COCO train2017, que produce LibreYOLO26m; (4) fine-tuning adicional del detector sobre COCO train2017 para la tarea de segmentacion de instancias, que da lugar a este LibreYOLO26m-seg. No se detalla en la informacion disponible el numero total de tokens, imagenes o iteraciones, ni la presencia de tecnicas como RLHF, DPO o decodificacion especulativa, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Segmentacion de instancias en tiempo real sobre imagenes de 640 x 640 pixeles, con mascaras para las 80 clases de COCO.
-- Deteccion de objetos por cajas delimitadoras como salida conjunta con las mascaras.
-- Consulta via libreria `libreyolo` con la API `LibreYOLO("LibreYOLO26m-seg.pt")`, disponible desde la version 1.10.0.
-- Ejecucion en GPU (se reporta latencia en T4) y en el formato `.pt` de PyTorch.
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No dispone de capacidades de texto, audio ni vision multimodal generativa.
+- Segmentacion de instancias por objeto: devuelve caja delimitadora y mascara binaria para cada instancia detectada.
+- Deteccion de las 80 clases del dataset COCO.
+- Entrada de imagen fija de 640 x 640 pixeles.
+- Inferencia en tiempo real (6,08 ms por imagen en T4 segun el autor).
+- Uso programatico mediante la libreria `libreyolo`: `LibreYOLO("LibreYOLO26m-seg.pt")`, con opcion `save=True`.
+- Descarga automatica de pesos en el primer uso.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural, al ser un modelo puramente de vision.
 
 ## Casos de uso
 
-- Segmentacion de instancias en sistemas de control industrial: el modelo genera mascaras precisas de las 80 clases de COCO a 6,08 ms por imagen en T4, lo que permite inspeccionar piezas en cadenas de produccion a velocidad de linea.
-- Automocion y conduccion asistida: como detector y segmentador de objetos a bordo, identifica vehiculos, peatones y senalizacion con mascaras para tareas de ocupacion de carril o analisis de escena.
-- Analisis de imagenes medicas de investigacion: la segmentacion de instancias permite aislar objetos y estructuras en imagenes de microscopia o radiologia, aunque requiere ajuste fino para dominios especificos.
-- Contaje y localizacion en inventarios y retail: la rama de mascaras permite separar objetos solapados (personas, productos, vehiculos) donde la deteccion por cajas es insuficiente.
-- Robótica y manipulacion: la mascara de instancia aporta la region exacta de cada objeto, necesaria para calcular puntos de agarre o superficies de contacto.
-- Procesamiento de video a tiempo real: los 45,7 GFLOPs y el modelo de 13,41 M de parametros permiten procesar multiples flujos de video en una sola GPU consumer o en una T4.
-- Preetiquetado de datos para entrenamiento: como anotador automatico de mascaras de objetos COCO en conjuntos de datos propios, reduciendo el coste de etiquetado manual.
+- **Control de calidad industrial**: segmentar piezas y detectar defectos con mascaras por objeto permite contar instancias y medir areas afectadas en linea de produccion. Los 6,08 ms por imagen en T4 lo hacen compatible con cadencias de inspeccion de alta velocidad.
+- **Analisis de imagenes medicas asistido**: la segmentacion por instancia permite aislar lesiones, organos o celulas en imagenes 2D. La licencia Apache 2.0 facilita su integracion en entornos hospitalarios sin restricciones virales.
+- **Automatizacion de tareas en robotica movil o drones**: la combinacion de mascaras y cajas por objeto ayuda a la planificacion de trayectorias de manipulacion o de evitacion de obstaculos en tiempo real con resolucion de 640 x 640.
+- **Recuento y monitorizacion de aforos**: en camaras de peatones, trafico o tiendas, la segmentacion por instancia permite contar personas o vehiculos con mayor precision que la deteccion por cajas, especialmente cuando hay solapamiento.
+- **Procesamiento de imagenes de satelite y teledeteccion**: la segmentacion de instancias sirve para inventariar edificios, vehiculos, buques o cultivos. El tamano de modelo permitido escalar de la variante n a xl segun la precision requerida.
+- **Sistemas de moderacion visual**: segmentar objetos en imagenes subidas por usuarios para marcar contenido no permitido o aislar regiones de interes antes de un analisis adicional con un modelo mas grande.
+- **Preprocesado para pipelines de datos**: recortar objetos segmentados (personas, productos, vehiculos) para alimentar modelos de clasificacion o busqueda visual, reduciendo ruido de fondo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (`model-index` de la model card; el valor no aparece marcado como verificado):
+Resultados declarados por el autor en el model-index y la model card (Mask mAP 50:95 sobre COCO val2017, latencia en NVIDIA T4):
 
-| Modelo | Mask mAP 50:95 | Parametros (M) | FLOPs (G) | Latencia T4 (ms) |
+| Modelo | Mask mAP 50:95 | Parametros (M) | FLOPs (G) | T4 (ms) |
 |---|---:|---:|---:|---:|
 | LibreYOLO26n-seg | 36,3 | 3,61 | 9,8 | 2,34 |
 | LibreYOLO26s-seg | 43,5 | 9,74 | 31,6 | 4,84 |
-| LibreYOLO26m-seg | 45,4 | 13,41 | 45,7 | 6,08 |
+| **LibreYOLO26m-seg** | **45,4** | **13,41** | **45,7** | **6,08** |
 | LibreYOLO26l-seg | 48,0 | 33,13 | 106,1 | 10,52 |
 | LibreYOLO26xl-seg | 49,5 | 57,46 | 189,0 | 16,13 |
 
-Ejecucion sobre COCO val2017 (tarea image-segmentation); el autor indica que la metodologia esta documentada en el repositorio de paper.
+No se han publicado en la informacion disponible otros benchmarks (por ejemplo, comparativas frente a terceros como YOLOv8-seg, YOLO11-seg o Mask R-CNN) ni resultados en otras resoluciones.
 
 ## Requisitos de hardware
 
-- Huella de memoria: pesos `.pt` de 54,4 MB, con un repositorio de 0,1 GB en Hugging Face; adicionalmente la memoria intermedia de activaciones a 640 x 640, que en la informacion proporcionada no se cuantifica.
-- GPU: los datos del autor reportan 6,08 ms por imagen en una NVIDIA T4, por lo que cabe holgadamente en GPU consumer (RTX 3060, RTX 4060, RTX 4090) y en GPU de datacenter (A100, H100).
-- Despliegue: el modelo se carga con la libreria `libreyolo` (disponible desde 1.10.0) sobre Python; no se documentan en la informacion disponible exportaciones a vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y rendimiento: 6,08 ms/imagen en T4 segun el autor; 45,7 GFLOPs por inferencia.
-- No se indican requisitos minimos de VRAM ni latencias en otras GPU.
+- **VRAM estimada**: no proporcionada por el autor. Como referencia practica, el archivo de pesos ocupa 54,4 MB y el modelo tiene 13,41 M de parametros, lo que hace que las necesidades de VRAM sean reducidas; no se declara una cifra de VRAM concreta.
+- **GPU recomendadas**: la unica GPU de referencia con latencia publicada es NVIDIA T4 (6,08 ms por imagen). No se declaran mediciones en A100, H100, RTX 4090 u otras.
+- **Consumer GPU**: no se documenta explicitamente, pero por tamano (54,4 MB de pesos) y FLOPs (45,7 G) es razonable esperar que quepa en GPUs de consumo actuales; no obstante, el autor no ofrece cifras para modelos concretos.
+- **Opciones de despliegue**: la libreria oficial `libreyolo` (Python, desde la version 1.10.0) es la via documentada; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a modelos de vision de este tipo.
+- **Latencia y throughput**: 6,08 ms por imagen en T4 segun el autor. No se publica throughput agregado ni mediciones de latencia en CPU u otros aceleradores.
 
 ## Comparativa con modelos similares
 
-La informacion disponible incluye comparativas dentro de la propia familia LibreYOLO26-seg y no aporta datos de modelos externos (no disponibles).
+| Modelo | Parametros (M) | Contexto / resolucion | Mask mAP 50:95 (COCO) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| LibreYOLO26m-seg | 13,41 | 640 x 640 | 45,4 | Apache 2.0 | Hugging Face (LibreYOLO/LibreYOLO26m-seg) |
+| LibreYOLO26s-seg | 9,74 | 640 x 640 | 43,5 | Apache 2.0 | Hugging Face (LibreYOLO/LibreYOLO26s-seg) |
+| LibreYOLO26l-seg | 33,13 | 640 x 640 | 48,0 | Apache 2.0 | Hugging Face (LibreYOLO/LibreYOLO26l-seg) |
+| Otros modelos de segmentacion tipo YOLO de terceros | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
-| Modelo | Mask mAP 50:95 | Parametros (M) | FLOPs (G) | T4 (ms) | Licencia |
-|---|---:|---:|---:|---:|---|
-| LibreYOLO26n-seg | 36,3 | 3,61 | 9,8 | 2,34 | Apache 2.0 |
-| LibreYOLO26s-seg | 43,5 | 9,74 | 31,6 | 4,84 | Apache 2.0 |
-| LibreYOLO26m-seg | 45,4 | 13,41 | 45,7 | 6,08 | Apache 2.0 |
-| LibreYOLO26l-seg | 48,0 | 33,13 | 106,1 | 10,52 | Apache 2.0 |
-| LibreYOLO26xl-seg | 49,5 | 57,46 | 189,0 | 16,13 | Apache 2.0 |
-
-Los modelos comparables de terceros (por ejemplo, de otras familias YOLO de segmentacion) no se incluyen en la informacion proporcionada; no disponibles.
+La informacion disponible solo permite comparar dentro de la propia familia LibreYOLO26; no se han incluido comparativas con modelos de otros desarrolladores porque no aparecen datos en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Mide 45,4 Mask mAP 50:95 en COCO val2017, 2,6 puntos por debajo de LibreYOLO26l-seg (48,0) y 4,1 por debajo de LibreYOLO26xl-seg (49,5); si la precision es prioritaria, debe considerarse un modelo de mayor tamano.
-- Solo cubre las 80 clases de COCO: cualquier aplicacion fuera de ese vocabulario requiere ajuste fino.
-- Los resultados se declaran no verificados en el model-index (`verified: false`).
-- La model card no documenta sesgos, rendimiento en dominios distintos a COCO ni comportamiento en condiciones de baja iluminacion u oclusion.
-- La primera ejecucion descarga los pesos; conviene prealojar los archivos en entornos sin acceso a internet.
-- Licencia Apache 2.0 para los pesos, con atribuciones a trabajos previos documentadas en el archivo NOTICE; es necesario conservar esas atribuciones en redistribuciones.
-- No hay informacion sobre exportacion a ONNX, TensorRT ni despliegue en movil o edge.
+- **Sesgos**: no se documentan sesgos conocidos, pero al entrenarse sobre COCO y Objects365 hereda la distribucion y los sesgos de esos datasets (clases sesgadas hacia objetos cotidianos, predominio de imagenes de internet).
+- **Riesgo de alucinacion**: como modelo de vision, el riesgo se traduce en detecciones o mascaras espurias en imagenes fuera de dominio o con objetos de clases no cubiertas por COCO.
+- **Limites de contexto y entrada**: la resolucion de entrada es fija de 640 x 640 pixeles; objetos muy pequenos o imagenes de gran tamano requeriran reescalado y pueden perder precision.
+- **Idiomas**: no aplica, es un modelo de imagen; no se declara soporte linguistico alguno.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial con obligacion de conservar avisos de licencia y NOTICE. El archivo NOTICE recoge los creditos de los trabajos previos (D-FINE, PaddleClas y otros), que deben mantenerse al redistribuir.
+- **Uso en produccion**: los resultados de mAP y latencia estan declarados por el autor y no figuran como verificados en el model-index; conviene validar sobre un conjunto propio antes de desplegar. La variante "seg" deriva de un detector afinado sobre COCO, por lo que el rendimiento fuera de las 80 clases de COCO no esta garantizado.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/LibreYOLO/LibreYOLO26m-seg)
-- [Repositorio GitHub de LibreYOLO](https://github.com/LibreYOLO/libreyolo)
-- [Repositorio GitHub de LibreYOLO26](https://github.com/LibreYOLO/libreyolo26)
-- [Documentacion de LibreYOLO26](https://www.libreyolo.com/docs/models/libreyolo26)
-- [Notebook quickstart en Colab](https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb)
-- [Coleccion de modelos LibreYOLO26](https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80)
-- [Modelo base LibreYOLO26m](https://huggingface.co/LibreYOLO/LibreYOLO26m)
-- [Modelo preentrenado Objects365 v2: LibreYOLO26m-obj365](https://huggingface.co/LibreYOLO/LibreYOLO26m-obj365)
+- Modelo en Hugging Face: https://huggingface.co/LibreYOLO/LibreYOLO26m-seg
+- Modelo base (detector): https://huggingface.co/LibreYOLO/LibreYOLO26m
+- Modelo previo en la cadena de entrenamiento (Objects365): https://huggingface.co/LibreYOLO/LibreYOLO26m-obj365
+- Repositorio GitHub principal: https://github.com/LibreYOLO/libreyolo
+- Repositorio del paper / metodologia: https://github.com/LibreYOLO/libreyolo26
+- Documentacion de modelos LibreYOLO26: https://www.libreyolo.com/docs/models/libreyolo26
+- Notebook de inicio rapido (Colab): https://colab.research.google.com/github/LibreYOLO/libreyolo26/blob/main/notebooks/quickstart.ipynb
+- Coleccion completa en Hugging Face: https://huggingface.co/collections/LibreYOLO/libreyolo26-6b2d1d32b6c4721f06db6f80
+- Checkpoint de backbone D-FINE en Objects365: https://huggingface.co/Peterande/D-FINE/blob/main/dfine_m_obj365.pth
+- Variantes hermanas de segmentacion: https://huggingface.co/LibreYOLO/LibreYOLO26n-seg, https://huggingface.co/LibreYOLO/LibreYOLO26s-seg, https://huggingface.co/LibreYOLO/LibreYOLO26l-seg, https://huggingface.co/LibreYOLO/LibreYOLO26xl-seg

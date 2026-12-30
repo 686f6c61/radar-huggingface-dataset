@@ -2,108 +2,90 @@
 
 ## Resumen
 
-Yuzu SoftMotion 2 es un modelo neuronal compacto desarrollado por el usuario trend2003 para la síntesis de movimiento secundario en mallas 3D de cuerpos con prenda ajustada. Dado un movimiento de entrada, una postura, apoyos y una forma corporal parametrizada, el modelo predice 81 desplazamientos 3D locales por lado (offset por vértice de la superficie) que simulan el comportamiento de un cuerpo blando con física aproximada. Se presenta como un reemplazo aprendido de un simulador de cuerpo blando (synthetic teacher) que opera a 60 Hz y se ejecuta íntegramente en navegador mediante Three.js y WebGL.
+Yuzu SoftMotion 2.1 es un modelo de síntesis de movimiento secundario en tiempo real desarrollado por el usuario trend2003 para el estudio de retratos 3D en navegador Goddess Collection, protagonizado por el personaje Mercury Yuzu. El modelo predice cómo se desplaza el tejido blando de un personaje cuando corre, gira o se detiene, tomando 24 controles por lado y devolviendo un campo de desplazamientos 3D de 9 × 9 a 1/60 de segundo.
 
-El modelo es extremadamente pequeño (189.952 parámetros según los metadatos del Hub; 763,2 kB de pesos) y está diseñado para inferencia en tiempo real con un paso de simulación fijo de 60 Hz. Incluye controles continuos de forma (seis por lado: proyección, anchura base, altura base, caída, volumen superior y separación), soporte de posturas asimétricas, cargas locales sobre la prenda y una herramienta en Python para transferir los offsets a mallas con cualquier número de vértices.
+Técnicamente es un modelo pequeño de convolución temporal: el checkpoint pesa 768.016 bytes y contiene 191.104 valores float32, de los cuales 175.552 son parámetros entrenables y 15.552 son valores de base fija. Cada lado del cuerpo mantiene un historial de movimiento independiente, seis controles de forma, inmersión y carga en el antebrazo.
 
-Su relevancia actual reside en que demuestra que un modelo de ~190K parámetros puede aproximar un simulador de cuerpo blando físicamente informado con un error RMSE inferior a 1 mm en la mayoría de los conjuntos de prueba, permitiendo animación de personajes con física de tela y cuerpo en el navegador sin GPU de servidor. Es un experimento independiente de Mercury Yuzu 3D Studio.
+Su relevancia radica en que resuelve la animación de física blanda en el navegador con Three.js y WebGL sin simulación física completa, lo que permite a artistas y desarrolladores web integrar movimiento secundario plausible en tiempo real sobre GPU de consumo. El modelo se publica en formato safetensors con librería PyTorch y cuenta con una demo interactiva en un Hugging Face Space.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal con convolución temporal (temporal-convolution), inferida de los tags y de la descripción del modelo |
-| Parametros totales | 189.952 (metadatos del Hub); 763,2 kB de pesos |
+| Arquitectura | Convolucion temporal con base fija y salida de campo de desplazamientos 3D 9 × 9 |
+| Parametros totales | 191.104 valores float32 (175.552 parametros entrenables + 15.552 valores de base fija) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de secuencia temporal a 60 Hz, sin ventana de contexto lingüístico) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el tamaño de 763,2 kB sugiere precisión baja o float32/float16 compacta, pero no se especifica) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | No disponible (historial de movimiento temporal por lado, sin longitud documentada) |
+| Tipos de cuantizacion | No disponible (checkpoint publicado en float32) |
+| Idiomas soportados | No disponibles (modelo de movimiento, sin procesamiento de lenguaje) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Formato de pesos | safetensors (768.016 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura emplea convolución temporal para procesar secuencias de movimiento a 60 Hz. El modelo recibe como entrada controles de forma (seis por lado), transformaciones de animación, información de postura (flexión hacia delante, inclinación lateral, torsión axial, elevación independiente de hombros y compresión del brazo), contactos, soportes y propiedades de material, y produce 81 offsets 3D locales por lado sobre la superficie de la malla. El maestro sintético que genera los datos de entrenamiento es un simulador con cuatro capas de rejilla de 11 × 11 nodos, borde fijo, elasticidad no lineal, amortiguación, penalización de divergencia y cargas de hombro distribuidas, integrado con cuatro subpasos por fotograma de 60 Hz.
+El modelo emplea una arquitectura de convolución temporal especializada en movimiento secundario de tejido blando. Cada lado del personaje dispone de un historial de movimiento independiente, seis controles de forma, inmersión y carga en el antebrazo. La entrada consta de 24 controles por lado y la salida es un campo de desplazamientos 3D de 9 × 9 actualizado a 1/60 de segundo (60 Hz), lo que permite animación en tiempo real en el navegador mediante Three.js y WebGL.
 
-El entrenamiento se realiza mediante supervisión contra ese simulador (no se menciona RLHF ni DPO, al no ser un modelo de lenguaje). La innovación principal es el condicionamiento explícito en la forma corporal: el modelo aprende cómo cambia el movimiento secundario según la forma, la postura y el soporte de la prenda. Los informes de evaluación incluyen 64 combinaciones de formas y movimientos no vistos, con 16 clips por celda, y se publican los registros de entrenamiento, dataset y evaluación en el repositorio.
+El checkpoint contiene 175.552 parámetros entrenables y 15.552 valores de base fija. La model card menciona un modo «Adaptive spring blend» para comparar el asentamiento del cuerpo, pero no detalla el número de tokens, la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO, que no son aplicables a este tipo de modelo. No se han publicado detalles sobre la innovación técnica ni el proceso de entrenamiento más allá de la configuración del checkpoint.
 
 ## Capacidades
 
-- Síntesis de movimiento secundario de cuerpo blando sobre mallas 3D con prenda ajustada.
-- Predicción de 81 offsets 3D locales por lado (162 en total) sobre la superficie.
-- Condicionamiento continuo en forma corporal: seis controles por lado (proyección, anchura base, altura base, caída, volumen superior y espaciamiento).
-- Soporte de posturas asimétricas, inclinación, torsión, elevación de hombros, compresión de brazo, posturas supinas y laterales.
-- Simulación a paso fijo de 60 Hz apta para tiempo real en navegador (Three.js/WebGL).
-- Aplicación de cargas locales sobre la prenda mediante arrastre interactivo.
-- Transferencia a mallas arbitrarias: helper en Python que estima los controles de forma a partir de la superficie y mapea los offsets a cualquier número de vértices.
-- Integración con rigs de animación mediante guía de integración (RIG.md).
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes, visión ni audio.
+- Predicción de movimiento secundario de tejido blando en tiempo real a 60 Hz.
+- Generación de campos de desplazamiento 3D de 9 × 9 a partir de 24 controles por lado.
+- Historial de movimiento independiente por lado del cuerpo.
+- Control de forma mediante seis parámetros por lado.
+- Modelado de inmersión y carga en el antebrazo.
+- Soporte de carga de pesos safetensors en Python/PyTorch y despliegue en Three.js/WebGL.
+- No es un modelo de lenguaje: no soporta tool calling, generación de texto, visión ni capacidades multilingües.
 
 ## Casos de uso
 
-- Animación de personajes en navegador: el modelo ejecuta la simulación a 60 Hz con 763,2 kB de pesos, lo que permite animar personas con prenda ajustada en una página web sin servidor de física dedicado.
-- Prototipado interactivo de avatares: el diseñador cambia la forma corporal (ocho perfiles predefinidos más un par asimétrico) y reproduce los mismos tres segundos de movimiento para comparar cómo responde la prenda.
-- Previsualización de ropa deportiva en e-commerce: se aplica la carga local sobre la prenda arrastrando y se observa el desplazamiento en milímetros, útil para validar el ajuste antes de fabricar.
-- Integración en pipelines de animación 3D: el helper de Python transfiere los offsets a mallas de distinto recuento de vértices, permitiendo incorporar el movimiento secundario a personajes ya existentes en Blender u otro software.
-- Generación de datos sintéticos de cuerpo blando: el modelo aproxima un simulador físico con un coste computacional mínimo, útil para poblar datasets de animación o entrenar otros modelos de movimiento.
-- Educación e investigación en física de cuerpos blandos: la comparativa de 64 celdas y las trazas interactivas permiten estudiar el efecto de la forma y la postura sobre el equilibrio y la respuesta dinámica.
-- Evaluación de rigs: la guía RIG.md y la transferencia de offsets facilitan comprobar cómo se comporta un rig ante posturas extremas (alcance asimétrico, aterrizaje, liberación súbita).
+- Atelíer de retratos 3D en navegador: integrado en Goddess Collection, el modelo permite a artistas congelar un paso de carrera, cambiar la carga y comparar el asentamiento del cuerpo con «Adaptive spring blend» activado o desactivado, sin salir del navegador.
+- Animación de personajes en web: al ejecutarse sobre Three.js y WebGL con salida a 60 Hz, se puede incorporar a configuradores de personajes o portfolios interactivos donde el usuario orbita la cámara mientras el personaje se mueve.
+- Simulación de carrera y giro: el modelo predice el movimiento del tejido al correr, girar o detenerse, útil para demos de animación de personajes en tiempo real sin motor de física completo.
+- Prensa de moda virtual: la colección incluye 26 conjuntos, 68 poses y 11 escenas; el modelo permite previsualizar cómo se asienta la ropa durante poses como «Runway walk» o «fallSpin».
+- Educación y divulgación técnica: como modelo pequeño de 191.104 valores, sirve para explicar convoluciones temporales y movimiento secundario en charlas o talleres.
+- Prototipado de física blanda en GPU de consumo: su tamaño reducido permite experimentar con movimiento secundario en entornos de bajo coste antes de pasar a simuladores más pesados.
+- Integración en pipelines de captura de poses: al aceptar 24 controles por lado, puede conectarse a datos de captura de movimiento para generar movimiento secundario plausible en tiempo real.
 
 ## Benchmarks y rendimiento
 
-El autor publica el error RMSE en milímetros (vector 3D) frente al simulador maestro, promediado sobre todos los fotogramas y los 81 puntos libres de la superficie. La columna «forma fija» ejecuta los mismos pesos v2 con las seis entradas de forma a cero.
-
-| Conjunto de movimiento | Clips | v2 | v2 con forma fija | v1 |
-|---|---:|---:|---:|---:|
-| Test estándar | 1.024 | 0,582 | 4,131 | 5,784 |
-| Movimiento, postura y contacto (subconjunto) | 138 | 0,841 | 4,791 | 7,222 |
-| Formas y movimientos no vistos | 1.024 | 0,292 | 3,532 | 5,069 |
-| Flexión hacia delante | 128 | 0,093 | 4,950 | 5,269 |
-| Supino | 128 | 0,152 | 4,259 | 5,686 |
-| Decúbito lateral | 128 | 0,140 | 3,932 | 4,303 |
-| Alcance | 128 | 0,124 | 2,309 | 7,485 |
-| Compresión de brazo más contacto | 128 | 0,448 | 1,698 | 5,396 |
-| Torsión | 128 | 0,103 | 3,250 | 3,699 |
-| Aterrizaje | 128 | 0,379 | 3,748 | 4,387 |
-| Liberación súbita | 128 | 0,512 | 2,975 | 2,976 |
-
-Datos adicionales: en el test estándar, el percentil 95 del error puntual es de 1,150 mm y el peor error individual de 22,649 mm. La mayor RMSE por celda en las 64 celdas no vistas es de 0,741 mm (perfil «lower-set» en liberación súbita). En el test original de v1 con 512 clips de forma neutra, el RMSE es de 0,494 mm para v2 y 0,505 mm para v1; el error medio puntual de v2 sube ligeramente de 0,243 a 0,248 mm en ese conjunto. El modelo con forma reduce el RMSE en las 64 celdas frente a su ejecución con forma fija.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para los pesos (763,2 kB); el presupuesto de memoria lo domina la malla y el motor WebGL, no el modelo.
-- GPU recomendadas: cualquier GPU con soporte WebGL; en servidor, no requiere GPU (el modelo cabe en CPU).
-- Cabe en GPU de consumo: sí, en cualquier GPU integrada o dedicada con WebGL; también en móvil.
-- Opciones de despliegue: ejecución en navegador con Three.js y WebGL; PyTorch para inferencia offline; helper en Python para transferencia a mallas.
-- Latencia y throughput estimados: no disponible (se indica un paso de simulación fijo de 60 Hz en navegador, sin cifras de latencia publicadas).
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos (768.016 bytes en float32); el consumo real depende de los buffers de historial temporal y del renderizado WebGL.
+- GPU recomendadas: cualquier GPU compatible con WebGL 2.0; el modelo está pensado para ejecutarse en el navegador en telefonía móvil y sobremesa.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna, dado el tamaño reducido del checkpoint.
+- Opciones de despliegue: Three.js y WebGL en navegador; PyTorch para carga de safetensors en Python; Hugging Face Space para demo interactiva.
+- Latencia y throughput estimados: salida a 1/60 de segundo (60 Hz) en tiempo real; no se han publicado cifras de latencia ni throughput adicionales.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor compara v2 con su versión anterior (v1) y con el simulador maestro, pero no con alternativas de terceros.
-
-| Modelo | Parámetros | Contexto | Rendimiento (RMSE) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Yuzu SoftMotion 2 | 189.952 | No aplica | 0,582 mm (test estándar) | No disponible | Hugging Face |
-| Yuzu SoftMotion 1 | No disponible | No aplica | 5,784 mm (test estándar) | No disponible | Mencionado en la model card |
-| Simulador maestro (synthetic teacher) | No neuronal | No aplica | Referencia (0 mm) | No disponible | No distribuido |
+No disponible: no se han identificado modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo está entrenado contra un simulador sintético con forma de cuerpo de maniquí deportivo original, por lo que su generalización a anatomías o prendas muy distintas no está verificada.
-- Riesgo de alucinación: no aplica como tal, pero sí hay error de predicción; el peor error individual observado en el test estándar es de 22,649 mm, lo que puede ser visible en animaciones con requisitos de precisión milimétrica.
-- Limitaciones de contexto o idioma: no es un modelo de lenguaje; no procesa texto ni idiomas. Su dominio se limita a movimiento secundario de cuerpo blando a 60 Hz.
-- Restricciones de licencia para uso comercial: la licencia no está disponible en el repositorio, por lo que no se puede confirmar el uso comercial sin consultar al autor.
-- Caveats para producción: el modelo es un experimento independiente de Mercury Yuzu 3D Studio; el producto studio se mantiene por separado. La integración con rigs requiere seguir RIG.md y el helper de Python. Los resultados del test original muestran un ligero aumento del error medio puntual de v2 frente a v1 (0,243 a 0,248 mm) en forma neutra.
+- Licencia no disponible: no consta la licencia del checkpoint, por lo que el uso comercial queda sujeto a la decisión del autor y requiere verificación previa.
+- Ámbito muy específico: el modelo está diseñado para el personaje Mercury Yuzu y el estudio Goddess Collection; no hay evidencia de generalización a otros personajes o anatomías.
+- No es un modelo de lenguaje: no admite texto, visión, tool calling ni otras capacidades fuera de la predicción de movimiento secundario.
+- Idiomas no aplicables: al no procesar lenguaje, no hay soporte idiomático que evaluar.
+- Datos de entrenamiento no documentados: no se detalla el dataset, el número de muestras ni el proceso de entrenamiento, lo que dificulta evaluar sesgos o generalización.
+- Riesgo de artefactos: al ser un modelo de movimiento de 191.104 valores, puede producir artefactos en poses no vistas o configuraciones de forma extremas.
+- Dependencia de WebGL: el despliegue en navegador requiere compatibilidad con WebGL y Three.js; en dispositivos sin aceleración gráfica el rendimiento puede degradarse.
+- Sin benchmarks publicados: no hay métricas objetivas de calidad que permitan compararlo con alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/trend2003/yuzu-softmotion
-- Demo interactiva 3D (Space): https://huggingface.co/spaces/trend2003/yuzu-softmotion
-- Pesos: https://huggingface.co/trend2003/yuzu-softmotion/resolve/main/model.safetensors?download=true
-- Guía de integración de rigs: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/RIG.md
+- Hugging Face Space de demostración: https://huggingface.co/spaces/trend2003/yuzu-softmotion
+- Lab interactivo SoftMotion: https://trend2003-yuzu-softmotion.static.hf.space/?motion=run&load=hybrid&view=map
+- Pesos del modelo: https://huggingface.co/trend2003/yuzu-softmotion/resolve/main/model.safetensors?download=true
+- Repositorio GitHub v2.1.0: https://github.com/trend29999/yuzu-softmotion/releases/tag/v2.1.0
 - README en chino: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/README.zh.md
-- Informe de evaluación (64 celdas y distribuciones de error): https://huggingface.co/trend2003/yuzu-softmotion/blob/main/reports/evaluation.json
-- Informe de dataset y particiones: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/reports/dataset.json
-- Registro de entrenamiento: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/reports/training.json
-- Resultados del split original: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/reports/legacy.json
-- Mercury Yuzu 3D Studio: https://uncensorcloud.com/mercury-yuzu/?lang=en&utm_source=huggingface&utm_medium=model_card&utm_campaign=yuzu_softmotion
+- README en japonés: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/README.ja.md
+- Goddess Collection: https://uncensorcloud.com/goddess-collection/
+- Mercury Yuzu: https://uncensorcloud.com/mercury-yuzu/?lang=en
+- Documentación del personaje: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/docs/goddess-collection.md
+- Hoja de ruta: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/docs/roadmap.md
+- Informe de interés por personajes: https://huggingface.co/trend2003/yuzu-softmotion/blob/main/reports/character-interest.md
+- Actualizaciones del estudio: https://uncensorcloud.com/goddess-collection/updates/

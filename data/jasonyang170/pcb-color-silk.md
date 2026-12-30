@@ -2,104 +2,123 @@
 
 ## Resumen
 
-PCB-Color-Silk es un proyecto de código abierto publicado por el usuario JasonYANG170 en Hugging Face que no es un modelo de pesos en sentido estricto, sino una herramienta de generación de serigrafía (silkscreen) en color para placas PCB, orientada a EasyEDA (嘉立创 EDA). A partir del contorno de la placa, los pads, agujeros y la posición de componentes, genera una imagen PNG transparente alineada con el contorno de la placa, lista para importarse como imagen en la capa de serigrafía superior del editor EDA.
+PCB-Color-Silk es un paquete de herramientas y pesos publicado por JasonYANG170 en Hugging Face para generar serigrafía (silkscreen) en color de placas de circuito impreso (PCB) destinadas a EasyEDA (嘉立创 EDA Professional). Combina un modelo de texto a imagen FLUX.2 Klein 4B en cuantización Q4_K_M, un codificador de prompts Qwen3-4B Q4_K_M, el VAE de FLUX.2 y un pequeño modelo de composición basado en regresión ridge de 91 pesos que predice dónde es visible el motivo principal según las áreas imprimibles. La tarea que resuelve es concreta: dado un Gerber ZIP o un JSON de placa con contorno, pads, taladros y componentes, produce un PNG transparente alineado con el contorno para importarlo en la capa de serigrafía superior.
 
-El sistema combina un modelo de regresión de cresta (ridge regression) de 91 pesos, entrenado sobre 320 placas sintéticas y 102.400 puntos de muestreo, con modelos de texto a imagen preentrenados de terceros: FLUX.2 Klein 4B (en GGUF Q4_K_M) para generar la ilustración y Qwen3-4B (GGUF Q4_K_M) para codificar el prompt, más el VAE de FLUX.2. El repositorio no incluye esos pesos externos; el script de descarga los obtiene de ModelScope y el ejecutable de `stable-diffusion.cpp` (Vulkan) de GitHub.
+El punto relevante no es tanto la generación de imágenes como el pipeline de ingeniería que la rodea: extracción de geometría del Gerber, cálculo de zonas prohibidas (内缩 de 0,40 mm en el borde y expansión de 0,35 mm en zonas de exclusión), selección y recorte de la imagen generada contra dichas zonas, y verificación posterior del PNG. El paquete incluye ejecutables para Windows x64 con entorno Python autónomo y variantes para NPU Intel (OpenVINO IR) y Rockchip (RKNN/RKLLM para RK3576 y RK3588).
 
-Es relevante porque demuestra un flujo de trabajo completo y reproducible para aplicar ilustración generativa a la fabricación de PCB con proceso de serigrafía en color, con validación geométrica (márgenes de 0,40 mm y zonas prohibidas de 0,35 mm), comprobaciones de alineación del PNG y métricas cuantitativas de composición. La licencia del repositorio no está declarada, lo que limita su uso comercial hasta que el autor la especifique.
+La relevancia actual es acotada pero práctica: la serigrafía multicolor en EasyEDA existe como proceso comercial, y este proyecto automatiza una parte normalmente manual del flujo de diseño. El modelo subyacente (FLUX.2 Klein 4B) no ha sido ajustado con estilo PCB; la calidad estética de la ilustración es del modelo original y el componente propio solo controla geometría y encuadre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline híbrido: modelo de regresión de cresta (91 pesos) para composición + FLUX.2 Klein 4B (texto a imagen) + Qwen3-4B (codificador de prompt) + VAE de FLUX.2. El repositorio solo incluye el modelo de composición (`models/layout.npz`). |
-| Parametros totales | 7.982.059.135 elementos de tensor en el conjunto de componentes externos (3.875.544.576 FLUX.2 Klein 4B + 4.022.468.096 Qwen3-4B + 84.046.372 VAE + 91 pesos de composición) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje con ventana de contexto) |
-| Tipos de cuantizacion | GGUF Q4_K_M para FLUX.2 Klein 4B y Qwen3-4B |
-| Idiomas soportados | Chino (`zh`) para las descripciones de prompt; el resto del flujo (presets, CLI) está documentado en chino |
-| Licencia | No disponible (el repositorio no declara licencia; los modelos externos y el binario se rigen por sus licencias upstream) |
-| Formato de pesos | NPZ para el modelo de composición propio; GGUF Q4_K_M para los modelos externos; PNG como salida |
+| Arquitectura | Paquete de varios componentes: FLUX.2 Klein 4B (texto a imagen) + Qwen3-4B (codificador de prompts) + FLUX.2 VAE + modelo de composición ridge de 91 pesos; FLUX.2 Klein no disponible en detalle de arquitectura en la información proporcionada |
+| Parametros totales | 3.875.544.576 elementos en el tensor del componente FLUX.2 Klein 4B Q4_K_M; suma de componentes del paquete: 7.982.059.135 elementos en disco (incluye VAE y buffers) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M para FLUX.2 Klein 4B y para Qwen3-4B según los repositorios referenciados; VAE sin cuantización indicada |
+| Idiomas soportados | zh (chino) según metadatos; los prompts de ejemplo están en chino |
+| Licencia | no disponible en los metadatos del Hub; el repositorio incluye ficheros en `licenses/` (RUNTIME.md y WEIGHTS.md) con las licencias originales de cada componente |
+| Formato de pesos | GGUF (FLUX.2 Klein, Qwen3), ONNX (modelo de layout `models/layout.onnx`), OpenVINO IR y RKNN en las variantes Intel y Rockchip; VAE FLUX.2 en formato del paquete original; pesos de layout en NPZ |
+
+Otros datos del repositorio: tamaño del repo 5,5 GB; tres ficheros de pesos principales que suman aproximadamente 5,27 GB; pipeline declarado en el Hub: `text-to-image`; salida de imagen con lienzo de 1320 × 660 píxeles en el ejemplo incluido.
 
 ## Arquitectura y entrenamiento
 
-El componente propio es un modelo de regresión de cresta con 91 pesos que predice la visibilidad de la ilustración en función del área imprimible a varias escalas. Se entrenó con 320 placas sintéticas y 102.400 puntos de muestreo, y se evaluó sobre 80 placas sintéticas. El pipeline completo funciona en tres etapas: conversión del Gerber ZIP o del JSON de placa a un `board.json` con objetos reconocidos (GKO, GTS, GTO, GTA y archivos DRL), cálculo de la zona imprimible (margen interior de 0,40 mm y zonas prohibidas a 0,35 mm), y generación de la imagen. En los presets que usan modelo de texto a imagen (`jade`, `mountains`, `orbit`, `ocean`), Qwen3-4B codifica el prompt y FLUX.2 Klein 4B genera la ilustración, que se recorta y encuadra según la sugerencia de composición. Los presets `beast` y `tape` son puramente geométricos, se ejecutan en CPU y no requieren pesos de texto a imagen.
+FLUX.2 Klein 4B es el generador de imágenes de Black Forest Labs a partir del cual se construye este paquete; se distribuye aquí en cuantización Q4_K_M con el repositorio `unsloth/FLUX.2-klein-4B-GGUF`. Qwen3-4B, también en Q4_K_M, se emplea para codificar el prompt de texto. El VAE de FLUX.2 decodifica la imagen latente. El componente verdaderamente entrenado por el autor del paquete es el modelo de composición: una regresión ridge de 91 coeficientes que, a partir de la proporción de área imprimible en 12 ventanas de distinto tamaño, predice la visibilidad del motivo principal en cada posición candidata de la placa.
 
-FLUX.2 Klein y Qwen3 se usan con sus pesos preentrenados, sin ajuste fino de estilo PCB. La innovación principal no está en los modelos generativos, sino en la capa de composición y validación: máscara transparente que deja libres los taladros, pads y zonas prohibidas, comprobación de alineación del PNG con el contorno, control de tamaño de archivo (menos de 2.000.000 de bytes) y generación de un `report.json` con distancias mínimas. El entrenamiento se reproduce con `python -m tools.train_layout`.
+La articulación entre ambos mundos es determinista: para temas fijos (por ejemplo, las máquinas con ojos y colmillos o el reproductor de casete) las posiciones se leen directamente de las coordenadas de taladros y pads sin pasar por la regresión. Para ilustraciones generadas con FLUX (`mountains`, `orbit`, `ocean`, `jade`), el modelo de composición propone la zona principal y el pipeline recorta y escala la imagen según las áreas imprimibles. Las restricciones geométricas —inserción de 0,40 mm desde el borde y expansión de 0,35 mm de las zonas prohibidas— se aplican en el cálculo del PNG final.
+
+El entrenamiento del modelo de composición usó 320 placas sintéticas con 102.400 puntos de muestreo y 80 placas sintéticas de test. Las métricas publicadas son de geometría, no de estética: error absoluto medio de 0,00604 en la predicción de visibilidad frente a 0,04030 de una línea base de ventana única, y separación media de 0,00526 respecto al mejor punto de la placa frente a 0,08470 de la línea base. Los resultados se acompañan de una verificación de ida y vuelta de 6/6 PNG sobre la misma placa de ejemplo, todos con la misma máscara transparente. No se indica que FLUX.2 Klein o Qwen3 hayan recibido ajuste fino específico para PCB.
 
 ## Capacidades
 
-- Generación de serigrafía ilustrada en color alineada con el contorno de la placa, en PNG con transparencia.
-- Composición automática: localiza la zona imprimible óptima según pads, taladros y contorno, dentro de un modelo de regresión de 91 pesos.
-- Modo geométrico determinista sin modelos generativos (`beast`, `tape`): usa agujeros de montaje, slots, pads y dispositivos como elementos del dibujo.
-- Generación de ilustración de placa completa o de fondo/textura mediante texto en chino (`--prompt`, presets `jade`, `mountains`, `orbit`, `ocean`).
-- Importación de Gerber ZIP (capas GKO, GTS, GTO, GTA y DRL) y conversión a JSON de placa.
-- Verificación de alineación y distancias mínimas mediante `pcb_silk.check_png` y `report.json`.
-- Interfaz de escritorio con Tkinter (`app.py`) y lanzador de Windows (`启动彩印.cmd`).
-- No incluye tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades conversacionales.
+- Generación de ilustraciones completas de placa y de texturas de fondo mediante FLUX.2 Klein 4B a partir de prompts en texto; los prompts de ejemplo están en chino.
+- Temas predefinidos que no dependen de FLUX: `beast` y `tape` usan las coordenadas de taladros y pads para colocar ojos, colmillos, bobinas o botones.
+- Temas que combinan generación y composición: `mountains`, `orbit`, `ocean` y `jade`.
+- Composición automática de la imagen según la geometría de la placa: el modelo ridge decide dónde es visible el motivo principal y el pipeline ajusta escala y recorte.
+- Análisis de Gerber ZIP: extracción de contorno (GKO), máscara de soldadura superior (GTS), serigrafía superior (GTO), máscara adhesiva superior (GTA) y archivos DRL de taladros, para construir el JSON de placa.
+- Cálculo de zonas prohibidas a partir de los pads, taladros, componentes y contorno, con márgenes configurables (0,40 mm y 0,35 mm por defecto).
+- Verificación del PNG generado (`pcb_silk.check_png`) de forma independiente a la generación.
+- Inferencia local completa, sin red, con runtime autónomo en Windows x64 y entrada de GUI Tk para abrir Gerber o JSON de placa.
+- Ejecución opcional en NPU Intel (OpenVINO IR) y en placas Rockchip RK3576/RK3588 (RKNN), con el modelo de composición como carga principal en dichos dispositivos.
+- Exportación a ONNX del modelo de layout mediante `tools.export_layout`.
+- No hay soporte de tool calling, agentes, visión ni razonamiento multi-paso; el modelo de texto a imagen y el codificador de prompts son los eslabones del pipeline de imagen, no asistentes de lenguaje.
 
 ## Casos de uso
 
-- Personalización estética de placas de desarrollo y hobby: aplicar una ilustración de placa completa (por ejemplo, paisaje de montaña o motivo oceánico) a una PCB de la EDA para obtener un acabado visual distintivo antes de fabricar.
-- Serigrafía funcional con motivos reconocibles: usar un par de agujeros de montaje como ojos y los pads de una fila como dientes para crear un motivo de criatura en placas didácticas o de exposición.
-- Prototipos de producto con imagen de marca: generar la serigrafía de una placa pequeña (44 × 22 mm en el ejemplo) respetando sacrificios de margen y zonas prohibidas, lista para importar en EasyEDA.
-- Verificación previa de composición: ejecutar el modelo de composición y el comprobador de PNG para confirmar que la ilustración no invade taladros, pads ni zonas prohibidas antes de exportar los archivos de fabricación.
-- Automatización de pipeline de diseño de PCB: integrar `pcb_silk.gerber_board` y `infer.py` en un flujo CI para generar y validar la serigrafía en cada versión de placa, aprovechando `--out` y las comprobaciones de `check_png`.
-- Docencia y demostraciones de EDA: el modo geométrico en CPU permite generar ejemplos sin GPU ni descarga de pesos, útil en entornos de aula.
-- Exploración de serigrafía generativa: experimentar con prompts en chino y distintas semillas (`--seed`) para comparar composiciones sobre una misma placa.
+- Producción de serigrafía multicolor en placas de hobby en EasyEDA: exportar el Gerber ZIP de la placa, convertirlo con `pcb_silk.gerber_board`, ejecutar `infer.py` con el tema deseado e importar `import.png` con «放置原图» alineando al rectángulo exterior del contorno. Encaja porque el PNG ya está recortado y verificado contra las zonas imprimibles.
+- Customización estética de placas de enseñanza o entrenamiento: usar el tema `mountains` o `orbit` para placas con fechas, asignaturas o logos internos, sin tocar el diseño eléctrico. La composición automática evita tapar pads y taladros.
+- Generación de pruebas de proceso en una línea de fabricación: se puede ejecutar con `--art` sobre los ejemplos incluidos para validar el pipeline sin descargar los pesos de FLUX, lo que permite comprobar la calibración de ventana y márgenes de serigrafía de la máquina antes de un lote real.
+- Placas para robótica educativa con temas temáticos: `beast` o `tape` ubican de forma determinista ojos o bobinas en los agujeros de montaje, de modo que la serigrafía queda integrada con la mecánica del robot sin trabajo manual de alineación.
+- Integración en un flujo de CI de diseño electrónico: ejecutar `gerber_board` e `infer.py` en un job que valide que un cambio de layout no invalida las zonas prohibidas ni los márgenes de la serigrafía, usando `check_png` como test de regresión.
+- Proyecto sobre placa de bajo coste (RK3576 o RK3588): usar la variante RKNN/RKLLM para generar la serigrafía directamente en la propia placa que alimenta un dispositivo educativo, con el modelo de layout como única carga de NPU.
+- Prototipado offline en un portátil: la variante Intel con OpenVINO IR funciona en CPU, NPU AI Boost o iGPU, útil para iterar sobre prompts con `--seed` y `--prompt` en un portátil sin GPU dedicada.
+- Edición de artes existentes: aportar una ilustración concreta mediante `--art` y dejar que el pipeline ajuste escala y recorte para que los detalles queden dentro del área imprimible, caso típico de placas con logotipos propios.
+- Revisión previa a fabricación: usar los `board.json` y `report.json` que emite cada ejecución para revisar las distancias mínimas y que la alternativa de seguridad (0,40 mm en el borde, 0,35 mm en zonas de exclusión) se cumple antes de enviar el pedido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible, ya que no es un modelo de lenguaje. Sobre el modelo de composición sí se publican métricas internas de evaluación geométrica:
+Resultados publicados por el autor: son métricas del modelo de composición, no del generador de imágenes.
 
-| Metrica | Baseline de ventana unica | Modelo de composicion |
+| Métrica | Línea base de ventana única | Modelo de composición |
 |---|---:|---:|
-| Error absoluto medio de prediccion de visibilidad (↓) | 0,04030 | 0,00604 |
-| Puntuacion de objetivo sintetico en posicion recomendada (↑) | 0,87397 | 0,95340 |
-| Diferencia respecto a la mejor posicion de la placa (↓) | 0,08470 | 0,00526 |
+| Error absoluto medio en visibilidad predicha (↓) | 0,04030 | 0,00604 |
+| Puntuación sintética del objetivo en la posición recomendada (↑) | 0,87397 | 0,95340 |
+| Diferencia media respecto a la mejor posición de la placa (↓) | 0,08470 | 0,00526 |
 
-Además, `evaluation.json` registra que las 6/6 imágenes PNG de la placa de ejemplo superaron la comprobación independiente de relectura con la misma máscara transparente. El autor advierte que estas métricas miden el comportamiento geométrico y no la calidad estética de la ilustración ni el resultado real de impresión.
+Evaluación complementaria del pipeline: 6/6 PNG de la placa de ejemplo pasan la verificación independiente de lectura con la misma máscara transparente. Entrenamiento sobre 320 placas sintéticas con 102.400 puntos y validación sobre 80 placas sintéticas. El propio README advierte que estas cifras miden geometría y no evalúan la calidad estética ni la impresión física.
+
+No se han publicado resultados de benchmarks de FLUX.2 Klein 4B ni de Qwen3-4B en la información disponible, ni comparativas con otros generadores de imágenes.
 
 ## Requisitos de hardware
 
-- Los presets `beast` y `tape` funcionan solo con CPU tras instalar las dependencias de Python 3.12 o superior.
-- Los presets con texto a imagen (`jade`, `mountains`, `orbit`, `ocean`) requieren una GPU con soporte de Vulkan y drivers actualizados; el dispositivo por defecto es `vulkan0`.
-- Descarga de pesos estimada en unos 5,27 GB (FLUX.2 Klein 4B Q4_K_M, Qwen3-4B Q4_K_M y VAE de FLUX.2), más espacio adicional para la fusión de fragmentos durante la instalación.
-- La VRAM exacta de inferencia no está publicada; el autor diferencia explícitamente el tamaño en disco de la memoria de ejecución.
-- Opciones de despliegue: `stable-diffusion.cpp` (Vulkan) para inferencia local, con ejecutable de la release `master-1352-400a530`; el resto del flujo es Python puro (CLI `infer.py`, app Tkinter `app.py`).
-- La descarga automática (`setup_models.py`) está orientada a Windows x64; otros sistemas requieren adaptar el script o descargar los pesos manualmente.
-- Latencia y throughput: no disponibles.
+- La inferencia con los temas `beast` y `tape` es solo CPU: tras instalar las dependencias de `requirements.txt`, funciona sin descargar los 5,27 GB de pesos de FLUX. El README lo recomienda como flujo offline mínimo.
+- Para la generación con FLUX.2 Klein 4B + Qwen3-4B + VAE, el repo suma unos 5,27 GB de pesos; el tamaño en disco es distinto de la memoria en ejecución. Los tres pesos son Q4_K_M y la ejecución se hace local con el binario incluido. No se indica uso de VRAM exacto.
+- En Windows, el backend por defecto es Vulkan en GPU; existe `--backend cpu` para ejecutar con CPU cuando no hay una GPU Vulkan adecuada. El entorno autónomo incluido ocupa el tamaño extra descomprimido al primer arranque, sin cifra concreta en la información disponible.
+- Variante Intel: OpenVINO IR para NPU AI Boost, iGPU o CPU; la documentación está en `docs/intel.md` y no incluye cifras de latencia en la información disponible.
+- Variante Rockchip: modelos RKNN independientes para RK3576 y RK3588, con datos de simulación en `docs/device_metrics.json`; no hay medidas de rendimiento real en la información disponible para estos dispositivos.
+- No se recomienda una GPU concreta en la información disponible; el repo indica, sin modelo de GPUs, que hace falta una tarjeta con Vulkan en Windows. A100, H100 o RTX 4090 no se mencionan.
+- Opciones de despliegue: ejecutable autónomo (`start.cmd`), CLI con Python ≥3.12, GUI Tk (`app.py`), ONNX Runtime para el modelo de layout (`--layout-device onnx`), OpenVINO IR, RKNN/RKLLM, y entorno autónomo `.portable-w1\python.exe` en el paquete de Windows.
+- No se dan cifras de latencia ni de throughput para los modelos de imagen en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se ha encontrado una comparativa con modelos similares en la información disponible. El proyecto combina un generador de texto a imagen de propósito general (FLUX.2 Klein 4B) con una capa específica de composición para PCB; no se dispone de datos de otros proyectos de serigrafía generativa que sirvan de referencia.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PCB-Color-Silk (JasonYANG170) | FLUX.2 Klein 4B (3,87 B) + Qwen3-4B + VAE + 91 pesos de layout; 7,98 B en disco | No aplica | Serigrafía de PCB en EasyEDA y texto a imagen | No disponible en el Hub; depende de las licencias de FLUX.2 Klein y Qwen3-4B, detalladas en `licenses/` | Hugging Face, Windows x64, Intel, Rockchip |
+| FLUX.2 Klein 4B (`black-forest-labs/FLUX.2-klein-4B`) | 3,87 B en la cuantización aquí usada | No aplica | Texto a imagen genérico | Del fabricante; no disponible en esta ficha | Hugging Face |
+| Qwen3-4B (`Qwen/Qwen3-4B-GGUF`) | 4,02 B en Q4_K_M | No disponible en esta ficha | LLM de texto (codifica prompts) | Del fabricante; no disponible en esta ficha | Hugging Face |
+| FLUX.2-klein-4B-EDA-Silkscreen-Intel-NPU (mismo autor) | Mismos pesos base y 91 pesos de layout | No aplica | Igual, con OpenVINO IR | El mismo paquete | Disponible en el mismo perfil del autor |
+| FLUX.2-klein-4B-EDA-Silkscreen-RKNN-RKLLM (mismo autor) | Mismos pesos base y 91 pesos de layout | No aplica | Igual, para placas Rockchip | El mismo paquete | Disponible en el mismo perfil del autor |
 
-| Proyecto | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| PCB-Color-Silk | 91 pesos propios + 7,982B en componentes externos | No aplica | No disponible | Hugging Face (repo sin pesos generativos) |
-| Alternativas | No disponible | No disponible | No disponible | No disponible |
+No se han encontrado en la información disponible otros generadores de serigrafía de PCB con los que comparar. La comparabilidad real de este paquete con FLUX.2 Klein 4B por separado es la del componente generador en sí, mientras que el valor diferencial está en el modelo de layout y las utilidades de Gerber.
 
 ## Limitaciones y advertencias
 
-- La licencia del repositorio no está declarada, por lo que no se puede asumir uso comercial permitido; las licencias de FLUX.2 Klein 4B, Qwen3-4B y `stable-diffusion.cpp` son independientes y hay que revisarlas.
-- Solo cubre la cara superior de una placa única (`单板顶面`); no contempla placas de dos caras, paneles ni caras inferiores.
-- La comprobación de alineación solo cubre los objetos registrados en el `board.json`; los requisitos reales de proceso, panelización y el registro final de la imagen deben verificarse frente al pedido de fabricación.
-- Requiere complementar manualmente zonas prohibidas (tornillos, cables) que el Gerber no marca.
-- Los presets `beast` y `tape` necesitan un par de agujeros circulares de altura aproximadamente igual a izquierda y derecha; sin ellos hay que usar otro preset.
-- Los modelos de texto a imagen no están ajustados al estilo PCB: pueden producir ilustraciones no imprimibles o de estética inadecuada; el propio autor indica que las métricas no evalúan belleza ni resultado de impresión.
-- La salida está limitada a archivos de menos de 2.000.000 de bytes (ejemplo: 1320 × 660 px).
-- El flujo de descarga automática está orientado a Windows x64 y necesita GPU con Vulkan.
-- Riesgo de sesgos y alucinación del generador de imágenes: prompts e ilustraciones generadas pueden incluir contenido no deseado o inapropiado para una placa; conviene revisar la imagen antes de fabricar.
-- El idioma de los prompts es chino; no se documenta soporte de instrucciones en castellano.
-- El repositorio tiene tamaño 0,0 GB: no contiene los pesos de los modelos generativos ni el binario de Vulkan.
+- Solo se soporta la cara superior de una placa única: el README indica explícitamente «目前支持单板顶面». Placas de doble cara o paneles con varias placas no están cubiertos.
+- El flujo de Gerber requiere exportar GKO, GTS, GTO, GTA y todos los archivos DRL en un mismo ZIP y revisar a mano que la orientación del contorno y los componentes sean correctos; los taladros de tornillo y cables no extraídos del Gerber deben añadirse como zonas prohibidas manualmente.
+- La verificación `check_png` solo cubre los objetos registrados en el JSON de placa; los requisitos reales de fabricación y la alineación final en el pedido hay que revisarlas aparte.
+- Límite de tamaño de archivo: menos de 2.000.000 bytes, según el README.
+- El modelo subyacente está entrenado para chino; los prompts de `--prompt` se ofrecen en chino y el resto de idiomas no está garantizado.
+- FLUX.2 Klein no está ajustado con estilo PCB: el propio README dice que no se hizo ajuste fino. La calidad estética de la ilustración no se evalúa, y los benchmarks miden solo geometría.
+- La evaluación del modelo de layout se ha hecho sobre placas sintéticas, no sobre placas reales de usuario; la separación entre simulación y producción no está medida en la información disponible.
+- El modelo de layout de los RK se ha validado en simulador (`docs/device_metrics.json`), no en placa real según la información disponible.
+- Riesgo de alucinación visual: el modelo de texto a imagen puede dibujar texto o formas que se solapen con pads y taladros; el pipeline mitiga la geometría con la máscara transparente, no el contenido generado.
+- La licencia del repositorio no aparece en los metadatos del Hub; para uso comercial del paquete hay que revisar `licenses/RUNTIME.md` y `licenses/WEIGHTS.md`, que contienen las licencias de los componentes (FLUX.2 Klein, Qwen3, VAE), además de los términos de uso de los modelos originales.
+- Los pesos de FLUX.2 Klein están en cuantización Q4_K_M y el VAE sin cuantizar; el paquete no ofrece cuantizaciones alternativas.
+- Hay que descargar el repositorio completo con `hf download --local-dir` o iniciar desde el entorno autónomo; bajar solo scripts o punteros LFS deja sin pesos al ejecutable.
+- No hay soporte para contenido visual (fotos, logotipos) fuera del pipeline `--art`; la funcionalidad no cubre renderizado 3D del PCB.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/JasonYANG170/PCB-Color-Silk
-- FLUX.2 Klein 4B GGUF (unsloth): https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/JasonYANG170/PCB-Color-Silk
+- Variante para Intel NPU: https://huggingface.co/JasonYANG170/FLUX.2-klein-4B-EDA-Silkscreen-Intel-NPU
+- Variante para Rockchip: https://huggingface.co/JasonYANG170/FLUX.2-klein-4B-EDA-Silkscreen-RKNN-RKLLM
+- FLUX.2 Klein 4B GGUF: https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF
 - Qwen3-4B GGUF: https://huggingface.co/Qwen/Qwen3-4B-GGUF
-- FLUX.2 Klein 4B (Black Forest Labs): https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- stable-diffusion.cpp (release concreta): https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1352-400a530
-- Documentación de EasyEDA: importación de imágenes: https://prodocs.lceda.cn/cn/pcb/place-image/
-- Documentación de EasyEDA: serigrafía en color: https://prodocs.lceda.cn/cn/pcb/other-draw-colorful-silkscreen/
-- Documentación del proyecto (en el repo): `docs/board-format.md`, `docs/layout.md`, `docs/model_size.json`, `examples.md`, `evaluation.json`
+- FLUX.2 Klein 4B (modelo original): https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Documentación de EasyEDA, importación de imagen: https://prodocs.lceda.cn/cn/pcb/place-image/
+- Documentación de EasyEDA, serigrafía en color: https://prodocs.lceda.cn/cn/pcb/other-draw-colorful-silkscreen/
+- Ficheros del repositorio citados en la model card: `examples.md`, `docs/intel.md`, `docs/rockchip.md`, `docs/arm64.md`, `docs/board-format.md`, `docs/layout.md`, `docs/model_size.json`, `docs/device_metrics.json`, `evaluation.json`, `prompts.json`, `licenses/RUNTIME.md`, `licenses/WEIGHTS.md`
+- No se han encontrado papers, blogs externos, demos ni repositorios de GitHub en la información disponible.

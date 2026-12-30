@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Q-ToolCall-50M-Sovereign es un checkpoint de investigación de 50 millones de parámetros desarrollado por Thomas D. Jarvis (JE Horizon LLC) dentro de la familia de especialistas Qovaryx. Su tarea declarada es el borrador de nombres de herramientas y argumentos en formato de texto estructurado (tool-call drafting), es decir, generar la estructura de una llamada a función a partir de una entrada textual. El nombre del repositorio es un identificador histórico y el propio autor lo describe como un artefacto de investigación exploratoria archivado.
+Q-ToolCall-50M-Sovereign es un checkpoint de investigación archivado de aproximadamente 50 millones de parámetros, desarrollado por tjarvis91 (Thomas D. Jarvis / JE Horizon LLC) como parte de la suite de especialistas estrechos Q-50M Sovereign. Su tarea prevista es el borrador de llamadas a herramientas: generar nombres de herramienta y argumentos en un formato de texto estructurado a partir de una entrada textual.
 
-El modelo se construye sobre un decoder personalizado de 12 capas, anchura 512 y vocabulario de 32.000 tokens, derivado por fine-tuning del checkpoint base `tjarvis91/qovaryx-50m-scratch-base`. No es un release estándar de Transformers: requiere importar `FinanceDecoder` y `DecoderConfig` desde el paquete `bleeding_edge.model.decoder`, que no está incluido en el repositorio, por lo que no puede cargarse con `AutoModel` ni con las herramientas habituales de inferencia.
+Se trata de un decodificador personalizado de 12 capas, anchura 512 y vocabulario de 32.000 tokens, afinado a partir del checkpoint base tjarvis91/qovaryx-50m-scratch-base. El autor lo clasifica explícitamente como artefacto exploratorio archivado que no se ejecuta en ningún instalador de escritorio en producción, y advierte de que la puntuación publicada procede de un fixture interno de tan solo 60 filas.
 
-Su relevancia es limitada y de carácter documental. El autor advierte explícitamente de que el checkpoint está archivado (diciembre de 2026), no se ejecuta en ningún instalador de escritorio en producción y su evaluación se reduce a un fixture interno de 60 filas con una puntuación de 60/60 (intervalo de confianza binomial de Clopper-Pearson del 95 %: [0,940, 1,000]). No existe ninguna afirmación de preparación para producción ni de precisión general.
+Su relevancia es limitada y de carácter metodológico: ilustra el enfoque de especialistas compactos de dominio estrecho para formateo estructurado en inferencia local, pero no constituye una base para uso en producción ni para integración en pipelines reales de tool calling.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only personalizado (`FinanceDecoder`, paquete `bleeding_edge.model.decoder`) |
-| Parametros totales | 50M (aproximado, según nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Decodificador personalizado (decoder-only), 12 capas, anchura 512 |
+| Parametros totales | Aproximadamente 50M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.pt`), más `config.json`, `tokenizer.json` y `release.json` |
-
-Especificaciones adicionales declaradas en la configuración: anchura 512, 12 capas, vocabulario de 32.000 tokens.
+| Formato de pesos | PyTorch (`pytorch_model.pt`), con `config.json` y `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 12 capas y anchura 512 con un vocabulario de 32.000 tokens, implementado como una clase personalizada (`FinanceDecoder`) con su propia configuración (`DecoderConfig`). El modelo se obtiene por fine-tuning del checkpoint base `qovaryx-50m-scratch-base`, que el autor describe como un artefacto de inicialización aleatoria separado cuyos pesos y vocabulario no son intercambiables con este release. El repositorio no incluye el paquete fuente necesario para cargar el modelo.
+El modelo emplea un decodificador personalizado, no un transformer estándar de Hugging Face, con anchura 512, 12 capas y vocabulario de 32.000 tokens. El cargador histórico importa las clases `FinanceDecoder` y `DecoderConfig` del paquete `bleeding_edge.model.decoder`, que no se distribuye en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a esa instalación del paquete fuente. Por tanto, no es un release estándar de `AutoModel` de Transformers.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. La evaluación registrada en `release.json` corresponde a un fixture interno de 60 filas con métrica `json_content`, con resultado 60/60; el autor aclara que el intervalo de confianza del 1,0 generado por bootstrap es degenerado (varianza cero) y que la cota correcta de Clopper-Pearson es [0,940, 1,000].
+El checkpoint deriva por afinado (finetune) del modelo base `tjarvis91/qovaryx-50m-scratch-base`, un artefacto separado con inicialización aleatoria cuya terminología y pesos no son intercambiables con este release. No se documenta el número de tokens de entrenamiento, la composición del dataset, ni el uso de RLHF, DPO u otras técnicas de alineación. Tampoco se describe ninguna innovación técnica de inferencia (decodificación especulativa, atención lineal u otras).
 
 ## Capacidades
 
-- Generación de texto orientada a una tarea muy concreta: borrador de nombre de herramienta y argumentos en formato de texto estructurado.
-- Producción de salidas en formato JSON estructurado (métrica de evaluación `json_content`).
-- Modelo decoder-only de propósito general limitado por su tamaño (50M) y por el alcance estrecho de su fine-tuning.
-- Soporte de tool calling / function calling: únicamente como borrador de la llamada; el autor subraya que la salida no autoriza la ejecución de ninguna herramienta y que debe validarse el esquema y los permisos antes de su uso.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Capacidades especiales (modo thinking, visión, audio, agentes multi-paso): no disponibles.
+- Generación de texto orientada a una única tarea estrecha: borrador de nombre de herramienta y argumentos en formato de texto estructurado.
+- Formateo de esquema determinista según el fixture interno del autor.
+- No se documenta soporte de tool calling real ni ejecución de herramientas: el autor indica que una salida del modelo no autoriza a ejecutar ninguna herramienta.
+- No se documenta soporte de razonamiento multi-paso ni de agentes.
+- No se documentan capacidades multilingües más allá del inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de esquemas de tool calling: usar el modelo para generar borradores de argumentos JSON que luego se validan contra un JSON Schema antes de invocar la herramienta real, aprovechando su especialización en texto estructurado.
-- Investigación sobre modelos pequeños especializados: servir como referencia reproducible de un fine-tuning de 50M para estudiar el comportamiento de un decoder personalizado en tareas de extracción estructurada.
-- Generación de fixtures de prueba: producir ejemplos sintéticos de llamadas a herramientas para poblar suites de tests de validadores de esquema, siempre con revisión posterior.
-- Docencia y experimentación: ilustrar el flujo completo de un especialista de tool-call drafting, incluida la necesidad de validación de esquema y permisos.
-- Preprocesado en pipelines internos de investigación: como paso de borrador de estructuras que un sistema determinista posterior verifica y normaliza.
-- Análisis de riesgos de seguridad en tool calling: estudiar cómo un modelo pequeño puede generar llamadas malformadas o no autorizadas y diseñar defensas de validación en consecuencia.
-
-Ninguno de estos casos debe plantearse en producción sin validación de esquema, control de permisos y revisión humana, tal como exige el propio autor.
+- Prototipado de borradores de llamadas a herramientas en entornos locales de investigación: el modelo puede generar una propuesta de nombre y argumentos en texto estructurado que después se valida contra un esquema antes de cualquier uso.
+- Generación de datos sintéticos de entrenamiento para formateo de tool calls: se pueden producir pares entrada-salida de esquema para ampliar datasets de afinado, siempre con validación posterior.
+- Experimentación académica con especialistas compactos: sirve para estudiar el compromiso entre tamaño (50M) y seguimiento de formato estructurado en tareas de dominio muy acotado.
+- Evaluación de metodología de benchmarking: el caso ilustra cómo interpretar intervalos de confianza exactos (Clopper-Pearson) en fixtures pequeños y por qué no deben citarse cotas degeneradas de bootstrap.
+- Estudio de portabilidad de checkpoints personalizados: permite analizar los requisitos de reproducibilidad cuando el cargador depende de un paquete fuente no incluido en el repositorio.
+- Docencia sobre limitaciones de los especialistas estrechos: ejemplo práctico de por qué una puntuación alta en un fixture de 60 filas no implica generalización a esquemas o documentos no vistos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Evaluación | Resultado | Alcance |
 |---|---|---|
-| Fixture interno `json_content` | 60/60 (media = 1,000) | n = 60 filas; IC 95 % Clopper-Pearson [0,940, 1,000] |
+| Fixture interno de retención, métrica `json_content` | 60 / 60 (media = 1.000) | n = 60 filas, fixture interno del autor |
+| Intervalo de confianza binomial exacto (95%, Clopper-Pearson) | [0,940, 1,000] | Mismo fixture de n = 60 |
+| Bootstrap de varianza cero | `ci_lower = 1.0` (degenerado; no debe citarse) | Mismo fixture de n = 60 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte explícitamente de que un fixture interno de 60 filas no establece rendimiento en entradas arbitrarias, documentos desconocidos, esquemas distintos ni flujos desplegados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor advierte de que un fixture de 60 filas no establece rendimiento en entradas arbitrarias, documentos desconocidos, esquemas distintos ni flujos desplegados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño (50M parámetros) cabría en cualquier GPU consumer, pero la carga requiere el paquete fuente `bleeding_edge.model.decoder`, no incluido.
-- GPU recomendadas: no disponibles; cualquier GPU con suficiente memoria para un modelo de 50M sería suficiente en teoría.
-- ¿Cabe en GPU consumer? Sí por tamaño, pero la falta del cargador compatible impide confirmarlo en la práctica.
-- Opciones de despliegue: no es compatible con `AutoModel` de Transformers ni, por tanto, con vLLM, TGI o llama.cpp de forma directa. Requiere el paquete fuente del autor, que no está publicado en el repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con aproximadamente 50M de parámetros en pesos PyTorch de precisión completa, el checkpoint ocupa del orden de 0,2 GB (tamaño del repositorio), por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer (por ejemplo, RTX 3060 o superiores) sería suficiente en términos de memoria.
+- Cabe en GPU consumer: sí, por el tamaño del checkpoint (0,2 GB de repositorio).
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. El cargador histórico requiere el paquete fuente `bleeding_edge.model.decoder`, no incluido en el repositorio; no es un release estándar de `AutoModel`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (especialistas de tool-call drafting de ~50M) con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Q-ToolCall-50M-Sovereign | ~50M | No disponible | Apache-2.0 | Hugging Face (archivado) | Especialista estrecho en borrador de tool calls; cargador personalizado no incluido |
+| Qovaryx-50m-scratch-base | ~50M | No disponible | No disponible | Hugging Face | Modelo base aleatorio, pesos y vocabulario no intercambiables |
+| Otros especialistas Q-50M Sovereign (Q-RAG, Q-Coder, etc.) | ~50M | No disponible | No disponible | Hugging Face | Misma familia; tareas distintas (RAG, código, extracción) |
+
+No se dispone de comparativas con modelos de tool calling de propósito general en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint archivado: el autor lo califica como artefacto de investigación exploratoria y confirma que no se ejecuta en ningún instalador en producción.
-- No es un release estándar de Transformers: requiere el paquete `bleeding_edge.model.decoder`, no incluido en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a la instalación del paquete fuente.
-- El checkpoint base público de inicialización aleatoria (`qovaryx-50m-scratch-base`) es un artefacto separado; sus pesos y vocabulario no son intercambiables con este release.
-- Evaluación muy limitada: solo 60 filas internas; el autor pide no citar 1,0 como cota de confianza y ofrece [0,940, 1,000] como intervalo correcto.
-- Riesgo de alucinación y salidas inválidas: el autor indica que la tarea descrita no garantiza salidas correctas, válidas o seguras; debe validarse el esquema y los permisos antes de cualquier uso.
-- Una salida del modelo no autoriza la ejecución de ninguna herramienta.
-- Clasificación no equivale a señal de trading: el autor subraya que las salidas de clasificación o texto estructurado no constituyen señal de trading ni recomendación de inversión, y que las puntuaciones del fixture no implican capacidad predictiva financiera.
-- Licencia Apache-2.0 declarada en los metadatos, pero el autor no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento histórico, componente de runtime o dependencia downstream.
-- Idioma: solo inglés; sin soporte multilingüe declarado.
-- Sin datos sobre sesgos conocidos, longitud de contexto ni cuantizaciones disponibles.
+- Artefacto de investigación archivado: el autor indica que no se ejecuta en ningún instalador de escritorio en producción y que no hay declaración de preparación para producción ni de precisión general.
+- Evaluación muy limitada: el resultado de 60/60 procede de un fixture interno de n = 60 filas; el intervalo exacto de Clopper-Pearson al 95% es [0,940, 1,000] y el `ci_lower = 1.0` del bootstrap es degenerado y no debe citarse como cota.
+- Riesgo de alucinación y de formato inválido: el autor pide validar esquema y permisos antes de usar cualquier salida; una salida del modelo no autoriza la ejecución de una herramienta.
+- Dependencias no incluidas: el cargador requiere `FinanceDecoder` y `DecoderConfig` de `bleeding_edge.model.decoder`, paquete fuente ausente en el repositorio; el runtime compilado de Q-Office-Suite no lo sustituye.
+- Intercambiabilidad: el modelo base `qovaryx-50m-scratch-base` es un artefacto aleatorio separado y no intercambiable en pesos ni vocabulario.
+- Idiomas: solo inglés (en).
+- Sesgos conocidos: no se documentan sesgos en la información disponible.
+- Licencia: Apache-2.0 según los metadatos; el autor advierte de que esto no certifica la procedencia ni la licencia de todos los ejemplos históricos de entrenamiento, componentes de runtime o dependencias aguas abajo.
+- Advertencia financiera: el autor recalca que "clasificación no es señal de trading"; las puntuaciones de fixtures de tarea no implican capacidad de predicción financiera ni ventaja operativa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/tjarvis91/Q-ToolCall-50M-Sovereign
-- Revisión archivada citada: https://huggingface.co/tjarvis91/Q-ToolCall-50M-Sovereign/tree/5f1c8bb9765b91028e3742d2120516c8d022bf6e
-- Colección de investigación en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
-- Papers de investigación de JE Horizon: https://jehorizon.com/research/
+- Revisión archivada `5f1c8bb9765b`: https://huggingface.co/tjarvis91/Q-ToolCall-50M-Sovereign/tree/5f1c8bb9765b91028e3742d2120516c8d022bf6e
+- Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
+- Colección de investigación JE Horizon: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Artículos de investigación JE Horizon: https://jehorizon.com/research/
 - Resúmenes y citas en GitHub: https://github.com/jarvist0254/research
 - Notas públicas de investigación: https://github.com/thron-j/qovaryx-ai-research
-- Registro de superficies y autoridad: https://jehorizon.com/status/
-- Producto Qovaryx (rebalanceador ETF, no IA): https://jehorizon.com/qovaryx/
-- Metodología del rebalanceador: https://jehorizon.com/qovaryx/methodology/
-- Información de la empresa: https://jehorizon.com/llms.txt
-- Discord de la comunidad: https://discord.gg/PtuHZDv5ju
+- Registro de autoridad y superficies canónicas: https://jehorizon.com/status/
+- Aplicación Qovaryx en Microsoft Store: https://jehorizon.com/qovaryx/
+- Metodología del rebalanceador ETF: https://jehorizon.com/qovaryx/methodology/
+- Información corporativa: https://jehorizon.com/llms.txt

@@ -2,122 +2,105 @@
 
 ## Resumen
 
-RV1 (Resoa-V1) es un códec de vídeo neuronal de investigación desarrollado por Joe Cox, publicado como pesos de referencia del decodificador junto con un preprint. No es un modelo de lenguaje ni un transformer generativo: es un sistema de compresión de vídeo que combina una transformada wavelet de lifting LeGall 5/3 de dos niveles, un pequeño decodificador neuronal que opera únicamente sobre la banda base a resolución reducida (un cuarto de la original), codificación entrópica rANS de 32 bits, intercambio de claves con ML-KEM-768 mediante cifrado selectivo y una firma ML-DSA-65 embebida en los coeficientes wavelet cuantizados usando códigos syndrome-trellis de papel húmedo.
+Resoa-V1 (RV1) v3.0.1 es un códec de vídeo neural de tasa variable continua y limpio de sala ("clean-room"), desarrollado por Joe Cox (resoajoe). Combina una descomposición wavelet de lifting LeGall 5/3 de dos niveles con un decodificador de síntesis de 68.688 parámetros (137 KB en FP16) que opera sobre la banda base H/16, codificación temporal/motriz Low-Delay P estrictamente causal (dt=1, <= 1 slot de DPB), seguridad post-cuántica nativa NIST FIPS-202/203/204 (SHAKE-256, ML-KEM-768 y ML-DSA-65) y un decodificador web en WebGPU Compute y WASM SIMD autónomo.
 
-El repositorio contiene exclusivamente los pesos del decodificador de referencia: 123.728 parámetros en FP16, 247.456 bytes, distribuidos en 23 tensores. El códec completo entrenado (encoder, modelo de entropía y movimiento) no se ha publicado, por lo que la tabla de rate-distortion del paper no puede reproducirse a partir de este repositorio. Todos los resultados publicados se midieron sobre clips generados sintéticamente en un Apple M3 Max; no hay evaluación sobre metraje real ni mediciones en Jetson o CUDA.
+El proyecto está orientado a la investigación más que a la producción general: según las métricas publicadas por el autor, el códec sigue siendo 3,24× menos eficiente que SVT-AV1 en calidad equivalente (PSNR) y no alcanza tiempo real a 4K (22,7 fps en un M3 Max, 59,11 ms por cuadro en una Jetson AGX Orin física). Su valor diferencial está en la baja huella de memoria del decodificador (63,75 MB en 4K, 16,0× menos que una línea base en espacio de píxeles) y en la integración nativa de cifrado post-cuántico y procedencia criptográfica por cuadro.
 
-Su relevancia es acotada y de carácter investigador: sirve para estudiar de extremo a extremo un códec neuronal condicionado por wavelets sin bloques, para experimentar con cifrado selectivo compatible con el formato y para explorar la inserción de firmas en bandas de detalle wavelet cuantizadas. En rate-distortion está muy por detrás de SVT-AV1, con un rango de calidad que ni siquiera solapa con el de AV1.
+El repositorio de Hugging Face tiene 0 descargas y 0 likes, un tamaño de 0,0 GB y fecha de creación el 8 de diciembre de 2026, con actualización el 27 de diciembre de 2026. La etiqueta de idioma no está disponible y la librería declarada es PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Códec neuronal de vídeo con wavelet de lifting LeGall 5/3 de 2 niveles, decodificador neuronal sobre banda base a 1/4 de resolución, entropía rANS de 32 bits |
-| Parametros totales | 123.728 (solo decodificador de referencia) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | FP16 (pesos de referencia); cuantización de coeficientes wavelet en el bitstream |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0-with-rv1-patent-non-assertion-covenant |
-| Formato de pesos | buffer plano FP16 (`.bin`) con manifiesto JSON de tensores, formas y offsets |
+| Arquitectura | Códec de vídeo neural wavelet-conditioned con descomposición wavelet de lifting LeGall 5/3 de 2 niveles y decodificador de síntesis sobre la banda base H/16 |
+| Parametros totales | 68.688 parámetros en el decodificador de síntesis (137 KB en FP16); el checkpoint unificado completo pesa 15 MB, pero no se desglosa el recuento total de parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | FP16 (pesos exportados en float16); no se documentan otros formatos |
+| Idiomas soportados | No disponible (modelo de vídeo, no de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch checkpoint `.pt` (15 MB) y binarios FP16 `.bin` (`rv1_decoder_float16.bin` de 137 KB y `rv1_client_float16.bin` de 3,3 MB) |
 
 ## Arquitectura y entrenamiento
 
-RV1 separa cada fotograma mediante una transformada wavelet de lifting LeGall 5/3 de dos niveles. El decodificador neuronal, de tamaño muy reducido, trabaja exclusivamente sobre la banda base a un cuarto de resolución; las bandas de detalle se codifican sin pasar por la red. La codificación entrópica emplea rANS de 32 bits. La capa de seguridad combina ML-KEM-768 para el intercambio de claves con un cifrado selectivo del flujo, y ML-DSA-65 para firmar, con la firma embebida en los coeficientes wavelet cuantizados mediante códigos syndrome-trellis (STC) de papel húmedo.
+RV1 se compone de un codificador, un módulo de movimiento, contexto temporal WF1, un hiperprior y un decodificador de síntesis de 68.688 parámetros. La descomposición wavelet de lifting LeGall 5/3 en dos niveles produce una banda base de resolución H/16 sobre la que actúa el decodificador, lo que explica la reducción de memoria frente a una línea base en espacio de píxeles. La codificación temporal es Low-Delay P estrictamente causal con dt=1 y un máximo de un slot de DPB. El entrenamiento se realizó sobre 378 clips HD/4K estrictamente disjuntos: 350 de HuggingFace FineVideo y 28 de Xiph HD/4K. No se especifica el número de tokens ni el proceso de ajuste, ya que no es un modelo de lenguaje y no se documenta RLHF/DPO.
 
-El entrenamiento se realizó sobre clips sintéticos de textura 1/f generados con `python/rv1_dataset.py`: 128 clips y aproximadamente 10 minutos de entrenamiento en un único M3 Max, según el preprint. No se especifica el número de tokens ni una composición de dataset de vídeo real, y no se documenta RLHF, DPO ni ajuste por preferencias, algo esperable en un códec. La innovación técnica principal es el diseño libre de bloques con condicionamiento wavelet y la integración nativa de primitivas post-cuánticas en el propio formato de bitstream, con un cifrado selectivo que no altera el tamaño del flujo rANS (14.073 bytes en texto plano y cifrado).
+La innovación técnica más destacable es la integración nativa de primitivas post-cuánticas NIST FIPS-202/203/204: SHAKE-256, ML-KEM-768 y ML-DSA-65. Se incluye además una procedencia criptográfica por cuadro mediante Wet-Paper Syndrome-Trellis con h=7 y un árbol de Merkle de 32 B. El decodificador se implementa en tres entornos: PyTorch en Python, runtime en C++ y un player en navegador con WebGPU Compute y WASM SIMD autónomo. El autor documenta 10 releases en 11 días y 3 ablaciones para mapear la frontera de Pareto de la arquitectura.
 
 ## Capacidades
 
-- Compresión y descompresión de vídeo en resolución 1080p, 4K y 8K mediante decodificador neuronal sobre banda base wavelet.
-- Decodificación de referencia en FP16 con 23 tensores cargables desde un manifiesto JSON.
-- Cifrado selectivo del flujo compatible con el formato, con ML-KEM-768 para encapsulación y desencapsulación de claves.
-- Firma digital ML-DSA-65 embebida en coeficientes wavelet cuantizados mediante STC, con verificación de integridad.
-- Ejecución en WebGPU mediante el reproductor `runtime/webgpu/rv1_player.js`.
-- Referencia en PyTorch (`python/rv1_core.py`) y exportador a WebGPU (`python/export_webgpu.py`).
-- Entrenamiento de checkpoints propios mediante `python/rv1_train.py`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo de lenguaje.
+- Compresión y descompresión de vídeo neural con tasa variable continua.
+- Codificación temporal Low-Delay P estrictamente causal con un slot de DPB (equivalente a baja latencia).
+- Descomposición wavelet LeGall 5/3 de dos niveles con síntesis sobre la banda base H/16.
+- Cifrado post-cuántico nativo: ML-KEM-768 (encapsulado de clave), ML-DSA-65 (firma digital) y SHAKE-256 (hash extensible).
+- Procedencia criptográfica por cuadro mediante Syndrome-Trellis con h=7 y Merkle de 32 B.
+- Decodificación en navegador mediante WebGPU Compute y WASM SIMD autónomo.
+- Decodificación en tiempo real a 1080p en un Apple M3 Max (19,37 ms, ~51,6 fps).
+- Manejo de resoluciones 4K y 8K con huella de memoria reducida (63,75 MB en 4K, 255 MB en 8K).
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multimodales de texto/imagen/audio.
 
 ## Casos de uso
 
-- Investigación académica sobre códecs neuronales: permite leer de extremo a extremo un códec wavelet sin bloques y analizar cómo el decodificador neuronal opera solo sobre la banda base, con el código de referencia y la especificación del bitstream disponibles.
-- Docencia en compresión de vídeo: la separación explícita entre transformada wavelet, cuantización, entropía rANS y decodificador neuronal facilita explicar cada etapa con un ejemplo ejecutable de 123.728 parámetros.
-- Experimentación con cifrado selectivo post-cuántico: el repositorio permite medir el coste de ML-KEM-768 (0,031 ms de encapsulación, 0,0863 ms de desencapsulación) y verificar que el flujo cifrado conserva el tamaño del original.
-- Estudio de esteganografía en dominios transformados: la inserción de firmas ML-DSA-65 de 3.309 bytes en una banda de detalle de un fotograma 4K con cero errores de bit y un coste de 0,3699 dB frente a 0,69227 dB del LSB ingenuo sirve como caso de referencia para técnicas STC.
-- Prototipado de reproductores WebGPU: el player en JavaScript y el exportador permiten evaluar la viabilidad de decodificar en navegador con aceleración por GPU.
-- Pruebas de robustez criptográfica: la decodificación con clave incorrecta produce 6,18 dB de PSNR y MS-SSIM de 0,0952 sin errores de parseo, lo que resulta útil para validar pipelines de cifrado selectivo.
-- Reproducción de experimentos de escalado en silicio: las mediciones de 182,9 fps a 1080p, 52,5 fps a 4K y 12,9 fps a 8K en M3 Max permiten contrastar modelos de coste de memoria y cómputo.
+- Cifrado de extremo a extremo de vídeo en entornos regulados: el códec incorpora de forma nativa ML-KEM-768, ML-DSA-65 y SHAKE-256, por lo que puede desplegarse en flujos donde se exige resistencia post-cuántica sin añadir una capa criptográfica externa.
+- Verificación de procedencia de vídeo: la firma ML-DSA-65 por cuadro junto con el árbol de Merkle de 32 B mediante Syndrome-Trellis permite autenticar 128 de 128 cuadros con BER 0,000 %, útil en cadena de custodia y peritaje digital.
+- Decodificación de vídeo en navegador sin plugins: el decodificador WebGPU/WASM autónomo (137 KB en FP16) permite reproducir contenido comprimido en navegadores modernos con aceleración de GPU, adecuado para demos y prototipos.
+- Compresión en dispositivos con memoria limitada: los 63,75 MB de pico en 4K y 255 MB en 8K (16,0× menos que una línea base en espacio de píxeles) lo hacen apto para dispositivos embebidos como la Jetson AGX Orin, donde se verificó la paridad PyTorch/TensorRT.
+- Investigación sobre códecs neuronales: con 10 releases en 11 días, 3 ablaciones y una frontera de Pareto documentada, el checkpoint unificado de 15 MB sirve como base reproducible para experimentos de compresión neural y wavelet.
+- Evaluación de esteganografía y marcas de agua frágiles: la combinación de steganography y Syndrome-Trellis con h=7 permite incrustar y verificar metadatos por cuadro que se pierden ante manipulación del contenido.
+- No es adecuado como sustituto directo de H.264/HEVC/AV1 en videollamadas 4K en vivo ni en entornos con ancho de banda restringido, tal y como advierte el propio autor.
 
 ## Benchmarks y rendimiento
 
-Rate-distortion sobre 2 clips generados de 1024x576 con 16 fotogramas cada uno (`exp1_rd_comparison`):
+Los resultados publicados comparan RV1 v3.0 frente a SVT-AV1, VP9, x265 y x264 en 4 clips Xiph 1080p × 32 cuadros, y se complementan con mediciones físicas en una NVIDIA Jetson AGX Orin de 64 GB.
 
-| Punto del códec | Bits por píxel | PSNR dB | MS-SSIM | VMAF |
-|---|---|---|---|---|
-| RV1 q0_low | 0,3026 | 30,47 | 0,9398 | 34,9 |
-| RV1 q1_medlow | 0,4545 | 30,98 | 0,9492 | 40,8 |
-| RV1 q2_medhigh | 0,5994 | 31,28 | 0,9530 | 44,1 |
-| RV1 q3_high | 0,8142 | 31,44 | 0,9557 | 46,0 |
-| SVT-AV1 CRF 48 | 0,0183 | 34,83 | 0,9852 | 89,3 |
-| SVT-AV1 CRF 24 | 0,0614 | 36,51 | 0,9944 | 96,8 |
-| x265 CRF 37 | 0,0109 | 32,42 | 0,9651 | 73,7 |
-| x265 CRF 22 | 0,0536 | 36,17 | 0,9927 | 95,8 |
-
-El rango de calidad de RV1 no solapa con el de AV1, por lo que el BD-rate frente a AV1 es NaN en `results.json`.
-
-Rendimiento del decodificador en Apple M3 Max (`exp2_silicon_scaling`), medido con decodificador no entrenado, latente aleatorio y bandas de detalle a cero, excluyendo la decodificación entrópica:
-
-| Resolución | Activaciones FP16 | Síntesis + DWT inversa | fps |
-|---|---|---|---|
-| 1080p | 46,01 MB | 5,47 ms | 182,9 |
-| 4K | 173,82 MB | 19,06 ms | 52,5 |
-| 8K | 695,27 MB | 77,44 ms | 12,9 |
-
-Seguridad y procedencia (`exp3_pqc_overhead`, `exp4_security_audit`, `exp5_stc_ablation_4k`):
-
-| Medición | Valor |
-|---|---|
-| ML-KEM-768 encaps / decaps | 0,031 ms / 0,0863 ms |
-| ML-DSA-65 sign / verify, tamaño de firma | 0,5331 ms / 0,0916 ms, 3.309 B |
-| Bytes rANS, texto plano vs cifrado selectivo | 14.073 vs 14.073 |
-| Decodificación autorizada | 30,26 dB, MS-SSIM 0,9542 |
-| Decodificación con clave incorrecta | 6,18 dB, MS-SSIM 0,0952, 0 errores de parseo |
-| Firma de 3.309 B en un fotograma 4K generado: errores de bit | 0 |
-| Coste en PSNR, STC vs LSB ingenuo | 0,3699 dB vs 0,69227 dB |
+| Métrica | Resultado RV1 v3.0.1 | Referencia / veredicto |
+|---|---|---|
+| Bits vs. SVT-AV1 (calidad equivalente) | 3,24× PSNR, 2,96× VMAF, 2,34× MS-SSIM | No competitivo en compresión pura (había bajado desde 9,74× en v1.5) |
+| Bits vs. x264 (mismo benchmark) | 2,08× PSNR, 1,83× VMAF, 1,59× MS-SSIM | 2,38× vs. x265, 2,50× vs. VP9 |
+| Memoria GPU pico del decodificador en FP16 (4K/8K) | 63,75 MB M3 Max, 63,94 MB Orin, 255 MB a 8K | 16,0× menos que la línea base de 1.020 MB en espacio de píxeles |
+| Decodificación 4K nativa (M3 Max) | 44,09 ms P, 32,55 ms I; 19,37 ms / 51,6 fps a 1080p | Tiempo real a 1080p, ~22,7 fps a 4K nativa |
+| Decodificación 4K nativa (Jetson AGX Orin, v2.1.0) | 59,11 ms TRT, 60,32 ms PyTorch; 29,36 ms a 1080p | Falla frente al límite de 33,33 ms para 4K30; paridad PyTorch/TRT y 24/24 tests |
+| Codificador en vivo (Orin física, CUDA) | 76,99 ms 720p P, 133,95 ms 1080p P, 478,34 ms 4K P | No es tiempo real para 4K en vivo; sin codificador ASIC |
+| Sobrecarga de cifrado post-cuántico (ML-KEM-768 + SHAKE-256) | -1 B (-0,006 %); 36,31 dB → 11,59 dB con clave errónea | 0 errores de parseo, 0 SplitMix64 |
+| Procedencia por cuadro (ML-DSA-65 + Merkle STC de 32 B) | 128/128 verificados, BER 0,000 % | Verificado en Python, C++ y Chrome WebGPU/WASM |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como medición; las activaciones FP16 del decodificador son 46,01 MB a 1080p, 173,82 MB a 4K y 695,27 MB a 8K, calculadas por fórmula, no medidas.
-- GPU recomendadas: Apple M3 Max es la única plataforma medida; no hay mediciones en A100, H100, RTX 4090, Jetson ni CUDA.
-- Cabe en GPU de consumo: presumiblemente sí por el tamaño del decodificador (123.728 parámetros, 247.456 bytes en FP16), pero no hay medición publicada que lo confirme.
-- Opciones de despliegue: runtime WebGPU (`runtime/webgpu/rv1_player.js`) y referencia en PyTorch (`python/rv1_core.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 5,47 ms por fotograma a 1080p, 19,06 ms a 4K y 77,44 ms a 8K en M3 Max, excluyendo la decodificación entrópica.
+- VRAM estimada para inferencia: 63,75 MB pico en FP16 para 4K en Apple M3 Max; 63,94 MB en Jetson AGX Orin; 255 MB para 8K. Son medidas del decodificador, no del codificador.
+- GPUs recomendadas: Apple M3 Max (44,09 ms P / 32,55 ms I a 4K), NVIDIA Jetson AGX Orin de 64 GB (59,11 ms TRT / 60,32 ms PyTorch a 4K). No se documentan mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no hay medidas publicadas en tarjetas de consumo; el decodificador de 137 KB en FP16 y 63,75 MB de pico en 4K apunta a que sería viable en cualquier GPU reciente, pero no hay datos confirmados.
+- Opciones de despliegue: runtime C++ propio, checkpoint PyTorch, TensorRT (Orin, con paridad documentada frente a PyTorch), WebGPU Compute y WASM SIMD en navegador. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplica a un códec).
+- Latencia y throughput estimados: 1080p a ~51,6 fps y 19,37 ms por cuadro en M3 Max; a 4K ~22,7 fps (44,09 ms P, 32,55 ms I). En Orin, 29,36 ms a 1080p y 60,32 ms a 4K. El codificador en vivo produce 76,99 ms a 720p, 133,95 ms a 1080p y 478,34 ms a 4K en Orin con CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | PSNR / VMAF de referencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| RV1 | Códec neuronal wavelet + post-cuántico | 123.728 (decodificador) | no aplica | 31,44 dB / 46,0 a 0,8142 bpp | apache-2.0-with-rv1-patent-non-assertion-covenant | Solo decodificador de referencia |
-| SVT-AV1 | Códec clásico AV1 | no aplica | no aplica | 36,51 dB / 96,8 a 0,0614 bpp | BSD-3-Clause (no indicada en la información) | Producción |
-| x265 | Códec clásico HEVC | no aplica | no aplica | 36,17 dB / 95,8 a 0,0536 bpp | GPL (no indicada en la información) | Producción |
+| Códec | Tipo | Licencia | Eficiencia vs. RV1 v3.0.1 | Notas |
+|---|---|---|---|---|
+| SVT-AV1 | Códec hardware/software AV1 | Open source | RV1 consume 3,24× más bits en PSNR y 2,96× en VMAF | Estándar de producción para streaming |
+| x265 (HEVC) | Códec software | GPL/BSD (depende de la distribución) | RV1 consume 2,38× más bits | Referencia HEVC |
+| VP9 | Códec de vídeo | Open source | RV1 consume 2,50× más bits | Referencia de Google |
+| x264 (H.264) | Códec software | GPL | RV1 consume 2,08× más bits en PSNR | Referencia H.264 |
+
+En seguridad, RV1 incorpora ML-KEM-768, ML-DSA-65 y SHAKE-256 de forma nativa, algo que los códecs anteriores no ofrecen; el propio autor recomienda su componente `resoa-sframe` para aplicar esas primitivas sobre H.264/HEVC/AV1 hardware a 4K60 con menos de 1,1 % de presupuesto por cuadro y 0,00 dB de pérdida visual.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado únicamente sobre clips sintéticos de textura 1/f; no hay evaluación sobre metraje real.
-- La compresión está un orden de magnitud por detrás de SVT-AV1 en la tabla publicada, y el rango de calidad no solapa con el de AV1.
-- El repositorio solo incluye los pesos del decodificador; el códec completo entrenado (encoder, modelo de entropía, movimiento) no se ha publicado y la tabla de rate-distortion del paper no es reproducible desde aquí.
-- Los ahorros por layer-drop en SFU (58,0 % a 73,0 %) usan un PSNR solo de banda base medido en el fotograma 0 contra una referencia submuestreada a 2x, por lo que no son comparables con el PSNR a resolución completa.
-- `train_summary.json` y `results.json` listan puntos operativos distintos y no se incluye ningún checkpoint entrenado.
-- No hay mediciones en Jetson ni CUDA; solo Apple M3 Max.
-- El diseño persigue la evitación de patentes, pero no se realizó un análisis de libertad de operación; no constituye asesoramiento legal.
-- Los tests del repositorio no se ejecutaron al preparar la model card: se listan, no se certifican.
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
-- El cifrado selectivo y la firma embebida son mecanismos de investigación; no hay auditoría de seguridad externa publicada.
+- No es competitivo en compresión pura: consume 3,24× bits frente a SVT-AV1 en calidad PSNR equivalente.
+- No alcanza tiempo real a 4K: 22,7 fps en M3 Max y fallo explícito del límite de 33,33 ms para 4K30 en Jetson AGX Orin.
+- El codificador en vivo no es tiempo real: 478,34 ms por cuadro a 4K en Orin con CUDA y sin codificador ASIC.
+- El autor advierte explícitamente de no usar RV1 como sustituto directo de H.264/HEVC/AV1 hardware en llamadas 4K en vivo o entornos con ancho de banda restringido.
+- Repositorio de Hugging Face sin descargas ni likes (0/0) y con tamaño de 0,0 GB, lo que sugiere que los pesos pueden no estar alojados íntegramente en el Hub.
+- No hay datos de idiomas ni de sesgos porque no es un modelo de lenguaje; el riesgo de alucinación no aplica.
+- Sin mediciones publicadas en GPUs de consumo ni de centro de datos (A100, H100, RTX 4090); las cifras de VRAM y latencia son del M3 Max y del Jetson AGX Orin.
+- Las métricas de seguridad post-cuántica se verificaron en Python, C++ y Chrome WebGPU/WASM, pero no hay auditoría externa publicada.
+- Licencia Apache 2.0: permite uso comercial, pero el proyecto está etiquetado como "research" y no tiene soporte comercial declarado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/resoajoe/rv1
-- Repositorio GitHub (código, tests, SPEC, shaders WebGPU): https://github.com/resoajoe/rv1
-- Archivo Zenodo: https://doi.org/10.5281/zenodo.24963985
-- Nota de campo sobre qué mide y qué no mide el benchmark: https://www.vibescientist.com/field-notes/sixteen-times-by-construction
-- Preprint: `paper/RV1_Paper_Preprint.pdf` dentro del repositorio
+- Modelo en Hugging Face: https://huggingface.co/resoajoe/rv1
+- Código, runtime C++, CLI y tests (release v3.0.1): https://github.com/resoajoe/rv1
+- Demo en navegador (WebGPU) en Hugging Face Space: https://huggingface.co/spaces/resoajoe/rv1-demo
+- Spin-out de cifrado post-cuántico y procedencia: https://github.com/resoajoe/resoa-sframe
+- Demo del spin-out: https://huggingface.co/spaces/resoajoe/resoa-sframe-demo
+- DOI en Zenodo: https://doi.org/10.5281/zenodo.24963985
+- Preprint (PDF): paper/RV1_Paper_Preprint.pdf (dentro del repositorio)

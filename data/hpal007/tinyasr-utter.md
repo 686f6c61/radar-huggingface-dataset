@@ -2,95 +2,99 @@
 
 ## Resumen
 
-TinyASR-Utter es un paquete de reconocimiento automático del habla (ASR) en CPU para hindi, inglés y Hinglish (code-switching entre ambos en una misma frase), publicado por el usuario hpal007 sobre el motor TinyASR de dkaraush. El modelo transcribe hindi en escritura devanagari e inglés en alfabeto latino, y se distribuye empaquetado para la aplicación de dictado Utter en binarios para macOS con Apple silicon y Windows 10/11 x64.
+TinyASR-Utter es un paquete de reconocimiento automatico del habla (ASR) orientado a dictado en hindi, ingles y frases mezcladas de ambos idiomas (hinglish), desarrollado por el usuario hpal007 a partir del proyecto TinyASR de dkaraush. No es un modelo de lenguaje general, sino un sistema ASR empaquetado para la aplicacion de dictado Utter, con modelos separados para ingles (`en.tzf`) y hindi (`hi.tzf`, reentrenado en diciembre de 2026) y deteccion de voz Silero VAD. El modelo transcribe hindi en escritura devanagari e ingles en alfabeto latino, con soporte explicito de code-switching dentro de una misma frase.
 
-Se trata de un modelo de voz de tamano reducido (el paquete completo pesa unos 71 MB y el repositorio de Hugging Face 0,1 GB) pensado para ejecutarse íntegramente en el dispositivo sin GPU. Incluye dos modelos internos (`en.tzf` de TinyASR y `hi.tzf` reentrenado), un detector de actividad de voz Silero VAD y un programa auxiliar (`tinyasr-helper`) que lee audio por stdin y escribe texto por stdout.
-
-Su relevancia radica en cubrir un nicho poco atendido: dictado local y sin conexión para hablantes de Hinglish, con una mejora medida sobre TinyASR base en llamadas grabadas (21,8 % frente a 26,0 % de palabras erróneas). La información disponible no detalla la arquitectura interna ni el numero de parametros.
+La relevancia actual reside en su enfoque de inferencia local en CPU, sin necesidad de GPU, con un peso de descarga de aproximadamente 71 MB por paquete y un repositorio total de 0,4 GB. Esto lo posiciona para escenarios de privacidad estricta y despliegue en dispositivos de escritorio (macOS con Apple silicon y Windows 10/11 x64). El entrenamiento se realizo con 20 horas de audio: 8 de hinglish, 6 de hindi y 6 de ingles, de las cuales 6,8 horas provienen del dataset publico VAANI de ARTPARK-IISc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (motor TinyASR; no se especifica el tipo de red) |
+| Arquitectura | TinyASR (arquitectura base no especificada en la model card; se distribuye como modelos preentrenados `en.tzf` y `hi.tzf` con detector Silero VAD) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hindi (devanagari), ingles (latin) y Hinglish (code-switching) |
-| Licencia | GPL-3.0-or-later |
-| Formato de pesos | `.tzf` (formato propio de TinyASR: `en.tzf` y `hi.tzf`) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (modelo ASR por fragmento de audio; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos empaquetados en formato propietario `.tzf`) |
+| Idiomas soportados | Hindi (devanagari), ingles (latino) y hinglish (mezcla code-switching en una misma frase) |
+| Licencia | GPL-3.0-or-later para el programa y `hi.tzf`; Apache-2.0 para TinyASR y `en.tzf` (desde el 29 de diciembre de 2026) |
+| Formato de pesos | `.tzf` (formato propio de TinyASR) dentro de paquetes `.tar.bz2` para macOS y Windows; codigo fuente en `source/` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de red, capas, dimensiones ni mecanismo de atencion). El paquete se apoya en el motor TinyASR de dkaraush, al que se anade un detector de actividad de voz Silero VAD y un parche denominado `greedy-words.patch` aplicado en la biblioteca que modifica la generacion de palabras.
+La model card no detalla la arquitectura interna de TinyASR (no se especifica si es un transformer, conformer, RNN-T o CTC). Lo que si se documenta es que el modelo base TinyASR se distribuye con dos variantes de pesos (`en.tzf` y `hi.tzf`), acompanadas de Silero VAD para la deteccion de actividad vocal y un programa auxiliar (`tinyasr-helper`) que lee audio por stdin y escribe texto por stdout, con un protocolo documentado en `source/tinyasr-helper/src/main.rs`. La aplicacion Utter aplica un parche (`source/tinyasr-helper/patches/utter.patch`, ya aplicado en `source/tinyasr`).
 
-El entrenamiento del modelo de hindi se realizo sobre 20 horas de audio: 8 horas de Hinglish, 6 horas de hindi y 6 horas de ingles. De esas 20 horas, 6,8 proceden del dataset publico VAANI (ARTPARK-IISc), mientras que el resto de datos de habla no se ha publicado. El modelo `hi.tzf` fue reentrenado en diciembre de 2026. No se indica si se aplicaron tecnicas de RLHF, DPO ni datos sinteticos.
+El entrenamiento de `hi.tzf` se extendio en diciembre de 2026 con 20 horas de audio: 8 horas de hinglish, 6 de hindi y 6 de ingles, incluyendo 6,8 horas del dataset VAANI (ARTPARK-IISc, licencia CC BY 4.0). El resto del audio no se ha liberado publicamente. No se mencionan datos de RLHF, DPO ni tecnicas de alineacion, ni innovaciones como decodificacion especulativa, atencion lineal o modos de razonamiento.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en hindi, ingles y Hinglish en una misma frase (code-switching).
-- Salida de hindi en escritura devanagari e ingles en alfabeto latino.
-- Ejecucion completamente local en CPU, sin conexion y sin GPU.
-- Deteccion de actividad de voz mediante Silero VAD para segmentar el audio.
-- Integracion mediante linea de comandos: `tinyasr-helper` lee audio por stdin y escribe texto por stdout, con protocolo documentado en el codigo fuente.
-- Empaquetado multiplataforma para macOS con Apple silicon y Windows 10/11 x64, con codigo fuente completo incluido.
-- No se indica soporte de tool calling, agentes, vision ni otras modalidades.
+- Transcripcion de voz a texto en hindi, ingles y hinglish con code-switching dentro de una misma frase.
+- Escritura especifica por idioma: hindi en devanagari e ingles en alfabeto latino.
+- Inferencia local en CPU, totalmente en el dispositivo, sin dependencia de servicios en la nube.
+- Deteccion de voz integrada mediante Silero VAD, con filtrado de segmentos sin habla.
+- Operacion como programa de linea de comandos con protocolo stdin/stdout, apto para integracion en tuberias.
+- Distribucion multiplataforma: paquetes para macOS Apple silicon y Windows 10/11 x64.
+- No se documentan capacidades de vision, audio bidireccional, generacion de texto libre, tool calling, agentes, matematicas ni razonamiento simbolico.
 
 ## Casos de uso
 
-- Dictado de texto en escritorio: el paquete esta disenado para la aplicacion Utter, de modo que el usuario puede dictar en hindi, ingles o Hinglish y obtener la transcripcion en la escritura correcta de cada idioma sin enviar audio a la nube.
-- Notas de reunion privadas: al ejecutarse en CPU y sin red, resulta adecuado para entornos donde el audio no puede salir del dispositivo, como despachos legales o sanitarios.
-- Transcripcion de llamadas de atencion al cliente en India: el caso medido por el autor en llamadas grabadas (21,8 % de palabras erróneas) apunta a un uso viable para recuperar el contenido de conversaciones grabadas en Hinglish.
-- Subtitulado o transcripcion de video en moviles y portatiles sin GPU: el peso de 71 MB del paquete permite incluirlo en instaladores sin incrementar significativamente la distribucion.
-- Procesamiento por lotes en pipelines de audio: el protocolo stdin/stdout de `tinyasr-helper` facilita encadenarlo con scripts en servidores sin acelerador.
-- Prototipado de asistentes de voz bilingues: los modelos `en.tzf` y `hi.tzf` por separado permiten construir una capa de idioma propio sobre el motor TinyASR, siempre que se asuma la licencia GPL.
+- Dictado personal en escritorio: el programa lee el microfono por stdin y devuelve texto por stdout, integrandose en editores o campos de texto de aplicaciones en macOS y Windows. Es adecuado porque funciona en CPU y con un peso de unos 71 MB por paquete.
+- Aplicaciones de notas privadas: al ejecutarse completamente en el dispositivo, evita el envio de audio a servidores, lo que resulta adecuado para grabaciones sensibles como reuniones internas o notas medicas.
+- Transcripcion de llamadas informales en india: el modelo se evaluo especificamente en 297 clips de llamadas grabadas, donde reduce la tasa de errores de 26,0% a 21,8% respecto a TinyASR base, lo que lo hace idoneo para soporte o atencion en mercados de habla hindi-ingles.
+- Subtitulado de videos con mezcla de idiomas: para contenido donde los hablantes alternan hindi e ingles en una misma intervencion, el soporte de code-switching evita errores típicos de sistemas monolingues.
+- Integracion en pipelines de transcripcion por lotes: el protocolo stdin/stdout permite alimentar audio desde scripts o herramientas de automatizacion (por ejemplo, conversiones masivas de grabaciones) sin añadir dependencias de GPU.
+- Aplicaciones sin conectividad: en entornos con internet limitado o restringido, el modelo local elimina la latencia y la dependencia de red.
+- Prototipado de ASR en entornos academicos: al ser software libre salvo el exporter GPL, se puede modificar y reentrenar `hi.tzf` a partir del codigo fuente y los datos liberados.
 
 ## Benchmarks y rendimiento
 
-Metrica: porcentaje de palabras erroneas (WER aproximado), menor es mejor; no se cuentan diferencias de escritura.
+La model card publica resultados en tres conjuntos no publicos, medidos como proporcion de palabras erróneas (menor es mejor, sin contar diferencias de escritura). No hay cifras de MMLU, HumanEval ni GSM8K porque no es un modelo de lenguaje.
 
-| Prueba | TinyASR | TinyASR-Utter |
+| Test | TinyASR | TinyASR-Utter |
 |---|---|---|
-| Llamadas grabadas, 297 clips | 26,0 % | 21,8 % |
-| Dictado Hinglish, 40 clips | 25,8 % | 24,2 % |
-| Dictado en ingles, 199 clips, con el modelo de hindi | 22,5 % | 23,0 % |
+| Llamadas grabadas, 297 clips | 26,0% | 21,8% |
+| Dictado hinglish, 40 clips | 25,8% | 24,2% |
+| Dictado en ingles, 199 clips, con el modelo hindi | 22,5% | 23,0% |
 
-El autor advierte que las diferencias en dictado Hinglish (1,6 puntos) y en dictado en ingles (0,5 puntos negativos) no superan la variacion aleatoria, y que la unica mejora estadisticamente significativa es la de llamadas grabadas. Ademas, la transcripcion de referencia de esas llamadas proviene de otra aplicacion de voz y no fue verificada a oido. Los conjuntos de prueba son pequenos y no publicos. No se han publicado resultados en otros benchmarks estandar (MMLU, GSM8K, etc.) porque no son aplicables a un modelo ASR.
+El autor advierte de que solo la diferencia en llamadas es superior al azar, que los conjuntos son pequeños y no publicos, y que la transcripcion de referencia para las llamadas proviene de otra aplicacion de voz y no fue verificada por escucha. No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con modelos ASR de referencia como Whisper o Wav2Vec2.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU, sin GPU; el paquete completo ocupa unos 71 MB, lo que permite ejecutarlo en equipos de gama baja.
-- Ordenadores Mac con Apple silicon (binario incluido en `tinyasr-utter-2026-12-26-macos.tar.bz2`) y Windows 10/11 x64 (`tinyasr-utter-2026-12-26-windows.tar.bz2`).
-- Cabe en cualquier PC consumo actual al no requerir VRAM; no se publica una estimacion de_menu VRAM para GPU porque no hay soporte GPU documentado.
-- Opciones de despliegue: el binario `tinyasr-helper` del propio paquete o compilacion desde `source/`; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato `.tzf`.
-- Latencia y throughput: no disponibles.
+- RAM/VRAM: el modelo funciona en CPU; no se especifica requisito de VRAM porque no precisa GPU dedicada. El paquete de descarga ocupa aproximadamente 71 MB por plataforma.
+- GPU recomendadas: no aplica; no se documenta soporte GPU. La ejecucion es "fully on the device" en CPU.
+- Compatibilidad con GPU de consumo: no aplica; cualquier CPU de ordenador de escritorio moderno deberia servir, aunque no se publican especificaciones minimas de CPU.
+- Plataformas objetivo: macOS con Apple silicon y Windows 10/11 x64.
+- Despliegue: programas empaquetados `.tar.bz2` con `tinyasr-helper`, modelos `.tzf` y Silero VAD. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. No se publican mediciones de tiempo real ni de factor de tiempo real (RTF).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Idiomas | Ejecucion local | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| TinyASR-Utter | ~71 MB empaquetado (parametros no disponibles) | hi, en, Hinglish | CPU, on-device | GPL-3.0-or-later | 21,8 % en llamadas; 24,2 % en Hinglish |
-| TinyASR base | no disponible | en (incluye modelo hi) | CPU, on-device | GPL-3.0-or-later | 26,0 % en llamadas; 25,8 % en Hinglish |
-| Whisper (variantes pequenas) | no disponible | multilingue | CPU/GPU | MIT | no disponible en esta ficha |
-| Wav2Vec2/MMS (variantes) | no disponible | multilingue | CPU/GPU | mit/cc-by (segun variante) | no disponible en esta ficha |
+Modelos ASR de proposito general (Whisper de OpenAI, Wav2Vec2/XLS-R de Meta, IndicWhisper, ai4bharat IndicWav2Vec) son las alternativas habituales para transcripcion hindi-ingles, pero la model card no aporta comparativas directas. Se recogen unicamente los datos disponibles de la propia ficha:
 
-La informacion disponible solo permite comparar con TinyASR base; no se han proporcionado mediciones propias frente a Whisper o MMS, por lo que no se ofrecen cifras no verificadas.
+| Modelo | Idiomas | Contexto / formato | Licencia | Disponibilidad | Rendimiento publicado |
+|---|---|---|---|---|---|
+| TinyASR-Utter | hi, en, hinglish | ASR por fragmento, `.tzf` | GPL-3.0-or-later (programa y `hi.tzf`); Apache-2.0 | Hugging Face (hpal007/tinyasr-utter), paquetes macOS/Windows | WER 21,8% en llamadas; 24,2% en hinglish; 23,0% en ingles (modelo hindi) |
+| TinyASR (base) | hi, en | ASR por fragmento, `.tzf` | Apache-2.0 (desde 29-12-2026) | GitHub dkaraush/tinyasr | WER 26,0% en llamadas; 25,8% en hinglish; 22,5% en ingles |
+| Whisper / Wav2Vec2 / XLS-R | multiples | no comparable en formato | MIT (Whisper) u otras | Hugging Face / OpenAI | no disponible en esta ficha |
+
+La principal diferencia observada frente a TinyASR base es una mejora de 4,2 puntos porcentuales en llamadas reales (26,0% a 21,8%), mientras que en dictado hinglish la mejora es de 1,6 puntos y en dictado en ingles el modelo hindi empeora ligeramente (22,5% a 23,0%).
 
 ## Limitaciones y advertencias
 
-- Suelta palabras ocasionalmente o aniade una palabra al final de cada clip.
-- Los nombres propios poco frecuentes se escriben mal con frecuencia; el modelo puede acertar mas con los nombres presentes en su audio de entrenamiento por un posible sobreajuste.
-- Las mejoras en dictado Hinglish y dictado en ingles frente a TinyASR no son estadisticamente significativas segun el propio autor.
-- Los conjuntos de evaluacion son pequenos y privados, y la referencia de las llamadas no fue revisada por un hablante humano.
-- Licencia GPL-3.0-or-later para el programa y los modelos: cualquier distribucion o integracion en producto propietario exigiria cumplir las obligaciones de copyleft.
-- La mayoria del entrenamiento (13,2 de 20 horas) proviene de habla no publicada, lo que impide auditar el origen y los sesgos de esos datos.
-- No se documentan sesgos especificos, longitud de contexto util, ni limites de duracion del audio procesado.
-- Riesgo de alucinacion de palabras al final de clips cortos o con ruido de fondo.
+- A veces omite palabras o añade una palabra al final del clip.
+- En sonido sin habla, el modelo hindi sigue escribiendo palabras en 88 de 1.179 clips reales; el modelo ingles lo hizo en 12 clips.
+- Los nombres poco frecuentes suelen ser mal escritos con frecuencia.
+- El modelo puede escribir mejor los nombres presentes en su audio de entrenamiento que otros.
+- La evaluacion se apoya en conjuntos pequeños y no publicos; solo la mejora en llamadas es estadisticamente significativa segun el autor.
+- La referencia de las llamadas proviene de otra aplicacion de voz y no fue verificada por escucha, por lo que las cifras de WER podrian estar sesgadas.
+- Licencia GPL-3.0-or-later para el programa y `hi.tzf`: implica obligaciones de distribucion de codigo fuente en derivados y puede restringir su uso dentro de productos propietarios. El modelo ingles (`en.tzf`) y TinyASR base permanecen en Apache-2.0.
+- La model card no documenta sesgos etnicos, de genero o dialectales; las 20 horas de entrenamiento son limitadas para cubrir la variabilidad dialectal del hindi.
+- No se publican datos sobre robustez a ruido de fondo, acentos regionales, distancia del microfono ni tasas de calidad de audio.
+- El package `2026-12-26` tiene defectos conocidos (no devuelve las palabras de un hablante aun en curso y omite grabaciones silenciosas en ingles); debe usarse la version `2026-12-30b` o posterior.
+- No sirve para generacion de texto, razonamiento, codigo ni otras tareas de LLM; su pipeline es `automatic-speech-recognition`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hpal007/tinyasr-utter
-- TinyASR (motor original): https://github.com/dkaraush/tinyasr
-- Dataset VAANI (IISc Bangalore y ARTPARK, CC BY 4.0): https://huggingface.co/datasets/ARTPARK-IISc/Vaani
+- Hugging Face: https://huggingface.co/hpal007/tinyasr-utter
+- TinyASR (repositorio base): https://github.com/dkaraush/tinyasr
+- Dataset VAANI: https://huggingface.co/datasets/ARTPARK-IISc/Vaani
 - Silero VAD: https://github.com/snakers4/silero-vad

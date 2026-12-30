@@ -2,92 +2,102 @@
 
 ## Resumen
 
-Beryl Bio Lab es un repositorio de cuaderno de laboratorio (research notebook) más que un modelo listo para producción: recoge el programa de biología de modelos pequeños de Saucee, que cubre la cadena ADN → expresión → efecto de proteína → ficha celular. El componente modelizado es un regresor de efecto de proteína construido sobre ESM-2-650M (`facebook/esm2_t33_650M_UR50D`) con LoRA r16 α32 en todas las capas lineales más una cabeza de regresión, entrenado sobre el conjunto TAPE GFP del benchmark FLIP (54.025 variantes únicas).
+Beryl Bio Lab es un repositorio de cuaderno de laboratorio (research notebook) publicado por el usuario Saucee en Hugging Face, no un modelo monolítico listo para inferencia. Documenta un programa de investigación de modelos pequeños aplicados a biología, con un recorrido conceptual DNA → expresión → efecto proteico → ficha celular, ejecutado con un único RTX 3090 alquilado de 24 GB y un portátil con CPU.
 
-El resultado principal es una correlación de Spearman en test de 0,6736 (validación 0,7869), por debajo de la puerta preregistrada de 0,70, con un baseline de regresión ridge sobre pooled medio congelado de 0,6115 y otro de 11 características fisicoquímicas/estructurales de 0,4785. También documenta un experimento negativo: SKILL-BIT MASK (Arm A) obtiene 0,6663 frente a 0,6736 del LoRA simple, con puerta de 0,7236 no alcanzada. El repositorio (0,1 GB) incluye datos, código, notas de estructura de GFP (1EMA), documentación de diseño SM01–SM24 y artefactos de visualización celular.
+El componente con pesos entrenados es un modelo de efecto proteico (L3) basado en ESM-2-650M (`facebook/esm2_t33_650M_UR50D`) con adaptadores LoRA r16 α32 sobre todas las capas lineales más una cabeza de regresión, ajustado sobre el conjunto TAPE GFP (54.025 variantes únicas). Alcanza un Spearman de 0,6736 en test (0,7869 en validación), por debajo del umbral pre-registrado de 0,70. El repositorio incluye además un experimento negativo (SKILL-BIT MASK, Spearman 0,6663) y documentación de un generador de expresión L2 bloqueado.
 
-Es relevante como ejemplo metodológico de investigación reproducible con recursos mínimos (una RTX 3090 alquilada de 24 GB y un portátil con CPU): puertas preregistradas, etiquetado explícito de afirmaciones (`[M]` medido, `[R]` reportado, `[E]` estimación, `[P]` planificado) y conservación de resultados negativos. No es un modelo desplegable ni un checkpoint público: los pesos del modelo L3 viven en el repo privado `Saucee/beryl-gfp`.
+Su relevancia es metodológica: expone gates pre-registrados, resultados negativos honestos, etiquetas de trazabilidad `[M]`, `[R]`, `[E]`, `[P]` y scripts reproducibles, lo que lo convierte en material útil para investigadores que quieran auditar el proceso o reutilizar el pipeline LoRA sobre ESM-2. El tamaño del repositorio es de 0,1 GB y las descargas registradas son 25.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ESM-2-650M (transformer de proteínas) con adaptadores LoRA r16 α32 en capas lineales + cabeza de regresión |
-| Parametros totales | 650M en el backbone ESM-2; parametros LoRA y cabeza no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (secuencias de proteína del dataset TAPE GFP, longitud máxima no especificada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de secuencias de proteínas, no de lenguaje natural) |
-| Licencia | beryl-research-notebook (license: other), enlace en la model card |
-| Formato de pesos | No disponible (los pesos L3 están en repo privado `Saucee/beryl-gfp`; el repo público contiene datos JSONL/parquet/npy y scripts) |
+| Arquitectura | ESM-2-650M (transformer de lenguaje de proteínas) con LoRA r16 α32 en todas las capas lineales y cabeza de regresión |
+| Parametros totales | 650M (modelo base ESM-2-650M); parámetros entrenables LoRA no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de secuencias de proteínas, no de lenguaje natural) |
+| Licencia | beryl-research-notebook (licencia personalizada, enlazada a la propia página del repositorio) |
+| Formato de pesos | no disponible; el repositorio contiene artefactos LoRA/head y scripts Python, no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El componente modelizado es un ajuste fino de ESM-2-650M (`facebook/esm2_t33_650M_UR50D`) mediante LoRA con rango 16, α 32 en todas las capas lineales, más una cabeza de regresión para predecir log-fluorescencia a partir de la secuencia. El entrenamiento se hizo sobre TAPE GFP (54.025 secuencias únicas: 21.446 de entrenamiento, 5.362 de validación, 27.217 de test) procedente del benchmark FLIP, con scripts `bio_l3_lora.py` y `bio_l3_lora2.py`. No se documentan tokens de entrenamiento en el sentido de LLM (son secuencias de aminoácidos), ni fases de RLHF/DPO; es un ajuste supervisado de regresión.
+El modelo L3 parte del checkpoint `facebook/esm2_t33_650M_UR50D` de ESM-2 y aplica adaptadores LoRA con rango 16 y alpha 32 sobre las capas lineales, más una cabeza de regresión entrenada para predecir fluorescencia. El entrenamiento se realizó sobre TAPE GFP con 54.025 secuencias únicas, divididas en 21.446 de entrenamiento, 5.362 de validación y 27.217 de test. Se documentan scripts (`bio_l3_lora.py`, `bio_l3_lora2.py`) y un repositorio de modelo separado, `Saucee/beryl-gfp`.
 
-La innovación destacable es negativa y metodológica: SKILL-BIT MASK (OI14) propone aprender una máscara binaria por unidad sobre neuronas FFN y cabezas de atención de ESM-2 durante el ajuste fino. El Arm A ejecutó 8.046 pasos en 1,73 GPU-h, aceptó 35 de 156 actualizaciones de máscara y terminó con densidad 0,560, obteniendo 0,6663 en test frente a 0,6736 del LoRA simple, con puerta de 0,7236 no superada, por lo que se declara nulo. El programa completo incluye documentos de diseño SM01–SM24 (especificación, novedad, teoría, presupuesto, potencia estadística, controles, riesgos, falsificación).
+Las referencias comparativas del propio cuaderno son una regresión ridge sobre representaciones congeladas con mean-pooling (Spearman 0,6115) y una regresión ridge con 11 características fisicoquímicas y estructurales (0,4785). El experimento SKILL-BIT MASK aprende una máscara binaria por unidad sobre neuronas FFN y cabezas de atención; se ejecutó durante 8.046 pasos (1,73 GPU-h), aceptó 35 de 156 actualizaciones de máscara y terminó con densidad 0,560, sin superar el gate de 0,7236. El generador L2 (expresión condicionada por tipo celular con tokens enmascarados y valores log1p CP10K) no llegó a construirse porque la consulta a CELLxGENE Census quedó bloqueada; solo hay un slice de metadatos. Todo el entorno se ejecutó con Python 3.11, torch 2.15.0+cpu, transformers 4.x y peft.
 
 ## Capacidades
 
-- Predicción de efecto de variantes de proteína (regresión de log-fluorescencia en GFP) a partir de secuencia.
-- Extracción de representaciones de proteínas con ESM-2-650M congelado (baseline ridge con pooled medio, Spearman 0,6115).
-- Inferencia por variante mediante `bio_l3_predict.py` y comparación con modelos ESM-2 de terceros (`COMPARISON_other_esm2_models.md`).
-- Análisis estructural de GFP sobre PDB 1EMA (bolsillo del cromóforo) con scripts y figuras.
-- Generación de descripciones y fichas celulares (`bio_card_demo.py`, `CELL_CARD_FORMAT.md`) y renderizado celular a escala (`cell_depiction_v2.py`).
-- No soporta tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
+- Predicción de efecto de variantes proteicas (fluorescencia GFP) a partir de secuencia, mediante fine-tuning LoRA de ESM-2-650M.
+- Extracción de representaciones de secuencias proteicas y evaluación con métricas de ranking (Spearman).
+- Experimentación con máscaras binarias de unidades (neuronas FFN y cabezas de atención) sobre modelos ESM-2.
+- Análisis estructural de GFP (PDB 1EMA) con scripts de visualización del bolsillo del cromóforo.
+- Generación no implementada de perfiles de expresión génica condicionados por tipo celular (solo diseño y metadatos).
+- Representación esquemática de células a escala (`CELL_DEPICTION_V2`, `bio_card_demo.py`) y formato de ficha celular.
+- No dispone de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni capacidades de agente.
+- No se documentan capacidades multilingües ni modo de razonamiento.
 
 ## Casos de uso
 
-- Filtrado inicial de variantes en proyectos de ingeniería de proteínas: el regresor asigna una puntuación de fluorescencia esperada a cada secuencia candidata, útil para priorizar lotes antes de ensayos húmedos, aunque con la cautela de que no alcanza la puerta de 0,70.
-- Reproducción de experimentos de regresión sobre TAPE GFP: el repo incluye datos preparados y scripts de entrenamiento, lo que permite validar los números en una GPU de 24 GB.
-- Estudio metodológico de adaptadores LoRA en modelos de proteínas: la comparación LoRA frente a SKILL-BIT MASK y frente a baselines ridge ofrece un punto de partida para evaluar técnicas de enmascaramiento.
-- Diseño de experimentos preregistrados: los documentos SM01–SM24 sirven como plantilla de especificación, potencia estadística y controles para proyectos de investigación pequeños.
-- Análisis estructural de GFP y del cromóforo: las notas sobre 1EMA y las figuras apoyan la interpretación de mutaciones en el bolsillo del cromóforo.
-- Comunicación científica y docencia: las fichas celulares y la representación de células a escala son material didáctico reproducible sobre biología celular y densidad macromolecular.
+- Priorización de variantes en ingeniería de proteínas: usar el modelo L3 para ordenar mutaciones candidatas de GFP antes de sintetizarlas, con la advertencia de que el Spearman de test (0,6736) es inferior al gate de 0,70 y debe tratarse como señal orientativa, no como predictor de producción.
+- Auditoría metodológica de resultados negativos: reutilizar los documentos SM01–SM24 y `SKILLMASK_ARMA_RESULT.md` como plantilla de pre-registro, control de potencia y conservación de hipótesis falsadas en proyectos de fine-tuning.
+- Reproducción de pipelines LoRA sobre ESM-2: partir de `bio_l3_lora.py` y la partición de `data/tape_gfp.jsonl` para reentrenar con más datos o rangos mayores en GPU de 24 GB.
+- Benchmark de baselines en regresión de secuencia: usar las cifras de ridge sobre mean-pooling (0,6115) y características fisicoquímicas (0,4785) como línea base barata frente a fine-tuning completo.
+- Análisis estructural asistido: emplear `gfp_structure.py` y las vistas del bolsillo del cromóforo para contextualizar predicciones de mutantes en posiciones concretas.
+- Diseño de futuros generadores de expresión: el plan `BIO_P1_AMENDED.md` y el slice de metadatos de CELLxGENE sirven como especificación de datos y formato (log1p CP10K) para quien tenga acceso a la consulta completa de HVG.
+- Docencia sobre tamaño y viabilidad de modelos: el cuaderno cuantifica lo que cabe en una RTX 3090 de 24 GB y en una CPU i7-7820HQ con 16 GB de RAM, útil para dimensionar experimentos con presupuesto mínimo.
 
 ## Benchmarks y rendimiento
 
-| Modelo / baseline | Conjunto | Métrica (Spearman test) | Nota |
+| Modelo / metodo | Dataset | Metrica | Resultado |
 |---|---|---|---|
-| Beryl L3 (ESM-2-650M LoRA r16 + cabeza) | TAPE GFP | 0,6736 | Puerta 0,70 no alcanzada; validación 0,7869; v1 0,6168 |
-| SKILL-BIT MASK Arm A | TAPE GFP | 0,6663 | Puerta 0,7236 no alcanzada; nulo |
-| Ridge sobre pooled medio congelado | TAPE GFP | 0,6115 | Baseline |
-| Ridge con 11 características fisicoquímicas/estructurales | TAPE GFP | 0,4785 | Baseline |
+| ESM-2-650M + LoRA r16 (L3, v2) | TAPE GFP test | Spearman | 0,6736 |
+| ESM-2-650M + LoRA r16 (L3, v1) | TAPE GFP test | Spearman | 0,6168 |
+| ESM-2-650M + LoRA r16 (L3, v2) | TAPE GFP valid | Spearman | 0,7869 |
+| SKILL-BIT MASK Arm A sobre ESM-2 | TAPE GFP test | Spearman | 0,6663 |
+| Ridge sobre mean-pooling congelado | TAPE GFP test | Spearman | 0,6115 |
+| Ridge con 11 características fisicoquimicas/estructurales | TAPE GFP test | Spearman | 0,4785 |
+
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras tareas de lenguaje, dado que el modelo no es un LLM de propósito general.
 
 ## Requisitos de hardware
 
-- GPU para entrenamiento documentada: una RTX 3090 de 24 GB alquilada (el Arm A consumió 1,73 GPU-h en 8.046 pasos).
-- CPU de referencia: portátil i7-7820HQ (4C/8T, AVX2, 16 GB RAM, Windows) para scripts auxiliares y baselines.
-- VRAM para inferencia: no disponible de forma explícita; un backbone de 650M en precisión completa o bfloat16 cabe en GPUs de consumo de 12-24 GB, pero no se publican medidas.
-- Opciones de despliegue: no se indican (no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI; el entrenamiento usa torch 2.15.0+cpu, transformers 4.x y peft).
-- Latencia y throughput: no disponibles.
-- Los pesos L3 están en `Saucee/beryl-gfp`, repositorio privado, por lo que no hay checkpoint público descargable para inferencia directa.
+- El propio cuaderno documenta el entrenamiento en un RTX 3090 de 24 GB alquilado; no se detalla la VRAM exacta de inferencia.
+- ESM-2-650M con LoRA en precisión de 16 bits requiere aproximadamente entre 1,3 y 2,6 GB de VRAM solo para pesos del modelo base, más activaciones dependientes de la longitud de secuencia; no es un dato medido en el repositorio.
+- Cabe en GPU de consumo como la RTX 3090 o superiores; también se documenta ejecución parcial en CPU (torch 2.15.0+cpu) sobre un i7-7820HQ con 16 GB de RAM.
+- Opciones de despliegue: el repositorio usa transformers 4.x y peft; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Como referencia de coste, el experimento SKILL-BIT MASK consumió 8.046 pasos en 1,73 GPU-h en una RTX 3090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Beryl L3 (este repo) | 650M (ESM-2 base) | No disponible | Spearman test 0,6736 en TAPE GFP | beryl-research-notebook (other) | Pesos no publicos (repo privado beryl-gfp) |
-| ESM-2-650M original (Meta) | 650M | No disponible | Referencia base; no se dan cifras de GFP en la informacion | MIT (según repo facebook/esm2_t33_650M_UR50D) | Publico |
-| Otros modelos ESM-2 comparados en COMPARISON_other_esm2_models.md | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ESM-2-650M + LoRA (L3, este repo) | 650M base | no disponible | Regresion de efecto proteico | beryl-research-notebook | Hugging Face, Saucee/beryl-gfp |
+| ESM-2-650M (`facebook/esm2_t33_650M_UR50D`) | 650M | no disponible | Modelo base de lenguaje de proteinas | MIT (licencia publicada por Facebook, no citada en el cuaderno) | Hugging Face |
+| Ridge sobre mean-pooling de ESM-2 | sin parametros entrenables | no disponible | Baseline de regresion | no aplica | Codigo en el repositorio |
+| Ridge con caracteristicas fisicoquimicas | sin parametros entrenables | no disponible | Baseline interpretable | no aplica | Codigo en el repositorio |
+
+No se dispone de comparativas frente a otros modelos de efecto proteico fuera del propio cuaderno; `COMPARISON_other_esm2_models.md` existe pero su contenido no está detallado en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo L3 no supera la puerta preregistrada de 0,70 en Spearman test (0,6736), por lo que no debe presentarse como un predictor fiable de fluorescencia en producción.
-- El experimento SKILL-BIT MASK resultó nulo y no se ofrece como técnica validada.
-- La parte L2 (generador de expresión condicional por tipo celular) no está construida: la consulta a CELLxGENE Census quedó bloqueada y solo hay una porción de metadatos.
-- La identificación del repo como modelo es engañosa: es un cuaderno de investigación con datos, scripts y notas; los pesos están en un repositorio privado.
-- Licencia personalizada "beryl-research-notebook": no se especifican términos de uso comercial ni de redistribución más allá del enlace a la model card; hay que consultarla antes de cualquier uso derivado.
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí de sobreinterpretación de métricas: las cifras proceden de un único split y de un presupuesto de cómputo mínimo, sin réplicas independientes documentadas.
-- No hay datos de idioma, cuantización ni requisitos de VRAM publicados.
-- Los resultados de la model card están etiquetados con convenciones propias (`[M]`, `[R]`, `[E]`, `[P]`) y muchos elementos figuran como planificados.
+- El resultado principal no supera el gate pre-registrado (0,70): el Spearman de test es 0,6736, por lo que el autor lo clasifica como modelo no aprobado.
+- El experimento SKILL-BIT MASK resultó nulo (0,6663 frente a 0,6736 del LoRA simple) y no debe interpretarse como mejora.
+- El generador L2 de expresión no existe: la consulta de genes altamente variables a CELLxGENE Census falló y solo hay metadatos.
+- La licencia es personalizada (`beryl-research-notebook`) con enlace a la propia página del repositorio; no se aclaran los términos de uso comercial, por lo que no debe asumirse permiso de producción.
+- El repositorio es un cuaderno de trabajo con scripts y notas, no un paquete de inferencia empaquetado; los pesos utilizables están en el repositorio separado `Saucee/beryl-gfp`.
+- El modelo trabaja sobre secuencias de proteínas, no sobre lenguaje natural: no tiene soporte multilingüe, contexto de conversación ni capacidades de agente.
+- El entrenamiento se realizó en un único dominio (GFP) y con un dataset acotado (54.025 variantes); la generalización a otras proteínas o a otros rasgos funcionales no está medida.
+- Riesgo de sobreestimación si se confunden las métricas de validación (0,7869) con las de test (0,6736).
+- No se documentan sesgos, pero la ausencia de análisis de sesgo en datos biológicos implica precaución en aplicaciones clínicas o de bioseguridad.
+- Procedencia de datos: TAPE GFP proviene del benchmark FLIP; quien reutilice el pipeline debe verificar los términos de esa fuente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Saucee/beryl-bio-lab
-- Repo L3 privado: https://huggingface.co/Saucee/beryl-gfp
-- Repo LoopDNA: https://huggingface.co/Saucee/loopdna-kernel-lab
-- Archivo de investigación: https://huggingface.co/Saucee/research-archive
-- Backbone ESM-2-650M: https://huggingface.co/facebook/esm2_t33_650M_UR50D
-- Dataset TAPE GFP (FLIP benchmark): no disponible como enlace en la información proporcionada
-- Licencia (enlace declarado en la model card): https://huggingface.co/Saucee/beryl-bio-lab
+- Repositorio en Hugging Face: https://huggingface.co/Saucee/beryl-bio-lab
+- Modelo L3 de efecto proteico: https://huggingface.co/Saucee/beryl-gfp
+- Modelo base ESM-2-650M: https://huggingface.co/facebook/esm2_t33_650M_UR50D
+- Repositorio LoopDNA/kernel: `Saucee/loopdna-kernel-lab` (referenciado en la model card, sin URL completa)
+- Repositorio de notas de investigación: `Saucee/research-archive` (referenciado en la model card, sin URL completa)
+- Licencia: https://huggingface.co/Saucee/beryl-bio-lab (licencia personalizada `beryl-research-notebook`)

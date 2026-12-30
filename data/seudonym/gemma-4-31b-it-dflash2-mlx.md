@@ -2,112 +2,95 @@
 
 ## Resumen
 
-`seudonym/gemma-4-31B-it-DFlash2-MLX` es un modelo borrador (draft model) para decodificacion especulativa de tipo DFlash-2, empaquetado para MLX/oMLX y pensado para acelerar la inferencia de `google/gemma-4-31B-it` en Apple Silicon. No es un modelo autonomo: en tiempo de ejecucion, `DFlash2DraftModel` comparte `embed_tokens` y `lm_head` con el verificador objetivo, por lo que su funcion es proponer tokens candidatos que el modelo grande valida en bloque.
+`seudonym/gemma-4-31B-it-DFlash2-MLX` es un modelo borrador (draft model) para decodificacion especulativa de tipo DFlash-2, empaquetado en formato MLX para ejecucion nativa en Apple Silicon. No es un modelo autonomo: se usa como companero de `google/gemma-4-31B-it` (o de cuantizaciones derivadas como `Jundot/gemma-4-31B-it-oQ6e-mtp`) para proponer bloques de tokens que el modelo objetivo verifica en paralelo, acelerando la generacion.
 
-El checkpoint es un repack del `RedHatAI/gemma-4-31B-it-speculator.dflash2` original, con pesos identicos bit a bit (81 tensores `bfloat16`, 2,75 mil millones de parametros, 5,49 GB) y solo el `config.json` normalizado para ejecucion nativa en MLX/oMLX. La normalizacion corrige cuatro incompatibilidades concretas del config upstream de `speculators` v0.8: aplanado de campos de backbone, conversion de indices de capas de 1-based a 0-based, compensacion del escalado de embeddings de Gemma 4 y eliminacion del logit softcap.
+Lo publica el usuario `seudonym` a partir de `RedHatAI/gemma-4-31B-it-speculator.dflash2`: los pesos `safetensors` son identicos bit a bit al upstream (2.747.321.856 parametros en `bfloat16`, 5,49 GB, 81 tensores), y solo se ha normalizado el `config.json` para MLX/oMLX. El repositorio ocupa 5,5 GB y se distribuye bajo licencia Apache-2.0.
 
-Su relevancia es practica: permite aplicar decodificacion especulativa DFlash-2 sobre Gemma 4 31B IT en equipos Apple Silicon, con ganancias medidas de hasta el 21 % en modo escritura y de 42 a 46 tok/s en modo razonamiento sobre un M5 Max de 128 GB.
+Su relevancia es practica: permite acelerar inferencia de Gemma 4 31B en equipos Apple con MLX sin reentrenar nada, con mejoras medidas de entorno al +21 % en tok/s en modo escritura no-thinking sobre M5 Max, y con cuantizacion al vuelo del borrador a 4 bits (grupo 64) para reducir el ancho de banda de memoria del drafter aproximadamente 4 veces.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `DFlash2DraftModel` (backbone `qwen3` de 5 capas, no causal) |
-| Parametros totales | 2.747.321.856 (2,75B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana deslizante de 2048 tokens (`sliding_window=2048`, no causal) |
-| Tipos de cuantizacion | `bfloat16` nativo; cuantizacion al vuelo 4-bit (`group_size=64`) compatible con oMLX |
+| Arquitectura | Transformer borrador DFlash-2 (5 capas, `is_causal=false`, `hidden_size=5376`, `intermediate_size=21504`, `head_dim=256`), empaquetado con `model_type: "qwen3"` en MLX |
+| Parametros totales | 2.747.321.856 (2,75 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo borrador dependiente del modelo objetivo) |
+| Tipos de cuantizacion | Pesos distribuidos en `bfloat16`; cuantizacion al vuelo a 4 bits con `group_size=64` soportada en oMLX (`dflash_draft_quant_enabled`) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 81 tensores, 5,49 GB / 5,12 GiB) |
-| Hidden / intermediate size | 5376 / 21504 (SiLU/SwiGLU, `rms_norm_eps=1e-6`) |
-| Atencion | 32 cabezas Q / 16 cabezas KV, `head_dim=256`, `is_causal=false` |
-| Capas objetivo del verificador | `num_target_layers=60`, `target_layer_ids=[0, 16, 28, 46, 58]` (0-based) |
-| Config DFlash-2 | `block_size=8`, `mask_token_id=4`, `input_embedding_scale=0.013638618139749524` |
-| Convoluciones dinamicas | `conv_kernel_size=2`, `conv_group_size=16` (`attention_conv` y `mlp_conv` por capa) |
-| Selector de candidatos | `selector_rank=256`, `selector_top_k=16` (`predecessor_codebook`, `successor_codebook`, `hidden_projection`) |
-| Modelo base | `RedHatAI/gemma-4-31B-it-speculator.dflash2` |
-| Libreria | mlx |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` (81 tensores `bfloat16`), libreria `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa con backbone transformer `qwen3` de 5 capas, 5376 de dimension oculta y 21504 de dimension intermedia, con activaciones SiLU/SwiGLU y normalizacion RMS (`rms_norm_eps=1e-6`). La atencion usa 32 cabezas de consulta y 16 de clave/valor con `head_dim=256` y ventana deslizante no causal de 2048 tokens (`is_causal=false`). Cada capa incorpora convoluciones dinamicas (`attention_conv` y `mlp_conv`) con kernel de 2 y grupo de 16, y un selector de candidatos con `selector_rank=256` y `selector_top_k=16` basado en codebooks de predecesor y sucesor mas una proyeccion oculta.
+El modelo es un borrador de 5 capas con atencion no causal (`is_causal=false`) y `head_dim=256`, pensado para predecir bloques de tokens que el verificador valida. El configuracion normalizada incluye `num_target_layers=60`, `dflash_config` en el nivel superior y `target_layer_ids: [0, 16, 28, 46, 58]` (convertidos desde indices 1-based del upstream). Tambien se anade `input_embedding_scale: 0.013638618139749524` (1/sqrt(5376)) para replicar el escalado de embeddings de Gemma 4, y se omite el logit softcap (`final_logit_softcapping: 30.0`) para coincidir con el entrenamiento del borrador.
 
-El mecanismo DFlash-2 consume estados ocultos de cinco capas del verificador (`target_layer_ids=[0, 16, 28, 46, 58]` sobre 60 capas) y propone bloques de hasta 8 tokens (`block_size=8`, `mask_token_id=4`) que el modelo objetivo valida de forma adaptativa. La normalizacion aplicada al config incluye una escala de embeddings de entrada de `1/sqrt(5376) ≈ 0,0136386` para compensar el escalado interno de Gemma 4, la omision del `final_logit_softcapping` de 30,0 del verificador (el borrador usa logits sin softcap, `model_type: "qwen3"`), y la conversion de indices de capas de 1-based a 0-based. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO.
+Los datos de entrenamiento no estan disponibles en la informacion proporcionada. Los pesos provienen sin modificaciones de `RedHatAI/gemma-4-31B-it-speculator.dflash2` (Apache-2.0), identificados por el hash `sha256: 3e82ec115f31020a81a69c6145aee727996ea9d83664f6285728e6bff0dd6b0f`. No consta informacion sobre volumen de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) empleadas en el borrador.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa sobre `google/gemma-4-31B-it` en MLX/oMLX.
-- Verificacion adaptativa en bloque (`dflash_verify_mode="adaptive"`) con `block_size=8`.
-- Comparticion de `embed_tokens` y `lm_head` con el verificador, sin duplicar esos pesos.
-- Cuantizacion al vuelo 4-bit del borrador (`dflash_draft_quant_enabled=true`, `group_size=64`).
-- Aceleracion en modos de escritura, razonamiento, tool calling, RAG, codigo y matematicas, segun las evaluaciones upstream de RedHatAI.
-- No es un modelo conversacional ni genera respuestas por si solo: requiere un verificador Gemma 4 31B IT cargado en oMLX.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion especulativa de bloques de tokens (drafting) para el verificador `google/gemma-4-31B-it` y sus cuantizaciones.
+- Integracion con el pipeline DFlash-2 de oMLX (`dflash_block_size: 8`, `dflash_verify_mode: "adaptive"`).
+- Cuantizacion al vuelo del borrador a 4 bits con `group_size=64` para reducir trafico de memoria.
+- Compatibilidad con `mlx-vlm` y `omlx`.
+- No es un modelo autonomo: no genera texto de usuario final por si mismo, no hace razonamiento directo, no soporta tool calling propio ni agentes; esas capacidades residen en el modelo objetivo.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local en Apple Silicon: cargar el borrador junto a `gemma-4-31B-it-oQ6e-mtp` en oMLX 0.8.7 o superior para reducir latencia por token en Mac con M5 Max o similares, aprovechando la comparticion de embeddings y head.
-- Asistentes de escritura en tiempo real: el modo no-thinking con este borrador rinde un 21 % mas rapido (32,1 tok/s medidos), adecuado para autocompletado y redaccion interactiva en aplicaciones de escritorio.
-- Razonamiento extenso con thinking mode: en modo razonamiento adaptativo con cuantizacion Q4 del borrador se alcanzan 42-46 tok/s, util para tareas de analisis largo donde la latencia percibida importa.
-- Pipelines de generacion de codigo asistida: las evaluaciones upstream reportan una longitud media aceptada de 6,21 tokens por paso en HumanEval, lo que reduce el coste por token en herramientas de autocompletado de codigo.
-- Sistemas RAG locales: con 5,10 tokens aceptados por paso en tareas de RAG, el borrador acelera respuestas sobre documentos largos en despliegues privados sin GPU dedicada.
-- Agentes con tool calling: la aceptacion media de 4,56 tokens por paso en tool_call permite sostener bucles de agente multi-paso en entornos de desarrollo con memoria unificada.
-- Evaluacion y benchmarking de decodificacion especulativa: util como referencia reproducible para comparar politicas de verificacion adaptativa frente a verificacion fija en MLX.
+- Aceleracion de inferencia local en Mac con Gemma 4 31B: configurar el borrador en oMLX como `dflash_draft_model` del checkpoint `oQ6e` para elevar el rendimiento en escritura de texto de 26,5 a 32,1 tok/s (+21 %) en M5 Max 128 GB.
+- Servicio de chat en Apple Silicon para desarrolladores que trabajan con modelos abiertos: usar el borrador junto a `Jundot/gemma-4-31B-it-oQ6e-mtp` para mantener latencias razonables en un unico equipo sin GPU dedicada.
+- Evaluacion de decodificacion especulativa: comparar el throughput con y sin DFlash-2 usando `dflash_block_size=8` y `dflash_verify_mode="adaptive"` en tareas de prosa muestreada con `temp=1.0`.
+- Investigacion en tecnicas de borrador: reproducir el setup sobre un verificador de 31B con cuantizacion de borrador a 4 bits y medir la tasa de aceptacion frente a los baselines de MTP integrado (41-61 tok/s en `oQ4-mtp` en la misma plataforma).
+- Integracion en entornos oMLX multi-modelo: declarar el borrador como modelo oculto (`is_hidden: true`) para usarlo solo como auxiliar del modelo objetivo sin exponerlo como endpoint de usuario.
+- Punto de partida para portar DFlash-2 a otros verificadores: reutilizar el config normalizado (escalado de embedding, `target_layer_ids`, `dflash_config`) y adaptar los pesos al nuevo modelo objetivo.
 
 ## Benchmarks y rendimiento
 
-| Carga de trabajo | Verificador objetivo | Resultado |
-|---|---|---|
-| Escritura / no-thinking | `gemma-4-31B-it-oQ6e-mtp` | +21 % mas rapido, 32,1 tok/s |
-| Razonamiento (adaptativo + borrador Q4) | `gemma-4-31B-it-oQ6e-mtp` | 42-46 tok/s |
+Rendimiento medido por el autor en Apple M5 Max 128 GB con `oMLX 0.8.7`, sobre verificador `Jundot/gemma-4-31B-it-oQ6e-mtp`, cuantizacion del borrador Q4 al vuelo con `group_size=64` y `mtp_enabled: false`:
 
-Mediciones locales en Apple M5 Max (128 GB de memoria unificada) con oMLX 0.8.7, `dflash_block_size=8`, `dflash_verify_mode="adaptive"` y cuantizacion al vuelo Q4 del borrador (`group_size=64`).
+| Carga | Sin especulacion | Con DFlash-2 (borrador Q4) | Notas |
+|---|---:|---:|---|
+| Escritura / no-thinking | 26,5 tok/s | 32,1 tok/s (+21 %) | Prosa muestreada, `temp=1.0` |
+| Thinking 4 suites oficiales | no disponible | 58,3-64,8 tok/s | MATH-500 99,2 %, HumanEval+ 96,3 %, AIME 83,3 %, LCB test6 70,3 % |
 
-Longitudes medias aceptadas por paso reportadas por RedHatAI en vLLM contra `google/gemma-4-31B-it` (`block_size=8`, 7 tokens especulativos), sobre 9 benchmarks:
+El autor tambien anota que MTP integrado en `gemma-4-31B-it-oQ4-mtp` ofrece 41-61 tok/s en M5 Max, y que DFlash-2 se evaluo especificamente para acelerar el checkpoint mayor de 6 bits (`oQ6e`).
 
-| Benchmark | Tokens aceptados por paso |
-|---|---|
-| writing | 4,35 |
-| tool_call | 4,56 |
-| rag | 5,10 |
-| HumanEval | 6,21 |
-| math_reasoning | 6,88 |
-| Rango global (9 benchmarks) | 4,02-6,88 |
+Resultados de benchmarks adicionales del borrador (tasa de aceptacion, por ejemplo) no estan disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada para el borrador: 5,49 GB en `bfloat16`; aproximadamente 1,4-1,5 GB con cuantizacion al vuelo 4-bit (`group_size=64`).
-- Memoria total del sistema: debe sumarse al verificador `gemma-4-31B-it` (por ejemplo, `oQ6e-mtp` u `oQ4e-mtp`); en el benchmark se uso un M5 Max con 128 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia; el entorno verificado es Apple M5 Max de 128 GB. No hay datos de rendimiento en GPU NVIDIA para esta variante MLX.
-- Compatibilidad con GPU de consumo: si, en equipos Apple Silicon con suficiente memoria unificada para el verificador mas el borrador; no aplica a RTX 4090/A100/H100 en esta distribucion MLX.
-- Despliegue: MLX y oMLX 0.8.7 o superior (`DFlash2DraftModel`). El checkpoint upstream equivalente esta pensado para vLLM con `speculators` v0.8.
-- Latencia y throughput: 32,1 tok/s en escritura y 42-46 tok/s en razonamiento sobre M5 Max 128 GB con oMLX 0.8.7.
+- Espacio en disco: 5,5 GB para el repositorio (5,49 GB para `model.safetensors`).
+- Memoria unificada: el borrador en `bfloat16` ocupa aproximadamente 5,5 GB; con cuantizacion al vuelo a 4 bits `group_size=64` se reduce el ancho de banda efectivo del drafter alrededor de 4 veces.
+- Plataforma recomendada: Apple Silicon (probado en M5 Max con 128 GB de memoria unificada). No hay datos sobre otros chips.
+- Despliegue: libreria MLX, con soporte en `mlx-vlm` y oMLX 0.8.7 o superior. vLLM, llama.cpp, Ollama o TGI no estan mencionados como compatibles en la informacion disponible.
+- Latencia y throughput: ver tabla de benchmarks (26,5 -> 32,1 tok/s en escritura; 58,3-64,8 tok/s en modo thinking con cuatro suites).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `seudonym/gemma-4-31B-it-DFlash2-MLX` | 2,75B | ventana deslizante 2048 (no causal) | safetensors, MLX/oMLX | apache-2.0 | Repack con config normalizado para Apple Silicon |
-| `RedHatAI/gemma-4-31B-it-speculator.dflash2` | 2,75B | no disponible | safetensors, vLLM + `speculators` v0.8 | no disponible | Pesos identicos bit a bit; config sin normalizar para MLX |
-| `google/gemma-4-31B-it` | 31B | no disponible | safetensors | no disponible | Verificador objetivo, no un borrador |
+| `seudonym/gemma-4-31B-it-DFlash2-MLX` | 2,75 B | no disponible | 32,1 tok/s en escritura; 58-65 tok/s en thinking (M5 Max) | Apache-2.0 | Hugging Face, libreria `mlx` |
+| `RedHatAI/gemma-4-31B-it-speculator.dflash2` | 2,75 B (identicos) | no disponible | mismo setup upstream | Apache-2.0 | Hugging Face |
+| MTP integrado en `gemma-4-31B-it-oQ4-mtp` | no disponible | no disponible | 41-61 tok/s en M5 Max | no disponible | Hugging Face |
+| `google/gemma-4-31B-it` (verificador, no competidor) | 31 B (nominal) | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+La comparativa directa con otros borradores para Gemma 4 no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin un verificador Gemma 4 31B IT cargado en oMLX no produce respuestas utiles.
-- Dependencia estricta de indices de capas 0-based y de la escala de embeddings `1/sqrt(5376)`; un config mal ajustado degrada la aceptacion de tokens.
-- No aplica logit softcap; si se combina con verificadores que esperan softcap, los logits del borrador pueden no coincidir con el entrenamiento.
-- La ventana de atencion del borrador es de 2048 tokens y no causal; contextos mas largos dependen del verificador.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingue del borrador.
-- Licencia apache-2.0 en este repack; la licencia del modelo base y del verificador debe verificarse por separado antes de uso comercial.
-- Riesgo de alucinacion: el borrador no genera contenido final, pero una aceptacion baja incrementa el coste computacional sin mejorar la calidad.
-- Solo verificado en Apple Silicon con oMLX 0.8.7; no hay datos de rendimiento en otras plataformas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Es un modelo borrador dependiente: no funciona como modelo de chat autonomo sin un verificador compatible (`google/gemma-4-31B-it` o derivados).
+- Codigo experimental de inferencia: requiere oMLX 0.8.7+ con `dflash_enabled` y el configuracton exacta de `dflash_draft_model`, `dflash_block_size` y `dflash_verify_mode` para obtener la aceleracion documentada.
+- Los benchmarks se midieron en una unica configuracion (M5 Max 128 GB, `oMLX 0.8.7`); la generalizacion a otros equipos o versiones de software no esta verificada.
+- No hay datos de sesgos, alucinacion ni comportamiento multilingue del borrador: al no generar texto final, esos riesgos recaen sobre el modelo objetivo.
+- La cuantizacion al vuelo a 4 bits debe habilitarse explicitamente; sin ella el borrador usa pesos `bfloat16` y el beneficio de ancho de banda es menor.
+- La licencia Apache-2.0 cubre los pesos derivados del upstream y el empaquetado; conviene revisar igualmente la licencia del modelo objetivo y su uso en productos comerciales.
+- El config original del upstream usaba indices 1-based y un logit softcap de 30,0 que aqui se eliminan; mezclar configuraciones sin aplicar la normalizacion descrita puede degradar la aceptacion del borrador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/seudonym/gemma-4-31B-it-DFlash2-MLX
-- Modelo base (upstream): https://huggingface.co/RedHatAI/gemma-4-31B-it-speculator.dflash2
-- Verificador objetivo: https://huggingface.co/google/gemma-4-31B-it
+- Repositorio Hugging Face: https://huggingface.co/seudonym/gemma-4-31B-it-DFlash2-MLX
+- Modelo base (borrador upstream): https://huggingface.co/RedHatAI/gemma-4-31B-it-speculator.dflash2
+- Modelo verificador: https://huggingface.co/google/gemma-4-31B-it
+- Verificador cuantizado usado en la evaluacion: https://huggingface.co/Jundot/gemma-4-31B-it-oQ6e-mtp
+- Espacio de benchmarks en Apple Silicon: https://huggingface.co/spaces/seudonym/apple-silicon-bench
+- Paper o blog con detalles del entrenamiento DFlash-2: no disponible

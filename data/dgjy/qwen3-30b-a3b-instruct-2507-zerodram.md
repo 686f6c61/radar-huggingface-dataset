@@ -2,116 +2,108 @@
 
 ## Resumen
 
-ZeroDRAM es una reimplementación cuantizada del modelo Qwen3-30B-A3B-Instruct-2507, publicada por el usuario dgjy y diseñada para ejecutarse con el motor de inferencia ZeroDRAM. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) con 30.000 millones de parámetros totales, de los que solo unos pocos se activan por token, desarrollado por el equipo Qwen (Alibaba). Esta versión concreta reempaqueta los pesos en un único fichero de 10,7 GB (frente a los 61,1 GB del original) para permitir la inferencia en equipos sin GPU dedicada, con un presupuesto de memoria de 1, 2 o 4 GB.
+Qwen3-30B-A3B-Instruct-2507-ZeroDRAM es una repackaging compacta del modelo MoE Qwen3-30B-A3B-Instruct-2507, creada por el usuario dgjy para ser ejecutada con ZeroDRAM, un runtime de inferencia orientado a memoria baja que hace offloading a SSD. El archivo único ocupa 10,7 GB frente a los 61,1 GB del original, y permite ejecutar un modelo de 30 000 millones de parámetros con tan solo 1 a 8 GB de memoria en equipos sin GPU dedicada.
 
-La relevancia de esta ficha radica en que demuestra una técnica de inferencia extrema: los pesos no caben en memoria, por lo que el motor lee los expertos necesarios desde el SSD bajo demanda, los predice y cachea. El resultado son velocidades de entre 2,9 y 40 tokens por segundo según el límite de memoria, con una degradación medida de calidad de apenas 0,9 puntos porcentuales en MMLU (77,9 % frente al 78,8 % del original).
-
-La innovación clave es que el formato `.zdram` no es compatible con llama.cpp, Transformers ni otros motores: solo funciona con ZeroDRAM (versión 2.1 o superior). Los pesos no son los originales, sino una re-cuantización específica del compresor de ZeroDRAM.
+El modelo conserva la arquitectura MoE del original (30,5B totales con ~3,3B activos por token) y el espacio de 6 144 expertos, pero los pesos han sido recuantizados y reajustados mediante el compresor propio de ZeroDRAM. Es relevante porque demuestra que modelos de 30B pueden correr en portátiles modestos a velocidades de 18-40 tokens por segundo con 4-8 GB de RAM, algo inviable con cuantizaciones convencionales como GGUF IQ2/Q2 en llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), basado en Qwen3-30B-A3B-Instruct-2507 |
-| Parametros totales | 30 000 millones (modelo base) |
-| Parametros activos | No disponible (el modelo base es MoE; la card menciona 6 144 expertos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Formato propietario `.zdram` (re-cuantizacion del compresor ZeroDRAM, no K-quant ni GGUF) |
+| Arquitectura | Transformer MoE (expertos dispersos, 6.144 expertos) |
+| Parametros totales | 30,5B (modelo base Qwen3-30B-A3B-Instruct-2507) |
+| Parametros activos | ~3,3B |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Formato propietario ZeroDRAM (un unico fichero .zdram de 10,7 GB) |
 | Idiomas soportados | en, zh, it, fr, de, es, pt, ru, ja, ko, ar |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.zdram` (fichero único de 10,7 GB; no compatible con GGUF ni safetensors) |
+| Formato de pesos | .zdram (exclusivo de ZeroDRAM >= 2.1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-30B-A3B-Instruct-2507, un transformer con arquitectura Mixture-of-Experts (MoE) de 30.000 millones de parámetros totales y 6.144 expertos, de los que solo se activa un subconjunto por token. Los datos detallados de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+Este paquete deriva del modelo Qwen3-30B-A3B-Instruct-2507, un transformer con mezcla de expertos: de los 6.144 expertos, cada token eventualmente solo consulta unos pocos, lo que reduce los parámetros activos a ~3,3B de los 30,5B totales. El autor de ZeroDRAM aplicó su compresor (`.zdram`) que redondea y ajusta los pesos originales para forzar el streaming desde SSD, consiguiendo un único archivo de 10,7 GB.
 
-La modificación principal de esta versión es un proceso de cuantización y reempaquetado realizado por el compresor de ZeroDRAM: los pesos originales se redondean y se ajustan de nuevo para reducir el tamaño a 10,7 GB. El resultado tiene una divergencia de 0,054 respecto a las probabilidades del original (escala 0 = idéntico) y una pérdida de 0,9 puntos en MMLU (77,9 % frente a 78,8 %). La inferencia se apoya en un mecanismo de lectura selectiva desde SSD de los expertos activados por token, con predicción de los expertos siguientes y caché de los más usados. El ajuste `--prefer 1` permite usar expertos ya residentes en memoria si son funcionalmente cercanos, lo que modifica ligeramente las respuestas.
+No se trata de los pesos originales de Qwen: los pesos han sido reajustados y las respuestas difieren del original. No se proporciona información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO, ya que este repositorio es una recuantización y no un modelo entrenado desde cero. La divergencia medida frente al original (probabilidades predichas) es de 0,054, comparable a Q4_K_M (0,014) o UD-IQ2_M (0,072) en GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional (chat multi-turno).
-- Generación de código (la model card indica que "escribe código").
+- Generación de texto conversacional multi-turno (pipeline `text-generation`, tag `chat`).
 - Razonamiento y respuesta a preguntas (evaluado en MMLU con 979 preguntas).
-- Soporte multilingüe: 11 idiomas (inglés, chino, italiano, francés, alemán, español, portugués, ruso, japonés, coreano y árabe).
-- Inferencia sin GPU en equipos convencionales (Mac, Linux en terminal) con presupuestos de memoria de 1 a 8 GB.
-- Servicio con interfaz de estilo OpenAI (comando `serve`) para integración con otros programas.
-- Capacidad de tool calling: no disponible en la información proporcionada.
-- Capacidad de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo "thinking" y etiquetas think: no disponible en la información proporcionada.
+- Generación de código, según indica la propia model card ("writes code").
+- Capacidades multilingües en 11 idiomas: inglés, chino, italiano, francés, alemán, español, portugués, ruso, japonés, coreano y árabe.
+- Uso mediante CLI (`zerodram chat`), servidor con interfaz compatible con OpenAI (`zerodram serve`) y aplicaciones nativas para macOS, Windows y Linux.
+- Ajuste dinámico de memoria (`--memory`) sin cambiar las respuestas (solo velocidad); la opción `--prefer 1` cambia ligeramente las respuestas a cambio de velocidad.
 
 ## Casos de uso
 
-- **Ejecución en Mac sin GPU dedicada**: un MacBook Air con chip M4 y 16 GB de RAM puede servir chat a 18–40 tokens por segundo con presupuestos de 4 a 8 GB, lo que permite usar un modelo MoE de 30B en portátiles sin tarjeta gráfica dedicada.
-- **Inferencia en servidores con presupuesto de memoria muy ajustado**: con `--memory 1000` el modelo funciona con 1 GB de memoria total, a 2,9 tokens por segundo; útil para entornos contenedorizados o máquinas con RAM limitada.
-- **Chat conversacional multilingüe**: al cubrir 11 idiomas, es adecuado para asistentes que deban atender a usuarios en español, italiano, francés, alemán, portugués, ruso, chino, japonés, coreano o árabe.
-- **API local compatible con OpenAI**: el comando `serve --open` expone una interfaz de estilo OpenAI, lo que permite conectar aplicaciones existentes al modelo sin escribir un adaptador.
-- **Selección de precisión y memoria**: el parámetro `--memory` ajusta la velocidad sin cambiar las respuestas, lo que permite calibrar el rendimiento del servicio en función de la RAM disponible en producción.
-- **Aceleración con GPU**: con `--gpu` sobre una NVIDIA A100 se alcanzan unos 88 tokens por segundo, útil cuando hay GPU pero no se quiere cargar los 61 GB del modelo original.
+- Asistente personal en portátil sin GPU: ejecutar un modelo de 30B en un MacBook Air M4 con 16 GB de RAM, limitando ZeroDRAM a 4 GB y obteniendo 18-19 tokens/s. Adecuado porque no requiere GPU dedicada ni cloud.
+- Chat en servidores pequeños o VPS: con 4 GB de RAM y un SSD rápido, servir un endpoint compatible con OpenAI para prototipos internos, dado que `zerodram serve` expone interfaz OpenAI.
+- Trabajo en entornos con restricciones de memoria: hacer offloading controlado permitiendo al operador fijar el techo exacto (1, 2, 4, 8 GB) con `--memory` para encajar en contenedores o máquinas compartidas.
+- Desarrollo de código en local: el modelo base está orientado a generación de código; con 30B y ~3,3B activos es viable autocompletar y asistir en editor con un servidor local, sin enviar código a terceros.
+- Atención multilingüe: cubre 11 idiomas (incluido español) para tareas de traducción, resumen y respuesta en varios idiomas sin cambiar de modelo.
+- Experimentación en investigación: evaluar el efecto del offloading a SSD sobre calidad (divergencia de 0,054 respecto al original) frente a cuantizaciones GGUF, reproduciendo los benchmarks publicados en `docs/results.md`.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. Divergencia = distancia de las probabilidades predichas respecto al original (0 = idéntico). Examen = aciertos en 979 preguntas de MMLU.
+| Metrica | Valor |
+|---|---|
+| MMLU (979 preguntas), este fichero | 77,9% |
+| Divergencia respecto al original | 0,054 |
+| MMLU original (61,1 GB) | 78,8% (divergencia 0) |
+| MMLU Q4_K_M (18,6 GB) | 78,5% (divergencia 0,014) |
+| MMLU UD-Q3_K_XL (13,8 GB) | 78,5% (divergencia 0,035) |
+| MMLU UD-IQ2_M (10,8 GB) | 76,3% (divergencia 0,072) |
+| MMLU UD-Q2_K_XL (11,8 GB) | 76,7% (divergencia 0,073) |
 
-| Fichero | Tamaño | Divergencia | MMLU |
+Rendimiento de inferencia en MacBook Air M4 (16 GB, sin ventilador) con ZeroDRAM 3.0, servidor permanente, 8 preguntas:
+
+| Limite de memoria | tokens/s | primer token | lectura SSD por token |
 |---|---|---|---|
-| Original (Qwen3-30B-A3B-Instruct-2507) | 61,1 GB | 0 | 78,8 % |
-| Q4_K_M (llama.cpp) | 18,6 GB | 0,014 | 78,5 % |
-| UD-Q3_K_XL (llama.cpp) | 13,8 GB | 0,035 | 78,5 % |
-| **Este fichero (`.zdram`)** | **10,7 GB** | **0,054** | **77,9 %** |
-| UD-IQ2_M (llama.cpp) | 10,8 GB | 0,072 | 76,3 % |
-| UD-Q2_K_XL (llama.cpp) | 11,8 GB | 0,073 | 76,7 % |
+| 8 GB | 30-40 | 0,2-0,4 s | 10-19 MB |
+| 4 GB | 18-19 | 1,4 s | 104 MB |
+| 4 GB, `--prefer 1` | 28 | 1,5 s | 80 MB |
+| 2 GB | 6,9 | 1,8 s | 304 MB |
+| 2 GB, `--prefer 1` | 12 | 1,7 s | 199 MB |
+| 1 GB | 2,9 | 1,9 s | 694 MB |
 
-Rendimiento medido en un MacBook Air (M4, 16 GB, sin ventilador) con ZeroDRAM 3.0:
-
-| Límite de memoria | Tokens/s | Primer token (s) | Lectura de SSD por token |
-|---|---|---|---|
-| 8 GB | 30–40 | 0,2–0,4 | 10–19 MB |
-| 4 GB | 18–19 | 1,4 | 104 MB |
-| 4 GB, `--prefer 1` | 28 | 1,5 | 80 MB |
-| 2 GB | 6,9 | 1,8 | 304 MB |
-| 2 GB, `--prefer 1` | 12 | 1,7 | 199 MB |
-| 1 GB | 2,9 | 1,9 | 694 MB |
-
-En NVIDIA A100 con `--gpu`: unos 88 tokens por segundo.
+Con GPU NVIDIA A100 el autor indica unos 88 tokens/s usando `--gpu`.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM**: el modelo está diseñado para ejecutarse con un presupuesto de memoria configurable de 1 a 8 GB (weights, conversación y programa completos). No requiere GPU.
-- **Almacenamiento**: fichero de 10,7 GB, previsiblemente en SSD para que la lectura bajo demanda por token (entre 10 MB y 694 MB por token según el límite) no degraden la latencia.
-- **GPU recomendadas**: GPU opcional; el autor reporta 88 tokens por segundo con una NVIDIA A100 usando la opción `--gpu`. No hay datos de RTX 4090 u otras GPU.
-- **¿Cabe en GPU consumer?**: no aplica como requisito; el diseño apunta a CPU sin GPU dedicada. Con GPU consumer el rendimiento no está documentado.
-- **Opciones de despliegue**: exclusivamente ZeroDRAM (versión 2.1 o superior) mediante aplicación de escritorio para Mac (ZeroDRAM-mac.zip), línea de comandos (`zerodram chat`, `zerodram serve`) en Mac y Linux, o interfaz web de estilo OpenAI. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- **Latencia y throughput**: primero token entre 0,2 s (8 GB) y 1,9 s (1 GB); throughput de 2,9 a 40 tokens/s en MacBook Air M4 según presupuesto de memoria; ~88 tokens/s en A100.
+- VRAM/RAM: 1 GB mínimo (2,9 tokens/s), 2 GB (6,9 tokens/s), 4 GB (18-19 tokens/s), 8 GB (30-40 tokens/s). El límite incluye pesos, conversaciones y el propio programa.
+- GPU: no requiere GPU. Con NVIDIA A100 el autor reporta ~88 tokens/s con `--gpu`. No hay datos para H100, RTX 4090 u otras GPUs.
+- Cabe en cualquier equipo con SSD y 128 MB de RAM adicional sobre el límite, incluyendo portátiles de 8-16 GB.
+- Despliegue: exclusivamente con ZeroDRAM (>= 2.1), mediante app nativa (macOS, Windows 10/11, Linux x86-64 y arm64), CLI (`zerodram chat`, `zerodram serve`) o compilación desde código fuente. No funciona en llama.cpp, Transformers, vLLM, TGI ni Ollama.
+- Latencia y throughput dependen del límite de memoria y la velocidad del SSD, según la tabla anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Contexto | MMLU | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU | Licencia | Formato/Ejecucion |
 |---|---|---|---|---|---|
-| Qwen3-30B-A3B-Instruct-2507 (original) | 61,1 GB | No disponible | 78,8 % | Apache-2.0 | Hugging Face, estándar |
-| Este fichero ZeroDRAM | 10,7 GB | No disponible | 77,9 % | Apache-2.0 | Hugging Face + motor ZeroDRAM |
-| UD-IQ2_M (llama.cpp) | 10,8 GB | No disponible | 76,3 % | Apache-2.0 (heredada) | Hugging Face, llama.cpp |
-| UD-Q2_K_XL (llama.cpp) | 11,8 GB | No disponible | 76,7 % | Apache-2.0 (heredada) | Hugging Face, llama.cpp |
-
-El fichero `.zdram` logra, con tamaño comparable a las cuantizaciones de 2 bits de llama.cpp, una calidad cercana a las de 3–4 bits, a costa de requerir un motor específico y de soportar velocidades bajas cuando el presupuesto de memoria es de 1–2 GB.
+| Este (Qwen3-30B-A3B-Instruct-2507-ZeroDRAM) | 30,5B (~3,3B activos) | no disponible | 77,9% | Apache-2.0 | .zdram, solo ZeroDRAM, 10,7 GB |
+| Qwen3-30B-A3B-Instruct-2507 (original) | 30,5B (~3,3B activos) | no disponible | 78,8% | Apache-2.0 | safetensors, 61,1 GB |
+| Qwen3-30B-A3B-Instruct-2507 + UD-IQ2_M GGUF | 30,5B (~3,3B activos) | no disponible | 76,3% | Apache-2.0 | GGUF, 10,8 GB, llama.cpp |
+| Qwen3-30B-A3B-Instruct-2507 + Q4_K_M GGUF | 30,5B (~3,3B activos) | no disponible | 78,5% | Apache-2.0 | GGUF, 18,6 GB, llama.cpp |
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad restringida**: el formato `.zdram` solo funciona con ZeroDRAM 2.1 o superior; no es compatible con llama.cpp, Transformers, vLLM, Ollama ni otras herramientas estándar.
-- **Pesos no originales**: los pesos fueron redondeados y reajustados por el compresor de ZeroDRAM, por lo que las respuestas difieren de las del modelo original (divergencia 0,054 en probabilidades).
-- **No avalado por Qwen**: el modelo no está producido ni verificado por el equipo Qwen; la ficha del modelo base debe consultarse para advertencias sobre sesgos.
-- **Riesgo de alucinación**: heredado del modelo base; no hay datos específicos de esta versión en la información proporcionada.
-- **Rendimiento dependiente de la memoria**: a 1 GB el throughput cae a 2,9 tokens por segundo y la lectura de SSD es de 694 MB por token, lo que puede degradar la experiencia en producción.
-- **`--prefer 1` altera respuestas**: usa expertos en memoria que "encajan casi igual", por lo que introduce un cambio cualitativo en las salidas (el propio autor lo advierte).
-- **Longitud de contexto**: no está documentada en la información disponible.
-- **Uso comercial**: permitido bajo Apache-2.0, igual que el modelo base, siempre que se respeten los términos de la licencia.
-- **Idioma**: el modelo cubre 11 idiomas, pero no hay datos de calidad por idioma en la información disponible.
+- Los pesos no son los originales: han sido redondeados y reajustados por ZeroDRAM; las respuestas difieren del Qwen3-30B-A3B-Instruct-2507 original. No está verificado por el equipo de Qwen.
+- El fichero solo funciona con ZeroDRAM 2.1 o superior. No es compatible con llama.cpp, Transformers, vLLM ni otras herramientas estándar.
+- Con `--memory` bajo (1-2 GB) la latencia por token aumenta drásticamente (hasta 694 MB leídos por token a 1 GB de límite) y el rendimiento baja a 2,9 tokens/s.
+- `--prefer 1` altera las respuestas: puede seleccionar expertos ya en memoria aunque encajen peor.
+- No hay información en la documentación sobre longitud de contexto efectiva ni sobre sesgos; se hereda, en principio, el comportamiento del modelo base.
+- No hay otros benchmarks publicados (HumanEval, GSM8K, etc.) en la información disponible; solo MMLU (979 preguntas) y divergencia respecto al original.
+- El repositorio tiene 0 descargas y 0 likes en el momento de crear esta ficha, por lo que hay poca evidencia de uso en producción.
+- Licencia Apache-2.0, igual que el original; verificar `LICENSE` en el repo para restricciones concretas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Repositorio ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM
-- Compresor ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/tree/main/large
-- Resultados de las mediciones: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/results.md
-- Aplicación para Mac: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/releases/latest/download/ZeroDRAM-mac.zip
-- SHA-256 del fichero: `d05cc71ca2b3751bdfe7892e8ae6f15c418c1fce281216ea5a2ed061a7a56d92  qwen3-30b.zdram`
+- Repositorio ZeroDRAM: https://github.com/zerodram/zerodram
+- Compresor ZeroDRAM: https://github.com/zerodram/zerodram/tree/main/large
+- Resultados y benchmarks: https://github.com/zerodram/zerodram/blob/main/docs/results.md
+- Releases (macOS): https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip
+- Releases (Windows): https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip
+- Releases (Linux x86-64): https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz
+- Releases (Linux arm64): https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz

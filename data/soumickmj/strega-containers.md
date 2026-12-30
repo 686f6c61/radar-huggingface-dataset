@@ -2,89 +2,94 @@
 
 ## Resumen
 
-StRegA-containers es un repositorio de Hugging Face que distribuye una imagen de contenedor (Apptainer/Singularity) del pipeline StRegA para segmentacion de anomalias cerebrales en resonancia magnetica (MRI). Lo publica el autor soumickmj y esta asociado al articulo "StRegA" publicado en Computers in Biology and Medicine en 2022. El pipeline integra FSL y HD-BET para preparar los escaneos, entrenar con sujetos sanos, calibrar el modelo y ejecutar la inferencia.
+StRegA-containers es un paquete de contenedores Apptainer/Singularity publicado por el usuario soumickmj que empaqueta el pipeline completo de StRegA para deteccion de anomalias en resonancia magnetica cerebral. El contenedor incluye FSL, HD-BET y la red neuronal entrenada del articulo MIRTO (arXiv:2610.02136), entrenada con cerebros sanos de los conjuntos MOOD (T1) e IXI (T1 y T2).
 
-El contenedor no incluye pesos preentrenados: el flujo de trabajo requiere entrenar el modelo con los datos del usuario (escaneos de personas sanas) antes de poder detectar anomalias. Para cada escaneo, la salida consiste en un mapa de anomalias, una segmentacion y una prediccion verdadero/falso por corte y por volumen.
+El objetivo es ejecutar inferencia, ajuste fino (con pesos completos o LoRA) y entrenamiento desde cero sin instalar dependencias ni requerir conexion de red. Para cada exploracion produce un mapa de anomalias, una segmentacion y una etiqueta verdadero/falso por corte y por volumen.
 
-Su relevancia actual radica en que facilita la reproducibilidad y el despliegue en entornos HPC o clínicos de investigación mediante contenedores, aunque su uso esta restringido a investigación y es no comercial porque la imagen incorpora FSL.
+Su relevancia radica en la reproducibilidad: el pipeline se distribuye como imagen `.sif` autocontenida de 14,2 GB, verificable por SHA-256, que integra herramientas de neuroimagen de uso extendido (FSL) y un modelo de segmentacion de anomalias. Esta restringido a uso en investigacion y no comercial, ya que la imagen incluye FSL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (pipeline contenedor basado en FSL y HD-BET; arquitectura de red no especificada en la informacion) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (tarea de imagen medica) |
-| Licencia | Other / see-page; uso solo de investigacion, no comercial (la imagen incluye FSL) |
-| Formato de pesos | No contiene pesos; se distribuye como imagen Apptainer/Singularity (`.sif`, `strega-0.2.0.sif`) |
+| Arquitectura | Red neuronal de segmentacion de anomalias (arquitectura no detallada en la informacion disponible; segun el articulo MIRTO) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modalidad de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (procesa volumenes de imagen NIfTI, `.nii.gz`) |
+| Licencia | `other` / `see-page` (cada componente con su propia licencia; uso en investigacion, no comercial, por incluir FSL) |
+| Formato de pesos | no disponible (pesos embebidos en la imagen de contenedor Apptainer/Singularity `.sif`) |
+
+Datos adicionales del repositorio: pipeline `image-segmentation`, etiquetas `mri`, `brain`, `anomaly-segmentation`, `apptainer`, `singularity`, region `us`, 0 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura de red neuronal utilizada por StRegA en la informacion proporcionada. El repositorio distribuye un contenedor con el pipeline completo: preparacion de escaneos con FSL y HD-BET, entrenamiento sobre sujetos sanos, calibracion y ejecucion de inferencia. El entrenamiento es por tanto especifico para cada conjunto de datos, ya que el contenedor no incorpora pesos preentrenados.
+La informacion disponible no detalla la arquitectura interna de la red (tipo de backbone, capas, resolucion de entrada o estrategia de agregacion). Si se indica que la red incluida corresponde a la del articulo MIRTO y que fue entrenada con cerebros sanos procedentes de MOOD (secuencia T1) e IXI (secuencias T1 y T2), lo que la configura como un modelo de deteccion de anomalias basado en aprendizaje no supervisado sobre poblacion sana.
 
-La documentacion menciona que el preprocesamiento, la calibracion y los informes provienen del proyecto MIRTO. Las licencias de cada componente son independientes y pueden consultarse ejecutando el comando `licences` dentro del contenedor; el codigo fuente de los programas FSL esta incluido en la imagen en `/opt/fsl/src`. No consta informacion sobre tokens de entrenamiento, composicion del dataset ni tecnicas como RLHF o DPO, ya que no es un modelo de lenguaje.
+El entrenamiento se realiza sobre datos sanos, de modo que las desviaciones respecto a la distribucion aprendida se interpretan como anomalias. El contenedor permite tres regimenes de entrenamiento: ajuste fino con todos los pesos, ajuste fino con LoRA y entrenamiento desde cero. El pipeline incorpora preprocesado con FSL y HD-BET (extraccion de cerebro) y modulos de calibracion y generacion de informes procedentes de MIRTO.
 
 ## Capacidades
 
-- Segmentacion de anomalias en resonancia magnetica cerebral.
-- Deteccion de anomalias mediante entrenamiento con sujetos sanos (deteccion no supervisada de patrones anómalos).
-- Generacion de un mapa de anomalias por escaneo.
-- Generacion de una segmentacion binaria o de regiones anómalas.
-- Salida de prediccion verdadera/falsa por corte y por volumen.
-- Preprocesamiento de escaneos mediante FSL y HD-BET integrados en la imagen.
-- Calibracion del modelo tras el entrenamiento.
-- Ejecucion reproductible mediante contenedores Apptainer/Singularity.
-- Ejecucion con o sin GPU NVIDIA (opcion `--nv` para aceleracion con GPU).
-- Verificacion de integridad del contenedor mediante `sha256sum`.
-- Soporte de montaje de directorios de datos de solo lectura para procesamiento por lotes.
+- Segmentacion de anomalias en volumenes de RM cerebral en formato NIfTI (`.nii.gz`).
+- Generacion de un mapa de anomalias por exploracion.
+- Generacion de una segmentacion binaria/mascarizada de las regiones anomalas.
+- Clasificacion verdadero/falso por corte individual y por volumen completo.
+- Preprocesado cerebral integrado mediante HD-BET (skull stripping) y FSL.
+- Inferencia sin conexion de red y sin instalacion de dependencias.
+- Ejecucion con GPU NVIDIA (`--nv`) o en CPU (sin `--nv`).
+- Ajuste fino supervisado sobre exploraciones de personas sanas, con pesos completos o LoRA.
+- Entrenamiento de una red nueva desde cero.
+- No se indican capacidades de texto, codigo, vision general, tool calling ni agentes.
 
 ## Casos de uso
 
-- Deteccion de anomalias cerebrales en investigacion clinica: el pipeline entrenado con escaneos de sujetos sanos genera un mapa de anomalias y una segmentacion para cada nuevo escaneo, facilitando la localizacion de regiones que se desvian de la normalidad en estudios de investigacion.
-- Procesamiento por lotes en entornos HPC: la imagen Apptainer permite ejecutar el pipeline con montaje de datos mediante `--bind` y `--nv`, integrándose en colas de trabajo de clusters con GPU NVIDIA.
-- Estudios multicentrico y reproducibilidad: el contenedor fija las dependencias (FSL, HD-BET, MIRTO) y permite comparar resultados entre centros ejecutando la misma version `strega-0.2.0.sif` verificada con `sha256sum`.
-- Control de calidad de escaneos: las predicciones por corte y por volumen permiten identificar cortes o estudios atipicos de forma rapida dentro de una cohorte.
-- Formacion y docencia: el menú interactivo del contenedor y la posibilidad de entrenar y ejecutar sin GPU facilitan su uso en entornos docentes de procesamiento de imagenes medicas.
-- Investigacion en deteccion de anomalias: el entrenamiento con sujetos sanos permite evaluar metodologias de deteccion de anomalias en MRI sin necesidad de datos etiquetados de patologia.
-- Integracion en pipelines de neuroimagen: los informes y la calibracion procedentes de MIRTO posibilitan incorporar el resultado a flujos de analisis posteriores dentro de un entorno controlado.
+- Deteccion de anomalias en cribado de investigacion: ejecutar `strega infer` sobre un estudio NIfTI para obtener mapa y segmentacion de anomalias, util como primera lectura en estudios de cohortes.
+- Ajuste a la distribucion local: aplicar `strega finetune --data /data/healthy` con exploraciones sanas del propio centro para reducir falsos positivos por diferencias de protocolo o scanner.
+- Ajuste eficiente en memoria: usar `strega finetune --lora` cuando el presupuesto de GPU sea limitado, manteniendo los pesos base congelados.
+- Entrenamiento desde cero con datos propios: emplear `strega train` para construir un modelo adaptado a una secuencia o poblacion distinta de MOOD/IXI.
+- Reproducibilidad de resultados: verificar la integridad de la imagen con `sha256sum` frente al archivo `.sif.sha256` y ejecutar el mismo pipeline en cualquier maquina con Apptainer/Singularity.
+- Entornos sin internet o aislados: desplegar el contenedor en equipos de hospital o laboratorio sin conectividad, ya que la imagen es autocontenida.
+- Cadena de procesado de neuroimagen: integrar la salida per-slice y per-volume en scripts de control de calidad o en informes automaticos usando el formato de resultados documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de segmentacion, sensibilidad, especificidad ni tiempos de ejecucion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el contenedor puede ejecutarse sin GPU NVIDIA omitiendo `--nv` (modo CPU).
-- GPU recomendadas: no disponibles especificamente; el soporte de GPU NVIDIA se habilita con `--nv`.
-- Compatibilidad con GPU de consumo: no se especifica; depende de los requisitos de FSL, HD-BET y del entrenamiento de StRegA, no detallados en la información.
-- Opciones de despliegue: Apptainer o Singularity (la imagen `.sif` se descarga mediante `apptainer pull`), ejecucion interactiva con menu o no interactiva con subcomandos como `train`.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio ocupa 7.4 GB.
-- Verificacion: comparar `sha256sum strega-0.2.0.sif` con el archivo `strega-0.2.0.sif.sha256` antes de ejecutar.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponibles; el contenedor se distribuye con soporte para GPU NVIDIA mediante la bandera `--nv` de Apptainer.
+- Ejecucion en CPU: contemplada; la documentacion indica omitir `--nv` en equipos sin GPU NVIDIA.
+- Encaje en GPU de consumo: no se indica; el tamano del repositorio (14,2 GB) incluye la imagen completa con FSL, HD-BET y pesos, no solo los pesos del modelo.
+- Opciones de despliegue: Apptainer o Singularity (comando `singularity` como alternativa a `apptainer`), con montaje de datos (`--bind .../:/data:ro`), directorio de trabajo (`--bind $PWD:/work --pwd /work`) y extraccion previa con `apptainer pull`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables dentro de la misma categoria.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento frente a otras herramientas de segmentacion de anomalias en RM cerebral.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion y no comercial: la imagen incluye FSL y cada componente tiene su propia licencia.
-- No contiene pesos preentrenados: es necesario entrenar y calibrar el modelo con datos propios (escaneos de sujetos sanos) antes de usar el pipeline.
-- La licencia se clasifica como "other" con referencia "see-page"; deben revisarse las licencias de todos los componentes mediante `apptainer run strega-0.2.0.sif licences`.
-- No es un modelo de lenguaje: no hay información sobre idiomas, contexto, cuantizacion ni parametros.
-- La arquitectura interna y el rendimiento de la red no se detallan en la informacion disponible, lo que limita la evaluacion tecnica previa.
-- El uso sin GPU NVIDIA requiere omitir `--nv`, con posible impacto en el tiempo de procesamiento (no cuantificado).
-- Es necesario verificar la integridad de la imagen con el archivo `.sha256` antes de su ejecucion.
-- Al tratarse de una herramienta de investigacion sobre imagenes medicas, no debe utilizarse como herramienta de diagnostico clinico sin validacion adicional.
+- Uso exclusivamente en investigacion: la licencia se marca como `other` / `see-page` y no comercial porque la imagen incluye FSL. Cada componente tiene su propia licencia, consultable con `apptainer run strega-0.3.0.sif licences`.
+- Los pesos han sido entrenados solo con cerebros sanos de MOOD (T1) e IXI (T1 y T2); el comportamiento con otras secuencias, resonancias o poblaciones no esta documentado y exige ajuste fino o entrenamiento previo.
+- Riesgo de falsos positivos y falsos negativos: los resultados son mapas y segmentaciones de anomalias, no diagnosticos; la salida verdadero/falso por corte y volumen no debe usarse con fines clinicos.
+- No es un dispositivo medico: no se indica validacion regulatoria ni datos de sensibilidad/especificidad.
+- Dependencias externas empaquetadas: FSL y HD-BET integran codigo con sus propias restricciones de redistribucion; el codigo fuente de los programas de FSL esta en `/opt/fsl/src` dentro de la imagen.
+- Requisito de almacenamiento: la imagen `.sif` y el repositorio ocupan 14,2 GB.
+- No se dispone de informacion sobre sesgos, rendimiento multilingue (modalidad de imagen), cuantizacion ni limites de resolucion de entrada.
+- Ausencia de benchmarks publicados y de comunidad activa en el repositorio (0 descargas, 0 likes en la consulta realizada).
+- Verificar la integridad del contenedor con `sha256sum strega-0.3.0.sif` frente a `strega-0.3.0.sif.sha256` antes de su uso en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/soumickmj/StRegA-containers
+- Repositorio en Hugging Face: https://huggingface.co/soumickmj/StRegA-containers
+- Imagen de contenedor: https://huggingface.co/soumickmj/StRegA-containers/resolve/main/strega-0.3.0.sif
+- Codigo fuente de StRegA: https://github.com/soumickmj/StRegA
+- Codigo de MIRTO (preprocesado, calibracion e informes): https://github.com/soumickmj/MIRTO
 - Documentacion del contenedor: https://github.com/soumickmj/StRegA/blob/HEAD/docs/container.md
+- Documentacion de entrenamiento: https://github.com/soumickmj/StRegA/blob/HEAD/docs/train.md
+- Documentacion de ajuste fino: https://github.com/soumickmj/StRegA/blob/HEAD/docs/fine-tune.md
 - Documentacion de resultados: https://github.com/soumickmj/StRegA/blob/HEAD/docs/results.md
-- Codigo fuente StRegA: https://github.com/soumickmj/StRegA
-- Proyecto MIRTO: https://github.com/soumickmj/MIRTO
-- Articulo StRegA (Computers in Biology and Medicine, 2022): https://doi.org/10.1016/j.compbiomed.2022.106093
+- Articulo MIRTO (arXiv:2610.02136): https://arxiv.org/abs/2610.02136
+- Articulo StRegA, Computers in Biology and Medicine 2022: https://doi.org/10.1016/j.compbiomed.2022.106093

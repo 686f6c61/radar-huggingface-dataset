@@ -2,107 +2,87 @@
 
 ## Resumen
 
-t5gemma-2-145m-hk-cantonese es un modelo seq2seq especializado en traduccion de chino estandar (mandarin escrito) a cantonés coloquial de Hong Kong, desarrollado por el usuario micklee17 como destilacion del modelo t5gemma-2-270m-hk-cantonese, a su vez derivado de google/t5gemma-2-270m-270m. Resuelve la conversion de escrito a hablado en yue: transforma frases formales en chino tradicional en cantonés coloquial, con soporte de romanizacion y de conversacion cotidiana.
+`t5gemma-2-145m-cantonese` es un modelo seq2seq de 145,3 millones de parametros derivado mediante fine-tuning de `google/t5gemma-2-270m-270m` y publicado por el usuario micklee17 en Hugging Face. Su tarea principal es reescribir chino escrito estandar (mandarin formal) a cantonés hablado en chino tradicional, una conversión conocida como written-to-spoken que va mas alla de la traduccion convencional porque implica cambios de vocabulario, gramatica y particulas coloquiales.
 
-La arquitectura es T5Gemma2ForConditionalGeneration asimetrica con 18 capas de encoder y 6 de decoder, 145,3 millones de parametros, vocabulario podado de 262.144 a 18.048 tokens y una torre de vision eliminada. El modelo se distribuye en safetensors en BF16 y en ONNX FP16, lo que permite ejecucion en navegador mediante onnxruntime-web con WASM SIMD de un hilo.
+El modelo emplea la arquitectura T5Gemma-2 con 18 capas de encoder y 6 de decoder, y se distribuye tanto en pesos PyTorch BF16 (safetensors) como en ONNX FP16, lo que facilita su ejecucion en entornos de escritorio, servidores y, mediante ONNX Runtime, incluso en navegador con WASM. Con 145,3 millones de parametros, esta pensado para oraciones complejas y cargas de trabajo de escritorio o servidor, en contraste con la variante de 100 millones del mismo autor orientada a un equilibrio de tamano y rendimiento.
 
-Es relevante porque combina precision mejorada respecto al modelo profesor (96,0% frente a 88,0% en eval_mini segun un juez externo) con un tamano que cabe en GPU de consumo y se ejecuta en movil y navegador, lo que lo hace adecuado para aplicaciones de edge AI en cantonés.
+Su relevancia radica en cubrir una necesidad linguistica poco atendida por los modelos generativos generales: producir cantonés coloquial natural en escritura tradicional para aplicaciones de traduccion y localizacion. La ficha se publica con licencia Gemma y con la model card del autor como unica fuente tecnica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5Gemma2ForConditionalGeneration, encoder-decoder asimetrico (18 capas encoder / 6 decoder), hidden_size 640, 4 cabezas de atencion, 1 cabeza KV, head_dim 256, sliding_window 512 |
-| Parametros totales | 145.319.808 (145,3 M); 11,6 M de embeddings y 133,8 M de cuerpo |
+| Arquitectura | T5Gemma-2 (seq2seq transformer encoder-decoder, 18 encoder / 6 decoder) |
+| Parametros totales | 145.319.808 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana deslizante de 512 en atencion); el encoder de la evaluacion maneja conversaciones cortas de texto |
-| Tipos de cuantizacion | BF16 (safetensors), FP16 (ONNX); no se documentan INT8, INT4 ni GGUF |
-| Idiomas soportados | zh, yue (cantonés de Hong Kong, chino tradicional; cantonés coloquial) |
-| Licencia | gemma |
-| Formato de pesos | safetensors (BF16, 277,2 MB) y ONNX (encoder FP16 217,5 MiB, decoder FP16 108,0 MiB) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16 (PyTorch), FP16 (ONNX) |
+| Idiomas soportados | zh, yue (chino tradicional y cantonés) |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una destilacion de conocimiento del profesor micklee17/t5gemma-2-270m-hk-cantonese sobre la base google/t5gemma-2-270m-270m. Emplea una combinacion de perdida 0.5*CE + 0.5*KL con temperatura 2,0, y obtiene una perdida de validacion completa de 0,53040 frente a 0,56325 del profesor. La arquitectura mantiene el esquema asimetrico T5Gemma2 con 18 capas de encoder y 6 de decoder, frente a las 18/18 del profesor, lo que reduce parametros y latencia.
+El modelo sigue la arquitectura T5Gemma-2, un transformer encoder-decoder de tipo seq2seq orientado a text2text-generation. El autor indica una configuracion de 18 capas de encoder y 6 de decoder con 145,3 millones de parametros totales, y detalla en la model card que el grafo ONNX expone 18 capas cross-K/V en el encoder, 6 capas self-K/V en el decoder (`past_self_{k,v}_0..5`) y `head_dim=256`.
 
-El vocabulario se reduce de forma sin perdida mediante poda BPE de 262.144 a 18.048 tokens (10.348 merges, con respaldo de bytes UTF-8) y se elimina la torre de vision del modelo original. La model card menciona conocimiento de etiquetas think para el juez externo usado en la evaluacion, pero el modelo es de traduccion, no de razonamiento. No se informa del numero de tokens de entrenamiento ni de la composicion del dataset. Se menciona una prueba de humo de DPO de 40 pares y 5 pasos sobre A800 que tarda 8,7 segundos (1,56x frente al profesor).
+El punto de partida es `google/t5gemma-2-270m-270m`, sobre el que se ha realizado un fine-tuning especifico para la tarea de conversion de chino escrito a cantonés hablado. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos figuran como no disponibles. Tampoco se informa de innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Traduccion de chino escrito (mandarin) a cantonés coloquial de Hong Kong, con salida en chino tradicional.
-- Conversion de escrito a hablado: transforma registro formal en expresiones orales propias del cantonés.
-- Generacion de texto seq2seq con control de repeticion (no_repeat_ngram_size) y decodificacion determinista.
-- Ejecucion en navegador mediante onnxruntime-web y WASM SIMD de un hilo, y en movil.
-- Ejecucion en edge AI: el encoder precalcula cross-K/V para decodificacion con cache KV de un paso.
-- No se documentan tool calling, function calling, capacidades de agentes, vision, audio ni modos de razonamiento multi-paso.
+- Generacion de texto mediante reescritura seq2seq de chino escrito a cantonés hablado en chino tradicional.
+- Traduccion mandarin-to-cantonese y conversion written-to-spoken.
+- Produccion de cantonés coloquial con vocabulario, particulas y gramatica propios de la lengua hablada.
+- Generacion determinista: la model card recomienda decodificacion greedy (`num_beams=1`, `do_sample=False`) con `no_repeat_ngram_size=3`.
+- Inferencia en PyTorch (BF16) y en ONNX Runtime (FP16), incluida la ruta via WASM para edge-ai.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Capacidades multilingues limitadas a los idiomas declarados: zh y yue.
 
 ## Casos de uso
 
-- Aplicacion web de romanizacion y traduccion a cantonés: mediante onnxruntime-web y WASM SIMD de un hilo el modelo responde en 215 ms en escritorio (12,7 ms/token) y 298 ms en un Android de gama alta, lo que permite integrarlo en un navegador sin servidor.
-- Subtitulacion y doblaje de contenido en mandarin a cantonés: converti el texto escrito en guion hablado con vocabulario coloquial y giros locales, adecuado para contenido de entretenimiento y medios.
-- Sistemas de atencion al cliente en cantonés: reescribir respuestas formales de un chatbot en lenguaje oral cantonés que suene natural a usuarios de Hong Kong.
-- Reescritura por lotes de textos cortos: procesamiento en servidor de frases de tiendas, menus, anuncios o mensajes de aplicaciones para adaptar el registro al cantonés hablado.
-- Integracion en aplicaciones moviles sin conexion: el checkpoint ONNX ocupa 325,5 MiB en FP16 y se ejecuta con onnxruntime, adecuado para apps Android sin acceso a la nube.
-- Traduccion automatica asistida en editores o formularios: uso como componente seq2seq en pipelines de traduccion que requieren salida cantonés coloquial a partir de chino estandar.
-- Evaluacion e investigacion de destilacion de modelos multilingues: referencia reproducible de destilacion con 18/6 capas, poda de vocabulario y comparativa publicada frente al profesor.
+- Localizacion de productos para Hong Kong: convertir textos de interfaz y documentacion escritos en mandarin estandar a cantonés hablado, de modo que suenen naturales para usuarios locales en lugar de una traduccion literal.
+- Subtitulacion y doblaje de contenido en cantonés: reescribir guiones o subtitulos formales a registro coloquial antes de la locucion.
+- Atencion al cliente en Hong Kong: adaptar respuestas automaticas genericas a un tono mas cercano y natural en cantonés hablado.
+- Chatbots y asistentes conversacionales: preprocesar las respuestas de un sistema para que el usuario reciba cantonés coloquial en chino tradicional.
+- Aplicaciones web sin servidor: al distribuir ONNX FP16 con un total de 325,5 MiB y soporte de ONNX Runtime y WASM, el modelo puede desplegarse en navegador o en dispositivos de borde para traduccion bajo demanda.
+- Aplicaciones de escritorio y servidores: por su tamano de 145,3 millones de parametros esta orientado a frases complejas con recursos de escritorio o servidor, integrindose en pipelines de traduccion por lotes.
+- Procesos editoriales y periodisticos: convertir articulos o notas en chino escrito a versiones en cantonés hablado para medios regionales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del modelo:
-
-| Metrica | t5gemma-2-145m-hk-cantonese (v1.0.0) | 270m baseline (v1.0.0) |
-|---|---|---|
-| eval_mini exact / chrF++ / neg | 28,0% / 65,76 / 100,0% | 24,0% / 65,19 / 100,0% |
-| Test(1000) chrF++ / inv112 chrF++ / neg | 60,90 / 56,14 / 96,5% | 55,74 / 51,69 / 96,5% |
-| Simplified leak / G2P fail / polarity flip | 0 / 0 / 0 | 0 / 1 / 1 |
-| Juez DeepSeek-V4.1-Flash-1214 Q8_0 en eval_mini | 96,0% (4,34/5) | 88,0% (4,16/5) |
-| Juez DeepSeek-V4.1-Flash-1214 Q8_0 en inv112 | 72,32% (3,79/5) | 63,39% (3,46/5) |
-| A/B ciego vs 270m (eval_mini / inv112) | 3W/1L/21T / 26W/9L/56T | linea base |
-| Paridad BF16 vs ONNX FP16 (eval_mini, 65) | 65/65 | — |
-
-Comparativa de la familia publicada por el autor:
-
-| Modelo | Capas (E/D) | Parametros | ONNX | eval_mini | inv112 | WASM escritorio | WASM Android |
-|---|---|---:|---|---:|---:|---:|---:|
-| t5gemma-2-100m-hk-cantonese | 12/4 | 100,7M | FP16, 239,1 MiB | 94,0% (4,32/5) | 65,18% (3,60/5) | 159 ms | 188 ms |
-| t5gemma-2-145m-hk-cantonese | 18/6 | 145,3M | FP16, 325,5 MiB | 96,0% (4,34/5) | 72,32% (3,79/5) | 215 ms | 298 ms |
-| t5gemma-2-270m-hk-cantonese | 18/18 | 212,2M | INT4, 153,3 MiB | 88,0% (4,16/5) | 63,39% (3,46/5) | 2.507 ms | 4.452 ms |
-
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 277,2 MB en BF16 (safetensors); 325,5 MiB en ONNX FP16 (encoder 217,5 MiB + decoder 108,0 MiB); el modelo cabe comodamente en cualquier GPU de consumo con 2 GB o mas.
-- GPU recomendadas: no se documentan; cualquier GPU NVIDIA con BF16 o FP16 es suficiente, y en CPU se ejecuta con onnxruntime y con transformers en modo eager.
-- Cabe en GPU consumer: si, incluidas GTX/RTX de gama baja y GPUs integradas; tambien en dispositivos moviles compatibles con onnxruntime.
-- Opciones de despliegue: transformers (BF16), onnxruntime, onnxruntime-web con WASM SIMD para navegador y movil. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 215 ms por decodificacion completa en escritorio (12,7 ms/token) y 298 ms en Android de gama alta (16,2 ms/token) en WASM SIMD de un hilo; la prueba de DPO sobre A800 no mide inferencia en produccion.
+- Pesos PyTorch BF16 de 145,3 millones de parametros: aproximadamente 0,3 GB de VRAM solo para pesos, con margen adicional para activaciones y KV cache.
+- Pesos ONNX FP16: 325,5 MiB para el conjunto encoder y decoder.
+- Cabe con holgura en GPU de consumo; el autor orienta el modelo a escritorio y servidor sin especificar modelos de GPU concretos.
+- Opciones de despliegue documentadas: `transformers` con `T5Gemma2ForConditionalGeneration` y ONNX Runtime (incluido WASM).
+- Integracion con frameworks como vLLM, Ollama o TGI: no disponible en la informacion proporcionada.
+- Latencia y throughput: no disponibles. En CPU es esperable una inferencia aceptable dado el tamano, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | eval_mini (juez) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| t5gemma-2-145m-hk-cantonese | 145,3M | no disponible | 96,0% (4,34/5) | gemma | Hugging Face, ONNX, transformers |
-| t5gemma-2-100m-hk-cantonese | 100,7M | no disponible | 94,0% (4,32/5) | gemma | Hugging Face, ONNX |
-| t5gemma-2-270m-hk-cantonese | 212,2M | no disponible | 88,0% (4,16/5) | gemma | Hugging Face, ONNX INT4 |
-| google/t5gemma-2-270m-270m | no disponible | no disponible | no disponible | gemma | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `micklee17/t5gemma-2-145m-cantonese` | 145,3 M (18E/6D) | no disponible | sin benchmarks publicados | gemma | Hugging Face, ONNX |
+| `micklee17/t5gemma-2-100m-cantonese` | aprox. 100 M (variante del mismo autor) | no disponible | sin benchmarks publicados | gemma (derivado) | Hugging Face |
+| `google/t5gemma-2-270m-270m` | 270 M | no disponible | no disponible | gemma | Hugging Face |
+
+La variante de 100 millones esta orientada por el autor a un equilibrio de tamano y rendimiento, mientras que el modelo de 145,3 M se recomienda para frases complejas y cargas de escritorio o servidor. No se dispone de benchmarks que permitan comparar la calidad de salida entre las tres.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de traduccion de frases cortas: no se documenta ventana de contexto larga (la atencion usa sliding_window de 512) y la comparativa se basa en eval_mini e inv112, no en textos largos.
-- El modelo no incluye torre de vision; no es multimodal.
-- Riesgo de alucinacion presente como en cualquier seq2seq traductor; la model card reporta 96,5% de negaciones correctas en Test(1000), es decir, un 3,5% de errores de este tipo.
-- La evaluacion de exactitud depende de un juez externo (DeepSeek-V4.1-Flash-1214 Q8_0), lo que introduce dependencia del evaluador.
-- La licencia es gemma, que impone restricciones de uso comercial y requisitos de atribucion; debe revisarse antes de desplegar en produccion.
-- El uso de idioma es limitado a zh y yue; no se garantiza calidad en otros dialectos del chino ni en inglés.
-- No se han publicado datos de entrenamiento, sesgos ni evaluaciones de seguridad.
-- La liberacion es v1.0.0 y el repositorio tiene 0 descargas, por lo que no hay evidencia de uso en produccion.
+- Riesgo de alucinacion y de reescrituras inexactas en frases ambiguas o con contenido cultural especifico de Hong Kong.
+- La model card no documenta sesgos, datos de entrenamiento ni evaluacion; no es posible valorar su comportamiento en registros formales o dominios tecnicos.
+- La ventana de contexto no se indica, por lo que no se puede asumir su manejo de textos largos.
+- Los idiomas declarados son zh y yue; el uso fuera del chino tradicional y el cantonés no esta garantizado.
+- La licencia Gemma Terms of Use impone obligaciones y restricciones que deben revisarse antes de un uso comercial o de servicios derivados.
+- La model card indica eliminar manualmente `vision_tower` y `multi_modal_projector` tras la carga en PyTorch; conviene seguir esa practica si se integra en produccion.
+- Con 63 descargas y sin likes en el momento de la ficha, el modelo tiene muy poca validacion comunitaria: conviene evaluarlo con datos propios antes de desplegarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/micklee17/t5gemma-2-145m-hk-cantonese
-- Modelo base (profesor): https://huggingface.co/micklee17/t5gemma-2-270m-hk-cantonese
-- Modelo base (Google): https://huggingface.co/google/t5gemma-2-270m-270m
-- Hermano de la familia: https://huggingface.co/micklee17/t5gemma-2-100m-hk-cantonese
+- Hugging Face: https://huggingface.co/micklee17/t5gemma-2-145m-hk-cantonese
+- Variante de 100 M (overview y familia): https://huggingface.co/micklee17/t5gemma-2-100m-cantonese
 - Demo en vivo: https://micklee17.github.io/cantonese-transliteration-app/
-- Repositorio GitHub: https://github.com/micklee17/cantonese-transliteration-app
+- Modelo base: https://huggingface.co/google/t5gemma-2-270m-270m

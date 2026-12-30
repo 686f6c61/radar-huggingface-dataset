@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "jacopo-grandi/totti-en-it",
+  "slug": "jacopo-grandi-totti-en-it",
+  "author": "jacopo-grandi",
+  "url": "https://huggingface.co/jacopo-grandi/totti-en-it",
+  "created_at": "2026-12-30T13:55:20.000Z",
+  "updated_at": "2026-12-30T13:58:24.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "ctranslate2",
+  "languages": [
+    "en",
+    "it"
+  ],
+  "tags": [
+    "ctranslate2",
+    "translation",
+    "marian",
+    "distillation",
+    "speech-translation",
+    "subtitles",
+    "en",
+    "it",
+    "base_model:Helsinki-NLP/opus-mt-en-it",
+    "base_model:finetune:Helsinki-NLP/opus-mt-en-it",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 88988508,
+  "storage_human": "89 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-en-it",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation English to Italian",
+      "dataset": "FLORES-200 devtest (eng_Latn-ita_Latn)",
+      "metric": null,
+      "value": 57.5
+    },
+    {
+      "task": "Translation English to Italian",
+      "dataset": "FLORES-200 devtest (eng_Latn-ita_Latn)",
+      "metric": "spBLEU",
+      "value": 33.6
+    }
+  ],
+  "sources": []
+}

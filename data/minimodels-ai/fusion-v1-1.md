@@ -1,99 +1,99 @@
 # minimodels-ai/fusion-v1.1
 
 ## Resumen
-Minimodels Fusion v1.1 es un adaptador LoRA de rango 32 (244.858.880 parametros, un 0,783 % del backbone) junto con una cabeza de lectura lineal FP32 anclada (`readout.safetensors`, forma [255, 5376], 1.370.880 parametros) entrenado sobre el modelo base `minimodels-ai/minimodels-fusion`. Lo desarrolla el usuario `minimodels-ai` y esta concebido como un "decision model" del tipo "system one" (etiquetas `decision-model`, `system-one`) que, en lugar de generar texto libre, resuelve tareas de clasificacion sobre un vocabulario cerrado de etiquetas (`karpo-blocks-v1`).
 
-El modelo base es un merge BF16 de dos ajustes finos de `google/gemma-4-31B-it`: `MachinePulseAI/karpo-decision-31B` y el delta de baja graduacion derivado de `PelaAI/KnowLine-31B-Gen2` presente en `tardellirs/duumvir-decider`. Por tanto, la arquitectura subyacente es la de un transformer decoder con torre de vision congelada; el adaptador solo toca las capas lineales `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj` del `language_model`.
+Minimodels Fusion v1.1 es un adaptador LoRA de rango 32 (244,9 millones de parámetros) más una cabeza de lectura (readout) anclada en FP32, entrenado sobre el modelo base minimodels-ai/minimodels-fusion. Lo desarrolla minimodels-ai y está pensado como un "decision model" de tipo system-one dentro del ecosistema S1MB (Skyfall), orientado a tareas de clasificación de texto y decisión rápida en inglés.
 
-Su relevancia es metodologica y de evaluacion: segun la model card, con el merge WiSE-FT α = 0,75 evaluado en BF16 con Skyfall 1.1.37 sobre el conjunto S1MB `english-v1`, alcanza el puesto 1 de 221 (90,23 Borda) frente a 220 modelos publicados en `hotchpotch/s1mb-result`. El repositorio ocupa 1,0 GB y la licencia es Apache 2.0.
+El modelo base sobre el que se aplica el adaptador tiene 31.274B parámetros totales y 29.842B activos (arquitectura MoE), y su linaje combina karpo-decision-31B y duumvir-decider / KnowLine-31B-Gen2 sobre google/gemma-4-31B-it. El adaptador se fusiona con WiSE-FT α = 0,75, una técnica de interpolación de pesos que equilibra el rendimiento del modelo ajustado con la estabilidad del modelo base.
+
+Su relevancia inmediata radica en el resultado publicado en el benchmark S1MB english-v1: con 137/137 tareas y 0 errores, alcanza un Borda de 90,23 (#1 de 221 modelos) y un TaskAvg de 75,24, superando a Aplomb 2 Large (58,170B / 54,218B), que ocupa el puesto #1 de referencia con Borda 89,67. Todo ello con licencia Apache 2.0 y pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (base Gemma-4-31B) con torre de vision congelada; adaptador LoRA de rango 32 sobre capas lineales del `language_model` mas cabeza de lectura lineal anclada |
-| Parametros totales | 31.274.457.392 (fusionados con el base): 31.273.086.512 de backbone (excluidos 2.364 elementos en 62 buffers registrados de Gemma) + 1.370.880 de la cabeza FP32; el adaptador LoRA por si solo tiene 244.858.880 |
-| Parametros activos | 29.841.578.288 (excluye `embed_tokens` [262144, 5376] = 1.409.286.144 y la tabla de posiciones del `patch_embedder` [2, 10240, 1152] = 23.592.960) |
-| Longitud de contexto | No disponible como ventana nominal; entrenamiento con atencion completa `bos_sink` y ventana deslizante causal de 1024 tokens (`window = 1024`) |
-| Tipos de cuantizacion | No disponible (pesos publicados en FP32: LoRA y `readout.safetensors`); la evaluacion se realizo en BF16 |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | MoE (base minimodels-fusion sobre google/gemma-4-31B-it) + adaptador LoRA rango 32 + cabeza de lectura FP32 |
+| Parametros totales | 31.274B (modelo base); 244,9M en el adaptador LoRA |
+| Parametros activos | 29.842B (MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (evaluado en BF16; el adaptador se distribuye en safetensors) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PEFT LoRA (`peft_lora/adapter_model.safetensors`, 820 tensores) y cabeza `readout.safetensors`; libreria `peft`; `safetensors` |
-
-Detalles adicionales del adaptador: `r = 32`, `α = 64`, `dropout = 0,05`, aplicado sobre 410 lineales del `language_model`; configuracion PEFT 0,22,0 con `base_model_name_or_path` a `null` y con la nota de cargarlo sobre `minimodels-ai/minimodels-fusion` en el commit `4d58c591dc782875e669dab56a757f83a4697f4f`.
+| Formato de pesos | safetensors (adaptador PEFT/LoRA + readout.safetensors) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `minimodels-ai/minimodels-fusion`, un merge en un unico modelo BF16 con la formula `W_fused = W_karpo + 0,40 * (B @ A)`, que combina `MachinePulseAI/karpo-decision-31B` y el delta de baja graduacion de `tardellirs/duumvir-decider`, derivado a su vez de `PelaAI/KnowLine-31B-Gen2`. Utiliza la plantilla exacta de prompt `karpo-blocks-v1`, atencion completa con mecanismo `bos_sink` y ventana deslizante causal de 1024 tokens, y un `softcap` de la forma `tanh(z / 30) * 30`.
 
-El entrenamiento combina un LoRA en BF16 conjunto (r=32, α=64, dropout=0,05, `lr = 8e-6`, solo `language_model`) y una cabeza de lectura en FP32 anclada (`readout_lr = 5e-5`, termino L2 de 1e-2 hacia la cabeza base). Se ejecutaron 320 pasos sobre 17.256 filas muestreadas, con 428 filas de dev OOD. La seleccion del checkpoint se hizo sobre `ood_dev_real_gated_winner.jsonl`, disjunto del test de S1MB: en el paso 0 la metrica `comp` era 0,53855 y en el paso 320, seleccionado, 0,65384 (con `choice_acc = 0,86730`, `noul_brier = 0,10231`, `noul_ba = 0,81875`, `score_mae_mean = 0,15281`, `score_mae_l1med = 0,14451` y temperaturas ajustadas al OOD `{choice: 1.25, noul: 1.25, score: 0.5}`). La evaluacion final usa WiSE-FT con α = 0,75 (escalado del LoRA multiplicado por 0,75 e interpolacion lineal de la cabeza) y `--no-noul-gate` (`noul_gate = 0,0`). No se documentan datos sobre corpus de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO.
+El modelo es un adaptador LoRA de rango 32 con 244,9 millones de parámetros entrenado sobre el modelo base minimodels-ai/minimodels-fusion (revisión 4d58c591dc782875e669dab56a757f83a4697f4f), que a su vez es un modelo MoE de 31.274B parámetros totales y 29.842B activos construido sobre google/gemma-4-31B-it. El linaje del base combina karpo-decision-31B (b8e6fd74) y duumvir-decider (924958a9) / KnowLine-31B-Gen2 (fd99a9ed), todos bajo licencia Apache 2.0. El adaptador se acompaña de una cabeza de lectura anclada en FP32 (readout.safetensors) y se fusiona con WiSE-FT α = 0,75, interpolando tanto los pesos del LoRA como los de la cabeza de lectura entre el modelo base y el ajustado.
+
+El entrenamiento del adaptador consistió en 320 pasos sobre 17.256 filas extraídas de splits públicos de train de Hugging Face, con decontaminación mediante hash exacto y n-gramas de 13 contra los 137 conjuntos de test de S1MB english-v1. Los corpus de entrenamiento de los modelos upstream karpo-decision-31B y KnowLine-31B-Gen2 no están publicados. La evaluación se realizó en BF16 con Skyfall 1.1.37, configuración T = {1.5, 1.5, 1.5}, --no-noul-gate y score_mode="auto" (rúbricas discretas → mediana posterior L1; continuas → media). En el modelo base, score21 fue de 63,88 con media frente a 70,94 con modo auto.
 
 ## Capacidades
-- Clasificacion de texto sobre un espacio cerrado de etiquetas (`karpo-blocks-v1`), con 255 clases en la cabeza de lectura.
-- Salidas estructuradas de decision: prediccion de eleccion (`choice`), probabilidad `noul` (`noul_brier`, `noul_ba`) y puntuaciones continuas (`score_mae`).
-- Modelo "system one": respuesta rapida ante decisiones acotadas en lugar de generacion libre.
-- Capacidad multimodal latente por la torre de vision heredada, aunque declarada como congelada durante el ajuste y no documentada como funcional en este adaptador.
-- Multi-turno y tool calling: no documentado.
-- Capacidades de agentes y razonamiento multi-paso: no documentado (el modelo esta orientado a decisiones de un solo turno).
-- Multilingue: no; solo ingles.
+
+- Clasificación de texto y decisión (pipeline text-classification) en inglés.
+- Modelo de decisión "system-one" (S1MB): evaluación rápida de opciones con rúbricas discretas y continuas.
+- Fusión de pesos con WiSE-FT para equilibrar rendimiento y estabilidad respecto al base.
+- Cabeza de lectura anclada en FP32 para mayor precisión numérica en la salida.
+- Soporte de integración vía PEFT (PeftModel) y transformers (AutoModelForCausalLM).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking.
+- Capacidades multilingües limitadas al inglés (language: en).
 
 ## Casos de uso
-- Clasificacion automatica de tickets de soporte en categorias fijas: la cabeza de 255 etiquetas permite mapear cada input a una de las clases predefinidas con una unica pasada, util en triaje de alto volumen.
-- Moderacion de contenido con umbral configurable: la salida `noul` con `noul_brier` y `noul_ba` sirve para decidir entre permitir y bloquear con una probabildad calibrada mediante temperaturas.
-- Enrutado de peticiones en un sistema multi-modelo: el adaptador decide a que rama o herramienta enviar cada consulta, evitando coste de generacion generativa.
-- Puntuacion y priorizacion de leads o solicitudes: la cabecera de `score` con `score_mae` permite ordenar colas de trabajo sin generar texto explicativo.
-- Evaluacion comparativa de modelos de decidibilidad: el checkpoint sirve como referencia en el benchmark S1MB `english-v1`, util para investigadores que replican comparativas en modelos de 31B.
-- Preprocesado de datos en pipelines de anotacion: asignar automaticamente etiquetas de un vocabulario cerrado antes de una revision humana, con temperatura fija `T = 1.5` y modo `score_mode="auto"`.
-- Investigacion sobre merges y adaptadores: la receta reproducible de WiSE-FT α = 0,75 permite comparar el efecto de la interpolacion de readout y del escalado del LoRA frente al merge completo.
+
+- Evaluación automática de respuestas en pipelines de benchmarking: el modelo puede puntuar salidas de otros LLM usando rúbricas discretas o continuas (score_mode="auto"), aprovechando su cabeza de lectura FP32 para obtener medianas posteriores estables en lugar de medias ruidosas.
+- Sistemas de enrutamiento y triaje de consultas: al ser un decision model system-one, puede clasificar rápidamente la intención o categoría de una entrada de texto en inglés antes de derivarla a un modelo generativo mayor, reduciendo coste y latencia.
+- Moderación y filtrado de contenido en inglés: clasificación binaria o multietiqueta de textos entrantes, con la ventaja de que el adaptador LoRA puede montarse sobre el base ya desplegado sin duplicar los 31B parámetros.
+- Selección de candidatos en generación con reranking: puntuar varias respuestas candidatas generadas por un LLM y elegir la de mayor score según las rúbricas del modelo.
+- Investigación en modelos de decisión (S1MB / Skyfall): reproducción de los resultados publicados en el benchmark english-v1 (137/137 tareas, Borda 90,23) para validar técnicas de fusión WiSE-FT y adaptadores LoRA de rango 32.
+- Clasificación de documentos técnicos en inglés: etiquetado de tickets, informes o fragmentos de código según categorías predefinidas, aprovechando que el adaptador se fusiona con el base sin necesidad de servir dos modelos separados.
+- Integración en pipelines de evaluación continua: el script de fusión (merge_and_unload con escalado α = 0,75) permite regenerar el modelo fusionado en cada actualización del adaptador y comparar contra el base con la misma configuración de Skyfall.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base (paso 0) | Seleccionado (paso 320) |
-|---|---|---|
-| `comp` (OOD dev) | 0,53855 | 0,65384 |
-| `choice_acc` | 0,87204 | 0,86730 |
-| `noul_brier` | 0,14699 | 0,10231 |
-| `noul_ba` | 0,76111 | 0,81875 |
-| `score_mae_mean` | 0,17067 | 0,15281 |
-| `score_mae_l1med` | 0,16772 | 0,14451 |
+Resultados publicados en S1MB english-v1 (137/137 tareas, 0 errores), evaluados en BF16 con Skyfall 1.1.37 (T = {1.5, 1.5, 1.5}, --no-noul-gate, score_mode="auto") frente a los 220 modelos publicados en hotchpotch/s1mb-result@f16c37ad:
 
-Resultado en S1MB `english-v1` (137 de 137 filas, 0 errores): puesto 1 de 221 con 90,23 Borda, comparado contra 220 modelos publicados completos en `hotchpotch/s1mb-result` (commit `f16c37adbd23337b6b5a4782feb8207f547a88c0`, 2026-12-09). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Modelo | Params (total / activos) | Borda | TaskAvg | Choice / Noul / Score |
+|---|---:|---:|---:|---|
+| Minimodels Fusion v1.1 | 31.274B / 29.842B | 90.23 (#1/221) | 75.24 | 81.20 / 74.99 / 69.54 |
+| Aplomb 2 Large (ref #1) | 58.170B / 54.218B | 89.67 | 74.58 | 82.56 / 75.25 / 65.94 |
+
+En el modelo base minimodels-fusion, score21 fue de 63.88 (media) frente a 70.94 (auto), lo que muestra la mejora introducida por el adaptador y el modo de puntuación auto.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explicita; al usar el backbone de 31B en BF16, el modelo completo ronda los 62 GB de pesos antes de overhead de activaciones y KV-cache, por lo que no cabe en GPU de consumo sin cuantizar y no se publican pesos cuantizados.
-- GPU recomendadas (inferencia): A100 80 GB, H100 80 GB o configuraciones multi-GPU equivalentes para BF16; no se documenta soporte en GPU de consumo como RTX 4090 sin cuantizacion adicional.
-- Opciones de despliegue: no documentadas. La model card solo muestra carga con `transformers` (`AutoModelForCausalLM`) y `peft` (`PeftModel`, `merge_and_unload`) y lectura de `readout.safetensors` con `safetensors`. No hay referencias a vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Se requiere aplicar el merge WiSE-FT α = 0,75 manualmente para reproducir los resultados evaluados; sin ello el rendimiento no coincide con el publicado.
+
+- El modelo base tiene 31.274B parámetros totales y 29.842B activos (MoE), por lo que la inferencia completa requiere hardware de clase servidor.
+- En BF16, el base completo ocupa aproximadamente 62 GB de pesos (31.274B × 2 bytes), sin contar activaciones ni caché KV; se recomienda A100 80GB, H100 80GB o configuraciones multi-GPU.
+- El adaptador LoRA (244,9M parámetros) y la cabeza de lectura FP32 son ligeros y pueden almacenarse en cualquier GPU consumer; el cuello de botella es siempre el modelo base.
+- No cabe en GPU consumer (RTX 4090 24GB, RTX 3090 24GB) en BF16 sin cuantización; no se documentan tipos de cuantización soportados oficialmente, por lo que el despliegue en consumer GPU no está validado en la información disponible.
+- Opciones de despliegue: la model card muestra integración con transformers (AutoModelForCausalLM) y PEFT (PeftModel, merge_and_unload) más safetensors. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| minimodels-ai/fusion-v1.1 | 31,27B totales (244.858.880 en LoRA) | No disponible; ventana de 1024 en entrenamiento | Puesto 1/221, 90,23 Borda en S1MB `english-v1` | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| minimodels-ai/minimodels-fusion | 31,27B | No disponible | Base de la comparativa S1MB | Apache 2.0 | Hugging Face |
-| MachinePulseAI/karpo-decision-31B | 31B | No disponible | Uno de los padres del merge; resultados no incluidos en la comparativa | Apache 2.0 | Hugging Face |
-| google/gemma-4-31B-it | 31B | No disponible | Modelo instructor base de toda la linea; no evaluado aqui en S1MB | Apache 2.0 | Hugging Face |
+| Modelo | Params (total / activos) | Borda (S1MB english-v1) | TaskAvg | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Minimodels Fusion v1.1 | 31.274B / 29.842B | 90.23 (#1/221) | 75.24 | Apache 2.0 | Hugging Face (minimodels-ai/fusion-v1.1) |
+| Aplomb 2 Large | 58.170B / 54.218B | 89.67 | 74.58 | no disponible | hotchpotch/s1mb-result (referencia #1) |
+| minimodels-ai/minimodels-fusion (base) | 31.274B / 29.842B | no disponible | no disponible | Apache 2.0 | Hugging Face (base del adaptador) |
 
-No se dispone de datos de otros modelos comparables fuera del ranking agregado de S1MB.
+Minimodels Fusion v1.1 supera a Aplomb 2 Large en Borda (90.23 frente a 89.67) y TaskAvg (75.24 frente a 74.58) pese a tener menos de la mitad de parámetros totales y activos. En Choice y Noul, Aplomb 2 Large obtiene valores ligeramente superiores (82.56 / 75.25 frente a 81.20 / 74.99), mientras que en Score Minimodels Fusion v1.1 aventaja claramente (69.54 frente a 65.94).
 
 ## Limitaciones y advertencias
-- Solo soporta ingles; cualquier entrada en otro idioma queda fuera del ambito declarado.
-- No es un modelo generativo de proposito general: produce decision sobre 255 etiquetas `karpo-blocks-v1` y puntuaciones; usarlo como chat o para generar texto no es su funcion.
-- El adaptador no incluye copia del backbone: es obligatorio cargar `minimodels-ai/minimodels-fusion` en el commit exacto `4d58c591dc782875e669dab56a757f83a4697f4f`; el `adapter_config.json` tiene `base_model_name_or_path` a `null`.
-- Los resultados publicados dependen de una configuracion especifica (WiSE-FT α = 0,75, BF16, Skyfall 1.1.37, `--decision-head-readout --no-noul-gate`, temperaturas 1.5); reproducir sin ese pipeline da metricas distintas.
-- La seleccion de checkpoint se hizo sobre un conjunto dev OOD de 428 filas, por lo que los numeros de seleccion tienen varianza alta y no equivalen a medicion independiente.
-- Sesgos conocidos: no se documentan sesgos especificos; al heredar el backbone de Gemma-4-31B y los ajustes de terceros, arrastra los de su linaje.
-- Riesgo de alucinacion: reducido al ser una clasificacion en espacio cerrado, pero persiste en la asignacion de etiqueta cuando la entrada cae fuera de la distribucion de entrenamiento (evidenciado por la caida de `choice_acc` al pasar de 0,87204 a 0,86730 tras ajuste OOD).
-- Uso comercial: permitido por Apache 2.0, pero conviene verificar las atribuciones de `NOTICES.md` sobre los modelos de origen.
-- En produccion: el modelo ocupa 1,0 GB en el repo (solo adaptador y readout) pero exige desplegar un backbone de 31B en BF16, con el coste de memoria y latencia correspondiente; no hay cuantizaciones oficiales ni soporte documentado en motores de inferencia de alto rendimiento.
-- El repositorio presenta 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que carece de validacion comunitaria independiente.
+
+- Solo soporta inglés (language: en); no hay evidencia de rendimiento multilingüe.
+- Es un adaptador LoRA sobre un modelo base de 31B: no es un modelo autónomo y requiere descargar y fusionar minimodels-fusion (revisión 4d58c591dc782875e669dab56a757f83a4697f4f) para funcionar.
+- La fusión debe hacerse con WiSE-FT α = 0,75 tanto en el LoRA como en readout.safetensors; usar otro α o no fusionar produce resultados distintos a los publicados.
+- El entrenamiento se hizo con 17.256 filas de splits públicos de HF, decontaminados contra los tests de S1MB english-v1; el riesgo de sobreajuste al benchmark es una advertencia relevante para evaluaciones externas.
+- Los corpus de entrenamiento de los modelos upstream (karpo-decision-31B, KnowLine-31B-Gen2) no están publicados, lo que limita la trazabilidad completa del linaje.
+- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento fuera del dominio de clasificación/decisión.
+- No se documentan tipos de cuantización soportados ni despliegue en consumer GPU; el uso en producción requiere hardware de clase servidor.
+- Aunque la licencia es Apache 2.0, deben revisarse NOTICES.md y las licencias de los modelos upstream del linaje antes de uso comercial.
+- El modelo está orientado a decisión/clasificación (system-one), no a generación de texto libre; no debe asumirse capacidad generativa más allá de lo indicado en la model card.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/minimodels-ai/fusion-v1.1
-- Modelo base `minimodels-ai/minimodels-fusion`: https://huggingface.co/minimodels-ai/minimodels-fusion
-- `MachinePulseAI/karpo-decision-31B`: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- `tardellirs/duumvir-decider`: https://huggingface.co/tardellirs/duumvir-decider
-- `PelaAI/KnowLine-31B-Gen2`: https://huggingface.co/PelaAI/KnowLine-31B-Gen2
-- `google/gemma-4-31B-it`: https://huggingface.co/google/gemma-4-31B-it
-- Conjunto de resultados S1MB: https://huggingface.co/datasets/hotchpotch/s1mb-result (commit `f16c37adbd23337b6b5a4782feb8207f547a88c0`)
-- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.
+
+- Hugging Face del adaptador: https://huggingface.co/minimodels-ai/fusion-v1.1
+- Modelo base: https://huggingface.co/minimodels-ai/minimodels-fusion
+- Resultados S1MB: hotchpotch/s1mb-result@f16c37ad (referenciado en la model card)
+- Licencia: LICENSE (incluida en el repositorio)
+- Avisos legales: NOTICES.md (incluido en el repositorio)
+- Modelo base subyacente: google/gemma-4-31B-it (referenciado en el linaje)

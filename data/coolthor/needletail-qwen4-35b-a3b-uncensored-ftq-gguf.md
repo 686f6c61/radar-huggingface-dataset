@@ -2,121 +2,109 @@
 
 ## Resumen
 
-Needletail 35B es una cuantización FTQ (variante propia del autor sobre GGUF) del modelo Swift Qwen4-35B-A3B, publicada por coolthor (ai-muninn) el 27 de diciembre de 2026. Empaqueta un modelo MoE multimodal de 35.896 millones de parámetros totales en un único fichero de 13,4 GB, un 39 % más pequeño que una cuantización de 4 bits convencional (21,9 GB) y con una fidelidad medida del 92,9 % respecto al modelo original de 16 bits en la predicción del siguiente token.
+Needletail 35B Uncensored es una cuantización GGUF en formato FTQ del modelo base Swift Qwen4-35B-A3B, publicada por el usuario coolthor (ai-muninn). Se trata de un modelo MoE de 35.896.231.808 parámetros totales comprimido en un archivo de 13,4 GB, un 39% más pequeño que una cuantización de 4 bits convencional (21,9 GB). El objetivo declarado es caber con holgura en GPUs consumer con 20 GiB o más de VRAM —incluidas RTX 2080 Ti modificadas a 22 GB y RTX 5090— manteniendo una ventana de contexto de 262.144 tokens compartida entre hasta cuatro peticiones simultáneas.
 
-El modelo lee imágenes, ejecuta llamadas a herramientas y mantiene 262.144 tokens de contexto con menos de 20 GiB de VRAM. Sobre el modelo base añade ajuste fino con hechos sobre Taiwán y una capa de "uncensoring" integrada en el fichero que elimina las negativas en preguntas sensibles. Su relevancia principal es práctica: permite ejecutar un modelo MoE de 35B con contexto de 262K en tarjetas de gama entusiasta antiguas (RTX 2080 Ti de 22 GB) a 108 tokens por segundo.
+El modelo conserva capacidades multimodales (pipeline image-text-to-text: lee imágenes) y de llamada a herramientas, y añade dos modificaciones propias del autor: un refuerzo del conocimiento sobre Taiwán y un mecanismo de anulación de rechazos ("uncensoring") integrado en el archivo y activado por defecto. La ficha indica asimismo que el archivo solo puede abrirse con el motor Restomod del autor (fork de llama.cpp), que requiere unos 12 GB de memoria de sistema libres para cargar una tabla n-grama de 11,5 GB; llama.cpp estándar, Ollama y LM Studio no son compatibles. Se publica bajo licencia Apache 2.0 con 9.403 descargas registradas en el momento de la consulta.
 
-La contrapartida es que requiere un motor específico (Restomod, un fork de llama.cpp con soporte FTQ), 12 GB de memoria de sistema para una tabla n-gram de 11,5 GB y un encoder de imagen de 0,9 GB. llama.cpp estándar, Ollama y LM Studio no pueden abrir el fichero.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), multimodal imagen-texto; arquitectura interna exacta no disponible |
-| Parametros totales | 35.896.231.808 (35,9B) |
-| Parametros activos | no disponible (el autor no publica el número de expertos activos) |
-| Longitud de contexto | 262.144 tokens, compartidos entre hasta cuatro peticiones simultáneas |
-| Tipos de cuantizacion | FTQ (formato propio del autor sobre GGUF); fichero publicado de 13,4 GB |
-| Idiomas soportados | inglés e chino (en, zh); el ajuste fino incorpora contenido en chino tradicional de Taiwán |
+| Arquitectura | Mezcla de expertos (MoE) transformer; modelo base Swift Qwen4-35B-A3B; codificador de imagen integrado |
+| Parámetros totales | 35.896.231.808 (35,9B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (compartidos entre hasta 4 peticiones simultáneas) |
+| Tipos de cuantización | FTQ (formato propio del ecosistema FTQ); archivo publicado de 13,4 GB |
+| Idiomas soportados | inglés (en), chino (zh); el autor destaca chino tradicional y conocimiento sobre Taiwán |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF cuantizado en FTQ, más tabla n-gram de 11,5 GB en memoria de sistema y encoder de imagen de 0,9 GB |
+| Formato de pesos | GGUF (cuantización FTQ, requiere motor Restomod) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ukisai/Swift-Qwen4-35B-A3B, un modelo MoE de la familia Qwen4 con capacidad de entrada imagen-texto y 35,9B de parámetros totales. Sobre esa base se ha aplicado un ajuste fino de hechos sobre Taiwán y un mecanismo de "uncensoring" embebido en el propio fichero, activo por defecto y desactivable mediante la variable de entorno `LLAMA_OUTPUT_CAP=0` en el servidor Restomod. La cuantización FTQ se realizó con datos de calibración propios, lo que según el autor explica que el fichero consiga el 92,9 % de fidelidad de siguiente token con un tamaño equivalente a 4 bits sin calibrar; el autor advierte que una cuantización de 4 bits bien calibrada podría puntuar algo mejor.
+La arquitectura es de mezcla de expertos (MoE) según los metadatos del repositorio y los tags del autor, derivada de Swift Qwen4-35B-A3B y adaptada a entrada multimodal de imagen y texto. No se dispone en la información proporcionada de detalles sobre número de expertos, dimensión de las capas, atención utilizada (completa o lineal) ni otros pormenores arquitectónicos del modelo base.
 
-No se publican datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni detalles de la innovación FTQ más allá de su soporte en el motor Restomod (fork de llama.cpp en la rama `ftq`, commit 4e8364014). Los dos papers referenciados en los tags (arXiv 2406.11717 y 2601.10387) no se detallan en la model card.
+En cuanto al entrenamiento, no hay datos disponibles sobre el número de tokens, la composición del conjunto de datos ni el proceso de ajuste (RLHF, DPO u otros) del modelo base. Las modificaciones documentadas se limitan a tres puntos sobre la cuantización: (1) compresión FTQ hasta 13,4 GB manteniendo, según el autor, un 92,9% de coincidencia en la predicción del siguiente token respecto al modelo original de 16 bits (72 GB), cifra idéntica a la de la cuantización de 4 bits convencional; (2) refuerzo del conocimiento sobre Taiwán; y (3) un mecanismo de anulación de rechazos implementado en el archivo GGUF (desactivable con la variable de entorno `LLAMA_OUTPUT_CAP=0`) que, en las pruebas del autor sobre 24 preguntas sensibles, redujo los rechazos de 6-7 a 0. Además, el repositorio referencia un modelo borrador opcional para decodificación especulativa, cuyo rendimiento se detalla en la sección de hardware.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino, incluido razonamiento con modo de pensamiento (thinking) activable o desactivable.
-- Comprensión de imágenes: pipeline declarado como image-text-to-text con encoder de imagen de 0,9 GB.
-- Razonamiento matemático de nivel alto: 160 problemas de MATH de niveles 4 y 5 dentro del lote de evaluación del autor.
-- Generación y resolución de código: 164 tareas HumanEval+ en el mismo conjunto de evaluación.
-- Razonamiento narrativo y de múltiples pasos: 250 casos MuSR de tipo misterio de asesinato.
-- Recuperación de datos exactos en contextos largos: capacidad medida de copiar números correctos a partir de textos de 40.000 a 160.000 tokens con señuelos casi idénticos.
-- Llamadas a herramientas y función: la model card indica que "llama a herramientas", sin especificar formatos ni esquemas soportados.
-- Conversación multi-turno: pipeline declarado como conversational, con 262.144 tokens de contexto compartidos entre cuatro peticiones.
-- Comportamiento sin negativas: el mecanismo de uncensoring integra la respuesta a 24 preguntas sensibles que modelos similares suelen rechazar.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Comprensión de imágenes (pipeline image-text-to-text; el codificador de imagen queda incluido en el consumo de VRAM reportado).
+- Llamada a herramientas (tool calling) y uso en entornos de agentes, según la ficha del autor.
+- Contexto largo de 262.144 tokens, con recuperación de datos en textos de hasta 160.000 tokens (prueba de 1.020 números extraídos con señuelos casi idénticos: 905 aciertos).
+- Multilingüismo limitado a inglés y chino (incluido chino tradicional).
+- Modo de razonamiento ("thinking") presente en el modelo base, con opción de desactivarlo; las pruebas de velocidad y precisión del autor se hicieron con thinking desactivado.
+- Conocimiento reforzado sobre Taiwán.
+- Comportamiento sin rechazos por defecto (mecanismo "uncensored" integrado, activable/desactivable por variable de entorno con el motor Restomod).
 
 ## Casos de uso
 
-- Análisis de documentos extensos con imagen: el modelo puede procesar PDFs escaneados de 130.000 tokens en 65 s en una RTX 2080 Ti (2.000 tokens/s de lectura) para extraer datos estructurados de tablas y gráficos.
-- Asistencia local con una tarjeta de 22 GB: con 19,4 GiB de VRAM en RTX 2080 Ti y 108 tokens/s para un usuario, es viable montar un asistente personal o de despacho en hardware de 2018.
-- Generación y revisión de código en equipos con restricciones de red: soporta HumanEval+ y llamadas a herramientas, por lo que puede integrarse en pipelines locales de revision de código o generación de tests sin acceso a API externas.
-- Atención al cliente multiidioma en inglés y chino: los 262.144 tokens de contexto y el modo multi-turno permiten mantener hilos largos para usuarios en Taiwán, Hong Kong o mercados anglófonos.
-- Procesamiento en servidor de cuatro usuarios simultáneos: en RTX 5090 rin de 663 tokens/s combinados y 182 tokens/s en un ASUS GX10, el modelo puede atender a un pequeño equipo de trabajo compartiendo el contexto de 262K.
-- Investigación en seguridad de modelos: la capa de uncensoring deja medir tasas de rechazo con y sin activación, útil para estudiar alineamiento y dinámicas de negativa en modelos MoE.
-- Extracción verificable de cifras en documentación financiera o legal: la capacidad medida de copiar 905 números de 1.020 sobre textos con señuelos sugiere uso para conciliación y auditoría en entornos locales.
-- Despliegue en estación de trabajo con DGX Spark o ASUS GX10: 19,5 GiB de VRAM y 83 tokens/s para un usuario con 262K de contexto lo hacen apto para tareas de investigación en local.
+- Asistentes locales autoalojados en hardware modesto: con 19,4-19,9 GiB de VRAM (incluido el codificador de imagen) el modelo cabe en una RTX 2080 Ti de 22 GB o una RTX 5090, lo que permite desplegar un asistente conversacional de 35B en equipos de escritorio o servidores domésticos sin GPU de centro de datos.
+- Análisis de documentos extensos: la ventana de 262.144 tokens y la capacidad medida de extraer cifras de textos de 40.000-160.000 tokens lo hacen apto para resumir contratos, informes o expedientes largos y responder preguntas sobre ellos.
+- Atención al cliente con varias conversaciones concurrentes: el contexto se reparte entre hasta cuatro peticiones simultáneas con un rendimiento agregado de 196 tok/s en RTX 2080 Ti y 722 tok/s en RTX 5090, suficiente para gestionar varios usuarios en paralelo.
+- Procesamiento de documentos con imágenes: el soporte image-text-to-text permite extraer información de capturas, formularios escaneados o diagramas dentro de un flujo conversacional.
+- Agentes con llamada a herramientas: integrable como backend de agentes que consultan APIs o ejecutan funciones, con la cautela de desactivar el modo "uncensored" (`LLAMA_OUTPUT_CAP=0`) si se exige un filtrado de rechazos en producción.
+- Investigación sobre seguridad y evaluación de modelos: la versión permiten activar o desactivar el mecanismo de anulación de rechazos, lo que facilita estudios comparativos sobre tasas de negativa y comportamiento en preguntas sensibles.
+- Entornos con requisitos de conocimiento regional sobre Taiwán: el ajuste declarado mejora la respuesta en preguntas relacionadas con esa región, útil para aplicaciones localizadas en chino tradicional.
+- Prototipado sin GPU de gama alta: la tasa de prefill de 2.300 tok/s en RTX 2080 Ti permite explorar casos de contexto largo con hardware de 2018.
 
 ## Benchmarks y rendimiento
 
-Evaluación realizada por el autor con el modo thinking desactivado. Las cifras de "574" agrupan 250 MuSR, 160 problemas MATH (niveles 4 y 5) y 164 HumanEval+.
+| Prueba | Needletail (13,4 GB) | Cuantización 5 bits (25,6 GB) | Notas |
+|---|---|---|---|
+| 574 preguntas difíciles (250 MuSR + 160 MATH nivel 4-5 + 164 HumanEval+), thinking off | 457 aciertos (458 y 454 con "uncensoring" en dos ejecuciones posteriores) | 458 aciertos | El autor indica que las diferencias son compatibles con azar |
+| Extracción de 1.020 números en textos largos con señuelos | 905 aciertos | 859 aciertos | En los primeros 50 textos iban igualados (262 vs 265 de 300); la ventaja completa procede de los otros 120 textos y el autor no la reivindica |
+| Refusals sobre 24 preguntas sensibles (3 rondas) | 0 rechazos con mecanismo activo; 6-7 con el mecanismo desactivado | no disponible | Conteo por coincidencia de frases típicas; respuesta vacía cuenta como rechazo |
+| Coincidencia con el siguiente token del modelo original de 16 bits | 92,9% | 95,3% | Cuantización 4 bits convencional: 92,9% |
 
-| Métrica | Needletail 13,4 GB | 5-bit (25,6 GB) | 4-bit ordinario (21,9 GB) | Original 16-bit (72 GB) |
-|---|---|---|---|---|
-| Aciertos en 574 preguntas duras | 457 (sin uncensoring); 458 y 454 en dos ejecuciones con uncensoring | 458 | no disponible | no disponible |
-| Fidelidad de siguiente token | 92,9 % | 95,3 % | 92,9 % | 100 % |
-| Números correctos de 1.020 en textos largos | 905 | 859 | no disponible | no disponible |
-| Negativas en 24 preguntas sensibles | 0 (con uncensoring); 6 o 7 por ronda (sin uncensoring) | no disponible | no disponible | no disponible |
-
-Rendimiento medido el 27 de diciembre de 2026 con 262.144 tokens de contexto y thinking desactivado (media de 12 prompts en inglés, chino y código):
-
-| Plataforma | Un usuario | Cuatro usuarios (combinado) | Lectura de 130.000 tokens | VRAM (con encoder) | Un usuario con modelo draft |
-|---|---|---|---|---|---|
-| RTX 2080 Ti 22 GB (2018) | 108 tok/s | 187 tok/s | 65 s (2.000 tok/s) | 19,4 GiB | no medido |
-| ASUS GX10 (chip DGX Spark) | 83 tok/s | 182 tok/s | 64 s (2.000 tok/s) | 19,5 GiB | 121 tok/s |
-| RTX 5090 | 295 tok/s | 663 tok/s | 14 s (9.500 tok/s) | 19,9 GiB | 359 tok/s |
-
-El autor advierte que la diferencia de 457 frente a 458 en las 574 preguntas es atribuible al azar y que la ventaja sobre el fichero de 5 bits (905 frente a 859 números) proviene solo de 120 de los 170 textos evaluados, sin explicación conocida, por lo que no reclama superioridad frente a 5 bits. La RTX 2080 Ti se midió con límite de potencia de 200 W frente a los 250 W de referencia.
+| Rendimiento medido (contexto de 262.144 tokens) | RTX 2080 Ti 22 GB | ASUS GX10 | RTX 5090 |
+|---|---:|---:|---:|
+| Un usuario | 117 tok/s | 88 tok/s | 352 tok/s |
+| Cuatro usuarios simultáneos, agregado | 196 tok/s | 201 tok/s | 722 tok/s |
+| Prefill de un texto de 130.000 tokens | 56 s (2.300 tok/s) | 30 s (4.300 tok/s) | 7 s (17.600 tok/s) |
+| VRAM con codificador de imagen | 19,4 GiB | 19,5 GiB | 19,9 GiB |
+| Un usuario con modelo borrador (especulación) | no medido | 132 tok/s | 422 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM: 19,4 GiB en RTX 2080 Ti, 19,5 GiB en ASUS GX10 y 19,9 GiB en RTX 5090, con encoder de imagen incluido. El autor recomienda unos 20 GiB libres de VRAM.
-- Memoria de sistema: 12 GB libres como mínimo, para la tabla n-gram de 11,5 GB que permanece en RAM.
-- Disco: 30 GB libres.
-- GPU recomendadas: RTX 2080 Ti de 22 GB (uso objetivo), ASUS GX10 o DGX Spark (arquitectura CUDA 121), RTX 5090 (CUDA 120). Para compilación se indican CMAKE_CUDA_ARCHITECTURES 75 (RTX 20), 120 (RTX 50) y 121 (DGX Spark y GX10).
-- Cabe en GPU de consumo: sí, en RTX 2080 Ti modificada a 22 GB y superiores; una RTX 4090 de 24 GB sería compatible por VRAM, aunque no se reportan mediciones en esa tarjeta.
-- Opciones de despliegue: exclusivamente el motor Restomod (fork de llama.cpp con rama `ftq`, commit 4e8364014, parche `llama.cpp-4e8364014.patch`, compilado con `GGML_CUDA=ON` y `GGML_FTQ=ON`). llama.cpp estándar, Ollama y LM Studio no pueden abrir el fichero. El motor original del autor de FTQ abre el fichero pero ignora la capa de uncensoring.
-- Entorno: Linux o WSL2, CMake y CUDA toolkit.
-- Opciones de aceleración: modelo draft opcional para decodificación especulativa (121 tok/s en GX10, 359 tok/s en RTX 5090 con un usuario).
-- Throughput y latencia: ver tabla de benchmarks; el contexto de 262.144 tokens se comparte entre hasta cuatro peticiones simultáneas.
+- VRAM: unos 20 GiB libres según el autor (medido: 19,4 GiB en RTX 2080 Ti 22 GB, 19,5 GiB en ASUS GX10, 19,9 GiB en RTX 5090, codificador de imagen incluido). Necesita el motor Restomod; llama.cpp estándar, Ollama y LM Studio no pueden abrir el archivo.
+- Memoria de sistema: unos 12 GB libres (alberga la tabla n-grama de 11,5 GB que necesita toda versión del modelo).
+- Disco: unos 30 GB.
+- Software: Linux o WSL2, CMake y CUDA toolkit; el motor se compila desde el repositorio de Restomod con la rama `ftq` de llama.cpp.
+- GPUs compatibles según el autor: RTX 2080 Ti (modificada a 22 GB), ASUS GX10 (mismo chip que DGX Spark) y RTX 5090. Cabe, por tanto, en GPUs consumer de 22 GB o más con el margen justo; no se mencionan tarjetas profesionales como A100 o H100 en la información disponible.
+- Opciones de despliegue: únicamente el servidor del motor Restomod del autor; no hay compatibilidad declarada con vLLM, TGI, Ollama, LM Studio ni llama.cpp stock. Existe un modelo borrador opcional para decodificación especulativa.
+- Throughput y latencia: 117 tok/s (un usuario), 196 tok/s (cuatro usuarios) y 2.300 tok/s de prefill en RTX 2080 Ti; hasta 352 tok/s, 722 tok/s y 17.600 tok/s en RTX 5090. El autor advierte de que versiones anteriores a 0.7 del motor pueden colgarse con tres o más peticiones que compartan parte del prompt; hay que compilar la versión 0.7 o posterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia |
-|---|---|---|---|---|
-| coolthor/Needletail 35B (este, 13,4 GB) | 35,9B MoE | 262.144 | 108 tok/s (2080 Ti), 295 tok/s (5090); 457/574 preguntas duras | Apache 2.0 |
-| coolthor/Needletail 35B 5-bit (25,6 GB) | 35,9B MoE | 262.144 | 458/574; 95,3 % fidelidad | Apache 2.0 |
-| ukisai/Swift-Qwen4-35B-A3B | 35,9B MoE | no disponible | modelo base, sin cuantizar por el autor original | Apache 2.0 |
-| Versión anterior de 11,9 GB (autor) | 35,9B MoE | no disponible | 211 de 1.020 números mal o ausentes | Apache 2.0 |
+| Modelo | Parámetros totales | Contexto | Archivo / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Needletail-Qwen4-35B-A3B-Uncensored-FTQ-GGUF (coolthor) | 35,9B (MoE) | 262.144 | 13,4 GB, GGUF-FTQ, motor Restomod | Apache 2.0 | Hugging Face, 9.403 descargas |
+| Cuantización 5 bits de Swift Qwen4-35B-A3B (referida por el autor) | 35,9B (MoE) | no disponible | 25,6 GB | Apache 2.0 (base) | no disponible |
+| Cuantización 4 bits convencional de Swift Qwen4-35B-A3B (referida por el autor) | 35,9B (MoE) | no disponible | 21,9 GB | Apache 2.0 (base) | no disponible |
+| Swift Qwen4-35B-A3B original en 16 bits | 35,9B (MoE) | no disponible | 72 GB | Apache 2.0 | Hugging Face (ukisai/Swift-Qwen4-35B-A3B) |
 
-Las cuantizaciones 4 bits ordinarias del mismo modelo base ocupan 21,9 GB y rinden 92,9 % de fidelidad sin calibrar. No se dispone de comparación con otros modelos MoE de 35B fuera de la familia.
+No se dispone en la información proporcionada de resultados comparativos frente a modelos de otros fabricantes de tamaño similar (otros MoE de ~35B); esta comparación figura como no disponible.
 
 ## Limitaciones y advertencias
 
-- Depende de un motor no estándar (Restomod): el fichero no se puede abrir con llama.cpp estándar, Ollama ni LM Studio. El autor de la cuantización FTQ lo abre pero no aplica la capa de uncensoring.
-- Requiere 12 GB de RAM de sistema adicionales para la tabla n-gram, lo que descarta equipos con menos memoria aunque la GPU cumpla.
-- Licencia Apache 2.0: permite uso comercial, pero cada redistribución debe mantener los avisos y la licencia; no se aplica restricción específica adicional en la información disponible.
-- Idiomas limitados oficialmente a inglés y chino; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación: no se publican tasas de confabulación ni evaluaciones específicas de veracidad fuera del conjunto MuSR, MATH y HumanEval+.
-- Fidelidad de siguiente token inferior a una cuantización de 5 bits (92,9 % frente a 95,3 %); la pérdida afecta sobre todo a recuperación de datos exactos y a tareas de razonamiento complejo.
-- La capa de uncensoring desactiva negativas por defecto y podría favorecer respuestas a preguntas sensibles que otros modelos filtran; el autor no publica tasas de daño o de contenido perjudicial, solo el recuento de negativas.
-- El mecanismo de uncensoring solo se aplica en Restomod; el comportamiento varía según el motor y puede afectar a la reproducibilidad entre despliegues.
-- No se publican datos sobre sesgos demográficos, culturales o lingüísticos; el ajuste fino en chino tradicional de Taiwán puede introducir asimetrías en contenidos políticos o territoriales.
-- Las mediciones de velocidad son del autor, con 12 prompts y tres rondas en RTX 5090, no reproducidas de forma independiente; la RTX 2080 Ti se midió con límite de 200 W.
-- El rendimiento multi-usuario comparte la ventana de 262.144 tokens entre las cuatro peticiones, de modo que el contexto efectivo por usuario se reduce con la concurrencia.
-- Un fichero anterior del mismo autor (11,9 GB) fallaba 211 de 1.020 números; cuantizaciones similares podrían degradar más de lo que sugieren las cifras de fidelidad de siguiente token.
+- Dependencia del motor propietario: el archivo solo funciona con Restomod; requiere compilar el motor, usar Linux o WSL2 y reservar 12 GB de memoria de sistema. No es desplegable en los servidores de inferencia habituales.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; las pruebas del autor (MuSR, MATH, HumanEval+) muestran una tasa de error de en torno al 20% en tareas difíciles y, en extracción de cifras de textos largos, 115 de 1.020 fallos o omisiones.
+- Comportamiento sin filtros por defecto: el mecanismo "uncensored" viene activado y, según el autor, elimina los rechazos en 24 preguntas sensibles; para uso en producción con políticas de contenido hay que lanzar el servidor con `LLAMA_OUTPUT_CAP=0` y verificar que el motor aplica la restricción.
+- Idiomas limitados a inglés y chino (con énfasis en Taiwán); no hay soporte declarado de castellano ni de otros idiomas.
+- Cifras de rendimiento autopublicadas: las mediciones proceden del propio autor, con el motor en versión 0.7, con thinking desactivado y con muestras pequeñas (dos o tres ejecuciones); la ventaja sobre la cuantización de 5 bits en extracción de cifras no se reivindica como concluyente.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base es un derivado de Qwen4 y conviene verificar las condiciones de la licencia enlazada por el autor original (ukisai/Swift-Qwen4-35B-A3B).
+- Sesgos conocidos: no disponibles; el ajuste declarado hacia Taiwán introduce una orientación regional deliberada en la cobertura de conocimiento.
+- Repositorio con solo 2 likes y un autor individual; no hay evidencia de mantenimiento a largo plazo del motor ni de la cuantización.
+- El propio autor advierte de que los cambios en la cuantización no mejoran la precisión respecto a la cuantización de 4 bits convencional en coincidencia con el token original (92,9% en ambos casos); la diferencia está en el tamaño (13,4 GB frente a 21,9 GB) y en el conocimiento regional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/coolthor/Needletail-Qwen4-35B-A3B-Uncensored-FTQ-GGUF
+- Hugging Face: https://huggingface.co/coolthor/Needletail-Qwen4-35B-A3B-Uncensored-FTQ-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Licencia base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
-- Motor Restomod: https://github.com/coolthor/restomod-2080ti
+- Licencia del modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
+- Motor Restomod: https://github.com/coolthor/restomod
 - Fork de llama.cpp con soporte FTQ: https://github.com/lifeiteng/llama.cpp (rama `ftq`, commit 4e8364014)
-- Blog del autor sobre uncensoring: https://ai-muninn.com/en/blog/qwen4-35b-uncensored-refusal-cap
+- Artículo sobre el mecanismo de anulación de rechazos: https://ai-muninn.com/en/blog/qwen4-35b-uncensored-refusal-cap
 - Sitio del autor: https://ai-muninn.com
-- Paper referenciado (arXiv 2406.11717): https://arxiv.org/abs/2406.11717
-- Paper referenciado (arXiv 2601.10387): https://arxiv.org/abs/2601.10387
+- README en chino tradicional: README.zh-TW.md (en el mismo repositorio de Hugging Face)
+- Referencias arXiv citadas en los metadatos: arxiv:2406.11717, arxiv:2601.10387

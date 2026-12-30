@@ -2,114 +2,107 @@
 
 ## Resumen
 
-Inkling-2-Mini-VQ4D-u8 es una compilación cuantizada y autocontenida del modelo Inkling 2 Mini (Thinking Machines), un transformer MoE con arquitectura looped de 26,4 B parámetros organizado en 24 capas y 128 expertos por capa, con un calendario de bucle de 48 visitas. El autor, ufadev, aplica una cuantización vectorial 4D de 2 bits (`VQ4D-u8`, 2,125 bits por peso) directamente desde los pesos NVFP4/MXFP8 del modelo base, y acompaña el paquete con un LoRA de recuperación destilado por KL que se fusiona en la atención al cargar el modelo.
+Inkling-2-Mini-VQ4D-u8 es una compilación cuantizada a 2,125 bits por peso (bpw) del modelo base thinkingmachines/Inkling-2-Mini, un transformer con arquitectura MoE (mixture of experts) y esquema de bucle ("looped transformer") de 26,4 mil millones de parámetros, 24 capas y 128 expertos por capa. La publica el usuario ufadev bajo licencia Apache 2.0 y está empaquetada en el formato propietario VQ4D-u8 (cuantización vectorial 4D con diseño AoSoA16), pensado para ejecutarse con el motor lattice-ml.
 
-La relevancia radica en que reduce el peso completo a unos 7,23 GiB de RAM cableada, permitiendo ejecutar un MoE de 26,4 B parámetros en un Mac de 16 GB y en GPUs de 8 GB, con un rendimiento declarado de 24,61 tok/s en un M1 Pro. El precio a pagar es la incompatibilidad total con el ecosistema estándar: el formato `VQ4D-u8` solo funciona con el motor `inkling-metal`, y no con llama.cpp, Ollama, vLLM ni LM Studio.
+El problema que resuelve es la inferencia de un MoE de gran tamaño en hardware de consumo: el repositorio completo ocupa 7,2 GB y el modelo cabe en 7,23 GiB de RAM cableada, lo que permite ejecutarlo en Macs de 16 GB (Apple Silicon M1–M5) y en GPUs NVIDIA de 8 GB o más (sm_89, RTX 4060 en adelante). Incluye una LoRA de recuperación de rango 32 destilada por KL que se fusiona en los pesos de atención Q8_0 al cargar, sin coste de inferencia.
+
+Es relevante porque demuestra una vía de cuantización directa NVFP4/MXFP8 → VQ4D-u8 sin doble cuantización, con un codebook gaussiano FP16 de 256 centroides que cabe en 2 KB de SRAM, y porque el formato no es compatible con llama.cpp, Ollama, vLLM ni LM Studio: requiere el binario lattice-ml específico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle iterativo (looped-transformer), 24 capas x 128 expertos, calendario de 48 visitas |
-| Parametros totales | 26,4 B (modelo base) |
+| Arquitectura | Looped transformer MoE (24 capas × 128 expertos, 3 proyecciones por experto) |
+| Parametros totales | 26,4 mil millones (26.4B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 64K por defecto; 128K con `--kv-k4v2` (KV cache de 6,375 KB/token) |
-| Tipos de cuantizacion | VQ4D-u8: cuantizacion vectorial 4D de 2 bits (2,125 bpw), codebook de 256 centroides FP16, layout AoSoA16, escalas RMS FP16 cada 128; atencion en Q8_0 tras fusionar el LoRA |
-| Idiomas soportados | Ingles, ruso, multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | VQ4D-u8 propietario (`.vq4d`), safetensors para LoRA y componentes no-expertos, `codebook_vq4d.bin` |
+| Longitud de contexto | 64K / 128K (con `--kv-k4v2`) |
+| Tipos de cuantizacion | VQ4D-u8 (2,125 bpw, cuantización vectorial 4D, AoSoA16); atención Q8_0 tras fusionar la LoRA |
+| Idiomas soportados | en, ru, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | vq4d (propietario de lattice-ml) + safetensors en el repo; no compatible con GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 26,4 B parámetros con 24 capas de 128 expertos cada una y un bucle iterativo de 48 visitas (esquema "looped"), una variante en la que el mismo conjunto de capas se recorre varias veces por token en lugar de apilar una pila profunda de capas independientes. De las 9.216 matrices de expertos (24 capas x 128 expertos x 3 proyecciones) se derivan las métricas de cuantización: SQNR medio de 10,151 dB (rango 10,135-10,167 dB, uniforme entre las capas L00-L19 en NVFP4 y L20-L23 en MXFP8) y similitud coseno media de matvec de 0,9505. La cuantización se realiza en una sola pasada directamente desde los pesos NVFP4/MXFP8 del modelo original, evitando una doble cuantización intermedia a 1,72 bpw.
+El modelo base es un MoE con 24 capas y 128 expertos por capa, con un calendario de bucle de 48 visitas (3 pasadas en la configuración por defecto, 36 visitas en modo de 2 pasadas). Sobre él, esta compilación aplica cuantización vectorial 4D (`VQ4D-u8`) a las 9.216 matrices de expertos en una sola pasada directa desde los pesos NVFP4/MXFP8 originales, sin pasar por una cuantización intermedia de 1,72 bpw en trellis. La cuantización usa un codebook de 256 centroides gaussianos FP16 que cabe íntegramente en 2 KB de SRAM (threadgroup en GPU) y un layout AoSoA16, combinado con una transformada FWHT ortogonal exacta (H_768 / H_384 con signos SU/SV).
 
-El proceso de recuperación consiste en un LoRA de rango 32 (`alpha=32`, `q/k/v/o_proj`, 51 MiB) destilado por divergencia KL durante 600 pasos en una sola H100 frente a un profesor de 3 pasadas. En el modelo piloto, la cuantización directa NVFP4→VQ4D-u8 alcanza un 95,83 % de acuerdo top-1 con el profesor (100 % en código, 95,83 % en chat, 91,67 % en matemáticas) con una KL media de 0,0693. El LoRA reduce la KL estudiante→profesor de 0,625 a 0,18-0,21 (unas 3 veces menos) y eleva el acuerdo top-1 del 81,5 % al 88-93 %. El motor fusiona el LoRA en los pesos de atención Q8_0 al cargar, sin despachos adicionales en tiempo de ejecución.
+La LoRA de recuperación incluida (`lora/`, r=32, 51 MiB) se destiló por KL durante 600 pasos en 1× H100 contra el profesor de 3 pasadas, sobre las proyecciones q/k/v/o, y se fusiona en los pesos de atención Q8_0 al cargar, con 0% de sobrecoste en inferencia. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, con plantilla de chat y tokenizador BPE o200k).
-- Razonamiento de multiples pasos dentro del bucle iterado de 48 visitas.
-- Generacion de codigo y resolucion de problemas matematicos (el acuerdo top-1 del piloto es del 100 % en codigo y 91,67 % en matematicas).
-- Capacidades multilingues: ingles, ruso y otras lenguas.
-- Servidor HTTP compatible con las APIs de OpenAI y Anthropic en `inkling_serve`.
-- Decodificacion con fusion del LoRA de recuperacion en Q8_0 sin sobrecoste en inferencia.
-- Cuantizacion vectorial VQ4D-u8 con codebook de 256 centroides en SRAM de 2 KB y transformada ortogonal FWHT exacta (H_768 / H_384 con signos SU/SV).
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo thinking en la informacion disponible.
+- Generación de texto conversacional en inglés y ruso, con soporte multilingüe declarado.
+- Razonamiento y matemáticas: la evaluación de 30 tareas reporta 10/10 en matemáticas.
+- Generación de código: 7/10 en pruebas unitarias de Python con `assert` tras aplicar la LoRA de recuperación (3/10 sin ella).
+- Razonamiento factual y en ruso: 10/10 en la categoría combinada de razonamiento/RU.
+- Decodificación especulativa opcional (`--spec 1`) y control de esfuerzo (`--effort 0`).
+- Servidor compatible con API OpenAI y Anthropic en el binario de macOS.
+- No se documentan tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Ejecucion local de un MoE de 26,4 B en un Mac Apple Silicon de 16 GB: con 7,23 GiB de RAM cableada y decodificacion a 24,61 tok/s en un M1 Pro, es viable como asistente de chat de escritorio sin coste de nube.
-- Servidor OpenAI/Anthropic autoalojado en Mac o workstation Apple: `inkling_serve` expone la API en el puerto 8089 con contexto de 64K y decodificacion especulativa (`--spec 1`), util para integrar el modelo en clientes existentes sin cambios de codigo.
-- Asistentes conversacionales con contexto largo: la cache KV K4V2 ocupa 6,375 KB por token (0,41 GiB a 64K y 0,83 GiB a 128K), lo que permite mantener conversaciones extensas y documentos largos en una maquina de 16 GB.
-- Pruebas de software y generacion de codigo en local: el acuerdo top-1 del 100 % en codigo frente al profesor y el tokenizador BPE o200k lo hacen apto para autocompletado y generacion de codigo fuera de entornos en la nube.
-- Investigacion de cuantizacion y MoE: el repositorio incluye el codebook de 256 centroides, los signos FWHT empacados y el LoRA destilado, lo que permite reproducir y evaluar compresiones a 2 bpw con metricas de SQNR y coseno.
-- Experimentos de decodificacion especulativa con `--loop-passes 2` (36 visitas): el autor mide 27,57 tok/s con 7,21 GiB, un modo interesante para medir el impacto de reducir pasadas de bucle en la calidad.
-- Evaluacion de despliegue en NVIDIA: los kernels CUDA `sm_89` estan listos para benchmarking, pero el cargador completo de chat esta en desarrollo; sirve para comparativas de rendimiento en RTX 4060+ de 8 GB.
-- Comparativas contra GGUF: los datos del autor muestran 24,61 tok/s frente a 10,51 tok/s de Ollama con UD-Q2_K_XL y 3,88 tok/s de llama.cpp con Metal, relevantes para justificar un motor propio frente al estandar.
+- Asistente conversacional local en Mac de 16 GB: el modelo cabe en 7,23 GiB de RAM cableada y sirve 64K de contexto con 0,41 GiB adicionales, lo que permite mantener conversaciones multi-turno largas sin acceso a red.
+- Generación de código en estaciones de trabajo con GPU de 8 GB: con 7/10 en pruebas unitarias de Python y decodificación a 24,61 tok/s en M1 Pro, es viable para autocompletado y revisión de código en local.
+- Razonamiento matemático en entornos sin conexión: la evaluación reporta 10/10 en matemáticas a temperatura 0, adecuado para resolución de problemas paso a paso en portátiles.
+- Atención en ruso: el modelo declara soporte de ruso y obtiene 10/10 en la categoría de razonamiento/RU, útil para asistentes o traducción técnica en ese idioma.
+- Servidor API local para prototipado: el binario `lattice-macos-arm64` expone un servidor compatible con OpenAI/Anthropic, lo que permite sustituir llamadas a la nube en pruebas de integración.
+- Despliegue en CUDA sin SDK: los binarios precompilados `lattice-cuda-run-linux-sm89` y `lattice-cuda-serve-linux-sm89` no requieren CUDA Toolkit, lo que simplifica el despliegue en máquinas Linux/WSL2 con RTX 4060 o superior.
+- Evaluación comparativa de cuantización: el repositorio incluye `scripts/bench_quality_30.py`, reutilizable para medir el impacto de la cuantización en tareas de matemáticas, código y razonamiento.
 
 ## Benchmarks y rendimiento
 
-| Motor / modelo | RAM cableada | `wall_decode` | Notas |
-|---|---:|---:|---|
-| `inkling-metal` (`VQ4D-u8` + `lora/`, 3 pasadas) | 7,23 GiB | 24,61 tok/s (40,6 ms/tok) | Este repo |
-| `inkling-metal` (`VQ4D-u8` + `--loop-passes 2` + LoRA) | 7,21 GiB | 27,57 tok/s (36,3 ms/tok) | 36 visitas |
-| `inkling-metal` (`Majorana-1` FP32, trellis 1,72 bpw) | 5,57 GiB | 14,71 tok/s (68,0 ms/tok) | Limitado por ALU |
-| `inkling-metal` (`oQ2.5e-mtp`, `--spec 6`) | 9,64 GiB | 12,12 tok/s (82,5 ms/tok) | MLX 2,5 bits + DSpark |
-| `Ollama 0.33.3` (`UD-Q2_K_XL.gguf`) | ~9,5 GiB | 10,51 tok/s | Baseline GGUF |
-| Fermion `Neutrino-2` | 4,84 GiB | 10,10 tok/s | `.metallib` cerrado |
-| `llama.cpp 1.1.0` (`UD-Q2_K_XL.gguf`, Metal) | ~9,5 GiB | 3,88 tok/s | Baseline GGUF |
+Rendimiento en Apple M1 Pro 16 GB (`MacBookPro18,3`), decodificación greedy (`temp=0`, `--effort 0`, `--spec 1`), `wall_decode` real:
 
-Mediciones de calidad (no benchmarks estandar):
+| Motor / Modelo | RAM cableada | `wall_decode` | Notas |
+|---|---|---|---|
+| `inkling-metal` (VQ4D-u8 + lora/, 3 pasadas) | 7,23 GiB | 24,61 tok/s (40,6 ms/tok) | Este repo |
+| `inkling-metal` (VQ4D-u8 + `--loop-passes 2` + LoRA) | 7,21 GiB | 27,57 tok/s (36,3 ms/tok) | Calendario de 36 visitas |
+| `inkling-metal` (Majorana-1 FP32, trellis 1,72 bpw) | 5,57 GiB | 14,71 tok/s (68,0 ms/tok) | Límite por ALU |
+| `inkling-metal` (oQ2.5e-mtp, `--spec 6`) | 9,64 GiB | 12,12 tok/s (82,5 ms/tok) | MLX 2,5 bits |
+| `Ollama 0.33.3` (UD-Q2_K_XL.gguf) | ~9,5 GiB | 10,51 tok/s | Base GGUF |
+| `llama.cpp 1.1.0` (UD-Q2_K_XL.gguf, Metal) | ~9,5 GiB | 3,88 tok/s | Base GGUF |
 
-| Metrica | Valor |
-|---|---|
-| SQNR medio de pesos (9.216 matrices de expertos) | 10,151 dB (min 10,135, max 10,167) |
-| Similitud coseno media de matvec | 0,9505 |
-| Acuerdo top-1 con profesor (NVFP4→VQ4D-u8) | 95,83 % (codigo 100 %, chat 95,83 %, matematicas 91,67 %) |
-| KL media profesor→VQ4D | 0,0693 |
-| KL estudiante→profesor sin LoRA | 0,625 |
-| KL estudiante→profesor con LoRA | ~0,18-0,21 |
-| Acuerdo top-1 sin LoRA | 81,5 % |
-| Acuerdo top-1 con LoRA | 88-93 % |
+Evaluación automática de 30 tareas (`temp=0`, `max_tokens=256`, M1 Pro 16 GB vía HTTP):
 
-No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Variante | Matemáticas | Python (`assert`) | Razonamiento / RU | Total | Velocidad E2E HTTP |
+|---|---|---|---|---|---|
+| `lattice` (VQ4D-u8 + lora/) | 10/10 | 7/10 | 10/10 | 27/30 (90,0%) | 22,45 tok/s |
+| `Majorana-1` nativo (trellis 1,72 bpw) | 10/10 | 4/10 | 10/10 | 24/30 (80,0%) | 13,74 tok/s |
+| `lattice` (VQ4D-u8, sin LoRA) | 10/10 | 3/10 | 10/10 | 23/30 (76,7%) | 24,05 tok/s |
+
+Métricas a nivel de pesos (9.216 matrices de expertos): SQNR medio 10,151 dB (mín. 10,135, máx. 10,167), similitud coseno media de matvec 0,9505. A nivel de modelo frente al profesor ModelOpt: acuerdo Top-1 forzado por profesor del 95,83% (100% código, 95,83% chat, 91,67% matemáticas) y divergencia KL media de 0,0693. La LoRA redujo la KL estudiante→profesor en UltraChat SFT aproximadamente 3× (0,625 → ~0,18–0,21).
 
 ## Requisitos de hardware
 
-- VRAM/RAM: 7,23 GiB de RAM cableada para las 24 capas residentes, sin lecturas de SSD (0,00 ms), mas 0,41 GiB de cache KV a 64K y 0,83 GiB a 128K con `--kv-k4v2`.
-- Apple Silicon: M1-M5 con macOS 15+ y 16 GB o mas de memoria; estado "production ready" con CLI y servidor HTTP OpenAI/Anthropic. No soportado en Macs de 8 GB.
-- NVIDIA CUDA: `sm_89` (RTX 4060 o superior, 8 GB o mas) con kernels y benchmark zero-SDK listos, pero el cargador completo de chat esta en desarrollo; Windows y Linux.
-- No soportado: CPU sin GPU, GPUs AMD, GPUs Intel y Macs de 8 GB.
-- Despliegue: exclusivamente mediante `inkling-metal` (Zig 0.17+, `make inkling_run inkling_serve`); no compatible con vLLM, llama.cpp, Ollama, LM Studio ni TGI.
-- Rendimiento medido en M1 Pro 16 GB (`MacBookPro18,3`): 24,61 tok/s con decodificacion voraz (`temp=0`, `--effort 0`, `--spec 1`) y 27,57 tok/s con 2 pasadas de bucle.
-- Tamano del repositorio: 7,2 GB aproximadamente; `vq4d/` ocupa 6,05 GiB, `packed/` unos 1,0 GiB, `lora/` 51 MiB y los archivos de configuracion y tokenizador unos 44 MiB.
+- VRAM/RAM cableada mínima: 7,23 GiB para las 24 capas residentes; con `--kv-k4v2` se añaden 0,41 GiB para 64K de contexto y 0,83 GiB para 128K (6,375 KB/tok).
+- Apple Silicon: Macs M1–M5 con macOS 15+ y 16 GB o más de RAM; binario `lattice-macos-arm64` de 2,7 MB sin dependencias.
+- NVIDIA CUDA: GPUs sm_89 (RTX 4060 en adelante) con 8 GB o más, en Linux o WSL2; binarios precompilados sin CUDA Toolkit.
+- No soportado: Macs de 8 GB, CPU-only, GPUs AMD e Intel.
+- Despliegue: únicamente motor lattice-ml; no compatible con llama.cpp, Ollama, vLLM ni LM Studio.
+- Throughput: 24,61 tok/s en M1 Pro 16 GB (3 pasadas) y 27,57 tok/s en modo de 2 pasadas; 22,45 tok/s por HTTP E2E.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (M1 Pro 16 GB) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento observado |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-VQ4D-u8 (este) | 26,4 B (MoE) | 64K / 128K | 24,61 tok/s, 7,23 GiB | Apache 2.0 | Solo `inkling-metal` |
-| Inkling 2 Mini (base, thinkingmachines) | 26,4 B (MoE) | no disponible | no disponible en la ficha | Apache 2.0 (heredada segun el repo) | Pesos NVFP4/MXFP8 originales |
-| `Majorana-1` FP32, trellis 1,72 bpw | 26,4 B (formato inkling-metal) | no disponible | 14,71 tok/s, 5,57 GiB | no disponible | `inkling-metal` |
-| `oQ2.5e-mtp` MLX 2,5 bits + DSpark | 26,4 B (formato inkling-metal) | no disponible | 12,12 tok/s, 9,64 GiB | no disponible | `inkling-metal` |
-| GGUF `UD-Q2_K_XL` en Ollama | 26,4 B (MoE) | no disponible | 10,51 tok/s, ~9,5 GiB | no disponible | Ollama / llama.cpp |
+| Inkling-2-Mini-VQ4D-u8 (este repo) | 26,4B MoE | 64K/128K | apache-2.0 | lattice-ml | 24,61 tok/s, 27/30 en eval de 30 tareas |
+| Inkling-2-Mini en GGUF (UD-Q2_K_XL) | 26,4B MoE | no disponible | apache-2.0 | llama.cpp / Ollama | 10,51 tok/s (Ollama), 3,88 tok/s (llama.cpp) |
+| Majorana-1 (trellis 1,72 bpw) | no disponible | no disponible | no disponible | inkling-metal | 14,71 tok/s, 24/30 en eval de 30 tareas |
+| oQ2.5e-mtp (MLX 2,5 bits) | no disponible | no disponible | no disponible | inkling-metal | 12,12 tok/s, 9,64 GiB de RAM |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el formato VQ4D-u8 solo se ejecuta en `inkling-metal`; cualquier intento de usarlo con llama.cpp, Ollama, vLLM, LM Studio o TGI fallara.
-- Perdida de calidad: la cuantizacion a 2,125 bpw introduce una KL media de 0,0693 frente al profesor y un acuerdo top-1 del 95,83 %; con el LoRA de recuperacion el acuerdo sube al 88-93 %, pero sigue habiendo degradacion medible, mas acentuada en matematicas (91,67 % en el piloto).
-- La GPU NVIDIA esta en estado parcial: los kernels CUDA estan listos, pero el cargador de chat no, por lo que no es produccion en CUDA.
-- No funciona en Macs de 8 GB, CPU sola, AMD ni Intel; requiere 16 GB o mas en Apple Silicon.
-- Idiomas: la model card declara ingles, ruso y multilingue; no hay evaluacion de calidad por idioma ni del multilingue fuera de esos dos.
-- Riesgo de alucinacion inherente a un modelo base de 26,4 B cuantizado a 2 bits; no hay datos de evaluacion de veracidad ni de seguridad publicados.
-- El LoRA de recuperacion solo se entrena sobre `q/k/v/o_proj` durante 600 pasos con datos de UltraChat SFT; es un ajuste ligero y no garantiza recuperar el comportamiento del modelo original en dominios fuera de distribucion.
-- Licencia Apache 2.0 declarada en el repo, pero la model card no incluye texto legal ni condiciones adicionales; conviene verificar la licencia del modelo base antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: el soporte, mantenimiento y auditoria de terceros son limitados.
-- El servidor HTTP expone funcionalidad compatible con OpenAI/Anthropic, pero no se documentan limites de concurrencia, seguridad de la API ni autenticacion en la informacion disponible.
+- Formato propietario VQ4D-u8: no funciona con llama.cpp, Ollama, vLLM ni LM Studio; requiere lattice-ml.
+- Requiere al menos 7,23 GiB de RAM cableada o VRAM; no cabe en Macs de 8 GB ni en equipos CPU-only, AMD o Intel.
+- La cuantización a 2,125 bpw introduce pérdida de calidad: sin la LoRA de recuperación el modelo baja a 3/10 en pruebas de Python, y la KL media frente al profesor es de 0,0693.
+- Riesgo de alucinación inherente a modelos de 26,4B cuantizados a 2 bits; no se documentan evaluaciones de factualidad a gran escala.
+- Idiomas: solo inglés y ruso están declarados; el resto de idiomas multilingües no tienen cobertura verificada.
+- La LoRA de recuperación se destiló con 600 pasos sobre UltraChat SFT; su efecto fuera de ese dominio no está medido.
+- Uso comercial permitido por Apache 2.0, pero la compatibilidad de formato limita la portabilidad entre motores.
+- El modelo base tiene 48 visitas de bucle en 3 pasadas; reducir a 2 pasadas (36 visitas) mejora la velocidad pero no se reporta su impacto en calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ufadev/Inkling-2-Mini-VQ4D-u8
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Motor `inkling-metal`: https://github.com/neolite/inkling-metal
-- Componentes no expertos citados (`SyzygyResearch/Majorana-1`): citado en la model card sin URL directa
+- Motor lattice-ml: https://github.com/neolite/lattice-ml
+- Binario macOS: https://github.com/neolite/lattice-ml/releases/latest
+- Script de evaluación: https://github.com/neolite/lattice-ml/blob/main/scripts/bench_quality_30.py

@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 423,
+  "downloads_30d": 435,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -65,7 +65,7 @@
       "task": "Ukrainian TTS Text Normalization",
       "dataset": "lilnormalizer-uk-dataset (val)",
       "metric": "Sentence Exact Match (Non-Heldout EN)",
-      "value": 96.79
+      "value": 97.25
     },
     {
       "task": "Ukrainian TTS Text Normalization",

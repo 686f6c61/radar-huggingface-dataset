@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Q-Coder-50M-Sovereign es un checkpoint de investigacion de 50 millones de parametros desarrollado por Thomas D. Jarvis (JE Horizon LLC) para la generacion de fragmentos cortos de codigo Python a partir de peticiones en lenguaje natural. Forma parte de la familia de especialistas Qovaryx y se presenta explicitamente como un artefacto exploratorio archivado, no como un asistente de programacion de proposito general. El modelo deriva por fine-tuning de una base entrenada desde cero, `tjarvis91/qovaryx-50m-scratch-base`, y emplea un decoder de arquitectura propia denominado `FinanceDecoder` con 12 capas, anchura de 512 y vocabulario de 32.000 tokens.
+Q-Coder-50M-Sovereign es un checkpoint de investigación de ~50 millones de parámetros desarrollado por Thomas D. Jarvis (JE Horizon LLC) dentro de la familia de especialistas Qovaryx. Su tarea prevista es la generación de fragmentos cortos de código Python a partir de peticiones en texto, sobre un decodificador propio de 12 capas y anchura 512 con un vocabulario de 32.000 tokens. Está archivado como artefacto exploratorio y no forma parte de ningún instalador publicado.
 
-Su relevancia actual es limitada y de caracter documental: el autor lo marca como archivado (estado de diciembre de 2026) y aclara que no se ejecuta dentro de ningun instalador de escritorio en produccion. La aplicacion Qovaryx 3.1.22.0 distribuida en Microsoft Store es un rebalanceador determinista de carteras de ETF sin componentes de IA, por lo que este checkpoint no debe confundirse con el producto comercial.
+El modelo se presenta explícitamente como un especialista de tarea estrecha, no como un asistente de programación general. Su única evaluación documentada es un fixture interno de 53 filas con métrica exact match, donde obtiene 53/53 (intervalo de confianza Clopper-Pearson del 95 %: [0,933; 1,000]); el autor advierte de que ese resultado no es extrapolable a entradas arbitrarias ni a esquemas distintos.
 
-La ficha resulta util para investigadores que quieran estudiar el diseno de decoders compactos y las practicas de evaluacion de la familia Qovaryx, incluyendo su tratamiento conservador de las metricas (correccion del intervalo de confianza de Clopper-Pearson frente al bootstrap degenerado). No es un modelo recomendable para despliegues reales de generacion de codigo.
+Su relevancia actual es metodológica más que práctica: sirve como ejemplo de evaluación con intervalos binomiales correctos en modelos diminutos de código, y como referencia para despliegues de inferencia local de juguete. No es un release estándar de Transformers ni se carga con `AutoModel`, lo que limita su uso directo fuera del ecosistema del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only custom (`FinanceDecoder` / `DecoderConfig`), ancho 512, 12 capas |
-| Parametros totales | 50M (aproximado, segun nombre del modelo) |
+| Arquitectura | Decodificador transformer de solo decodificación (decoder-only) personalizado, clase `FinanceDecoder` / `DecoderConfig`, 12 capas, anchura 512 |
+| Parametros totales | ~50M |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.pt`), mas `config.json`, `tokenizer.json` y `release.json` |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (`pytorch_model.pt`), `config.json`, `tokenizer.json`, `release.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de arquitectura personalizada, no compatible con `AutoModel` de Transformers. La configuracion publicada describe un decoder de anchura 512, 12 capas y vocabulario de 32.000 tokens. El cargador historico importa `FinanceDecoder` y `DecoderConfig` desde el paquete `bleeding_edge.model.decoder`, que no se incluye en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a una instalacion del paquete fuente. Se trata, por tanto, de un artefacto de investigacion con dependencias de codigo no publicadas.
+La arquitectura es un decodificador personalizado de solo decodificación con 12 capas, dimensión de modelo 512 y vocabulario de 32.000 tokens, implementado en el paquete `bleeding_edge.model.decoder` mediante las clases `FinanceDecoder` y `DecoderConfig`. El modelo base es `tjarvis91/qovaryx-50m-scratch-base`, un checkpoint de inicialización aleatoria con el que este release mantiene una relación de ajuste fino (finetune); el autor advierte de que vocabulario y pesos no son intercambiables entre ambos.
 
-El modelo se obtiene por fine-tuning sobre la base `qovaryx-50m-scratch-base`, aunque el autor advierte que la base publica con nombre similar es un artefacto separado inicializado aleatoriamente, con vocabulario y pesos no intercambiables. No se detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion registrada en `release.json` corresponde a un fixture interno de 53 filas con metrica `exact_match`, obteniendo 53/53 (media 1.000).
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se describen innovaciones como decodificación especulativa o atención lineal. El repositorio incluye un `release.json` con metadatos históricos de evaluación, pero no un recetario de entrenamiento reproducible.
 
 ## Capacidades
 
-- Generacion de fragmentos cortos de codigo Python a partir de peticiones en lenguaje natural (tarea prevista, sin garantia de correccion).
-- Generacion de texto en ingles como pipeline `text-generation`.
-- Especializacion declarada en texto estructurado y clasificacion de ambito estrecho.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de fragmentos cortos de código Python a partir de peticiones en lenguaje natural.
+- Tarea estrecha y estructurada: el autor la define como generación de snippets pequeños, no como asistencia de programación general.
+- Salida en inglés como idioma de entrada y contexto.
+- Inferencia local prevista (tag `local-inference`).
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso.
+- Sin capacidades multimodales (visión, audio) documentadas.
+- Sin modo de razonamiento ni etiquetas think referenciadas.
 
 ## Casos de uso
 
-- Estudio academico de decoders compactos: el checkpoint permite analizar el diseno de un decoder de 50M con vocabulario de 32.000 tokens y comparar su comportamiento con arquitecturas equivalentes en trabajos de investigacion sobre eficiencia.
-- Reproduccion de experimentos de la familia Qovaryx: util para validar la metodologia de evaluacion descrita en `release.json` y contrastar el tratamiento estadistico de las metricas (intervalo de Clopper-Pearson).
-- Generacion de esqueletos de funciones Python en entornos de prototipado aislados: el modelo puede producir snippets cortos que el desarrollador revisara y probara antes de integrarlos, dado que el autor advierte explicitamente de que la salida puede ser incorrecta o insegura.
-- Docencia sobre limitaciones de modelos pequenos: sirve como ejemplo practico de por que un `exact_match` de 53/53 en un fixture interno no implica generalizacion a entradas arbitrarias o esquemas distintos.
-- Analisis de provenance y licencias en artefactos de investigacion: el repositorio documenta de forma transparente las dependencias no incluidas y las salvedades sobre la procedencia de los datos de entrenamiento.
-- Referencia para auditorias de model cards: el caso ilustra buenas practicas de divulgacion de incertidumbre estadistica y de separacion entre clasificacion y senal financiera.
+- Evaluación de técnicas de ajuste fino en modelos diminutos: el checkpoint puede usarse como referencia para comparar curvas de pérdida y sobreajuste en dominios estrechos de generación de código.
+- Estudio de intervalos de confianza en benchmarks pequeños: el autor usa un fixture de 53 filas con intervalos Clopper-Pearson, lo que lo convierte en material docente para discutir la evaluación estadística en modelos pequeños.
+- Prototipado de pipelines de código en entornos con restricciones fuertes de memoria: con ~50M de parámetros, la carga es viable en CPU y GPUs de gama baja, útil para pruebas de concepto de generación local.
+- Generación de utilidades de una sola función: escenarios como parsear una cadena, convertir formatos o escribir un bucle corto, donde el snippet es autocontenido y revisable manualmente.
+- Experimentación educativa: análisis de cómo un decodificador de 12 capas y 512 de anchura representa sintaxis Python, utile en asignaturas de NLP.
+- Reproducción de investigación archivada: permite reproducir el flujo del autor cargando `FinanceDecoder` y el tokenizer del repositorio para validar el fixture interno de 53 filas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Fixture interno (`exact_match`, n = 53) | 53/53 (media 1.000) | Intervalo de confianza binomial exacto del 95 % (Clopper-Pearson): [0.933, 1.000] |
-| MMLU, HumanEval, GSM8K | no disponible | No publicados en la informacion disponible |
+| Metrica | Valor | Conjunto | Notas |
+|---|---|---|---|
+| Exact match | 53/53 (1,000) | Fixture interno, n = 53 | Intervalo Clopper-Pearson 95 %: [0,933; 1,000] |
+| Bootstrap CI | 1,000 | Fixture interno | Degenerado por varianza cero; el autor desaconseja citarlo |
 
-El autor advierte de que el `ci_lower: 1.0` registrado en `release.json` proviene de un bootstrap degenerado de varianza cero y no debe citarse como cota de confianza. Una muestra de 53 filas no establece rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos ni flujos desplegados.
+No se han publicado resultados de benchmarks en la información disponible más allá de este fixture interno. El autor recalca que la puntuación no implica generalización a entradas arbitrarias, documentos no familiares ni esquemas distintos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa para 50M de parametros; el repositorio ocupa 0,2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: no se puede usar vLLM, llama.cpp, Ollama ni TGI de forma estandar, ya que no es un `AutoModel` de Transformers y requiere el paquete fuente `bleeding_edge.model.decoder`, no incluido en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precisión FP32: aproximadamente 200 MB para los ~50M de parámetros más el estado de activaciones, holgadamente por debajo de 1 GB.
+- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4090, incluso integradas; también funciona en CPU.
+- GPU recomendadas: no se especifican en la información; el tamaño no requiere A100 ni H100.
+- Opciones de despliegue: el modelo no es un release estándar de Transformers, y el loader histórico importa `bleeding_edge.model.decoder`, paquete no incluido en el repositorio. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Q-Coder-50M-Sovereign | 50M | no disponible | Apache-2.0 | Pesos en HF, requiere paquete fuente no publicado |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens | Apache-2.0 | Estandar Transformers, ampliamente soportado |
-| Qwen2.5-Coder-0.5B | 0,5B | 32.768 tokens | Apache-2.0 | Estandar Transformers, soporte en vLLM/Ollama |
-| CodeGemma-2B | 2B | 8.192 tokens | Gemma license | Estandar Transformers |
-
-La comparativa con SmolLM y Qwen2.5-Coder es orientativa: ambos son modelos mas grandes, con soporte nativo en ecosistemas de inferencia y con documentacion publica de benchmarks. Q-Coder-50M-Sovereign no ofrece datos comparables de rendimiento general ni un formato de despliegue estandar.
+No disponible. La información proporcionada no incluye referencias a modelos comparables de tamaño similar o tarea equivalente.
 
 ## Limitaciones y advertencias
 
-- Checkpoint archivado: el autor lo declara artefacto exploratorio de investigacion y no forma parte de ningun instalador en produccion.
-- Codigo generado potencialmente incorrecto o inseguro: debe revisarse y probarse antes de cualquier uso.
-- No es un asistente de programacion de proposito general; la tarea prevista son snippets cortos de Python.
-- Dependencia de codigo no publicada: el paquete `bleeding_edge.model.decoder` no esta incluido y el runtime compilado no lo sustituye.
-- Compatibilidad rota con la base: el vocabulario y los pesos del scratch base publico no son intercambiables con este release.
-- Evaluacion no representativa: 53/53 en un fixture interno no implica generalizacion; el `ci_lower: 1.0` del bootstrap degenerado no debe citarse.
-- Solo ingles: el modelo no soporta castellano ni otros idiomas.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado, pero inherente a un modelo de 50M entrenado para generacion.
-- Licencia Apache-2.0 declarada, con salvedad explicita del autor sobre la procedencia de cada ejemplo de entrenamiento y dependencia downstream.
-- Advertencia financiera: la clasificacion o el texto estructurado generado no constituyen senal de trading ni recomendacion de inversion.
+- Artefacto archivado: el autor lo declara explícitamente como research checkpoint archivado, no ejecutable dentro de ningún instalador publicado.
+- No es un release estándar de Transformers: requiere importar `FinanceDecoder` y `DecoderConfig` desde `bleeding_edge.model.decoder`, un paquete no incluido en el repositorio.
+- No hay versión cuantizada ni formato GGUF publicado; no se puede desplegar con las herramientas habituales (llama.cpp, Ollama, vLLM) sin conversión manual.
+- Evaluación sobre fixture interno de n = 53: no establece rendimiento en entradas arbitrarias, documentos no familiares o esquemas distintos.
+- Riesgo de alucinación: el autor advierte de que el código generado puede ser incorrecto o inseguro y debe revisarse y probarse antes de su uso.
+- Sin capacidades de asistente general: no es adecuado como asistente de programación genérico.
+- Idiomas: solo inglés; no se documenta soporte multilingüe.
+- Licencia Apache-2.0 declarada en los metadatos, pero el autor indica que esa declaración no certifica la procedencia o licencia de cada ejemplo de entrenamiento histórico ni de dependencias downstream.
+- El repositorio base `qovaryx-50m-scratch-base` no es intercambiable en vocabulario ni pesos con este release.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tjarvis91/Q-Coder-50M-Sovereign
-- Revision archivada: https://huggingface.co/tjarvis91/Q-Coder-50M-Sovereign/tree/022eef130e1a6ed2e3efe5ca7ab0c206ebe87a3a
+- Modelo en Hugging Face: https://huggingface.co/tjarvis91/Q-Coder-50M-Sovereign
+- Revisión archivada `022eef130e1a`: https://huggingface.co/tjarvis91/Q-Coder-50M-Sovereign/tree/022eef130e1a6ed2e3efe5ca7ab0c206ebe87a3a
 - Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
-- Coleccion JE Horizon Research: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
-- Papers de investigacion: https://jehorizon.com/research/
-- Resumenes y citas en GitHub: https://github.com/jarvist0254/research
-- Notas de investigacion publicas: https://github.com/thron-j/qovaryx-ai-research
-- Registro de superficies y autoridad: https://jehorizon.com/status/
-- Producto Qovaryx ETF rebalancer: https://jehorizon.com/qovaryx/
-- Metodologia del rebalanceador: https://jehorizon.com/qovaryx/methodology/
-- Informacion de la compania: https://jehorizon.com/llms.txt
-- Discord de la comunidad: https://discord.gg/PtuHZDv5ju
-- Soporte: support@jehorizon.com
+- Colección JE Horizon Research: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Familia de especialistas Q-50M Sovereign: Q-RAG, Q-Triage, Q-DocCite, Q-Invoice, Q-ToolCall, Q-Meeting, Q-FinCite, Q-CmdSafe, Q-SheetExtract
+- Web del autor: https://jehorizon.com
+- Página de investigación: https://jehorizon.com/research/
+- Registro de superficie y autoridad: https://jehorizon.com/status/
+- Producto Qovaryx (rebalanceador ETF determinista): https://jehorizon.com/qovaryx/
+- Metodología del producto: https://jehorizon.com/qovaryx/methodology/
+- Notas de investigación públicas: https://github.com/thron-j/qovaryx-ai-research
+- Resúmenes y citas en GitHub: https://github.com/jarvist0254/research
+- Información de empresa: https://jehorizon.com/llms.txt
+- Aplicación Windows Qovaryx 3.1.22.0 (Microsoft Store): identificador 9PM4GV91FGFC
+- Contacto: support@jehorizon.com

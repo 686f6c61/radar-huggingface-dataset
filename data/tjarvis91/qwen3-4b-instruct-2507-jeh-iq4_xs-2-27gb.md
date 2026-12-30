@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507-JEH-IQ4_XS-2.27GB es una cuantizacion GGUF en formato IQ4_XS del modelo Qwen/Qwen3-4B-Instruct-2507, realizada por JE Horizon LLC (Thomas D. Jarvis) mediante llama-quantize con una matriz de importancia (imatrix) calibrada sobre 24 ventanas de 512 tokens. El archivo resultante ocupa 2,27 GB en decimal (2.270.750.208 bytes), lo que supone una reduccion de 3,55x respecto al peso original en FP16 (8,05 GB), con un aumento de perplejidad del 1,29% (de 11,2169 a 11,3620) sobre un extracto fijo de WikiText-2 raw.
+Qwen3-4B-Instruct-2507-JEH-IQ4_XS-2.27GB es una cuantizacion GGUF en formato IQ4_XS del modelo Qwen/Qwen3-4B-Instruct-2507, publicada por el usuario tjarvis91 (JE Horizon LLC). El objetivo es ejecutar un modelo de 4.022.468.096 parametros en GPUs de 8 GB de VRAM con una ventana de contexto de 16.384 tokens, reduciendo el fichero de pesos de 8,05 GB en FP16 a 2,27 GB (3,55 veces mas pequeno) a cambio de un incremento de perplejidad del 1,29 % (de 11,2169 a 11,3620 sobre WikiText-2 raw).
 
-El objetivo es ejecutar un modelo de 4.022.468.096 parametros en GPUs de 8 GB de VRAM manteniendo una ventana de contexto de 16.384 tokens con flash attention y claves/valores en F16. En una RTX 5050 el pico de VRAM fue de 4.604 MiB sobre 8.151 MiB, con 2.304 MiB dedicados al buffer KV y 3.547 MiB libres en el pico. La velocidad mediana de generacion reportada es de 88,7 tokens/s en diez prompts cortos de matematicas, codigo y factuales.
+La relevancia practica radica en que permite desplegar un modelo instructivo de 4B en hardware de consumo mediante llama.cpp, con un pico medido de 4.604 MiB de VRAM a 16K de contexto usando atencion flash y claves/valores en F16. El autor reporta una velocidad mediana de generacion de 88,7 tokens/s en una RTX 5050 y 52,5 tokens/s en un prefill de 15.872 tokens.
 
-Es relevante porque demuestra que un modelo instructivo de ~4B puede desplegarse en hardware consumer de gama media-baja con contexto largo sin sacrificar demasiada calidad, y porque publica verificacion criptografica del artefacto (SHA-256 y revision fijada) junto con la metodologia de calibracion, algo poco habitual en cuantizaciones comunitarias.
+La ficha describe la cuantizacion y su metodo (calibracion con importance matrix), no el modelo base completo: las capacidades, el entrenamiento y los idiomas heredados corresponden a Qwen3-4B-Instruct-2507, del que esta publicacion solo aporta la conversion a GGUF y la cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3); cuantizacion GGUF IQ4_XS con imatrix |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens (configuracion medida con flash attention, KV en F16) |
-| Tipos de cuantizacion | IQ4_XS (unica variante en este repo; existe variante IQ3_M en otro repo del mismo autor) |
-| Idiomas soportados | en (segun metadatos del Hub) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (archivo unico, 2.270.750.208 bytes) |
+| Arquitectura | Transformer decoder-only (arquitectura de Qwen3-4B-Instruct-2507; el repositorio no detalla capas ni cabezas) |
+| Parametros totales | 4.022.468.096 (metadatos del Hub) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 16.384 tokens (configuracion de ejecucion documentada por el autor) |
+| Tipos de cuantizacion | GGUF IQ4_XS con importance matrix (imatrix); fichero unico de 2,27 GB decimales |
+| Idiomas soportados | en (segun metadatos del Hub y de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (fichero unico, 2.270.750.208 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del base Qwen/Qwen3-4B-Instruct-2507 (revision cdbee75f17c01a7cc42f958dc650907174af0554). La arquitectura subyacente es la de Qwen3 en su variante de 4B parametros, un transformer denso; esta ficha no dispone de detalles adicionales sobre numero de capas, dimensiones o atencion del modelo original, por lo que no se reportan. El proceso de cuantizacion consistio en convertir los pesos originales a GGUF en FP16 y aplicar llama-quantize con cuantizacion IQ4_XS usando una calibracion llama-imatrix guardada de 24 ventanas de 512 tokens cada una.
+Esta publicacion no entrena un modelo nuevo: convierte los pesos de Qwen/Qwen3-4B-Instruct-2507 a GGUF en FP16 y los cuantiza a IQ4_XS con `llama-quantize`, usando una calibracion guardada con `llama-imatrix` de 24 ventanas de 512 tokens cada una. La arquitectura subyacente es la del modelo base de Qwen3 (transformer decoder-only de 4B), aunque el repositorio no desglosa numero de capas, dimension de atencion ni datos de preentrenamiento.
 
-Las mediciones se realizaron con llama.cpp build 12974 (commit 72a780e6a). La perplejidad se evaluo sobre ocho ventanas de 512 tokens del mismo extracto fijo de WikiText-2 raw test para ambos archivos (FP16 e IQ4_XS). Diez prompts cortos de matematicas, codigo y factuales produjeron respuestas utilizables sin bucles, con 10/10 coincidencias con la respuesta esperada. No se dispone de informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+No hay informacion en la model card sobre tokens de entrenamiento, composicion del dataset ni sobre fases de RLHF o DPO del modelo base. La evaluacion del cuantizador se limita a perplejidad sobre ocho ventanas de 512 tokens de un extracto fijo de WikiText-2 raw (11,2169 en FP16 frente a 11,3620 en IQ4_XS, +1,29 %) y a diez prompts breves de matematicas, codigo y hechos, de los cuales 10/10 devolvieron la respuesta esperada sin bucles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline text-generation, tag conversational).
-- Razonamiento de nivel instructivo: el autor reporta respuestas correctas en 10/10 prompts de matematicas, codigo y factuales (muestra pequena).
-- Generacion de codigo: incluida en la bateria de smoke prompts del autor.
-- Modo conversacional en llama-cli con la bandera `-cnv` y razonamiento desactivable con `--reasoning off`.
-- Contexto largo de hasta 16.384 tokens con flash attention y KV en F16, medido con un prefill de 15.872 tokens y generacion de 16 tokens a 52,5 tokens/s.
-- Compatible con endpoints (tag endpoints_compatible).
-- No se reportan capacidades de vision, audio, tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generacion de texto conversacional en ingles (etiqueta `conversational` y modo `-cnv` en el comando de ejemplo).
+- Razonamiento y matematicas basicas, segun los diez prompts de prueba reportados por el autor.
+- Generacion de codigo, incluida en la bateria de smoke prompts del autor.
+- Respuestas factuales de caracter general en el mismo conjunto de pruebas.
+- Conversacion multiturno dentro de la ventana de 16.384 tokens configurada.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y servidores compatibles con llama.cpp.
+- El comando de ejemplo desactiva el modo de razonamiento (`--reasoning off`); el autor no describe el rendimiento con las etiquetas think activadas.
+- No se documentan tool calling, function calling, uso de agentes, vision, audio ni capacidades multilingues distintas del ingles.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de 8 GB: el modelo cabe completo en VRAM (pico de 4.604 MiB en RTX 5050) con 16.384 tokens de contexto, lo que permite mantener conversaciones multi-turno largas sin offloading a CPU.
-- Generacion de codigo en estaciones de trabajo sin GPU de datacenter: con 4B parametros y 88,7 tokens/s medianos, es viable para autocompletado y generacion de fragmentos en editores o scripts locales.
-- Procesamiento de documentos largos: el prefill de 15.872 tokens a 52,5 tokens/s permite resumir o extraer informacion de articulos, contratos o informes de decenas de paginas en una sola pasada.
-- Prototipado rapido de aplicaciones LLM: al ser un GGUF unico compatible con llama.cpp y endpoints, sirve para validar prompts, plantillas y flujos antes de migrar a un modelo mayor.
-- Clasificacion y extraccion de informacion en ingles: tareas factuales y de extraccion estructurada sobre texto en ingles, aprovechando la ventana de 16K.
-- Despliegue en entornos con restricciones de memoria o edge: 2,27 GB de pesos permiten ejecutar el modelo en portatiles con GPU consumer de 8 GB o en servidores con multiples instancias concurrentes.
-- Evaluacion comparativa de cuantizaciones: el repo publica perplejidad, SHA-256 y revision fijada, lo que lo hace util como referencia reproducible frente a otras cuantizaciones del mismo base (por ejemplo, la variante IQ3_M de 2,00 GB del mismo autor).
+- Asistente local en equipos con GPU de 8 GB: el modelo cabe completo con todas las capas descargadas a la GPU (`-ngl 999`) y 16K de contexto, con un pico de 4.604 MiB de 8.151 MiB, por lo que deja unos 3,5 GB libres para el sistema operativo y otras aplicaciones.
+- Prototipado rapido de aplicaciones conversacionales: la generacion mediana de 88,7 tokens/s permite ciclos de prueba cortos sobre prompts de menos de 16K tokens sin depender de APIs externas.
+- Procesamiento de documentos que quepan en 16K tokens: el autor reporto un prefill de 15.872 tokens y generacion a 52,5 tokens/s, suficiente para resumen o extraccion de informacion sobre un documento de unas 10.000-12.000 palabras en ingles.
+- Integracion en pipelines de desarrollo mediante `llama.cpp` o servidores compatibles con la API de OpenAI, para generar codigo auxiliar o responder consultas tecnicas en local.
+- Evaluacion de compromisos de cuantizacion: sirve como referencia para medir el coste real (perplejidad y velocidad) de pasar de FP16 a IQ4_XS antes de decidir la cuantizacion de produccion.
+- Despliegue en portatiles o estaciones de trabajo sin conexion, con verificacion de integridad del fichero mediante el SHA-256 y la revision fijada que documenta el autor.
+- Educacion y demos: permite mostrar un modelo instructivo de 4B en una sola GPU de consumo con ajustes de llama.cpp reproducibles.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original (FP16) | Este modelo (IQ4_XS) | Cambio |
-|---|---:|---:|---:|
-| Tamano del archivo de pesos (GB decimales) | 8,05 | 2,27 | 3,55x menor |
-| Perplejidad (WikiText-2 raw, 8 ventanas de 512 tokens) | 11,2169 | 11,3620 | +1,29% |
-| VRAM pico en RTX 5050 (16.384 tokens, FA, KV F16) | no disponible | 4.604 MiB de 8.151 MiB | no disponible |
-| Buffer KV a 16.384 tokens | no disponible | 2.304 MiB | no disponible |
-| Velocidad mediana de generacion (10 prompts cortos, RTX 5050) | no disponible | 88,7 tokens/s | no disponible |
-| Prefill de 15.872 tokens + 16 tokens generados | no disponible | 52,5 tokens/s | no disponible |
-| Acierto en 10 smoke prompts (matematicas, codigo, factual) | no disponible | 10/10 | no disponible |
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Perplejidad (FP16 original) | 11,2169 | Ocho ventanas de 512 tokens de WikiText-2 raw |
+| Perplejidad (IQ4_XS, este modelo) | 11,3620 (+1,29 %) | Mismo extracto y mismas ventanas |
+| Pruebas de smoke prompts | 10/10 correctas | Diez prompts cortos de matematicas, codigo y hechos |
+| Velocidad mediana de generacion | 88,7 tokens/s | RTX 5050, diez prompts cortos |
+| Prefill + generacion | 15.872 tokens de prefill y 16 de generacion a 52,5 tokens/s | RTX 5050 con atencion flash y KV en F16 |
+| VRAM pico | 4.604 MiB de 8.151 MiB | 16.384 tokens de contexto, llama.cpp build 12974 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son mediciones del autor en el setup indicado y con una muestra pequena; no establecen precision general.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~4,6 GB en el pico medido con 16.384 tokens de contexto, flash attention y KV en F16 (2,27 GB de pesos + 2.304 MiB de buffer KV + overhead). Con contexto menor, el uso de VRAM baja proporcionalmente.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM. El autor verifico en RTX 5050 (8 GB). No se reportan mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores (RTX 5050, 4060, 3060 Ti, 3070, 4070, etc., segun el mismo presupuesto de VRAM). En GPUs de 6 GB requeriria reducir contexto o cuantizar el KV.
-- Opciones de despliegue: llama.cpp (build 12974 o posterior, comando de ejemplo en la model card con `-ngl 999 -c 16384 -fa on -ctk f16 -ctv f16 --reasoning off -cnv`). No se mencionan vLLM, Ollama ni TGI en la informacion disponible, aunque al ser GGUF estandar es compatible con el ecosistema llama.cpp.
-- Latencia y throughput: 88,7 tokens/s medianos en generacion sobre RTX 5050 con prompts cortos; 52,5 tokens/s en un prefill de 15.872 tokens seguido de 16 tokens generados.
-- Verificacion del artefacto: SHA-256 `262804270f56b68ac6a0ad96bbc9083d6f781af794c5546484d235009823c9bb` en la revision b0438e04ae56864919f1a998333cd374ef813405.
+- VRAM estimada: 2,27 GB de pesos mas la cache KV. Con 16K de contexto, atencion flash y claves/valores en F16, el autor midio un pico de 4.604 MiB y una cache KV de 2.304 MiB en una RTX 5050.
+- GPU medida: RTX 5050 de 8 GB, con todas las capas offload (`-ngl 999`).
+- Cabe en GPU de consumo de 8 GB o superiores (RTX 3060 Ti 8 GB, RTX 4060/4070, RTX 5050); en GPUs de menos de 8 GB habria que reducir contexto o descargar capas a CPU, algo no medido por el autor.
+- Opciones de despliegue: llama.cpp (runtime usado en las mediciones, build 12974 / 72a780e6a), y por tanto cualquier envoltorio compatible con GGUF; el repo esta marcado como `endpoints_compatible`. No se indica compatibilidad con vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: 88,7 tokens/s medianos en generacion corta y 52,5 tokens/s con un prompt de 15.872 tokens en la RTX 5050. No hay mediciones en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano de pesos | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato y tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-Instruct-2507-JEH-IQ4_XS-2.27GB (este) | 4,02B | 16.384 (medido) | 2,27 GB (IQ4_XS) | Apache 2.0 | Perplejidad 11,3620; 88,7 tok/s en RTX 5050 |
-| Qwen3-4B-Instruct-2507-JEH-IQ3_M-2.00GB | 4,02B | no disponible | 2,00 GB (IQ3_M) | Apache 2.0 | Misma familia, cuantizacion mas agresiva; enlazado por el autor |
-| Qwen/Qwen3-4B-Instruct-2507 (FP16) | 4,02B | no disponible en esta ficha | 8,05 GB | Apache 2.0 | Modelo base sin cuantizar; perplejidad 11,2169 |
-
-No se dispone de datos comparativos con otros modelos de la misma categoria (por ejemplo, Llama 3.2 3B o Gemma 3 4B) en la informacion proporcionada.
+| Qwen3-4B-Instruct-2507-JEH-IQ4_XS (este) | 4,02B | 16.384 (config. de ejecucion) | GGUF IQ4_XS, 2,27 GB | Apache 2.0 | +1,29 % de perplejidad frente a FP16 |
+| Qwen3-4B-Instruct-2507-JEH-IQ3_M | 4,02B | no disponible en la informacion | GGUF IQ3_M, 2,00 GB | Apache 2.0 | Cuantizacion mas agresiva (4,02x) del mismo autor |
+| Qwen3-4B-Instruct-2507-quanted (LAMQ) | 4,02B | no disponible en la informacion | LAMQ, 1,118 GiB (2,39 bpw) | Apache 2.0 | Cuantizacion Hadamard + row-trellis del mismo autor; sin datos de perplejidad en la informacion |
+| Qwen4-35B-A3B-Uncensored-JEH-SCOPE | no disponible | no disponible | GGUF hibrido IQ2_XXS + SCOPE Q2_0 PLE, 17,38 GB | no disponible | Modelo MoE mucho mayor del mismo autor; orientado a multipla GPU |
 
 ## Limitaciones y advertencias
 
-- La evaluacion se basa en diez prompts cortos y ocho ventanas de 512 tokens; la muestra es pequena y no establece precision en tareas generales, tal como advierte el propio autor.
-- La cuantizacion IQ4_XS introduce una perdida medible de calidad: +1,29% de perplejidad frente al FP16. En tareas sensibles a precision puede ser insuficiente.
-- Idioma: los metadatos del Hub declaran unicamente ingles (`en`); no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- Riesgo de alucinacion: inherente a modelos de 4B; no se han publicado evaluaciones de factualidad.
-- Sesgos: no se reporta analisis de sesgos en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y la atribucion al modelo base Qwen y al cuantizador JE Horizon LLC.
-- Reproducibilidad: las cifras de rendimiento dependen de los prompts, la calibracion y los ajustes de runtime exactos; repetirlas exige el mismo entorno (llama.cpp build 12974, misma imatrix, mismos parametros).
-- El repo tiene 0 likes y 640 descargas; es una cuantizacion comunitaria sin validacion independiente mas alla de la publicada por el autor.
-- El contexto de 16.384 tokens esta medido con KV en F16; usar cuantizacion de KV o contextos mayores cambiara el presupuesto de VRAM y puede degradar la calidad.
+- La cuantizacion IQ4_XS introduce una perdida medible de calidad (+1,29 % de perplejidad en el extracto evaluado); no hay evaluacion en tareas complejas que garantice que la degradacion sea despreciable en todos los dominios.
+- Las pruebas de correccion del autor son diez prompts cortos; sus propias notas advierten que no establecen precision en otras tareas.
+- La model card declara unicamente ingles como idioma; no hay validacion de uso en castellano.
+- Riesgo de alucinacion: no hay datos especificos de este cuantizado, pero al ser un modelo de 4B en 4,25 bits efectivos cabe esperar el comportamiento habitual de modelos pequenos cuantizados en tareas factuales.
+- La ventana de 16.384 tokens es la configuracion de ejecucion documentada, no una capacidad maxima verificada del modelo base.
+- El comando de ejemplo desactiva el modo de razonamiento (`--reasoning off`); con las etiquetas think activadas el rendimiento no esta medido.
+- Licencia Apache 2.0 heredada del modelo base; se incluye el fichero `LICENSE` en el repositorio.
+- El repositorio tiene 678 descargas y 0 likes, y fue creado en diciembre de 2026; se recomienda fijar la revision `b0438e04ae56` y verificar el SHA-256 del fichero antes de usar en produccion.
+- Las cifras de rendimiento y VRAM proceden de una unica configuracion (RTX 5050, llama.cpp build 12974, atencion flash, KV en F16) con los mismos prompts y entradas de calibracion; no son reproducibles fuera de ese entorno.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-JEH-IQ4_XS-2.27GB
-- Revision fijada (b0438e04ae56): https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-JEH-IQ4_XS-2.27GB/tree/b0438e04ae56864919f1a998333cd374ef813405
-- Variante IQ3_M del mismo autor: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-JEH-IQ3_M-2.00GB
-- Modelo base Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Revision del modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/tree/cdbee75f17c01a7cc42f958dc650907174af0554
-- Indice de investigacion JE Horizon: https://github.com/jarvist0254/research
-- Sitio del cuantizador: https://jehorizon.com
-- Discord de la comunidad: https://discord.gg/PtuHZDv5ju
+- Repositorio Hugging Face: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-JEH-IQ4_XS-2.27GB
+- Revision fijada: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-JEH-IQ4_XS-2.27GB/tree/b0438e04ae56864919f1a998333cd374ef813405
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Cuantizacion IQ3_M alternativa del autor: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-JEH-IQ3_M-2.00GB
+- Cuantizacion LAMQ alternativa del autor: https://huggingface.co/tjarvis91/Qwen3-4B-Instruct-2507-quanted
+- Informe de investigacion JE Horizon: https://jehorizon.com/research/
+- Repositorio de investigacion: https://github.com/jarvist0254/research
+- Discord comunitario: https://discord.gg/PtuHZDv5ju
+- Pool Forge (herramienta del autor, patent pending): https://jehorizon.com/poolforge/
+- Pool Forge en Microsoft Store: https://apps.microsoft.com/detail/9PD4M5KH2TQC
+- Pool Forge en Hugging Face Spaces: https://huggingface.co/spaces/Qovaryx/poolforge

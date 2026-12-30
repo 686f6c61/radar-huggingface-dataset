@@ -2,86 +2,82 @@
 
 ## Resumen
 
-`jamster3000/clip-vit-b-16` es una conversión a ONNX de CLIP ViT-B/16, el modelo de alineamiento texto-imagen desarrollado originalmente por OpenAI. El repositorio, publicado por el usuario jamster3000, no incluye model card más allá de la licencia MIT, por lo que no se dispone de información sobre el proceso de conversión, la procedencia exacta de los pesos ni las garantías de fidelidad numérica respecto al modelo original.
+CLIP ViT-B/16 (ONNX, INT8) es una conversión y cuantización del modelo CLIP ViT-B/16 de OpenAI, publicada por el usuario jamster3000 para su uso en Scout, una aplicación de escritorio de búsqueda de imágenes. El modelo original es un modelo contrastivo de visión y lenguaje que alinea representaciones de imágenes y texto, permitiendo tareas de clasificación zero-shot de imágenes mediante la comparación de embeddings.
 
-CLIP ViT-B/16 es relevante porque permite clasificación zero-shot de imágenes, búsqueda texto-imagen y generación de embeddings multimodales sin entrenamiento adicional. El formato ONNX facilita su despliegue en entornos de producción con ONNX Runtime, especialmente en escenarios donde no se dispone de GPU o se requiere portabilidad entre plataformas.
+Esta versión mantiene intacta la arquitectura y los pesos entrenados del original, pero exporta tanto el codificador de imagen como el de texto a formato ONNX y los cuantiza a INT8, reduciendo el tamaño del repositorio a 0,8 GB. Es relevante para desarrolladores que necesiten integrar clasificación o búsqueda de imágenes por texto en aplicaciones locales sin depender de PyTorch, con un footprint de memoria reducido.
 
-Dado que el repositorio no contiene documentación propia, la ficha combina los datos disponibles en Hugging Face con las características conocidas de la arquitectura CLIP ViT-B/16, indicando explícitamente cuando un dato no está disponible o no es verificable en este repositorio concreto.
+El repositorio tiene 0 descargas y 1 like, fue creado el 27 de diciembre de 2026 y actualizado el mismo día. La licencia declarada es MIT, aunque el autor advierte que los pesos originales de OpenAI no tienen una licencia formal publicada y heredan las restricciones de uso de la model card original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/16 (encoder de imagen) + transformer de texto tipo GPT (encoder de texto), proyecto conjunto de embeddings |
-| Parametros totales | No disponible en el repositorio (la arquitectura CLIP ViT-B/16 original ronda los 151 M de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Texto: 77 tokens (limite habitual de CLIP ViT-B/16); imagen: no aplica |
-| Tipos de cuantizacion | ONNX (pesos exportados sin cuantizar; cuantizacion INT8 opcional via ONNX Runtime no documentada en el repo) |
-| Idiomas soportados | No disponible (CLIP original soporta principalmente ingles en el encoder de texto) |
-| Licencia | MIT |
-| Formato de pesos | ONNX |
+| Arquitectura | Transformer (ViT-B/16 para imagen + transformer de texto CLIP) |
+| Parametros totales | no disponible (el modelo original CLIP ViT-B/16 tiene ~151M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (CLIP usa una ventana de texto fija de 77 tokens en el original) |
+| Tipos de cuantizacion | INT8 (codificadores de imagen y texto) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (declarada; restricciones de la model card original aplican) |
+| Formato de pesos | ONNX (INT8) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene una exportación ONNX de un modelo de la familia CLIP ViT-B/16. En su forma original, CLIP combina un transformer de vision (ViT-B/16, parches de 16x16 pixeles, 12 capas) con un transformer de texto de 12 capas y 512 dimensiones de embedding, entrenados conjuntamente con pérdida contrastiva sobre pares imagen-texto. No se ha publicado en esta ficha información sobre el dataset de entrenamiento del modelo original (el CLIP de OpenAI se entrenó con 400 millones de pares) ni sobre el proceso de conversión a ONNX empleado por el autor del repositorio.
+El modelo sigue la arquitectura CLIP original: un codificador de imagen basado en Vision Transformer con parches de 16x16 (ViT-B/16) y un codificador de texto transformer, entrenados de forma contrastiva para alinear embeddings de imagen y texto en un espacio común. Esta conversión no modifica la arquitectura ni los pesos entrenados; únicamente exporta ambos codificadores a ONNX y los cuantiza a INT8.
 
-No consta en el repositorio si se aplicó algún tipo de ajuste fino, destilación o proceso de post-entrenamiento durante la conversión. Tampoco se documenta la versión exacta de los pesos originales (OpenAI CLIP ViT-B/16, OpenCLIP u otra implementación) que se exportó a ONNX, ni si se utilizó ONNX opset específico, ni si se incluyó el tokenizador o el preprocesador de imágenes junto a los pesos.
+No se dispone de información sobre el proceso de entrenamiento original en la información proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO). La model card del repositorio indica que no se realizaron cambios en los pesos más allá de la conversión y cuantización, y advierte que la cuantización reduce la precisión, por lo que los resultados pueden diferir ligeramente del modelo original.
 
 ## Capacidades
 
-- Codificación de imágenes a embeddings de 512 dimensiones (ViT-B/16).
-- Codificación de texto a embeddings en el mismo espacio vectorial conjunta.
-- Clasificación zero-shot de imágenes mediante comparación de similitud coseno entre embedding de imagen y embeddings de etiquetas textuales.
-- Búsqueda y recuperación texto-imagen (image retrieval).
-- Detección de contenido visual mediante prompts textuales.
-- Soporte de inferencia en CPU y GPU a través de ONNX Runtime.
-- No se documenta soporte de tool calling, agentes, modo thinking, visión generativa, audio ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles en el repositorio; el encoder de texto original de CLIP está orientado al inglés.
+- Clasificación zero-shot de imágenes mediante prompts de texto.
+- Generación de embeddings de imagen y de texto para búsqueda semántica.
+- Búsqueda de imágenes por descripción textual (uso principal en la aplicación Scout).
+- Inferencia con ONNX Runtime, sin dependencia de PyTorch.
+- Ejecución local con requisitos de memoria reducidos gracias a INT8.
+- No se documentan capacidades de tool calling, agentes, visión generativa ni modo de razonamiento.
 
 ## Casos de uso
 
-- Clasificación zero-shot de imágenes en catálogos de producto: el modelo permite asignar categorías textuales sin entrenar un clasificador específico, empleando comparación de embeddings; útil en pipelines donde las etiquetas cambian frecuentemente.
-- Moderación de contenido visual: comparando embeddings de imagen contra prompts de categorías sensibles para filtrar contenido antes de su publicación.
-- Búsqueda semántica en bibliotecas de imágenes: indexación de embeddings de imagen y consulta con descripciones textuales para recuperar activos visuales relevantes en CMS y DAM.
-- Filtrado automático de datasets: para investigadores que construyen datasets multimodales, el modelo actúa como pre-filtro de pares imagen-texto mal alineados antes de entrenar modelos propios.
-- Integración en aplicaciones de escritorio o Edge mediante ONNX Runtime: al estar en formato ONNX, puede desplegarse en Windows, macOS Linux y entornos sin PyTorch, reduciendo dependencias.
-- Prototipado rápido de interfaces de búsqueda visual: permite validar un flujo de búsqueda por texto sobre imágenes sin infraestructura de GPU dedicada.
-- Etiquetado asistido de imágenes para anotación humana: el modelo propone etiquetas zero-shot que un anotador revisa posteriormente, acelerando procesos de curación de datasets.
+- Búsqueda de imágenes en escritorio: la aplicación Scout compara embeddings de texto e imagen para recuperar imágenes relevantes a partir de consultas en lenguaje natural, usando los codificadores ONNX INT8.
+- Clasificación zero-shot en pipelines locales: etiquetar imágenes según categorías definidas por prompts sin entrenamiento adicional, aprovechando el tamaño reducido del modelo cuantizado.
+- Moderación de contenido visual: filtrar imágenes por categorías definidas textualmente en servicios que requieran inferencia local sin GPU dedicada.
+- Organización automática de bibliotecas de fotos: agrupar o etiquetar colecciones locales mediante embeddings de imagen generados con el codificador ONNX.
+- Integración en aplicaciones de escritorio multiplataforma: el formato ONNX permite desplegar el modelo con ONNX Runtime en Windows, macOS y Linux sin stack de PyTorch.
+- Prototipado de sistemas de recuperación multimodal: usar los embeddings de texto e imagen como base para motores de búsqueda vectorial en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para el modelo ViT-B/16 con pesos en fp32, aproximadamente 0,6 GB de memoria; en fp16/INT8, por debajo de 0,4 GB (cifras orientativas basadas en arquitectura, no verificadas en este repositorio).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia por lotes pequeños (GTX 1060, RTX 3050, RTX 4090, A100, H100). El modelo es muy ligero y no requiere GPU de gama alta.
-- Cabe en GPU de consumo: sí, prácticamente en cualquier GPU actual de consumo, e incluso puede ejecutarse solo en CPU con latencia aceptable para uso interactivo.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), con posible integración en servidores basados en ONNX. No se documenta en el repo si se incluye un export a TensorRT.
-- Latencia y throughput: no disponibles; dependen del hardware y de si se ejecuta en CPU o GPU.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 0,8 GB en disco con pesos INT8, por lo que la memoria en ejecución es del orden de cientos de MB.
+- GPU recomendadas: no disponible; al ser ONNX INT8 puede ejecutarse en CPU y en GPU compatibles con ONNX Runtime.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM disponible, aunque no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio); no se proporcionan pesos GGUF ni safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto texto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jamster3000/clip-vit-b-16 | No disponible (arquitectura ~151 M) | 77 tokens | ONNX | MIT | Hugging Face (repo de terceros) |
-| openai/clip-vit-base-patch16 | ~151 M | 77 tokens | PyTorch bin/safetensors | MIT | Hugging Face oficial |
-| openai/clip-vit-large-patch14 | ~428 M | 77 tokens | PyTorch bin/safetensors | MIT | Hugging Face oficial |
-| laion/CLIP-ViT-B-16-laion2B-s34B-b88K | ~151 M | 77 tokens | PyTorch | MIT (verificar) | Hugging Face LAION |
-
-La principal diferencia frente a los repositorios oficiales es el formato (ONNX frente a PyTorch) y la ausencia de documentación y de ficha de modelo en el repositorio de jamster3000.
+| jamster3000/clip-vit-b-16 (este) | no disponible (~151M en el original) | no disponible | ONNX INT8 | MIT declarada | Hugging Face, 0 descargas |
+| openai/clip-vit-base-patch16 | ~151M | 77 tokens (texto) | PyTorch | Sin licencia formal de pesos; uso de investigación | Hugging Face, modelo original |
+| openai/clip-vit-large-patch14 | ~428M | 77 tokens (texto) | PyTorch | Sin licencia formal de pesos; uso de investigación | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio carece de model card detallada: no se documenta el proceso de conversión, la versión de origen de los pesos ni la paridad numérica con el modelo original.
-- Riesgo de alucinación: CLIP no genera texto; sin embargo, en tareas de clasificación zero-shot puede asignar etiquetas incorrectas con alta confianza cuando las clases son ambiguas o visualmente próximas.
-- Sesgos conocidos del CLIP original: sesgos de género, raza y cultura derivados de los pares imagen-texto de su entrenamiento; se recomienda evaluación específica antes de usar en producción.
-- Idioma: el encoder de texto está orientado principalmente al inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado en este repositorio.
-- Restricciones de licencia: la licencia MIT del repositorio no aclara restricciones sobre los pesos originales; conviene verificar la procedencia de los pesos exportados antes de uso comercial.
-- El repositorio corresponde a un usuario individual con 0 descargas y 1 like; no hay evidencia de mantenimiento, soporte ni trazabilidad.
-- No se documenta si el tokenizador y el preprocesador de imágenes necesarios para el uso del modelo están incluidos en el repositorio ONNX, lo que puede requerir obtención separada.
+- La cuantización INT8 reduce la precisión; los resultados pueden diferir del modelo original.
+- La model card original de OpenAI restringe el uso a investigación y señala usos fuera de alcance, incluidos despliegues en producción, vigilancia y reconocimiento facial.
+- OpenAI no ha publicado una licencia formal para los pesos; la etiqueta MIT del repositorio se aplica al código original de CLIP, no necesariamente a los pesos.
+- Riesgo de sesgos y alucinación inherente al modelo CLIP original; no se documentan evaluaciones específicas en esta conversión.
+- Idiomas soportados no disponibles; el rendimiento multilingüe no está verificado.
+- Repositorio con 0 descargas y 1 like; sin evidencia de validación comunitaria ni benchmarks publicados.
+- No se proporcionan pesos en formatos alternativos (GGUF, safetensors) para otros runtimes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jamster3000/clip-vit-b-16
-- (No se han encontrado en la búsqueda web otros enlaces relevantes; los resultados de búsqueda disponibles no guardan relación con el modelo y no se incluyen por no ser pertinentes.)
+- Modelo original: https://huggingface.co/openai/clip-vit-base-patch16
+- Código original CLIP: https://github.com/openai/CLIP
+- Aplicación Scout: https://github.com/Jamster3000/Scout

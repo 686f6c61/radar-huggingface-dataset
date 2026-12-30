@@ -2,101 +2,92 @@
 
 ## Resumen
 
-`jejeso/SmolLM2-135M-FI-Instruct-LoRA` es un adaptador LoRA en finés para el modelo base `HuggingFaceTB/SmolLM2-135M`, publicado por el usuario jejeso. El adaptador se ha entrenado sobre el conjunto de datos `jejeso/suomi-instruct-2747`, formado por 2.747 ejemplos (2.591 de entrenamiento y 156 de evaluación), y convierte al modelo base en un asistente conversacional siguiendo el formato ChatML de SmolLM2.
+SmolLM2-135M-FI-Instruct-LoRA es un adaptador LoRA para el modelo base SmolLM2-135M de HuggingFaceTB, ajustado para instrucciones en finés. Lo publica el usuario jejeso en Hugging Face y el adaptador se entrenó íntegramente en NumPy, sin PyTorch, sobre un conjunto de datos propio de 2.747 ejemplos (2.591 de entrenamiento y 156 de evaluación). La arquitectura subyacente es la de SmolLM2-135M, un transformer decoder-only de 135 millones de parámetros.
 
-El detalle diferencial es que el entrenamiento se ha realizado con una implementación propia sobre NumPy, sin PyTorch, algo poco habitual que convierte a este adaptador en una pieza interesante para quien quiera comprobar que el ajuste fino de modelos transformer pequeños es viable con herramientas mínimas. El adaptador ocupa un espacio despreciable en disco (el repositorio figura con 0,0 GB) y añade 4.884.480 parámetros entrenables, un 3,63 % del total del modelo base.
+El adaptador añade 4.884.480 parámetros entrenables (el 3,63 % del modelo base) mediante LoRA con rango 16 y alpha 32, aplicado a las proyecciones q, k, v, o, gate, up y down. El contexto de entrenamiento es de 256 tokens y el formato conversacional es ChatML. La relevancia del proyecto es más metodológica que de rendimiento: demuestra un flujo completo de fine-tuning de instrucciones en NumPy puro, con pesos en `adapter_model.safetensors` en float32 y licencia Apache 2.0.
 
-Su relevancia práctica es limitada: se trata de un modelo de 135 millones de parámetros con un dataset de entrenamiento muy pequeño que, según la propia model card, puede repetirse, responder erróneamente o rechazar preguntas con facilidad. Resulta útil como demostración técnica y para prototipado lingüístico en finés, pero no como fuente fiable de información ni para producción crítica.
+Al ser un modelo de 135M parámetros entrenado con menos de 3.000 ejemplos, sus capacidades conversacionales y de razonamiento son muy limitadas, como reconoce el propio autor en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base SmolLM2-135M) + adaptador LoRA |
-| Parametros totales | 135M en el modelo base; 4.884.480 parámetros entrenables en el adaptador (3,63 % del base) |
+| Arquitectura | Transformer decoder-only (base SmolLM2-135M) con adaptador LoRA |
+| Parametros totales | 135M en el modelo base; 4.884.480 parametros entrenables en el adaptador (3,63 %) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens usados durante el entrenamiento |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en float32; el base admite cuantizaciones estándar, no documentadas aquí) |
+| Longitud de contexto | 256 tokens en entrenamiento; no se especifica la ventana de inferencia del modelo base |
+| Tipos de cuantizacion | No disponible en la model card (los pesos del adaptador estan en float32) |
 | Idiomas soportados | Finés (fi) |
-| Licencia | Apache 2.0 (adaptador y modelo base) |
-| Formato de pesos | Safetensors (`adapter_model.safetensors`), configuración PEFT en `adapter_config.json` |
-| Librería | PEFT (transformers/base_model) |
-| Rank LoRA (r) | 16 |
-| LoRA alpha | 32 |
-| Módulos objetivo | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
-| Dataset de entrenamiento | `jejeso/suomi-instruct-2747` (2.747 ejemplos: 2.591 train / 156 eval) |
-| Épocas | 1 |
-| Pasos de optimización | 1.296 |
-| Learning rate máximo | 1,5e-3 (warmup + cosine decay) |
-| Pérdida de evaluación | 1,8523 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors, float32) y adapter_config.json |
+
+Detalles adicionales del adaptador: rango LoRA 16, alpha 32, modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, biblioteca PEFT, pipeline text-generation. El repositorio incluye los ficheros del tokenizador y la plantilla ChatML, por lo que el adaptador funciona de forma autónoma junto al modelo base.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura del base `HuggingFaceTB/SmolLM2-135M`, un transformer decoder-only pequeño, al que se aplica un adaptador LoRA de rango 16 y alpha 32 sobre las proyecciones de atención y de las capas feed-forward (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El adaptador añade 4.884.480 parámetros entrenables, con los pesos congelados del base intactos.
+El adaptador se aplica sobre SmolLM2-135M, un transformer decoder-only de 135 millones de parámetros. El ajuste se realizó con LoRA implementado en NumPy puro, sin PyTorch, con rango 16 y alpha 32 sobre las siete proyecciones lineales del bloque transformer. Se entrenó durante 1 época, 1.296 pasos de optimizador, con tasa de aprendizaje máxima 1.5e-3 y un calendario de warmup seguido de decaimiento coseno. La función de pérdida se calculó únicamente sobre los tokens de respuesta del asistente, incluido el token `<|im_end|>`, y la longitud de contexto de entrenamiento fue de 256 tokens.
 
-El entrenamiento se realizó íntegramente con una implementación en NumPy, sin PyTorch, sobre el dataset `jejeso/suomi-instruct-2747` con 2.591 ejemplos de entrenamiento y 156 de evaluación. Se usó un learning rate máximo de 1,5e-3 con warmup y decaimiento coseno, 1 época y 1.296 pasos de optimización. La pérdida se aplicó únicamente sobre los tokens de respuesta del asistente, incluyendo la etiqueta `<|im_end|>`. La pérdida de evaluación final fue de 1,8523. No se documenta una fase de RLHF ni DPO. El formato de chat utilizado es ChatML, heredado de SmolLM2.
+Los datos provienen del conjunto `jejeso/suomi-instruct-2747`, con 2.747 ejemplos en finés divididos en 2.591 de entrenamiento y 156 de evaluación. No se menciona en la información disponible el uso de RLHF, DPO ni otras fases de alineación. La pérdida de evaluación final registrada es 1,8523. El autor publica además una versión fusionada del modelo (`jejeso/SmolLM2-135M-FI-Instruct`) utilizable directamente con Transformers sin PEFT.
 
 ## Capacidades
 
-- Generación de texto en finés con formato de asistente conversacional (ChatML).
-- Conversación de múltiples turnos siguiendo el capacidades de chat template de SmolLM2.
-- Respuestas a preguntas simples y operaciones aritméticas muy básicas dentro del alcance del dataset (por ejemplo, sumas sencillas).
-- Instrucciones generales en finés acotadas a la distribución del dataset de entrenamiento.
-- No soporta tool calling ni function calling (no documentado).
-- No soporta capacidades de agente ni razonamiento en varios pasos de forma fiable.
-- No tiene visión, audio ni modalidades adicionales (modelo base puramente textual).
-- No dispone de modo de razonamiento explícito (thinking mode).
+- Generación de texto conversacional en finés con formato ChatML.
+- Respuesta a instrucciones sencillas, como preguntas de identidad o aritmética básica.
+- Soporte de mensajes de sistema, usuario y asistente mediante la plantilla ChatML.
+- Capacidad aritmética elemental limitada (el ejemplo de la model card muestra 17 + 25 = 42 correcto, pero otras respuestas son erróneas).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento (etiquetas think), visión, audio ni otras modalidades.
+- Multilingüismo: únicamente finés declarado.
 
 ## Casos de uso
 
-- **Investigación sobre el ajuste fino con NumPy**: permite reproducir y estudiar un proceso completo de LoRA sin PyTorch, útil como ejemplo didáctico de entrenamiento ligero de modelos transformer desde una librería mínima.
-- **Prototipado rápido de chatbots en finés**: con solo 135M de parámetros cabe en cualquier máquina y permite validar la tubería de chat (tokenizador + template ChatML + PEFT) en un entorno de desarrollo de bajo coste.
-- **Evaluación de la calidad lingüística en finés**: sirve para medir cobertura y calidad de generación en finés a very baja escala y comparar con otras semillas o datasets antes de escalar.
-- **Pruebas de integración con PEFT y Transformers**: el repositorio incluye tokenizador y chat template, así que funciona como conector de pruebas para validar la carga y el `merge_and_unload()` sin depender de otros modelos.
-- **Entrenamiento educativo y demostraciones**: puede usarse en clases o talleres para explicar LoRA, cuantización en la práctica y diferencias entre modelos base e instruct.
-- **Generación de borradores de baja responsabilidad en finés**: únicamente en tareas creativas internas y no críticas donde el contenido se revise antes de publicarse (resúmenes informales, lluvia de ideas en finés).
-- **Benchmark diminuto de motores de inferencia**: sus 135M de parámetros hacen que sea un modelo adecuado para comparar el rendimiento de runners ligeros (llama.cpp, vLLM en modo mínimo) antes de desplegar modelos mayores.
+- Experimentación educativa con fine-tuning en NumPy: el repositorio sirve como ejemplo reproducible de entrenamiento LoRA sin PyTorch, útil para quienes quieren entender el flujo completo de adaptadores PEFT desde cero.
+- Prototipado de asistentes conversacionales en finés de baja latencia: el tamaño de 135M permite ejecutar el modelo en CPU y responder en milisegundos en entornos con recursos muy limitados, adecuado para demos y pruebas de concepto.
+- Investigación sobre modelos pequeños en lenguas de menor recursos: permite estudiar cómo un ajuste LoRA de menos de 5M de parámetros afecta al comportamiento del modelo base en finés.
+- Evaluación de pipelines PEFT y fusión de adaptadores: el script de `merge_and_unload` y la versión fusionada publicada permiten comparar el rendimiento del adaptador frente al modelo fusionado en tareas simples.
+- Docencia y talleres de IA: el espacio de demo `jejeso/finnish-numpy-lm` ofrece una interfaz para mostrar el comportamiento de un modelo de 135M en finés con fines formativos.
+- Generación de texto corto en dispositivos embebidos: con un contexto de 256 tokens y 135M de parámetros, puede emplearse para tareas de completado o respuesta muy acotada en entornos sin GPU.
+- No es adecuado para atención al cliente en producción ni para tareas que requieran fiabilidad factual, dado que el propio autor advierte de repeticiones, respuestas incorrectas y rechazos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica numérica documentada es la pérdida de evaluación del adaptador (1,8523). La model card incluye ejemplos cualitativos que muestran fallos notables: ante "Mikä on Suomen pääkaupunki?" mantiene los errores de repetición y no responde correctamente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la pérdida de evaluación (1,8523) y algunos ejemplos cualitativos de generación greedily, sin tablas comparativas con MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- **VRAM para inferencia del adaptador**: el adaptador ocupa menos de 20 MB en float32; el modelo base en float32 (135M parámetros) requiere aproximadamente 0,6 GB, por debajo de 0,5 GB en float16.
-- **GPU recomendadas**: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona incluso en CPU.
-- **Cabida en GPU de consumo**: sí, con holgura en cualquier RTX/GTX moderna, e incluso en equipos integrados.
-- **Opciones de despliegue**: carga directa con Transformers + PEFT; el autor ofrece además una versión fusionada `jejeso/SmolLM2-135M-FI-Instruct` para usar sin PEFT. No se documentan instrucciones específicas para vLLM, llama.cpp, Ollama o TGI, aunque el modelo base SmolLM2 es compatible con esos runners al estar soportado en la práctica.
-- **Latencia y throughput**: no disponibles en la información proporcionada; por tamaño del modelo conviene asumir latencias muy bajas en CPU, pero no hay cifras oficiales.
-- **Entrenamiento**: 1.296 pasos y una sola época sobre 2.591 ejemplos, entrenado con NumPy; no se especifican requisitos de memoria GPU concretos.
+- VRAM estimada para inferencia: al tratarse de un modelo de 135M parámetros, la inferencia en float32 ocupa aproximadamente 0,5 GB de pesos, y en float16 o cuantizaciones de 8/4 bits por debajo de 0,3 GB. Cabe holgadamente en CPU.
+- GPU recomendadas: innecesarias para uso básico; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) ejecuta el modelo sin problemas. En GPU de centro de datos (A100, H100) el modelo está muy infrautilizado.
+- Cabe en cualquier GPU consumer, incluidas GPUs integradas y tarjetas con pocos GB de VRAM, y también en CPU.
+- Opciones de despliegue: Transformers + PEFT (flujo documentado por el autor), versión fusionada con Transformers, y previsiblemente llama.cpp u Ollama si se convierte a GGUF, aunque la model card no documenta esa ruta.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Con 135M de parámetros y contexto de 256 tokens, la latencia esperada en CPU es de milisegundos por respuesta, pero no se ofrecen mediciones oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jejeso/SmolLM2-135M-FI-Instruct-LoRA` | 135M base + 4,88M adaptador (3,63 %) | 256 tokens en entrenamiento | Finés | Apache 2.0 | LoRA NumPy, dataset muy pequeño (2.591 ejemplos) |
-| `HuggingFaceTB/SmolLM2-135M` | 135M | 8K (según documentación habitual de SmolLM2) | Multilingüe (inglés principal) | Apache 2.0 | Modelo base sin instrucciones |
-| `jejeso/SmolLM2-135M-FI-Instruct` | 135M totales | 256 tokens en entrenamiento | Finés | Apache 2.0 | Versión fusionada del adaptador, sin necesidad de PEFT |
-| `SmolLM2-135M-Instruct` (referencia de HuggingFaceTB) | 135M | No indicado en esta fuente | Multilingüe (inglés) | Apache 2.0 | Referencia de la familia SmolLM2 instruct |
+| jejeso/SmolLM2-135M-FI-Instruct-LoRA | 135M base + 4,88M adaptador | 256 tokens (entrenamiento) | Finés | Apache 2.0 | Hugging Face, PEFT |
+| HuggingFaceTB/SmolLM2-135M | 135M | No disponible en la ficha | Ingles principalmente | Apache 2.0 | Hugging Face, Transformers |
+| jejeso/SmolLM2-135M-FI-Instruct | 135M (fusionado) | No disponible | Finés | Apache 2.0 | Hugging Face, Transformers |
 
-No se han documentado benchmarks comparativos en la información disponible.
+No se dispone en la información proporcionada de comparativas de rendimiento frente a otros modelos ajustados al finés de tamaño similar. La principal diferencia frente al modelo base es la especialización en finés y el formato conversacional ChatML; frente a la versión fusionada, el adaptador requiere cargar PEFT y aplicar el adaptador en tiempo de carga.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento extremadamente pequeño: solo 2.591 ejemplos. El modelo memoriza y puede repetir contenido de entrenamiento.
-- Tal como admite la model card, puede repetirse, responder de forma incorrecta o negarse a responder con demasiada facilidad. Los ejemplos incluidos muestran errores gramaticales y de conocimiento.
-- No es una fuente fiable de información: no conoce eventos actuales ni resuelve de forma fiable lógica, matemáticas o programación más allá de lo visto en el dataset.
-- Riesgo alto de alucinación y de repetición en cadenas largas.
-- Ventana de contexto muy reducida (256 tokens en entrenamiento), lo que limita conversaciones largas o entradas extensas.
-- Solo documenta finés (`fi`); no hay garantía de comportamiento en castellano u otros idiomas.
-- Licencia Apache 2.0 en adaptador y modelo base: permite uso comercial, pero el modelo no es idóneo para decisiones importantes.
-- Riesgo de sesgos derivados del dataset propio y del modelo base, no evaluados formalmente.
-- Repositorio recién creado sin descargas ni "likes", sin procesos de revisión externos; tratar como material experimental.
+- El conjunto de entrenamiento es muy pequeño y estrecho: solo 2.591 ejemplos de entrenamiento.
+- El modelo tiende a repetirse, responder de forma incorrecta y rechazar peticiones con facilidad, según reconoce el propio autor.
+- Riesgo alto de alucinación: no conoce eventos actuales y no puede calcular ni programar de forma fiable fuera de los datos de entrenamiento.
+- La longitud de contexto de entrenamiento es de 256 tokens, muy limitada para conversaciones multi-turno o documentos largos.
+- Soporte exclusivo de finés; no se ha entrenado ni evaluado en otros idiomas.
+- Uso comercial permitido por la licencia Apache 2.0, pero el autor advierte explícitamente de que no debe usarse para decisiones importantes.
+- La model card incluye un aviso de que el modelo "no es una fuente fiable".
+- El ejemplo de la model card sobre la capital de Finlandia muestra una respuesta incoherente, lo que evidencia la debilidad del conocimiento factual.
+- Entrenamiento en NumPy puro: no se documentan detalles sobre el hardware, el tiempo de entrenamiento ni la reproducibilidad exacta de los hiperparámetros más allá de los listados.
 
 ## Enlaces
 
-- Adaptador LoRA: https://huggingface.co/jejeso/SmolLM2-135M-FI-Instruct-LoRA
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
-- Dataset: https://huggingface.co/datasets/jejeso/suomi-instruct-2747
-- Versión fusionada: https://huggingface.co/jejeso/SmolLM2-135M-FI-Instruct
-- Demo: https://huggingface.co/spaces/jejeso/finnish-numpy-lm
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/jejeso/SmolLM2-135M-FI-Instruct-LoRA
+- Modelo base SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
+- Versión fusionada del modelo: https://huggingface.co/jejeso/SmolLM2-135M-FI-Instruct
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/jejeso/suomi-instruct-2747
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/jejeso/finnish-numpy-lm

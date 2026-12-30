@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Moon-Beam 1 8B-A1B Hexagon NPU es una variante del modelo tablinum/Moon-Beam-8B-A1B empaquetada en un unico archivo GGUF de 4,71 GB para ejecutarse en la NPU Qualcomm Hexagon de portatiles con Snapdragon X bajo Windows 11. El modelo es un transformer de tipo mezcla de expertos (MoE) con 8B parametros totales y aproximadamente 1B activos por token, pensado para responder a partir de pasajes recuperados de una biblioteca consultable.
+Moon-Beam 1 · 8B-A1B · Hexagon NPU es una distribucion cuantizada en formato GGUF de un modelo de mezcla de expertos (MoE) desarrollado por tablinum, empaquetada especificamente para ejecutarse en la NPU Hexagon de los portatiles con procesador Qualcomm Snapdragon X bajo Windows 11. El modelo base cuenta con aproximadamente 8.000 millones de parametros totales y alrededor de 1.000 millones activos por token, y ocupa un unico archivo de 4,71 GB.
 
-Lo desarrolla tablinum y se distribuye con licencia MIT. Su relevancia actual radica en que desbloquea inferencia local en NPU con un ahorro energetico sustancial: en modo balanced la NPU procesa 3,7 veces mas tokens que la CPU con el mismo presupuesto de bateria, lo que abre la puerta a asistentes locales de bajo consumo en portatiles ARM.
+El modelo esta entrenado para responder a partir de pasajes recuperados de una biblioteca consultable, un patron de recuperacion aumentada (RAG). Esa dependencia es medible: con la biblioteca disponible respondio 601 de 1.000 preguntas de SimpleQA, frente a 30 sin ella. Incluye modo de razonamiento (etiquetas think) y soporte de tool calling, y esta pensado para flujos conversacionales y de agentes.
 
-El modelo soporta inglatera como unico idioma declarado, thinking mode activado por defecto y tool calling. Requiere el runner GenieX de Qualcomm para el acceso a NPU; en cualquier otro equipo el autor remite a una build GGUF aparte.
+Su relevancia actual es practica: demuestra que un MoE de 8B puede servir como asistente local con consumo bajo. Segun las cifras del autor, con un presupuesto de 30 Wh diarios de bateria, la NPU en modo balanced procesa 589 millones de tokens al ano frente a 158 millones en CPU (3,7x), lo que reduce el coste electrico estimado a 1,27 $/ano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer |
-| Parametros totales | 8B (7.893.392.800 pesos en metadatos) |
-| Parametros activos | Aproximadamente 1B por token |
-| Longitud de contexto | 4096 tokens (segun el comando de ejemplo `--nctx 4096`) |
-| Tipos de cuantizacion | Q4_0 |
+| Arquitectura | Mezcla de expertos (MoE), transformador; pesos en GGUF |
+| Parametros totales | 7.893.392.800 (~8B) |
+| Parametros activos | ~1B por token (segun el autor) |
+| Longitud de contexto | 4096 tokens en el ejemplo de despliegue (`--nctx 4096`) |
+| Tipos de cuantizacion | Q4_0 (build publicado, 4,71 GB) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (build optimizada para NPU Hexagon) |
+| Formato de pesos | GGUF, empaquetado para NPU Qualcomm Hexagon (GenieX) |
 
 ## Arquitectura y entrenamiento
 
-Moon-Beam 1 emplea una arquitectura de mezcla de expertos con 8B parametros totales y circa 1B activos por token, disenada para responder a partir de pasajes recuperados que una biblioteca consultable le entrega en cada solicitud. Incorpora un modo de razonamiento (etiquetas think) activado por defecto y soporte de tool calling.
+Moon-Beam 1 emplea una arquitectura de mezcla de expertos con unos 8.000 millones de parametros totales y aproximadamente 1.000 millones activos por token, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamano. Esta variante concreta es un build cuantizado en Q4_0 y adaptado para la NPU Hexagon mediante el ecosistema GenieX de Qualcomm y el puente para Unsloth Studio publicado por el autor.
 
-El entrenamiento incluye objetivos especificos de respuesta sobre pasajes recuperados: el autor reporta que con la biblioteca abierta el modelo respondio 601 de 1000 preguntas SimpleQA, frente a 30 con la biblioteca cerrada. No se publican en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset; la model card etiqueta como "unsloth" el proceso, lo que sugiere que se empleo la libreria de Unsloth, pero no se detalla el procedimiento. Existe una biblioteca asociada (dataset tablinum-3) y una herramienta de recuperacion denominada terrabeam que inyecta pasajes en las peticiones. La build NPU esta derivada del modelo base tablinum/Moon-Beam-8B-A1B mediante cuantizacion.
+El modelo esta entrenado para un regimen de respuesta basada en recuperacion: recibe pasajes de una biblioteca consultable y responde a partir de ellos. El autor publica el conjunto `tablinum/tablinum-3` como biblioteca asociada (6,6 GB en su descarga por defecto) y el proxy `terrabeam` como capa de recuperacion delante del servidor. No se dispone en la informacion proporcionada de detalles sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Razonamiento con modo pensamiento activable o desactivable (`enable_thinking` o `--think=false`).
-- Tool calling y function calling.
-- Respuesta aumentada con recuperacion (RAG) when se dispone de la herramienta biblioteca; fue entrenado especificamente para este flujo.
-- Ejecucion en NPU Qualcomm Hexagon via GenieX, con modos de potencia configurables.
-- Endpoint compatible con API de estilo OpenAI (`http://127.0.0.1:18181/v1`).
-- No se declaran capacidades de vision, audio ni multilingues: el idioma soportado es unicamente ingles.
+- Razonamiento con modo de pensamiento activado por defecto (etiquetas think); desactivable por lanzamiento (`--think=false`) o por peticion (`chat_template_kwargs.enable_thinking = false`).
+- Soporte de tool calling y function calling.
+- Flujos de agentes y razonamiento multi-paso, con mención explicita en la version posterior a "swarm" y autocomprobacion (`RalphLoop`).
+- Respuesta aumentada por recuperacion: entrenado para contestar a partir de pasajes que le suministra una biblioteca buscable.
+- Compatibilidad de API estilo OpenAI en `http://127.0.0.1:18181/v1`, lo que permite conectarlo a Open WebUI, Continue, Claude Code, Cline y similares a traves del proxy `terrabeam`.
+- Ejecucion en NPU con modos de energia configurables (`power_saver`, `balanced`, `high_performance`, `sustained_high_performance`, `burst`).
+- No se documentan capacidades de vision, audio ni multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Asistente local en portatil Snapdragon X: ejecucion en NPU con GenieX y modo balanced durante trabajo sin enchufe; apropiado porque el autor estima 589 millones de tokens al ano frente a 158 millones en CPU con el mismo consumo de bateria.
-- Busqueda de respuestas factuales con biblioteca: uso de terrabeam como proxy delante de GenieX para inyectar pasajes y mejorar la precision en preguntas de conocimiento, dado que SimpleQA pasa de 30 a 601 aciertos con la biblioteca abierta.
-- Automatizacion de cliente con tool calling: conexion desde Open WebUI, Cline o Claude Code a un endpoint compatible OpenAI para conversaciones asistidas con llamadas a funciones.
-- Prototipado de agentes local para desarrolladores: el modelo puede encadenar pensamiento y herramienta en entornos con baja conectividad, evitando costes de API.
-- Escenarios de sensibilidad de datos: al ejecutarse localmente en el dispositivo, los datos no salen del portatil, lo que encaja en contextos donde no se permite enviar prompts a la nube.
-- Generacion asistida en editores: integracion con Continue para autocompletado y edicion local en ARM, usando el endpoint local.
-- Evaluacion de eficiencia energetica: comparar CPU frente a NPU con un mismo modelo MoE y presupuesto de bateria, util para estudios de inferencia sostenible.
+- Asistente local con RAG en portatil Snapdragon X: arrancando `terrabeam` delante de GenieX, el modelo recibe pasajes recuperados de la biblioteca y responde con citas, aprovechando la mejora documentada en SimpleQA (601/1000 con biblioteca frente a 30/1000 sin ella).
+- Atencion al cliente on-device en ingles: el modelo gestiona conversaciones multi-turno con una ventana de 4096 tokens y ejecucion en NPU, lo que permite atender consultas sin enviar datos a la nube y con un coste marginal cercano al electrico.
+- Automatizacion de agente con tool calling: integrado como backend OpenAI-compatible, puede encadenar llamadas a funciones y razonamiento paso a paso en tareas de busqueda y sintesis dentro de herramientas como Cline o Continue.
+- Generacion asistida en editor de codigo local: su soporte de function calling y su formato GGUF permiten usarlo como autocompletado y asistente en IDE con modelos alojados en el propio equipo, sin GPU dedicada.
+- Investigacion y prototipado de RAG: el emparejamiento entre el modelo, la biblioteca `tablinum/tablinum-3` y el proxy `terrabeam` sirve como banco de pruebas reproducible de pipelines de recuperacion con un checkpoint publico y licencia permisiva.
+- Despliegue en entornos con restricciones de energia o privacidad: para usuarios que trabajan en avion, campo o en instalaciones sin conexion, la NPU en modo balanced amplia la autonomia de procesamiento (589M tokens/ano con 30 Wh/dia segun el autor).
+- Evaluacion comparativa de backends CPU frente a NPU: el repositorio incluye cifras de rendimiento y consumo por modo, utiles para estudios de eficiencia energetica en inferencia local.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| SimpleQA (biblioteca abierta) | 601 de 1000 |
-| SimpleQA (biblioteca cerrada) | 30 de 1000 |
-| Throughput NPU balanced vs CPU | 3,74x (589M vs 158M tokens/ano con 30 Wh/dia) |
-| Throughput NPU burst vs CPU | 2,60x (410M vs 158M tokens/ano) |
-| Energia para 589M tokens | 7,50 kWh en NPU balanced frente a 28,03 kWh en CPU (-73,2%) |
+| Benchmark | Resultado | Condiciones |
+|---|---|---|
+| SimpleQA | 601 / 1000 | Con biblioteca RAG activa |
+| SimpleQA | 30 / 1000 | Sin biblioteca RAG |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Datos de eficiencia energetica publicados por el autor (presupuesto de 30 Wh/dia, ratio de lectura/escritura de 9:1):
+
+| Backend / modo | Tokens/ano | Multiplicador vs CPU | Energia para 589M tokens | Coste electrico anual a 0,17 $/kWh |
+|---|---|---|---|---|
+| CPU (sin NPU) | 158M | 1,00x | 28,03 kWh | 4,76 $/ano |
+| NPU burst | 410M | 2,60x | 10,78 kWh | 1,83 $/ano |
+| NPU balanced | 589M | 3,74x | 7,50 kWh | 1,27 $/ano |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere un portatil con Snapdragon X y Windows 11 para ejecutar esta build en NPU via GenieX.
-- Tamano del archivo: 4,71 GB (Q4_0), aproximadamente 4,7 GB de repositorio.
-- Para el flujo RAG con terrabeam, la biblioteca por defecto descarga 6,6 GB adicionales.
-- En cualquier otro equipo el autor indica usar la build GGUF generica: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
-- No se detalla VRAM ni GPU recomendada para esta build; el despliegue es en NPU integrada, no en GPU dedicada.
-- Despliegue: `geniex pull` y `geniex serve`, con modos `power_saver`, `balanced`, `high_performance`, `sustained_high_performance` y `burst`.
-- Parametros de muestreo recomendados: temperature 1.0, top-p 0.95, top-k 20.
-- Throughput relativo conocido: NPU balanced 3,74x frente a CPU; NPU burst 2,60x. No se publican cifras absolutas de tokens por segundo.
+- Modelo empaquetado en un archivo GGUF Q4_0 de 4,71 GB; el requisito principal es una NPU Qualcomm Hexagon en un portatil Snapdragon X con Windows 11.
+- Ejecucion mediante GenieX (runner oficial de Qualcomm para la NPU), instalable con `winget install --id Qualcomm.GenieX.CLI`. No requiere el modo de firmado de pruebas de Windows.
+- Para cualquier otro equipo se recomienda el build GGUF generico (`tablinum/Moon-Beam-8B-A1B-GGUF`), ejecutable sobre CPU/GPU con llama.cpp u Ollama.
+- El proxy `terrabeam` anade la capa de recuperacion; su primera ejecucion descarga 6,6 GB de biblioteca por defecto.
+- No se especifican requisitos de VRAM ni GPU dedicada, ya que el objetivo de este build es la NPU integrada; no hay datos de latencia ni throughput por token en la informacion disponible.
+- Modos de energia para ajustar rendimiento frente a autonomia: `power_saver`, `balanced`, `high_performance`, `sustained_high_performance`, `burst`.
+- Parametros recomendados de muestreo: temperatura 1.0, top-p 0.95, top-k 20.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad / ejecucion |
+| Modelo | Parametros | Contexto | Licencia | Plataforma objetivo |
 |---|---|---|---|---|
-| Moon-Beam-8B-A1B-NPU | 8B (≈1B activos) | 4096 | MIT | GGUF para NPU Qualcomm Hexagon (GenieX) |
-| Moon-Beam-8B-A1B-GGUF | 8B (≈1B activos) | No disponible | MIT | GGUF generico para CPU/GPU |
-| Moon-Beam-8B-A1B (pesos completos) | 8B (≈1B activos) | No disponible | MIT | Safetensors/hub, sin build NPU |
+| Moon-Beam 1 8B-A1B Hexagon NPU (este) | 8B totales / ~1B activos | 4096 | MIT | NPU Qualcomm Hexagon (Snapdragon X) |
+| Moon-Beam 1 8B-A1B (GGUF generico) | 8B totales / ~1B activos | No disponible | MIT | CPU/GPU (llama.cpp) |
+| Moon-Beam 1.5 8B-A1B (Preview) | 8B totales / ~1B activos | No disponible | No disponible | General; GGUF y otros formatos |
+| Moon-Beam 8B-A1B (pesos completos) | 8B totales / ~1B activos | No disponible | MIT | Reentrenamiento y cuantizacion |
 
-No se han aportado datos de otros modelos comparables de otros autores en la informacion disponible; la comparativa se limita a las tres variantes del mismo modelo.
+No se dispone en la informacion proporcionada de comparativas frente a modelos de terceros como Mistral, Qwen o Llama; los datos anteriores son variantes del mismo linaje publicadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara capacitacion multilingue.
-- El modelo ha sido entrenado para responder con pasajes de una biblioteca; sin ella la precision en SimpleQA cae drasticamente (30/1000), por lo que el uso fuera del flujo RAG puede degradar mucho la calidad y aumentar alucinaciones.
-- La build NPU solo funciona en portatiles Snapdragon X con Windows 11 y GenieX; no es portable a otras plataformas.
-- El contexto de ejemplo es de 4096 tokens; no se documenta una ventana mayor, lo que limita conversaciones largas y documentos extensos.
-- El proyecto depende de herrramientas de terceros (GenieX, terrabeam, puente para Unsloth Studio) con versiones muy recientes (v0.7.5 de terrabeam el 25-12-2026) que pueden cambiar.
-- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero no se explicitan terminos sobre el dataset de la biblioteca (tablinum-3) que podrian afectar a la redistribucion de datos.
-- No hay reflejo en la informacion de auditorias de sesgo ni de seguridad; los sesgos del modelo base no se documentan.
+- El modelo esta entrenado para responder desde pasajes recuperados; sin biblioteca RAG su rendimiento en preguntas factuales cae drasticamente (30/1000 en SimpleQA frente a 601/1000 con biblioteca).
+- Soporte exclusivo de ingles; no se documenta multilinguismo.
+- Ventana de contexto de 4096 tokens en el ejemplo de despliegue, insuficiente para documentos extensos o conversaciones largas sin gestion externa de memoria.
+- Dependencia de plataforma: este build concreto solo funciona en Snapdragon X con Windows 11 y GenieX; en otros equipos hay que usar el GGUF generico.
+- El modo de pensamiento (etiquetas think) esta activo por defecto y aumenta el consumo de tokens generados; conviene desactivarlo cuando no se necesite razonamiento explicito.
+- Ya existe una version posterior (Moon-Beam 1.5, preview) con pensamiento un 31% mas corto, mejor autocomprobacion y GGUFs de 1 bit reparados, por lo que este checkpoint es de referencia antigua.
+- El proxy `terrabeam` anade dependencias externas y descarga una biblioteca de 6,6 GB en el primer arranque; es necesario planificar espacio en disco y red.
+- No hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados, lo que dificulta la comparacion objetiva con otros modelos.
+- Riesgo de alucinacion no cuantificado fuera del escenario de RAG; no se documentan sesgos concretos.
+- Licencia MIT permisiva para uso comercial, pero el software de ejecucion (GenieX) impone sus propios terminos de Qualcomm.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
+- Modelo (este build NPU): https://huggingface.co/tablinum/Moon-Beam-8B-A1B-NPU
 - Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
-- Build GGUF generica: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Version 1.5 Preview: https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B
+- Build GGUF generico: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
 - Biblioteca (dataset): https://huggingface.co/datasets/tablinum/tablinum-3
+- Proxy de recuperacion terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Release terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5
 - Puente NPU para Unsloth Studio: https://github.com/chadstthomas-svg/unsloth-qualcomm-npu-bridge
-- terrabeam (retrieval/proxy): https://github.com/chadstthomas-svg/terrabeam
-- Version de terrabeam citada: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5

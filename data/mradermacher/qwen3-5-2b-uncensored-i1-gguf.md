@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Qwen3.5-2B-Uncensored-i1-GGUF es una cuantización en formato GGUF, generada por mradermacher mediante quantizaciones ponderadas con imatrix, del modelo hletrd/Qwen3.5-2B-Uncensored. Este modelo base pertenece a la familia Qwen3.5 y ha sido modificado para eliminar los mecanismos de rechazo (abliterated/uncensored), de modo que responde a solicitudes que el modelo original filtraría. Con 1.942.653.248 parámetros totales, está pensado para ejecutarse en hardware de consumo.
+Qwen3.5-2B-Uncensored-i1-GGUF es una coleccion de cuantizaciones GGUF con calibracion imatrix del modelo hletrd/Qwen3.5-2B-Uncensored, una variante "abliterated" (sin las capas de rechazo alineadas) del Qwen3.5 de 2B parametros. El trabajo de cuantizacion lo publica mradermacher, un colaborador habitual de la comunidad GGUF, y esta orientado a ejecucion local en hardware modesto con llama.cpp y derivados.
 
-El repositorio ofrece más de veinte variantes de cuantización, desde IQ1_S (~0,9 GB) hasta Q6_K (~1,7 GB), lo que permite desplegar el modelo en desde un portátil hasta una GPU de gama media. La model card indica que se trata de un modelo de visión (existen ficheros mmproj en el repositorio de cuantizaciones estáticas) y que es compatible con endpoints de vLLM. La licencia Apache 2.0 facilita el uso comercial, aunque el proceso de abliteración introduce riesgos que conviene evaluar antes de llevar el modelo a producción.
+El modelo base pesa 1.942.653.248 parametros (aproximadamente 2B) y se distribuye bajo licencia Apache 2.0. El repositorio ocupa 26,8 GB porque incluye mas de veinticinco variantes de cuantizacion, desde IQ1_S (0,9 GB) hasta Q6_K (1,7 GB), todas generadas con pesos de importancia (imatrix) para mejorar la fidelidad de las versiones de baja precision.
 
-Su relevancia actual radica en que ofrece una alternativa de 2B parámetros con capacidades conversacionales y de visión, cuantizada para correr en entornos locales con poca VRAM, y sin las restricciones de contenido del modelo original. Es una opción práctica para prototipado, investigación sobre alineamiento y despliegue en dispositivos con recursos limitados.
+Su relevancia radica en que permite desplegar un modelo conversacional de ~2B en cualquier portatil o GPU de gama de entrada, con capacidades de generacion de texto sin restricciones de contenido impuestas por el alineamiento original. El autor no documenta en la model card la arquitectura interna del modelo base, la longitud de contexto ni los datos de entrenamiento, por lo que gran parte de esos apartados deben marcarse como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5), no se detalla en la información disponible |
-| Parámetros totales | 1.942.653.248 (~1,94B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (familia Qwen3.5); detalles internos no disponibles en la model card |
+| Parametros totales | 1.942.653.248 (aproximadamente 2B) |
+| Parametros activos | No aplica (no hay evidencia de que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (también disponibilidad de imatrix) |
-| Idiomas soportados | Inglés (según metadatos `language: en`) |
+| Tipos de cuantizacion | GGUF con calibracion imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; ademas del fichero imatrix |
+| Idiomas soportados | Ingles (segun el campo language de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF; el modelo base esta en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es hletrd/Qwen3.5-2B-Uncensored, derivado de la familia Qwen3.5 de 2B parámetros. Se trata de un transformer denso de 1,94B parámetros. El proceso de abliteración (eliminación de la dirección de rechazo en los pesos) se aplicó sobre el modelo original para permitir respuestas sin los filtros de seguridad habituales. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF/DPO en el modelo base.
+El modelo base es Qwen3.5-2B en una version "uncensored/abliterated": segun las etiquetas de la model card, se ha aplicado una tecnica de abliteration, que consiste en intervenir sobre las direcciones de activacion responsables del rechazo para reducir las negativas del modelo sin reentrenar desde cero. Los pesos resultantes conservan la arquitectura de la familia Qwen3.5 (transformer denso de unos 2B parametros), pero la model card no documenta numero de capas, dimensiones, atencion utilizada ni ventana de contexto.
 
-Esta release concreta es una cuantización de terceros: mradermacher aplicó cuantizaciones ponderadas con imatrix (etiquetadas como i1) sobre los pesos del modelo base. El uso de imatrix busca mejorar la calidad de las cuantizaciones de baja precisión respecto a cuantizaciones estáticas. La model card menciona que existen ficheros mmproj en el repositorio de cuantizaciones estáticas para el soporte de visión, lo que confirma que el modelo base tiene capacidades multimodales (entrada de imagen junto con texto), aunque no se detallan los detalles del adaptador visual.
+Sobre el entrenamiento no hay informacion publicada en esta card: se desconoce el volumen de tokens, la composicion del dataset y si hubo fases de SFT, RLHF o DPO. Lo unico documentado es el proceso de cuantizacion: mradermacher genera las variantes GGUF con weights/imatrix derivadas del propio modelo base, usando el formato de fichero i1 (imatrix) que reduce el error de perplejidad en cuantizaciones de 2 a 4 bits. El propio autor advierte que las variantes de baja precision son de calidad degradada y que las IQ suelen superar a las adecuadas en tamano equivalente.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte multi-turno.
-- Capacidades de visión: la model card indica que es un modelo de visión y que los ficheros mmproj están en el repositorio de cuantizaciones estáticas.
-- Modo de razonamiento: la familia Qwen3.5 suele incluir etiquetas think para modos de razonamiento, aunque no se confirma en la información disponible.
-- Compatibilidad con vLLM y endpoints compatibles con la API de OpenAI (etiqueta `endpoints_compatible`).
-- Respuestas sin filtros de contenido debido a la abliteración (comportamiento sin rechazo).
-- No se confirma soporte de tool calling ni de function calling en la información disponible.
-- No se confirma soporte multilingüe más allá del inglés.
+- Generacion de texto y conversacion multi-turno (etiqueta "conversational").
+- Modo de razonamiento con etiquetas think, habitual de la familia Qwen3.5; no obstante, la model card no lo documenta explicitamente.
+- Generacion de codigo y matematicas basicas derivadas de las capacidades del modelo base Qwen3.5 (no certificadas aqui).
+- Ausencia de las principales cortapisas de seguridad del modelo original (uncensored).
+- Multilingue: la model card declara solo ingles; no se anuncia soporte de otros idiomas.
+- Tool calling y soporte de agentes: no documentado en la model card.
+- Sin capacidades de vision ni audio documentadas.
 
 ## Casos de uso
 
-- Prototipado local en portátiles o equipos con poca VRAM: con cuantizaciones Q4_K_M (~1,4 GB) o IQ4_XS (~1,3 GB) el modelo cabe en GPUs de gama baja o incluso en CPU, permitiendo iterar sobre prompts y flujos conversacionales sin coste de API.
-- Investigación sobre alineamiento y seguridad: el modelo abliterated sirve como referencia para estudiar el efecto de la eliminación de la dirección de rechazo, comparando respuestas con y sin abliteración sobre el mismo conjunto de prompts.
-- Asistentes conversacionales locales sin restricciones: para aplicaciones donde se necesita un asistente que no rechace solicitudes legítimas pero sensibles (por ejemplo, guiones creativos con temáticas adultas o contenido de ficción), el modelo responde sin los filtros del original.
-- Análisis de imágenes en entornos con recursos limitados: el soporte de visión (vía mmproj) permite describir o clasificar imágenes en local, aunque la calidad será inferior a modelos más grandes.
-- Generación de texto en pipelines de agentes con requisitos de privacidad: al ejecutarse en local, los datos no salen del entorno, lo que resulta adecuado para datos sensibles o entornos sin conexión.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye más de veinte variantes, lo que lo convierte en un banco de pruebas para medir el impacto de la cuantización en calidad y velocidad en tareas concretas.
+- Asistente conversacional local sin telemetria: con cuantizaciones Q4_K_M (1,4 GB) el modelo corre en un portatil con CPU y 8 GB de RAM, lo que permite asistentes personales que no envian datos a servicios externos.
+- Generacion de texto creativo sin filtros: la variante abliterated reduce los rechazos en relatos de ficcion con tematicas delicadas, algo util para guionizacion o narrativa adulta en entornos controlados.
+- Simulacion de personajes en videojuegos o prototipos: al pesar poco, se puede embeber como backend de dialogos no jugables (NPC) con latencia baja en GPU integrada.
+- Evaluacion de riesgos y red teaming: investigadores que estudian sesgos y comportamientos de modelos sin alineamiento pueden usar esta variante como referencia controlada frente al Qwen3.5 original.
+- Clasificacion y extraccion de datos en lotes: para tareas cortas de etiquetado o resumen, las cuantizaciones IQ3_M o Q4_K_S (1,2-1,3 GB) permiten procesar miles de documentos por hora en una GPU de 8 GB.
+- Filtrado previo en pipelines de datos: tareas de deteccion de spam o filtrado de texto que no requieren el rigor de un modelo grande se pueden ejecutar en CPU usando llama.cpp.
+- Prototipado rapido y desarrollo de aplicaciones: los ficheros GGUF son compatibles con Ollama, llama.cpp y servidores compatibles con la API de OpenAI (vllm/endpoints), lo que facilita integrarlos en pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas similares para este modelo ni para su base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre ~1 GB y ~2 GB según la cuantización elegida (IQ1_S ~0,9 GB hasta Q6_K ~1,7 GB), más overhead de contexto y del adaptador de visión (mmproj).
-- GPU recomendadas: cualquier GPU de consumo con al menos 4 GB de VRAM (GTX 1650, RTX 3060, RTX 4060, RTX 4090), así como GPUs de datacenter (A100, H100) si se busca alto throughput.
-- Cabe en GPU de consumo: sí, prácticamente en cualquier GPU moderna de 4 GB o más; también es viable en CPU con cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (con soporte de GGUF), y servidores compatibles con endpoints de OpenAI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Para un modelo de ~2B en cuantización Q4, el throughput típico en GPU de consumo suele medirse en decenas de tokens por segundo, pero no hay datos oficiales para este release.
+- VRAM estimada: de 1,1 GB para IQ2_M hasta 2,0-2,2 GB para Q6_K, incluyendo overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU con mas de 4 GB de VRAM; un modelo de 2B en Q4_K_M ocupa 1,4 GB. Resultan adecuadas RTX 3060/4060, RTX 4090, A10, L4, A100 o H100, aunque estas ultimas son desproporcionadas para el tamano del modelo.
+- Cabe en cualquier GPU de consumo con 4 GB o mas, incluyendo portatiles; tambien en CPU con 8 GB de RAM para Q4_K_M.
+- Despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; el repo esta etiquetado como compatible con vLLM y endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada; en Q4_K_M sobre GPU de consumo cabe esperar decenas de tokens por segundo (no confirmado por el autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Cuantizable local | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-Uncensored-i1-GGUF (este) | ~1,94B | No disponible | Apache 2.0 | Hugging Face (GGUF) | Cuantizado por mradermacher, abliterated, visión |
-| hletrd/Qwen3.5-2B-Uncensored (base) | ~1,94B | No disponible | Apache 2.0 | Hugging Face (safetensors) | Modelo base sin cuantizar |
-| Qwen3.5-2B (original, si existe) | ~2B | No disponible | Apache 2.0 | Hugging Face | Modelo con filtros de seguridad; datos no disponibles en esta búsqueda |
-| Gemma 3 2B (referencia de tamaño similar) | ~2B | 32k (según datos públicos) | Gemma Terms | Hugging Face | No comparable directamente por licencia y disponibilidad de abliteration; datos de la búsqueda no disponibles |
+| Qwen3.5-2B-Uncensored (este, GGUF) | 1,94B | no disponible | Apache 2.0 | Si | Variante abliterated, solo ingles segun model card |
+| Qwen3.5-2B original | 1,94B | no disponible | Apache 2.0 | Si | Con alineamiento de seguridad completo |
+| Llama 3.2 1B / 3B Instruct | 1,2B / 3,2B | 128k (segun documentacion de Meta) | Llama 3.2 Community License | Si | Multilingue, con filtros de seguridad |
+| Gemma 3 2B | 2,3B | 32k (segun documentacion de Google) | Gemma Terms of Use | Si | Multilingue, con filtros de seguridad |
 
-No se dispone de comparativas de rendimiento (benchmarks) entre estos modelos en la información proporcionada.
+Nota: la informacion sobre los modelos comparables proviene de conocimiento general, no de la busqueda proporcionada; los datos concretos de contexto y licencia deben verificarse en sus fichas oficiales.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido sensible, ofensivo o potencialmente dañino sin advertencias. No es adecuado para aplicaciones orientadas al público general sin una capa de moderación.
-- Riesgo de alucinación: al ser un modelo de ~2B parámetros, su fiabilidad factual es limitada; con cuantizaciones muy bajas (IQ1, IQ2) la calidad degrada notablemente.
-- Idioma: solo se confirma inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Longitud de contexto: no disponible en la información; conviene verificar la configuración del modelo base antes de usarlo en tareas de contexto largo.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y la abliteración pueden acarrear responsabilidades legales según el caso de uso; conviene revisar la licencia del modelo original de Qwen3.5.
-- La model card advierte de que las cuantizaciones más pequeñas (IQ1_S, IQ2_XXS) son de calidad muy baja y solo recomendables en situaciones de extrema restricción de recursos.
-- El soporte de visión requiere descargar los ficheros mmproj del repositorio de cuantizaciones estáticas, no del repositorio i1; es un paso adicional que puede pasarse por alto.
+- Al ser una variante abliterated/uncensored, es probable que el modelo responda a solicitudes que el Qwen3.5 original rechazaria, con lo que aumenta el riesgo de contenido dañino, erroneo o inadecuado en produccion.
+- La abliteration puede degradar la calidad del razonamiento y la coherencia en tareas sensibles; no hay benchmarks que cuantifiquen la perdida.
+- Riesgo alto de alucinacion en un modelo de 2B, especialmente en preguntas factuales o de calculo.
+- Solo se declara soporte de ingles; no hay evidencia de buen rendimiento en castellano u otros idiomas.
+- Las cuantizaciones por debajo de 4 bits (IQ1, IQ2, Q3) tienen calidad notoriamente menor segun las notas del propio autor.
+- La licencia Apache 2.0 cubre el modelo; el autor no impone restricciones adicionales, pero el uso comercial de una variante sin filtros de seguridad exige revision legal y de contenido.
+- No se documentan ventana de contexto ni datos de entrenamiento, lo que dificulta evaluar el modelo para tareas que requieran contexto largo.
+- El repo aloja mas de veinticinco ficheros GGUF; debe descargarse solo la cuantizacion deseada, no el conjunto completo (26,8 GB).
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/mradermacher/Qwen3.5-2B-Uncensored-i1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-2B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored
-- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Qwen3.5-2B-Uncensored-GGUF
-- Página de resumen de cuantizaciones: https://hf.tst.eu/model#Qwen3.5-2B-Uncensored-i1-GGUF
-- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3.5-2B-Uncensored-GGUF
+- Lista comoda de descargas: https://hf.tst.eu/model#Qwen3.5-2B-Uncensored-i1-GGUF
+- Solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

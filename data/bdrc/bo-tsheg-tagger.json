@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "BDRC/Bo-Tsheg-Tagger",
+  "slug": "bdrc-bo-tsheg-tagger",
+  "author": "BDRC",
+  "url": "https://huggingface.co/BDRC/Bo-Tsheg-Tagger",
+  "created_at": "2026-12-30T18:29:24.000Z",
+  "updated_at": "2026-12-30T18:29:41.000Z",
+  "license": "cc0-1.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [
+    "bo"
+  ],
+  "tags": [
+    "onnx",
+    "tibetan",
+    "ocr",
+    "post-ocr-correction",
+    "tsheg",
+    "bo",
+    "dataset:openpecha/BoCorpus",
+    "license:cc0-1.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 14313571,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Buddhist Digital Resource Center",
+      "url": "https://www.bdrc.io/?lang=zh-hans",
+      "snippet": ""
+    },
+    {
+      "title": "TBRC Core Text Collection 10 - Buddhist Digital Archives",
+      "url": "https://library.bdrc.io/show/bdr:PR1CTC10",
+      "snippet": "The Buddhist Digital Archives by the Buddhist Digital Resource Center. A cooperative platform for expanding access to Buddhist …"
+    },
+    {
+      "title": "BUDA: Buddhist Digital Archives - Buddhist Digital Resource Center",
+      "url": "https://www.bdrc.io/buda-archive/",
+      "snippet": "BDRC developed the Buddhist Digital Archives (BUDA) as a collaborative platform for Buddhist texts in order to benefit the Buddhist …"
+    },
+    {
+      "title": "BUDA - Buddhist Digital Archives",
+      "url": "https://khmer-manuscripts.bdrc.io/static/aboutkm",
+      "snippet": "The Buddhist Digital Archives by the Buddhist Digital Resource Center. A cooperative platform for expanding access to Buddhist …"
+    }
+  ]
+}

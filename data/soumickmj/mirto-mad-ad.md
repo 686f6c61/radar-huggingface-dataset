@@ -1,85 +1,96 @@
 # soumickmj/MIRTO-MAD-AD
 
 ## Resumen
-MIRTO-MAD-AD es un modelo de difusion enmascarada (masked diffusion) orientado a la deteccion no supervisada de anomalias en resonancia magnetica cerebral. Lo publica soumickmj como parte del proyecto MIRTO, que agrupa metodos de deteccion de anomalias en imagenes medicas. El modelo no genera una mascara a partir de datos etiquetados: restaura el codigo latente de cada corte y construye el mapa de anomalia como la diferencia entre el codigo antes y despues de la restauracion.
 
-El desarrollo del metodo corresponde a Beizaee et al. (IPMI 2025, arXiv:2502.16943); estas pesos han sido entrenados por el autor del repositorio para integrarse en el pipeline MIRTO. Para cada exploracion devuelve un mapa de anomalia, una segmentacion y una decision verdadero/falso tanto por corte como por volumen. Incluye 257.735.941 parametros en un unico archivo `model.safetensors` de 1031 MB y depende del modelo auxiliar `vae_medical_kl_f8` de MIRTO para codificar y decodificar el espacio latente.
+MIRTO-MAD-AD es el conjunto de pesos de un modelo de difusion enmascarada (masked diffusion) para deteccion no supervisada de anomalias en resonancia magnetica cerebral (T2-weighted, 1,5 T), publicado por el usuario de Hugging Face `soumickmj` como parte del proyecto MIRTO. El metodo subyacente, MAD-AD, restaura el codigo latente de cada corte y genera el mapa de anomalias como la diferencia entre el codigo antes y despues de la restauracion; el modelo devuelve un mapa de anomalias, una segmentacion y una prediccion booleana por corte y por volumen.
 
-Su relevancia es acotada pero concreta: la deteccion de anomalias cerebrales sin supervisar es dificil de entrenar porque las anomalias son raras y heterogeneas. Un enfoque de restauracion en espacio latente permite detectar desviaciones sin necesitar cientos de miles de ejemplos enfermos, y el modelo se ofrece como paso intermedio en un pipeline reproducible (MIRTO) con requisitos de entrada bien definidos.
+La relevancia practica esta en que se distribuyen pesos entrenados y reproducibles junto a un pipeline de inferencia (`mirto infer`) y un contenedor con todas las dependencias, lo que permite validar el metodo sin reentrenar. El modelo tiene 257.735.941 parametros (unos 258 M) en un unico `model.safetensors` de 1031 MB, y requiere como backbone el VAE `vae_medical_kl_f8` del repositorio MIRTO-backbones.
+
+Se publica bajo licencia CC BY-SA 4.0, es decir, permite uso comercial con atribucion y compartir-derivados bajo la misma licencia. El autor indica explicitamente "research use only", por lo que no debe emplearse en diagnostico clinico. La ficha recoge unicamente los datos disponibles; los apartados sin informacion se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion enmascarada sobre espacio latente (VAE `vae_medical_kl_f8`) |
+| Arquitectura | Modelo de difusion enmascarada latente (masked diffusion) que restaura codigos latentes por corte, apoyado en el VAE `vae_medical_kl_f8` |
 | Parametros totales | 257.735.941 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa cortes por separado; solo los 70 % centrales) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF/INT8) |
-| Idiomas soportados | no disponible (modelo de vision medica, sin modalidad de texto) |
-| Licencia | CC BY-SA 4.0 (pesos); licencia del codigo de los autores no declarada |
-| Formato de pesos | safetensors (`model.safetensors`, 1031 MB) |
+| Longitud de contexto | no aplica / no disponible (modelo de imagen, trabaja corte a corte) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | CC BY-SA 4.0 (pesos); licencia del codigo de los autores: no indicada |
+| Formato de pesos | safetensors (`model.safetensors`, 1031 MB, SHA-256 `1bca61d3b4ffe408b39b9a8cbab58063db3eb2f574048c98151fd78ed52567bd`) |
+| Pipeline | image-segmentation |
+| Entrada | MRI cerebral T2-weighted, skull-stripped, en espacio SRI24 (MIRTO prepara los escaneos crudos) |
+| Entrenamiento | IXI, T2, 1,5 T (Guys); se procesan el 70 % central de los cortes |
+| Reproducibilidad | ruido con semilla fija: el mismo escaneo produce el mismo mapa en el mismo tipo de dispositivo |
 
 ## Arquitectura y entrenamiento
-El metodo MAD-AD se basa en difusion enmascarada: un modelo de difusion restaura el codigo latente de cada corte de imagen, en lugar de reconstruir la imagen directamente. El mapa de anomalia es la diferencia entre el codigo latente de entrada y el reconstruido tras el proceso de restauracion. La entrada pasa por un VAE medico (`vae_medical_kl_f8`, alojado en MIRTO-backbones) que proyecta la imagen al espacio latente donde opera el modelo.
 
-Datos de entrenamiento: imagenes T2 cerebrales del dataset IXI, con adquisiciones de 1.5 T (subconjunto Guys), sin lesionales etiquetadas (aprendizaje no supervisado). Solo se usan los 70 % centrales de los cortes, lo que implica descartar las rodajas cerca de los extremos superior e inferior del volumen. El ruido del proceso de difusion es determinista mediante semilla, de modo que una misma exploracion produce el mismo mapa en un mismo tipo de dispositivo (los resultados en CPU y GPU pueden diferir). No hay datos publicados de numero de tokens, composicion del dataset ni uso de RLHF/DPO en la informacion disponible.
+El modelo sigue el metodo MAD-AD (Beizaee et al., IPMI 2025, arXiv:2502.16943): un modelo de difusion enmascarada que toma el codigo latente de cada corte producido por el VAE `vae_medical_kl_f8` y lo reconstruye; el mapa de anomalias es la diferencia entre el latente reconstruido y el latente de la imagen original. Al operar sobre latentes en lugar de sobre voxeles, la inferencia es mas ligera que un modelo de difusion en espacio de imagen, y el resultado se proyecta a nivel de corte y de volumen para obtener las predicciones booleanas.
+
+Los pesos de este repositorio han sido entrenados por los mantenimientos de MIRTO, no por los autores originales del metodo. El entrenamiento se realizo con la coleccion IXI de resonancias T2 ponderadas a 1,5 T (sitio Guys), quedando fuera del alcance las imagenes de 3 T de otros sitios. La inferencia se ejecuta sobre el 70 % central de los cortes, de modo que las regiones craneales extremas se ignoran. La card no detalla el numero de tokens, la composicion exacta del dataset ni si hubo etapas de ajuste adicionales; esos datos no estan disponibles. La generacion del mapa es determinista en la practica porque el ruido de la difusion va sembrado, condicion que depende del dispositivo empleado.
 
 ## Capacidades
-- Deteccion de anomalias en MRI cerebral de forma no supervisada, devolviendo mapa de anomalia por pixel o voxel.
-- Segmentacion binaria de regiones anomalas.
-- Clasificacion por corte y por volumen (salida verdadero/falso).
-- Entrada reestricta: T2 ponderada, con skull-stripping (extraccion de craneo) y reorientada al espacio SRI24. MIRTO se encarga de preparar las exploraciones crudas.
-- Reproducibilidad determinista con semilla en el mismo tipo de dispositivo.
-- Integracion con el pipeline MIRTO mediante comandos `mirto infer --method madad` y pesos auxiliares.
-- No dispone de capacidades multimodales, de tool calling ni de agentes.
+
+- Deteccion no supervisada de anomalias en resonancias T2 de cerebro a 1,5 T.
+- Generacion de mapa de anomalias por voxel/corte y segmentacion derivada del mapa.
+- Clasificacion binaria (true/false) por corte y por volumen completo.
+- Reproducibilidad determinista del mapa de anomalias dado el mismo escaneo y tipo de dispositivo.
+- Integracion en el pipeline de inferencia MIRTO (`mirto weights fetch`, `mirto upstream fetch`, `mirto infer`).
+- No dispone de: generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes, capacidades multilingues ni modo de razonamiento ampliado.
 
 ## Casos de uso
-- Investigacion en deteccion de anomalias cerebrales: sirve para comparar metodos sobre el benchmark IXI o sobre cohortes T2 reutilizando el pipeline MIRTO, con una metrica consistente y reproducible por corte y por volumen.
-- Generacion de mapas de calibracion para radiologos: los mapas de diferencia en espacio latente permiten priorizar cortes sospechosos en una revision manual posterior, acotando la revision a los cortes centrales (70 %) donde el modelo tiene cobertura.
-- Control de calidad en estudios longitudinales: comparar exploraciones T2 de un mismo sujeto para detectar cambios atipicos respecto al rango de normalidad aprendido en IXI.
-- Filtrado previo en investigacion de cohortes: usar la decision verdadero/falso por volumen para descartar estudios claramente normales y concentrar la anotacion experta en los candidatos positivos.
-- Reproducibilidad experimental: la salida determinista (semilla) permite que otros grupos verifiquen resultados, siempre que usen el mismo tipo de dispositivo y la misma version del VAE auxiliar.
-- Demostraciones de aplicacion de difusion enmascarada a imagenes medicas: ejemplo didactico de como una restauracion en espacio latente produce una senal de anomalia utilizable.
+
+- Deteccion prospectiva de anomalias en cohortes de investigacion: procesar resonancias T2 de 1,5 T en espacio SRI24 y obtener un ranking de cortes y volumenes sospechosos para revision manual posterior.
+- Seleccion de candidatos en estudios radiologicos: usar la salida booleana por volumen para priorizar que escaneos revisar primero, reduciendo el coste de lectura en conjuntos grandes.
+- Control de calidad de datasets: identificar escaneos con artefactos o anatomias atipicas que podrian contaminar el entrenamiento de otros modelos.
+- Validacion de protocolos de adquisicion: comparar mapas de anomalias antes y despues de cambios de protocolo o de centro para medir sensibilidad del modelo.
+- Investigacion en aprendizaje no supervisado: reentrenar o hacer fine-tuning del VAE/backbone con las mismas convenciones de SRI24 y comparar contra los pesos publicados.
+- Demostraciones reproducibles en laboratorio: ejecutar el contenedor de MIRTO y obtener un flujo completo desde el escaneo crudo hasta la prediccion, gracias a la semilla fija del ruido.
+- Integracion en pipelines de experimentacion: encadenar `mirto infer` sobre directorios de `.nii.gz` y exportar mapas y predicciones a un sistema de almacenamiento o anotacion para revision clinica de investigacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la documentacion del proyecto MIRTO (`docs/results.md`) para los resultados, pero no aparecen cifras concretas en la informacion proporcionada.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la tabla de resultados del repositorio MIRTO (`docs/results.md`) y a los articulos arXiv:2610.02136 y arXiv:2502.16943, pero no incluye valores numericos en esta ficha.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 1-2 GB en float32 para los 257.7 M de parametros, mas la memoria del VAE auxiliar y los mapas de activacion. No hay cifras publicadas.
-- GPU recomendada: cualquiera con >= 4 GB de VRAM. El modelo tambien corre en CPU, aunque la model card advierte de que los resultados pueden diferir entre CPU y GPU por la semilla y el proceso de ruido.
-- Cabe en GPU de consumo (GTX 1660, RTX 3060 y superiores); es un modelo de tamano pequeno para inferencia.
-- Opciones de despliegue: el pipeline oficial de MIRTO (`mirto infer --method madad`) o la imagen de contenedor `MIRTO-containers`, que incluye el modelo y el VAE `vae_medical_kl_f8`. No hay variantes GGUF publicadas, por lo que llama.cpp/Ollama no se aplican directamente.
+
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Los 258 M parametros en FP32 rondan 1,0 GB; la inferencia en FP16/BF16 se situaria aproximadamente en 0,5-1 GB solo para los pesos, mas el VAE `vae_medical_kl_f8` y los tensores intermedios de la difusion.
+- GPU recomendadas: no disponibles. El modelo es lo bastante pequeno como para ejecutarse en GPU consumer actuales (p. ej. RTX 3060 12 GB o superiores), pero el autor no publica una lista de hardware validado.
+- Cabe en GPU consumer: si, previsiblemente, aunque la cifra concreta no se ha publicado.
+- Opciones de despliegue: pipeline `mirto` (comandos `mirto weights fetch`, `mirto upstream fetch`, `mirto infer`) y contenedor publicado en `soumickmj/MIRTO-containers`; no se mencionan vLLM, llama.cpp, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Metodo | Licencia | Disponibilidad |
+| Modelo | Enfoque | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MIRTO-MAD-AD (este) | 257.7 M | T2 cerebral, SRI24, 70 % corte central | Difusion enmascarada en latente | CC BY-SA 4.0 (pesos) | Hugging Face (soumickmj/MIRTO-MAD-AD) |
-| MAD-AD oficial (Beizaee et al.) | no disponible | T2 cerebral | Difusion enmascarada en latente | no declarada | github.com/farzad-bz/MAD-AD |
-| vae_medical_kl_f8 (VAE auxiliar MIRTO) | no disponible | MRI volumetrico | VAE canonico de MIRTO (KL, 8x) | no disponible | Hugging Face (soumickmj/MIRTO-backbones) |
+| MIRTO-MAD-AD | Masked diffusion latente sobre VAE (anomalia por diferencia) | 258 M | MRI cerebral T2 1,5 T, 70 % central de cortes | CC BY-SA 4.0 (pesos) | Hugging Face + contenedor |
+| MAD-AD original (github.com/farzad-bz/MAD-AD) | Metodo MAD-AD sin pesos de MIRTO | no disponible | MRI cerebral | licencia del codigo no indicada | Repositorio GitHub |
+| Alternativas publicadas de anomaly detection cerebral | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento frente a estos u otros metodos en la informacion proporcionada.
+La informacion proporcionada no incluye modelos comparables con datos verificables de parametros, contexto o rendimiento; la comparativa se limita a la relacion entre MIRTO-MAD-AD y los pesos originales del metodo.
 
 ## Limitaciones y advertencias
-- Uso exclusivo en investigacion; la model card indica explicitamente "research use only".
-- La licencia CC BY-SA 4.0 obliga a compartir derivados bajo la misma licencia y exige atribucion, lo que puede ser incompatible con uso comercial propietario.
-- La licencia del codigo de los autores originales no esta declarada, lo que anade incertidumbre legal si se reutiliza su implementacion.
-- Entrada muy restringida: solo MRI T2, con skull-stripping y en espacio SRI24; otras modalidades (T1, FLAIR, difusion) o escaneos sin preprocesar no son validos.
-- Solo analiza el 70 % central de los cortes: anomalias en los extremos superior e inferior no se detectan.
-- Entrenado con IXI (1.5 T, subconjunto Guys): el rendimiento en 3 T, otras poblaciones o escaneres con artefactos puede degradarse.
-- La reproducibilidad depende del dispositivo; CPU y GPU pueden dar mapas distintos, lo que complica la comparacion entre centros.
-- Riesgo de alucinacion en sentido estadistico: falsos positivos en tejido normal y sensibilidad reducida en anomalias sutiles o pequenas.
-- Requiere el VAE `vae_medical_kl_f8`: cambios de version en el VAE pueden alterar los mapas de anomalia.
-- No hay datos publicados de benchmarks en la informacion disponible para validar rendimiento frente a otras herramientas.
+
+- Uso exclusivo para investigacion: la card indica "research use only" y el modelo no esta validado para diagnostico clinico.
+- Entrenado solo con IXI T2 a 1,5 T (Guys): su comportamiento en otras intensidades de campo, otras secuencias (T1, FLAIR) u otros centros no esta demostrado.
+- Requiere preprocesado especifico: MRI T2 skull-stripped en espacio SRI24; MIRTO puede preparar escaneos crudos pero la salida depende de esa normalizacion.
+- Solo procesa el 70 % central de cortes: anomalias en las regiones craneales extremas pueden quedar fuera del analisis.
+- Salida no determinista entre dispositivos: la semilla fija la reproducibilidad solo en el mismo tipo de dispositivo.
+- Riesgo de falsos positivos y negativos en anomalias poco representadas en IXI; al ser un modelo no supervisado, el umbral de decision debe calibrarse por cohorte.
+- Licencia CC BY-SA 4.0: uso comercial permitido con atribucion, pero obras derivadas (incluidos pesos ajustados) deben compartirse bajo la misma licencia. El codigo de los autores no declara licencia, lo que puede condicionar su reutilizacion.
+- No se dispone de cuantizaciones publicadas, por lo que el despliegue se limita a los formatos entregados.
+- La SHA-256 del fichero de pesos permite verificar la integridad, pero no hay informacion sobre sesgos de la cohorte de entrenamiento ni sobre estandares regulatorios aplicables.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/soumickmj/MIRTO-MAD-AD
-- Repositorio de codigo del proyecto MIRTO: https://github.com/soumickmj/MIRTO
-- Resultados del proyecto: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/results.md
+
+- Hugging Face: https://huggingface.co/soumickmj/MIRTO-MAD-AD
+- Code and documentation: https://github.com/soumickmj/MIRTO
+- Resultados: https://github.com/soumickmj/MIRTO/blob/HEAD/docs/results.md
+- Backbone VAE: https://huggingface.co/soumickmj/MIRTO-backbones
+- Contenedor: https://huggingface.co/soumickmj/MIRTO-containers
+- Codigo de los autores: https://github.com/farzad-bz/MAD-AD
+- Paper MAD-AD: https://arxiv.org/abs/2502.16943
 - Paper MIRTO: https://arxiv.org/abs/2610.02136
-- Paper MAD-AD (IPMI 2025): https://arxiv.org/abs/2502.16943
-- Codigo original del metodo MAD-AD: https://github.com/farzad-bz/MAD-AD
-- Contenedores de MIRTO: https://huggingface.co/soumickmj/MIRTO-containers
-- Backbones (VAE `vae_medical_kl_f8`): https://huggingface.co/soumickmj/MIRTO-backbones

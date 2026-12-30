@@ -2,109 +2,111 @@
 
 ## Resumen
 
-balatro-brain es un agente de refuerzo para el juego de cartas Balatro, desarrollado por el usuario rakkateichou, que combina una red neuronal de valores de aproximadamente 1 MB con un motor de simulación escrito en C++. El modelo decide todas las acciones de una partida: qué cartas jugar o descartar, qué comprar, vender, rerollear, abrir o saltar, y el orden de los jokers. Incluye un mod para el juego real que muestra la mejor jugada y puede ejecutarla con la tecla F8.
+balatro-brain es un proyecto de inteligencia artificial para el juego Balatro que combina una red neuronal pequeña de tipo value network con un motor de simulación escrito en C++. Lo desarrolla el usuario rakkateichou como proyecto no oficial de fan, sin relación con LocalThunk ni Playstack. El modelo decide todas las acciones de una partida: qué cartas jugar o descartar, qué comprar, vender, rerollear, abrir o saltar, y en qué orden colocar los jokers.
 
-La relevancia de este proyecto radica en su eficiencia: consigue vencer partidas completas del juego real con 0,4 segundos por decisión en un solo hilo de CPU y sin necesidad de GPU. La política se entrenó mediante self-play y aprendizaje por diferencias temporales (TD-learning) sobre un motor propio del juego, lo que permite despliegue local con bajos requisitos de hardware.
+La aproximación es de aprendizaje por refuerzo con self-play y TD-learning: la red se entrena jugando contra el propio entorno simulado, sin datos externos. El repositorio incluye dos redes (`net.bin`, 1 MB, y `gold.bin`, 4,5 MB) y el código fuente para compilarlas, entrenar y ejecutarlas. No requiere GPU: la inferencia y el entrenamiento corren en CPU, con un tiempo de decisión de referencia de 0,4 segundos por movimiento en un solo hilo.
 
-El repositorio tiene 0 descargas y 0 likes, con un tamaño de 0,0 GB reportado en Hugging Face y pesos en un formato binario propio (`net.bin`). Es un proyecto no oficial, sin relación con LocalThunk ni Playstack.
+Su relevancia es práctica y acotada: demuestra que una red de menos de 5 MB puede alcanzar tasas de victoria competitivas en un juego de gestión de recursos y azar con decisiones de largo plazo, con un motor autocontenido y un mod que la integra dentro del juego real. La licencia es MIT y el modelo está orientado exclusivamente a inglés y a la lógica del juego base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de valores (value network) entrenada con TD-learning y self-play |
-| Parámetros totales | No disponible (el autor indica que la red ocupa aproximadamente 1 MB) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en formato binario propio `net.bin`) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Red neuronal de valor (value network) entrenada con TD-learning y self-play; arquitectura exacta no disponible |
+| Parametros totales | No disponible; el peso de `net.bin` ocupa 1 MB y el de `gold.bin` 4,5 MB (la red de Gold Stake es el triple de ancha, segun `-DNET_WIDTH=768`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre el estado del juego) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen como ficheros binarios `net.bin` y `gold.bin` |
+| Idiomas soportados | Ingles (etiqueta `en`); no procesa lenguaje natural |
 | Licencia | MIT |
-| Formato de pesos | Binario propio (`net.bin`) |
+| Formato de pesos | Ficheros binarios propios (`net.bin`, `gold.bin`), cargados por el ejecutable `brain` |
 
 ## Arquitectura y entrenamiento
 
-La pieza central es una red neuronal de valores de aproximadamente 1 MB que estima el valor de las acciones disponibles en un estado dado de Balatro. El entrenamiento se realiza mediante learning por diferencias temporales (TD-learning) y self-play dentro de un motor propio del juego escrito en C++ (`game.hpp`, `sim.hpp`, `score.hpp`), que recrea las reglas del juego. El proceso de entrenamiento se puede reproducir con el binario `train.cpp`, que soporta entrenamiento multi-hilo (`--threads 8`) y partidas de evaluación.
+El sistema se compone de dos piezas. Por un lado, una red neuronal de valor que estima la calidad de los estados del juego y se usa como guía de decisión; por otro, un motor de simulación en C++ que reproduce las reglas de Balatro, permite jugar partidas completas sin pantalla y sirve tanto de entorno de entrenamiento como de banco de pruebas. La red no se apoya en un modelo de lenguaje ni en tokens: recibe la representación del estado (cartas en mano, mazo, descartes, tienda, jokers, ante, stake, etc.) y produce valores que ordenan las acciones candidatas. El autor indica que el modelo "piensa" simulando jugadas hacia adelante antes de responder, y que cada decisión se resuelve con reglas rápidas más la red.
 
-El agente incluye un componente de búsqueda hacia delante: antes de responder, simula muchas veces una jugada por delante ("plays a move ahead many times before it answers"). El asesor `brain.cpp` lee el estado de la partida como JSON (una línea por pregunta) y devuelve las mejores jugadas; el mod `link.lua` expone los campos del protocolo. El modelo juega de forma limpia: no consulta el orden del mazo, las cartas boca abajo ni el contenido de los sobres, salvo una excepción: los jokers no descubiertos se identifican por su nombre. El proyecto no documenta en la información disponible el número de tokens ni la composición de datasets, al no tratarse de un modelo de lenguaje.
+El entrenamiento se realizó mediante self-play y TD-learning: el binario `train` permite lanzar evaluaciones de 600 partidas sin tiempo de reflexión (en segundos) y continuar el entrenamiento en paralelo con varios hilos (`--threads 8 --minutes 60`). El comando exacto de entrenamiento está documentado en la cabecera de `train.cpp`. Los datos de entrenamiento no son un corpus fijo: son las partidas generadas por el propio motor. No se mencionan técnicas como RLHF, DPO ni datos de texto. Para Gold Stake se entrenó una red específica, `gold.bin`, tres veces más ancha que `net.bin`, porque el comportamiento por debajo de ese nivel no cambió.
 
 ## Capacidades
 
-- Decisiones de partida completa en Balatro: jugar o descartar cartas, comprar, vender, rerollear, abrir o saltar sobres y ordenar jokers.
-- Búsqueda hacia delante con simulación de la jugada siguiente antes de responder.
-- Self-play y TD-learning para estimar valores de estado-acción.
-- Ejecución sobre CPU sin GPU, con 0,4 segundos por decisión en un hilo.
-- Integración con el juego real mediante mod y tecla F8, y modo automático con `--play` y `--play --endless`.
-- Conocimiento de los 150 jokers, mazos y apuestas del juego base.
-- No es un modelo de lenguaje: no tiene capacidades de generación de texto, código, matemáticas, visión ni tool calling.
+- Toma de decisiones completa en Balatro: jugar o descartar cartas, comprar, vender, rerollear, abrir o saltar paquetes y ordenar jokers.
+- Búsqueda hacia adelante limitada: el modelo simula jugadas antes de dar una respuesta, con tiempo de reflexión configurable (1 segundo por defecto, aunque el autor cita 0,4 segundos por decisión en un hilo de CPU).
+- Juego autónomo de partidas completas: el modo `--play` juega hasta ganar o perder, y `--endless` continúa tras la victoria (normalmente hasta el ante 11, mejor resultado documentado ante 13).
+- Conocimiento de los 150 jokers, los mazos y los stakes del juego base; no conoce reglas personalizadas de mods ni los desafíos especiales.
+- Modo asistente: muestra la mejor jugada en pantalla, con marco sobre las cartas y las dos siguientes opciones en una ventana auxiliar.
+- Integración con el juego real mediante mod (Lovely injector, Windows 11, Balatro 1.0.1, Lovely 0.10.0), con comunicación local en el puerto 29324 o `BALATRO_BRAIN_PORT`.
+- Inferencia y entrenamiento en CPU, sin GPU; binario `brain.exe` para Windows (procesadores desde ~2013) y compilación propia con g++/clang (C++17, extensiones GNU).
+- Juego "justo": no consulta el orden del mazo, las cartas boca abajo ni el contenido futuro de los paquetes; como excepción, los jokers aún no descubiertos se identifican por su nombre.
 
 ## Casos de uso
 
-- **Asistente en partida real:** el mod muestra la mejor jugada en pantalla con un marco en las cartas y permite ejecutarla con F8; resulta adecuado porque el agente razona sobre el estado real del juego en 0,4 segundos por decisión.
-- **Entrenamiento de jugadores:** el modo `--ms 3000` permite pedirle al agente más tiempo de reflexión para estudiar decisiones complejas; apropiado porque aumenta la profundidad de la búsqueda hacia delante.
-- **Partidas automáticas y benchmarks:** con `--play` y `--play --endless` el agente juega la partida solo hasta ganarla o perderla; útil para validar estrategias y comparar mazos y apuestas.
-- **Evaluación sin interfaz:** el binario `arena` ejecuta partidas con el motor propio (`--runs 20 --stake 8 --deck 4`); adecuado porque, por ejemplo, permite probar Gold Stake con Black Deck de forma reproducible.
-- **Punto de partida para investigación en RL:** `train.cpp` permite continuar el entrenamiento del modelo con partidas propias (`--test 600 --stake 1 --deck 0`); útil para experimentar con TD-learning sobre juegos de cartas.
-- **Integración en un cliente propio:** `brain.cpp` y `link.lua` documentan un protocolo JSON que permite sustituir `play.py` por un cliente personalizado; apropiado porque el protocolo es explícito y desacoplado.
-- **Estudio de eficiencia en inferencia:** la red de 1 MB sin GPU sirve para estudiar despliegues de RL en entornos de recursos limitados; útil porque funciona en un solo hilo de CPU.
+- Automatización de partidas de Balatro para investigación en RL: el motor `arena` permite lanzar 8.000 ejecuciones por stake y mazo (con resultados porcentuales de victoria) y usar el entorno como banco de pruebas reproducible de algoritmos de refuerzo sin GPU.
+- Asistente en tiempo real dentro del juego: el mod muestra la mejor acción y un botón (F8) la ejecuta, útil para jugadores que quieren aprender optimización en stakes altos o verificar decisiones óptimas.
+- Entrenamiento y ajuste fino con datos propios: la herramienta `train` permite continuar el entrenamiento con más hilos o minutos y evaluar de forma rápida (600 partidas sin tiempo de reflexión en segundos) cambios en la red o en las reglas.
+- Evaluación comparativa de políticas: el repositorio documenta la comparación entre la red actual y un asesor escrito a mano que solo ganaba 3 de 24 partidas en White Stake, lo que permite medir el salto de rendimiento de un enfoque aprendido frente a uno heurístico.
+- Investigación sobre planificación con simulación limitada: el modelo sirve de caso de estudio para medir cuánto ayuda el tiempo de reflexión (por ejemplo, `--ms 3000` frente a 1 segundo) en un dominio con aleatoriedad y horizonte largo.
+- Uso offline y en equipos modestos: todo el sistema (red, motor y entrenamiento) funciona en CPU y sin conexión, lo que permite experimentar en portátiles o máquinas sin tarjeta gráfica, y desplegarlo en Windows, Linux/Steam Deck o Mac con compilación propia.
+- Análisis de equilibrio y balanceo de juego: modificando las reglas del motor C++ se pueden estudiar tasas de victoria por mazo y stake (por ejemplo, Red Deck con stake 8, 8,8 %; Black Deck con stake 8, 3,5 %) para diseñar o evaluar variantes.
 
 ## Benchmarks y rendimiento
 
-Partidas completas del juego real (código del propio juego ejecutado sin pantalla), 0,4 segundos por decisión en un hilo de CPU:
+Resultados en partidas completas del juego real (código del juego sin pantalla, 0,4 segundos por decisión en un hilo de CPU):
 
-| Mazo y apuesta | Partidas ganadas |
+| Mazo y stake | Partidas ganadas |
 |---|---|
 | Red Deck, White Stake | 22 de 24 |
 | Blue Deck, stake 4 | 80 de 84 |
 | Red Deck, stake 4 | 32 de 40 |
-| Black Deck, Gold Stake | 0 de 24 |
+| Red Deck, Gold Stake | 77 de 216 |
+| Black Deck, Gold Stake | 33 de 240 |
 
-- Tras ganar, el agente continúa en modo endless: habitualmente llega al ante 11 y como máximo al 13.
-- Gold Stake con Black Deck queda fuera de su alcance: suele llegar al ante 5 y en una ocasión al ante 8.
-- Un asesor manual anterior ganó 3 de 24 en White Stake.
-- El autor advierte que las tres primeras filas se usaron parcialmente para elegir esta red frente a otra, por lo que deben tomarse como ligeramente favorecedoras.
+Notas del autor: `net.bin` (1 MB) gana 50 de las mismas 216 partidas con Red Deck y 21 de 240 con Black Deck; `gold.bin` (4,5 MB) es la red específica para Gold Stake. El asesor heurístico anterior ganaba 3 de 24 en White Stake. Para Gold Stake se comprobó en 288 partidas nuevas: 50 de 144 con Red Deck y 16 de 144 con Black Deck. El autor advierte que estos juegos sirvieron también para seleccionar las redes, por lo que las cifras son "ligeramente halagadoras".
 
-Sin búsqueda hacia delante, solo con reglas rápidas y la red, en partidas del motor propio (8,000 partidas por configuración, % de victorias):
+Sin tiempo de reflexión, con reglas rápidas más la red, en el motor propio (8.000 partidas por configuración, porcentaje de victorias):
 
-| Apuesta | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| Stake | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Red Deck | 82,8 | 78,5 | 61,7 | 55,4 | 49,1 | 24,2 | 13,0 | 6,9 |
-| Black Deck | 70,6 | 62,6 | 42,7 | 37,2 | 26,6 | 11,4 | 5,2 | 2,4 |
+| Red Deck | 82,8 | 78,5 | 61,7 | 55,4 | 49,1 | 24,2 | 13,0 | 8,8 |
+| Black Deck | 70,6 | 62,6 | 42,7 | 37,2 | 26,6 | 11,4 | 5,2 | 3,5 |
+
+Tras una victoria, el modo endless suele llegar al ante 11 y, como mejor resultado documentado, al ante 13.
 
 ## Requisitos de hardware
 
-- Inferencia sin GPU: el autor indica que no necesita GPU; la red ocupa aproximadamente 1 MB y el asesor se ejecuta en CPU.
-- Procesador: el `brain.exe` precompilado está compilado para procesadores x86-64-v3 (aproximadamente de 2013 en adelante).
-- Latencia: 0,4 segundos por decisión en un solo hilo de CPU en partidas del juego real; el tiempo de reflexión es configurable con `--ms` (1 segundo por defecto).
-- Compilación: se necesita un compilador C++17 (g++ o clang, con extensiones GNU); en Linux o Windows con MinGW se compila con `-O3 -march=native -ffast-math -pthread`.
-- Entrega: `brain.exe` listo para Windows; compilación propia documentada para Linux, Steam Deck (Proton con `WINEDLLOVERRIDES="winmm=n,b" %command%`) y Mac; estas plataformas no están probadas por el autor.
-- Impacto en el juego real: requiere Lovely (probado con Balatro 1.0.1 y Lovely 0.10.0 en Windows 11), Python 3.8 o superior y `winmm.dll` en la carpeta del juego.
+- No necesita GPU: inferencia y entrenamiento corren en CPU. El binario `brain.exe` está compilado para procesadores desde aproximadamente 2013.
+- Latencia de referencia: 0,4 segundos por decisión en un hilo de CPU, con 1 segundo de reflexión por defecto (configurable con `--ms`, por ejemplo 3.000 ms).
+- Entrenamiento: `train` admite varios hilos (`--threads 8`) y duraciones por minutos; la evaluación sin tiempo de reflexión (600 partidas) tarda segundos.
+- Memoria: los pesos son de 1 MB y 4,5 MB, por lo que el requisito de RAM/VRAM es despreciable frente a cualquier equipo convencional; no se detallan cifras exactas.
+- Sistema probado: Windows 11 con Balatro 1.0.1 y Lovely 0.10.0, sin otros mods. Linux y Steam Deck (Balatro por Proton con `WINEDLLOVERRIDES="winmm=n,b" %command%`) y macOS deberían funcionar con un binario compilado por el usuario, pero el autor no lo ha probado.
+- Compilación: g++ o clang con C++17 y extensiones GNU; en Windows, MinGW y `-static`. Se recomienda `-march=native -ffast-math -fno-finite-math-only`; en Windows el `brain.exe` publicado se compiló con `-march=x...` (el texto está cortado en la documentación).
+- Opciones de despliegue: ejecutables nativos `brain`, `arena` y `train`; integración con el juego mediante el mod de Lovely y el script `play.py` (Python 3.8 o superior). No hay versiones para vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| balatro-brain | Red de valores RL (TD-learning, self-play) para Balatro | No disponible (~1 MB) | No disponible | 22/24 en White Stake; 80/84 en Blue Deck stake 4; 0/24 en Black Deck Gold Stake | MIT | Hugging Face |
-| Asesor manual anterior (mismo proyecto) | Reglas hechas a mano | No aplica | No disponible | 3 de 24 victorias en White Stake | No disponible | No disponible |
+La información disponible solo incluye una comparación interna con un asesor heurístico escrito a mano: 3 de 24 partidas ganadas en White Stake frente a 22 de 24 de la red actual (y 77 de 216 en Gold Stake para `gold.bin` frente a 50 de 216 de `net.bin`). No se proporcionan datos de otros agentes o modelos comparables de Balatro.
 
-No se dispone en la información proporcionada de otros modelos de IA para Balatro comparables; el único punto de comparación es el asesor manual mencionado por el autor.
+| Sistema | Partidas ganadas (entorno indicado) | Licencia | Disponibilidad |
+|---|---|---|---|
+| `gold.bin` (red Gold Stake, 4,5 MB) | 77/216 en Red Deck Gold Stake; 33/240 en Black Deck Gold Stake | MIT | Repositorio del autor |
+| `net.bin` (red general, 1 MB) | 50/216 en Red Deck Gold Stake; 21/240 en Black Deck Gold Stake; 22/24 en Red Deck White Stake | MIT | Repositorio del autor |
+| Asesor heurístico previo | 3/24 en White Stake | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- **Rendimiento en apuestas altas:** Black Deck Gold Stake está claramente fuera de su capacidad (0 de 24; llega típicamente al ante 5).
-- **Sesgos por selección de benchmarks:** las tres primeras filas de resultados del juego real se usaron también para elegir esta red frente a otra, por lo que pueden estar ligeramente favorecidas.
-- **Uso en el juego real irreversible:** las jugadas hechas con F8 o `--play` cuentan como propias: desbloquean logros de Steam y aumentan estadísticas y progreso, y no se puede volver atrás (los logros son por cuenta de Steam).
-- **Mods y desafíos:** con mods que añaden cartas o cambian reglas la recomendación es, en el mejor de los casos, una conjetura; no conoce las reglas especiales de los desafíos.
-- **Juego limpio con excepción:** no consulta el orden del mazo, las cartas boca abajo ni el contenido de los sobres, pero los jokers no descubiertos se identifican por su nombre.
-- **Red local:** el mod solo escucha programas del mismo PC (puerto 29324 o `BALATRO_BRAIN_PORT`) y no hace nada si no hay ninguno conectado.
-- **Plataformas no validadas:** Linux, Steam Deck y Mac solo se documentan con compilación propia y no han sido probados por el autor.
-- **Licencia y marca:** licencia MIT, pero es un proyecto no oficial, sin relación con LocalThunk ni Playstack; el repositorio no incluye archivos, arte, sonido ni fuentes del juego.
-- **Formato de pesos propietario:** los pesos van en `net.bin`, un formato binario propio sin cuantización documentada ni interoperabilidad con ecosistemas estándar (GGUF, safetensors).
-- **Capacidad fuera de alcance:** no es un modelo de lenguaje; no resuelve tareas generales de texto, código ni visión.
+- Sesgos y alucinaciones: al ser una value network sin lenguaje, no genera texto ni alucina contenido factual; el riesgo está en la calidad de la política aprendida, que puede sobreestimar jugadas en estados poco frecuentes durante el entrenamiento.
+- La política está entrenada sobre las reglas del juego base: con mods que añaden cartas o cambian reglas su consejo es "como mucho una suposición", y no conoce las reglas especiales de los desafíos.
+- No es un modelo de propósito general: no se puede usar para generación de texto, código ni diálogo; las etiquetas de pipeline (`reinforcement-learning`) y el formato de pesos son específicos del proyecto.
+- El autor advierte que las cifras de victorias son "ligeramente halagadoras" porque las partidas del juego real también sirvieron para seleccionar entre redes.
+- Licencia MIT, permisiva para uso comercial, pero el proyecto no incluye activos del juego original (ficheros, arte, sonido ni fuentes) y es un proyecto de fan no endorsado por LocalThunk ni Playstack.
+- Riesgo en el juego real: los movimientos ejecutados con F8 o `--play` cuentan como propios y desbloquean logros y estadísticas de Steam, algo irreversible. Se recomienda usar un perfil separado si no se quiere ensuciar el propio.
+- El mod escucha únicamente en local (puerto 29324 o `BALATRO_BRAIN_PORT`) y no hace nada sin un programa conectado; aun así, requiere instalar `winmm.dll` de Lovely en la carpeta del juego.
+- Compatibilidad: Linux, Steam Deck y macOS no han sido probados por el autor. La compilación en Windows con `-march=x...` puede limitar la portabilidad del binario publicado.
+- El modelo identifica por su nombre los jokers que el jugador aún no ha descubierto, lo que supone una pequeña fuga de información respecto al juego "justo".
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rakkateichou/balatro-brain
-- Juego Balatro: https://www.playbalatro.com/
-- Python: https://www.python.org/downloads/
-- Lovely injector: https://github.com/ethangreen-dev/lovely-injector
-- Releases de Lovely (Windows): https://github.com/ethangreen-dev/lovely-injector/releases
+- Repositorio en Hugging Face: https://huggingface.co/rakkateichou/balatro-brain
+- Juego Balatro (enlace del autor): https://www.playbalatro.com/
+- Lovely injector (mod loader): https://github.com/ethangreen-dev/lovely-injector
+- Descargas de Lovely para Windows: https://github.com/ethangreen-dev/lovely-injector/releases
+- Descarga de Python (requisito para `play.py`): https://www.python.org/downloads/

@@ -2,89 +2,91 @@
 
 ## Resumen
 
-SQLGPT-30M es un modelo de lenguaje decoder-only de tipo GPT entrenado desde cero para la generación de consultas SQL a partir de preguntas en lenguaje natural (text-to-SQL). Lo desarrolla el usuario pranjalsaini y se distribuye en Hugging Face bajo licencia MIT. El modelo está específicamente orientado a esquemas de estilo WikiSQL y emplea un tokenizador GPT-2 BPE con un vocabulario de 50.257 tokens.
+SQLGPT-30M es un modelo de lenguaje decoder-only de tipo GPT, entrenado desde cero por el usuario pranjalsaini sobre el conjunto de datos WikiSQL para la tarea concreta de generar consultas SQL a partir de preguntas en lenguaje natural. Con aproximadamente 30 millones de parametros, una dimension de embedding de 512, 8 capas de transformer y 8 cabezas de atencion, se posiciona como un modelo pequeno y especializado, disenado para ejecutarse en hardware muy modesto.
 
-Con aproximadamente 30 millones de parámetros (embedding de 512 dimensiones, 8 capas y 8 cabezas de atención), es un modelo muy compacto pensado para ejecutarse en CPU o en hardware de gama baja. Su ventana de contexto es de 512 tokens, suficiente para preguntas y esquemas de tablas sencillos típicos de WikiSQL.
+El modelo emplea un tokenizador BPE de GPT-2 (`tiktoken`) con un vocabulario de 50.257 tokens y una longitud de contexto de 512 tokens. No cuenta con capa de embedding de salida atada al de entrada (`untied`) ni sesgos en las proyecciones QKV. Su utilidad principal es convertir preguntas con esquemas estilo WikiSQL en consultas SQL, mediante un formato de prompt de instruccion (`### Instruction:` / `### SQL:`) o un formato base (`Question:` / `SQL:`).
 
-Es relevante como ejemplo de modelo pequeño y entrenado desde cero para una tarea concreta, pero conviene señalar una advertencia importante: la release de Hugging Face contiene la arquitectura, configuración, tokenizador y pesos iniciales sin entrenar. Los checkpoints entrenados del notebook de Colab no se incluyen, por lo que el modelo tal como se descarga no genera SQL útil hasta sustituir los pesos por los entrenados.
+Su relevancia radica en la posibilidad de desplegar un generador de SQL extremadamente ligero en entornos con recursos limitados (CPU, GPUs de consumo o dispositivos embebidos) sin depender de modelos de miles de millones de parametros. Es un modelo de nicho, con 55 descargas en el momento de la consulta, licencia MIT y distribucion en pesos PyTorch (`pytorch_model.bin`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT, causal LM head no atado) |
-| Parámetros totales | ~30M (estimado a partir de dim 512, 8 capas, vocab 50.257) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (causal LM head, untied) |
+| Parametros totales | Aproximadamente 30 millones |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantización | no disponible (pesos en formato PyTorch) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | No disponible (pesos PyTorch en punto flotante; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (pytorch_model.bin) |
+| Formato de pesos | PyTorch (`pytorch_model.bin`), con `config.json` y `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer decoder-only autorregresivo con cabeza de lenguaje causal no atada, 8 capas, dimensión de embedding de 512, 8 cabezas de atención, dropout de 0,1 y sin sesgo en las proyecciones QKV. Usa el tokenizador GPT-2 BPE de tiktoken con 50.257 tokens, empleando el token de fin de texto (id 50256) como EOS y PAD. El prompt admite un formato de instrucción ("### Instruction:" / "### SQL:") y un formato base ("Question:" / "SQL:").
+La arquitectura es un transformer decoder-only estandar con normalizacion pre-LN (`LayerNorm` previa a atencion y a la red feed-forward), activacion GELU aproximada via tanh, red feed-forward con expansion de factor 4 (512 -> 2048 -> 512), y dropout de 0,1. Las proyecciones QKV no tienen sesgo (`QKV bias: False`). La administracion posicional es mediante embeddings posicionales aprendidos. El token de fin de secuencia y de relleno es `<|endoftext|>` (id 50256).
 
-El entrenamiento declarado se realizó sobre el split de entrenamiento del dataset WikiSQL (shahrukhkhan/wikisql) con objetivo de modelado de lenguaje causal (predicción del siguiente token), optimizador AdamW, scheduling de learning rate coseno con warmup, acumulación de gradientes, precisión mixta automática (AMP), label smoothing, dropout, parada temprana y guardado del mejor checkpoint. No se documenta el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
-
-Advertencia clave: la model card indica explícitamente que la release contiene arquitectura, configuración, tokenizador y pesos iniciales sin entrenar. Los checkpoints entrenados del notebook de Colab no se incluyen en el repositorio.
+El entrenamiento se realizo integramente desde cero sobre el dataset WikiSQL (`shahrukhkhan/wikisql`), orientado a la generacion de SQL a partir de preguntas en ingles. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo fases de RLHF, DPO o instruccion explicita, aunque la model card menciona un formato de prompt "instruction-tuned" ademas del formato base. No se describen innovaciones tecnicas destacables mas alla del ajuste especifico al dominio y el uso de una implementacion propia (`GPT` class) compatible con los pesos publicados.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de preguntas en lenguaje natural, orientada a esquemas de estilo WikiSQL.
-- Generación de texto autorregresiva básica propia de un modelo GPT pequeño.
-- Soporte de dos formatos de prompt: instrucción y base.
-- Capacidad de recibir un esquema de tabla como contexto junto a la pregunta.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Razonamiento matemático y generación de código general: no documentados.
+- Generacion de consultas SQL a partir de preguntas en lenguaje natural en ingles.
+- Funcionamiento optimo sobre esquemas con estructura estilo WikiSQL (una sola tabla, operaciones SELECT, WHERE, agregaciones simples).
+- Soporte de dos formatos de prompt: instructivo (`### Instruction:` / `### SQL:`) y base (`Question:` / `SQL:`).
+- Generacion autoregresiva con control de EOS (`<|endoftext|>`).
+- Modelo determinista de proposito general limitado: no documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de razonamiento explicito.
+- Capacidad multilingue no disponible (solo ingles).
+- No documentadas capacidades de vision, audio u otras modalidades.
 
 ## Casos de uso
 
-- Prototipado de text-to-SQL en entornos de investigación: sirve como base ligera para experimentar con generación de SQL sobre esquemas WikiSQL, sustituyendo los pesos por checkpoints entrenados propios.
-- Fine-tuning educativo: al ser un modelo de 30M entrenado desde cero, es adecuado para prácticas de entrenamiento de modelos de lenguaje en recursos limitados (CPU o una única GPU consumer).
-- Generación de consultas en asistentes de bases de datos sencillas: con un esquema de tabla plano, el modelo puede mapear preguntas directas a SELECT con filtros, siempre que se disponga de pesos entrenados.
-- Integración en pipelines de datos de bajo coste: por su tamaño, puede desplegarse en CPU para tareas de traducción pregunta-SQL de baja latencia en tablas pequeñas.
-- Benchmarking de referencia: útil como línea base minúscula frente a modelos text-to-SQL mayores para medir la relación entre tamaño y calidad.
-- Docencia sobre arquitecturas GPT: su configuración compacta y explícita facilita explicar atención causal, tokenización BPE y objetivos de entrenamiento.
-- Pruebas de prompt engineering para text-to-SQL: permite comparar formatos de instrucción y base en un modelo pequeño antes de escalar a modelos mayores.
+- **Generacion de SQL para consultas de negocio sobre tablas planas**: el modelo traduce preguntas como "List employees with salary greater than 50000" a consultas SELECT con clausulas WHERE, aprovechando su entrenamiento sobre WikiSQL.
+- **Asistentes de consulta en aplicaciones de BI internas**: integracion en herramientas donde el usuario escribe una pregunta y el modelo devuelve un SQL acotado a un esquema sencillo, con latencia minima al tener solo 30 millones de parametros.
+- **Prototipado rapido en entornos de investigacion**: util como baseline ligero para experimentos de text-to-SQL en CPU, permitiendo ciclos de iteracion rapidos sin necesidad de GPUs.
+- **Ejecucion en dispositivos con recursos muy limitados**: despliegue en portatiles, Raspberry Pi o CPUs sin GPU, dado el escaso consumo de memoria del modelo.
+- **Filtrado o autocompletado de consultas**: uso como componente generativo previo a un validador SQL y a un motor de bases de datos, reduciendo carga sobre modelos mayores.
+- **Generacion de datos sinteticos de entrenamiento**: producir pares pregunta-SQL para ampliar datasets de text-to-SQL en tareas de bajo presupuesto.
+- **Integracion educativa**: demostracion de un pipeline completo text-to-SQL entrenado desde cero, con codigo de carga e inferencia incluido en la model card.
 
 ## Benchmarks y rendimiento
 
-El model-index declara una entrada para SQLGPT-30M con la lista de resultados vacía. No se han publicado resultados de benchmarks en la información disponible.
+La model card declara un `model-index` con el nombre `SQLGPT-30M` pero con la lista de resultados vacia. Por tanto:
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se dispone de cifras de ejecucion exacta, HumanEval, MMLU, GSM8K, Spider ni WikiSQL test accuracy declaradas por el autor en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; un modelo de ~30M parámetros en fp32 ocupa alrededor de 120 MB de pesos, y en fp16 unos 60 MB, más el overhead de activaciones y tokenizador.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; funciona también en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: el uso documentado es mediante la librería propia `sqlgpt` (SQLGPT.from_pretrained) en CPU o GPU; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada para inferencia**: con aproximadamente 30 millones de parametros, en punto flotante de 32 bits ocupa ~120 MB de pesos; en float16 ~60 MB. La KV cache para 512 tokens con 8 capas y 512 dimensiones es muy reducida (unos pocos MB). Cabe holgadamente en cualquier GPU comercial.
+- **GPU recomendadas**: cualquier GPU con al menos ~1 GB de memoria libre es suficiente (GTX 1050, RTX 2060, RTX 3060, RTX 4090, A100, H100). El modelo esta disenado mas para CPU que para GPU de gran escala.
+- **Cabe en GPU de consumo**: si, en practicamente todas las consumer GPU disponibles, e incluso en CPUs modernas con inferencia en PyTorch.
+- **Opciones de despliegue**: la model card proporciona una implementacion PyTorch propia (`GPT` class) que carga `pytorch_model.bin` desde Hugging Face Hub. No se documentan conversiones a GGUF, ONNX, ni integraciones con vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SQLGPT-30M | ~30M | 512 | MIT | Hugging Face (pesos sin entrenar) | Entrenado desde cero para WikiSQL |
-| Alternativas text-to-SQL de tamaño pequeño | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| SQLGPT-30M | ~30M | 512 | Text-to-SQL (WikiSQL) | MIT | Hugging Face (`pranjalsaini/SQLGPT-30M`) |
+| SQLGPT-15M | ~15M | 512 (segun repos hermanos del autor) | Text-to-SQL (WikiSQL) | MIT (presumible, misma familia) | Hugging Face (`pranjalsaini/SQLGPT-15M`) |
+| SQLGPT-10M | ~10M | 512 (segun repos hermanos del autor) | Text-to-SQL (WikiSQL) | MIT (presumible, misma familia) | Hugging Face (`pranjalsaini/SQLGPT-10M`) |
 
-No se dispone de información sobre modelos comparables en la documentación facilitada.
+No se dispone en la informacion proporcionada de comparativas detalladas con otros modelos de text-to-SQL de la misma categoria en parametros, contexto y rendimiento. La comparativa se limita a los modelos hermanos del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Los pesos incluidos en la release son iniciales y no entrenados; el modelo no produce SQL útil sin sustituir pytorch_model.bin por un checkpoint entrenado.
-- Entrenado exclusivamente sobre WikiSQL, por lo que su generalización a esquemas reales complejos (joins, subconsultas, múltiples tablas) es muy limitada.
-- Ventana de contexto de 512 tokens, insuficiente para esquemas de bases de datos grandes.
-- Solo soporta inglés.
-- Modelo muy pequeño (~30M parámetros), con capacidad de razonamiento y generalización reducida.
-- Riesgo de alucinación y de generar SQL sintácticamente inválido o semánticamente incorrecto.
-- No se documentan sesgos específicos, pero al entrenarse sobre WikiSQL puede heredar los sesgos y la distribución de ese dataset.
-- Licencia MIT, que permite uso comercial, pero sin garantías de calidad ni de idoneidad para producción.
-- No se documentan métricas de evaluación ni datos de entrenamiento en tokens, lo que dificulta valorar su calidad real.
+- **Nicho muy restringido**: entrenado sobre WikiSQL, por lo que su rendimiento fuera de esquemas simples de una sola tabla (joins, subconsultas, esquemas complejos tipo Spider) sera previsiblemente pobre.
+- **Solo ingles**: no soporta castellano ni otros idiomas en la informacion disponible.
+- **Contexto corto (512 tokens)**: limita el tamano del esquema y de la pregunta que pueden incluirse en el prompt, lo que restringe casos de uso con multiples tablas o descripciones extensas.
+- **Riesgo de alucinacion**: como todo modelo generativo entrenado en un dominio acotado, puede producir columnas y tablas inexistentes o SQL sintacticamente valido pero semanticamente incorrecto.
+- **Bajo volumen de uso**: 55 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia empirica publica sobre robustez, sesgos y calidad.
+- **Sesgos**: no documentados explicitamente; el dataset de entrenamiento WikiSQL puede introducir sesgos propios del dominio y del idioma.
+- **Licencia MIT**: permite uso comercial sin restricciones relevantes, aunque conviene verificar la licencia del dataset subyacente WikiSQL para casos de redistribucion.
+- **Sin benchmarks publicados**: no hay cifras oficiales de exact match ni execution accuracy declaradas por el autor.
+- **Caveat de la implementacion**: la carga de pesos requiere usar la clase `GPT` incluida en la model card (con configuracion y tokenizador descargados del repo), ya que no es un formato compatible directamente con bibliotecas estandar como `transformers`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pranjalsaini/SQLGPT-30M
-- Dataset WikiSQL en Hugging Face: https://huggingface.co/datasets/shahrukhkhan/wikisql
+- Repositorios relacionados del autor: https://huggingface.co/pranjalsaini/SQLGPT-10M y https://huggingface.co/pranjalsaini/SQLGPT-15M
+- Dataset WikiSQL referenciado por la model card: https://huggingface.co/datasets/shahrukhkhan/wikisql

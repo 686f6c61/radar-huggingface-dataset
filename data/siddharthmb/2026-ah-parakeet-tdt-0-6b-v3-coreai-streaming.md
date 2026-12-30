@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene dos exportaciones en formato Core AI del modelo de reconocimiento automático del habla NVIDIA Parakeet TDT 0.6B v3, realizadas por el usuario siddharthmb para su uso en una aplicación de transcripción local en iOS y macOS. Cada carpeta de nivel superior es un bundle completo, cargable mediante la librería Swift CoreAISpeech del proyecto apple/coreai-models, con pesos en float16 y sin cuantización adicional ni ajuste fino.
+`2026.Ah.parakeet-tdt-0.6b-v3-coreai-streaming` es un export en formato Core AI del reconocedor de voz `nvidia/parakeet-tdt-0.6b-v3`, publicado por el usuario `siddharthmb`. No es un modelo entrenado desde cero: es una conversión a los formatos propietarios de Apple (`aimodel`, `aimodelc`) pensada para ejecutarse en el Neural Engine y la GPU de dispositivos iOS y macOS mediante la librería Swift `CoreAISpeech` del repositorio `apple/coreai-models`.
 
-El modelo base es un reconocedor de voz multilingüe de NVIDIA con arquitectura TDT (Token-and-Duration Transducer) y aproximadamente 0.6 mil millones de parámetros, de ahí el sufijo 0.6b. Las dos variantes se diferencian por la geometría de ventana de streaming: la de 150 frames (12 s de ventana total, 1.92 s de latencia) para transcripción en vivo durante la grabación, y la de 750 frames (60 s de ventana) para una segunda pasada de re-transcripción tras finalizar la grabación.
+El paquete incluye dos variantes de ventana deslizante: `streaming150` (150 frames de encoder de 80 ms, es decir, 12 s de ventana total con 1,92 s de latencia) para transcripción en vivo mientras se graba, y `streaming750` (750 frames, 60 s de ventana) para una segunda pasada de re-transcripción tras finalizar la grabación. Los pesos están en float16 sin cuantización adicional ni fine-tuning, y el repositorio ocupa 10,1 GB porque incluye los bundles planos, las versiones compiladas ahead-of-time para varios chips y los procesadores asociados.
 
-Su relevancia radica en que muestra el patrón de despliegue de un modelo ASR de NVIDIA en el ecosistema de Apple Core AI, con variantes compiladas ahead-of-time para macOS e iOS que reducen drásticamente el tiempo de carga en frío (de decenas de segundos a unos pocos segundos).
+Su relevancia es práctica: demuestra cómo llevar un modelo ASR de NVIDIA de 0,6 B de parámetros a inferencia local en dispositivos Apple con geometría de streaming explícita, sin depender de servidores. Es un artefacto de despliegue, no una contribución de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Token-and-Duration Transducer (TDT), exportada como tres programas Core AI: encoder, decoder_step y joint |
-| Parametros totales | Aproximadamente 0.6B (modelo base nvidia/parakeet-tdt-0.6b-v3) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Ventana de streaming fija: 150 frames encoder (12 s, 80 ms/frame) en streaming150; 750 frames (60 s) en streaming750 |
-| Tipos de cuantizacion | float16 (sin cuantizacion adicional); los .aimodelc son compilados ahead-of-time, no cuantizados |
-| Idiomas soportados | Multilingue segun el modelo base (NVIDIA Parakeet TDT 0.6B v3); lista concreta no disponible en la informacion proporcionada |
-| Licencia | CC-BY-4.0 (licencia del modelo base NVIDIA); el repositorio no indica licencia propia |
-| Formato de pesos | Core AI program assets: .aimodel (y .aimodelc compilados ahead-of-time), mas metadata.json y carpeta processor/ |
+| Arquitectura | TDT (Token-and-Duration Transducer) sobre encoder NeMo/Conformer; exportada a tres programas Core AI (encoder, decoder_step, joint) |
+| Parametros totales | 0,6 B (según el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de streaming: 150 frames (12 s) en `streaming150`; 750 frames (60 s) en `streaming750`; frames de 80 ms |
+| Tipos de cuantizacion | float16 (sin cuantización adicional; el repo incluye variantes compiladas pero no cuantizadas) |
+| Idiomas soportados | no disponible en la información proporcionada |
+| Licencia | no disponible |
+| Formato de pesos | Core AI: `.aimodel` (bundle plano) y `.aimodelc` (compilado ahead-of-time); carpetas `processor/` con tokenizer y extractor de features |
 
 ## Arquitectura y entrenamiento
 
-El modelo base NVIDIA Parakeet TDT 0.6B v3 emplea la arquitectura TDT (Token-and-Duration Transducer), una variante de los transducers de reconocimiento de voz que predice conjuntamente el token y su duración, lo que permite saltos temporales variables y reduce la latencia en decodificación. La exportación a Core AI divide el modelo en tres programas: encoder, decoder_step y joint, cada uno empaquetado como archivo .aimodel (o .aimodelc compilado).
+El modelo base es un transducer TDT (Token-and-Duration Transducer) de NVIDIA, una variante de RNN-T en la que el decoder predice conjuntamente el token y su duración, lo que reduce el número de pasos de decodificación frente a RNN-T clásico. El export divide el grafo en tres assets Core AI: `encoder`, `decoder_step` y `joint`, más un `metadata.json` con la configuración del modelo y la geometría de streaming (contexto izquierdo, chunk y contexto derecho en frames de 80 ms).
 
-No hay información sobre el entrenamiento del modelo base en la documentación proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO). El dataset citado en los tags, openslr/librispeech_asr, aparece como referencia de evaluación o ejemplo, no como datos de entrenamiento. La exportación se realizó con la receta sin modificar `models/parakeet/export.py` del repositorio apple/coreai-models en el commit 505a54a, con `--streaming --dtype float16` y geometrías de contexto izquierdo, chunk y derecho de 126/12/12 para streaming150 y 250/250/250 para streaming750.
+No hay entrenamiento nuevo en este repositorio: los pesos provienen de `nvidia/parakeet-tdt-0.6b-v3` y se exportan a float16. La model card menciona `openslr/librispeech_asr` como dataset asociado, pero no detalla composición, número de tokens ni si hubo RLHF o DPO. La única modificación técnica documentada respecto al export original es que, en los bundles para Neural Engine, la entrada `attention_mask` del encoder pasa de booleana a float16 (comparación con 0,5 antes del grafo), necesaria para que el compilador de Core AI genere un asset cargable; en PyTorch las salidas en frames válidos coinciden hasta cinco decimales. También se completa la lista de constantes del `manifest.plist` de cada asset, porque `coreai-build` omitía pesos del Neural Engine cuando otra parte del modelo usaba una constante almacenada y la carga fallaba con `failedToSpecialize`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en streaming, con ventana de contexto fija y latencia controlada.
-- Transcripción en vivo durante la grabación (variante streaming150, latencia de 1.92 s).
-- Re-transcripción de audio completo en una segunda pasada con ventana de 60 s (variante streaming750).
-- Multilingüismo heredado del modelo base NVIDIA Parakeet TDT 0.6B v3.
-- Ejecución local en dispositivo (on-device) en iOS y macOS mediante Core AI de Apple.
-- Variantes compiladas ahead-of-time (.aimodelc) para reducir el tiempo de carga en frío.
-- No se mencionan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento explícito.
+- Reconocimiento automático de voz (ASR) en streaming y en modo offline por ventanas.
+- Transcripción en vivo con latencia de 1,92 s en la variante `streaming150` (chunk de 0,96 s más contexto derecho de 0,96 s).
+- Re-transcripción de audio ya grabado con ventana de 60 s en `streaming750`, pensada como segunda pasada de mayor precisión.
+- Decodificación TDT con predicción conjunta de token y duración.
+- Ejecución local en dispositivo con aceleración por Neural Engine o GPU vía Core AI.
+- Carga de bundles compilados ahead-of-time para reducir el tiempo de primera carga (de 41,4 s a 3,4 s en M3 con `streaming150`, y de 50,2 s a 7,6 s con `streaming750`, en una única ejecución medida).
+- No se documentan capacidades de traducción, diarización, timestamps por palabra, tool calling ni multimodalidad.
 
 ## Casos de uso
 
-- Transcripción en vivo en apps de notas de voz en iOS/macOS: la variante streaming150 permite mostrar texto mientras se graba con una latencia de 1.92 s, adecuada para dictado y notas rápidas.
-- Re-transcripción de calidad tras finalizar la grabación: la variante streaming750 re-procesa el audio completo con una ventana de 60 s para mejorar la precisión de la transcripción final.
-- Subtitulado de reuniones o entrevistas grabadas en local: el modelo procesa el audio en el dispositivo sin enviar datos a la nube, lo que resulta útil en contextos con requisitos de privacidad.
-- Búsqueda de texto en archivos de audio: transcribir grabaciones almacenadas localmente para indexarlas y permitir búsquedas por contenido.
-- Accesibilidad en dispositivos Apple: subtítulos en tiempo real para personas con discapacidad auditiva en conversaciones presenciales o contenido reproducido.
-- Dictado por voz en aplicaciones de productividad: integración en editores de texto o apps de correo mediante la librería CoreAISpeech, con carga rápida gracias a los bundles compilados ahead-of-time.
-- Procesamiento por lotes de audio en macOS: usar la variante streaming750 para transcribir lotes de archivos de audio con ventanas largas y menor número de cortes.
+- Transcripción en vivo en una app iOS de notas de voz: el bundle `streaming150` procesa el audio mientras se graba con 1,92 s de latencia, adecuado para subtítulos o dictado en tiempo real sin salir del dispositivo.
+- Segunda pasada de precisión tras finalizar la grabación: `streaming750` re-transcribe el audio completo con una ventana de 60 s, corrigiendo errores de la pasada en streaming antes de guardar la transcripción final.
+- Dictado offline en macOS: los bundles compilados para `h15g` (M3) cargan en 3,4-7,6 s en frío y permiten dictado sin conexión en apps de escritorio.
+- Procesamiento de reuniones largas por segmentos: encadenando ventanas de 60 s con solapamiento se cubren grabaciones de varios minutos manteniendo el consumo de memoria acotado al tamaño de la ventana.
+- Integración en pipelines de accesibilidad: subtitulado local de contenido de audio en apps para personas con discapacidad auditiva, sin enviar audio a servidores.
+- Evaluación de despliegue en dispositivo: el repositorio sirve como referencia para medir coste de carga en frío frente a caché (0,8 s y 1,4 s en Neural Engine; 0,4 s y 0,5 s en GPU, según las pruebas del autor en un iPhone 17 Pro).
+- Prototipado de ASR embebido en Swift: la librería `CoreAISpeech` carga los bundles directamente, lo que facilita comparar geometrías de streaming sin reescribir el pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta mediciones de tiempo de carga en frío de los bundles compilados frente a los no compilados (por ejemplo, 3.4 s frente a 41.4 s en streaming150, y 7.6 s frente a 50.2 s en streaming750, en una ejecución sobre un Mac con arquitectura h15g), así como una verificación de transcripción idéntica en una utterance de LibriSpeech test-clean.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se midió word error rate en ningún bundle compilado; las únicas comprobaciones son cualitativas (transcripción idéntica al bundle plano en un clip de 20 s con 14 palabras y en una utterance de LibriSpeech) y tiempos de carga en frío y en caché en un iPhone 17 Pro (iOS 27.3.1) y un Mac con M3.
 
 ## Requisitos de hardware
 
-- Cada bundle ocupa aproximadamente 1.2 GB en disco; el repositorio completo ocupa 7.5 GB.
-- Pesos en float16, sin cuantización adicional; no se dispone de estimaciones de VRAM para GPU convencionales porque el formato Core AI está orientado a Apple Silicon y Neural Engine/GPU de Apple.
-- Hardware objetivo: Mac con arquitectura h15g (verificado) e iPhone con arquitectura h17p (esperado iPhone 17 Pro, no confirmado en dispositivo).
-- En iOS, las arquitecturas h16p, h17p y h18p requieren compilación con `--preferred-compute gpu` y carga con `SpecializationOptions(preferredComputeUnitKind: .gpu)`; el compilador del Neural Engine falla con la opción por defecto.
-- Despliegue: librería CoreAISpeech del repositorio apple/coreai-models; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia de streaming: 1.92 s en la variante streaming150 (chunk + contexto derecho de 12 + 12 frames a 80 ms/frame).
-- Throughput: no disponible.
+- Tamaño de cada bundle: 1,2 GB en float16; el repositorio completo ocupa 10,1 GB por incluir bundles planos y compilados.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; por el tamaño del bundle, del orden de 1,2-2 GB de memoria residente.
+- GPU y aceleradores recomendados: Neural Engine o GPU de chips Apple. Los bundles compilados están etiquetados por arquitectura: `h16p` (A17 Pro), `h17p` (A18 y A18 Pro), `h18p` (A19 y A19 Pro), `h15g` (M3).
+- Compatibilidad con GPU de consumo: no aplica; el formato Core AI es específico de Apple y no se ejecuta en GPUs NVIDIA o AMD.
+- Opciones de despliegue: Core AI en iOS y macOS mediante `CoreAISpeech` (Swift); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia de streaming de 1,92 s en `streaming150`; tiempos de carga medidos en un iPhone 17 Pro con iOS 27.3.1: en frío 17 s (streaming150) y 24,5 s (streaming750) con Neural Engine, 4,5 s y 4,0 s con GPU; en caché 0,8 s y 1,4 s con Neural Engine, 0,4 s y 0,5 s con GPU. En M3 con bundles compilados: 3,4 s frente a 41,4 s (streaming150) y 7,6 s frente a 50,2 s (streaming750). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / ventana | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| siddharthmb/2026.Ah.parakeet-tdt-0.6b-v3-coreai-streaming (este) | ~0.6B | 12 s (streaming150) / 60 s (streaming750) | Core AI (.aimodel, .aimodelc) | CC-BY-4.0 (base) | Hugging Face, 356 descargas |
-| nvidia/parakeet-tdt-0.6b-v3 | ~0.6B | No disponible en la información proporcionada | Pesos NVIDIA (no especificado aquí) | CC-BY-4.0 | Hugging Face (modelo base) |
-| Otras alternativas ASR de ~0.6B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `siddharthmb/2026.Ah.parakeet-tdt-0.6b-v3-coreai-streaming` | 0,6 B | 12 s o 60 s por ventana | Core AI (`.aimodel`, `.aimodelc`) | no disponible | Hugging Face, solo Apple |
+| `nvidia/parakeet-tdt-0.6b-v3` | 0,6 B | no disponible en la información proporcionada | NeMo / PyTorch | no disponible | Hugging Face, multiplataforma |
+| Whisper (variantes pequeñas) | 39 M - 244 M | 30 s fijas | PyTorch, GGUF, Core ML | MIT (según versión) | Amplia, multiplataforma |
 
-No se dispone de datos suficientes en la información proporcionada para comparar rendimiento con alternativas concretas.
+La comparación con Whisper es solo orientativa: no se dispone de datos de WER del modelo base ni de este export, por lo que no es posible establecer una comparativa de rendimiento. La diferencia clave frente a `nvidia/parakeet-tdt-0.6b-v3` es el formato: este export solo funciona en dispositivos Apple con Core AI, mientras que el original se ejecuta en entornos NeMo/PyTorch.
 
 ## Limitaciones y advertencias
 
-- La licencia del repositorio no está indicada explícitamente; el uso queda sujeto a la licencia CC-BY-4.0 del modelo base NVIDIA, que exige atribución.
-- Los bundles compilados ahead-of-time (.aimodelc) son experimentales: solo deben usarse en dispositivos cuya `AIModel.deviceArchitectureName` coincida con la arquitectura compilada, y es necesario un fallback seguro porque una carga fallida puede abortar el proceso (fallo en `libODIECompiler` observado en macOS 27) en lugar de lanzar un error capturable.
-- Las variantes para iOS (h17p) no han sido probadas en dispositivo; solo se ha verificado la compilación.
-- El modelo está orientado exclusivamente al ecosistema Apple Core AI; no es directamente utilizable en otros runtimes sin reconversión.
-- La ventana de streaming es fija: 12 s en streaming150 y 60 s en streaming750, lo que limita el contexto disponible en cada pasada.
-- No hay información sobre sesgos, tasas de alucinación ni cobertura lingüística concreta en la documentación proporcionada.
-- El rendimiento en precisión (WER) no está documentado en el repositorio.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; hay que consultar la licencia del modelo base `nvidia/parakeet-tdt-0.6b-v3` antes de distribuirlo.
+- Idiomas soportados no documentados en esta ficha; el modelo base puede tener cobertura multilingüe, pero no se detalla aquí.
+- Los bundles compilados solo cargan en la arquitectura para la que se compilaron (`AIModel.deviceArchitectureName` debe coincidir); en cualquier otro caso hay que usar los bundles planos.
+- Los bundles para Neural Engine fallan con `failedToSpecialize` si se selecciona `.cpuOnly`; para CPU hay que usar los bundles planos.
+- Un fallo de carga de un `.aimodelc` dañado puede abortar el proceso dentro del compilador de Core AI en macOS 27 en lugar de lanzar un error capturable; se recomienda un mecanismo de fallback seguro entre lanzamientos.
+- Los bundles planos para Neural Engine dejan un archivo de unos 1,1 GB en la carpeta temporal en cada carga, incluso con el modelo en caché; los bundles Neural Engine del repositorio no.
+- La validación es muy limitada: un clip de 20 s con 14 palabras en iPhone y una utterance de LibriSpeech en M3; no hay medición de WER.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un modelo ASR, los errores se manifiestan como sustituciones, omisiones o inserciones de texto.
+- El repositorio mezcla bundles planos y compilados en un mismo árbol de 10,1 GB; hay que seleccionar la carpeta correcta para cada dispositivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/siddharthmb/2026.Ah.parakeet-tdt-0.6b-v3-coreai-streaming
-- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Repositorio apple/coreai-models: https://github.com/apple/coreai-models
-- Commit de la receta de exportación: https://github.com/apple/coreai-models/commit/505a54a4f578ad91c98be20f0570266178692d77
+- Modelo en Hugging Face: https://huggingface.co/siddharthmb/2026.Ah.parakeet-tdt-0.6b-v3-coreai-streaming
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Librería Core AI de Apple: https://github.com/apple/coreai-models
 - Documentación de compilación ahead-of-time de Core AI: https://developer.apple.com/documentation/coreai/compiling-core-ai-models-ahead-of-time
+- Dataset asociado: https://huggingface.co/datasets/openslr/librispeech_asr

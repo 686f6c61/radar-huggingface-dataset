@@ -2,111 +2,111 @@
 
 ## Resumen
 
-Rangsiman TTS es un modelo de sintesis de voz (text-to-speech) para tailandes desarrollado por thasaladev, obtenido mediante fine-tuning de hexgrad/Kokoro-82M. Su caracteristica principal es el despliegue ligero: el modelo se distribuye como un unico fichero ONNX de 82,9 MB con pesos cuantizados a int8 y ejecucion en float, pensado para funcionar tanto en local como en el navegador mediante onnxruntime-web. La version actual es 3.0-preview.
+Rangsiman TTS es un modelo de síntesis de voz (text-to-speech) en tailandés, desarrollado por el usuario thasaladev y publicado en Hugging Face. Está afinado a partir del modelo base hexgrad/Kokoro-82M y distribuido como un único archivo ONNX de 82,9 MB con pesos cuantizados a int8 y cálculo en flotante, pensado tanto para ejecución local en CPU como para ejecución en navegador mediante onnxruntime-web.
 
-El modelo resuelve la sintesis de voz en tailandes con un tamano reducido y bajo coste computacional: 0,48 s por frase en CPU (Apple M4 Pro) con un factor de tiempo real de 0,13, y un factor de tiempo real de aproximadamente 0,4 en Chromium con WebAssembly y 4 hilos. Incluye 4 voces sinteticas (2 femeninas, 2 masculinas) sin clonacion de voz, salida a 24 kHz mono y gestion de textos largos mediante division por puntuacion.
+El problema que resuelve es la conversión de texto tailandés a audio hablado con un consumo de recursos muy reducido: cuatro voces sintéticas (dos femeninas y dos masculinas, sin clonación de voz), 24 kHz mono y un tasa de error de caracteres (CER) medio de 0,062 sobre 69 frases. La versión 3.0.1-preview corrige la lectura de horas, números de teléfono, unidades, el carácter ๆ y 2.685 palabras tailandesas.
 
-Es relevante porque sustituye la version 2.0 (basada en Supertonic-3) por una arquitectura derivada de Kokoro-82M con aproximadamente la mitad de errores de caracter, reduce el tamano del fichero y simplifica la licencia a Apache-2.0, lo que elimina las restricciones de uso de OpenRAIL-M y facilita el uso comercial.
+Su relevancia actual radica en la combinación de licencia Apache-2.0 sin restricciones de uso, tamaño mínimo (82,9 MB) y capacidad de funcionar en el navegador o en CPU doméstica con un factor de tiempo real de 0,13 en un Apple M4 Pro (0,48 s por frase). Es un modelo de nicho, limitado al tailandés y con solo cuatro voces predefinidas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Kokoro-82M (modelo TTS neuronal con entrada de tokens y estilo de voz); detalles internos no disponibles |
-| Parametros totales | No disponible (modelo base Kokoro-82M; el repo ocupa 0,5 GB, fichero ONNX de 82,9 MB en int8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Maximo 512 tokens de entrada (`input_ids` [1, T]), con 0 en ambos extremos |
-| Tipos de cuantizacion | Pesos int8 almacenados y computo en float; soporte de `session.disable_quant_qdq=1` para descomprimir pesos en carga |
-| Idiomas soportados | Tailandes (modelo entrenado y evaluado solo en tailandes); los tags de Hugging Face listan th, en, ko, vi |
+| Arquitectura | no disponible (modelo derivado de Kokoro-82M, formato ONNX) |
+| Parametros totales | no disponible (el modelo base Kokoro-82M tiene aproximadamente 82 M de parámetros; el repositorio pesa 0,5 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (entrada de tokens con máximo de 512 tokens; los textos largos se trocean por puntuación) |
+| Tipos de cuantizacion | int8 (pesos int8, cómputo en float32) |
+| Idiomas soportados | tailandés (th). La model card indica que la versión 3.0.1 es únicamente tailandesa; los metadatos de Hugging Face listan además en, ko y vi |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnx/model.onnx`); runtime Python incluido (`rangsiman_tts.py`, `rangsiman_g2p.py`, `thai_frontend.py`) |
+| Formato de pesos | ONNX (`onnx/model.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de hexgrad/Kokoro-82M, fine-tuneado para tailandes. La interfaz ONNX expone `input_ids` [1, T] int64 (maximo 512 tokens, con 0 en los extremos), `style` [1, 256] float32 (un vector de estilo por voz, almacenado en `voices.json`) y `speed` [1] float32, igual a `pace` multiplicado por la velocidad del usuario. Las salidas son `waveform` [S] y `durations` [T] en tramas de 25 ms. Los textos tailandeses no pueden introducirse directamente: deben pasar por el front end incluido (`thai_frontend.py`, `rangsiman_g2p.py`), que convierte consonantes tailandesas, consonantes finales y vocales con tono a ids de token definidos en `tokens.json`. El sample rate y el parametro `pace` se configuran en `config.json`.
+No se proporciona en la información disponible el detalle del backbone del modelo. Se sabe que es un fine-tuning de hexgrad/Kokoro-82M para tailandés y que la versión 3 arranca desde Kokoro-82M en lugar de Supertonic-3 (usado en la v2.0), lo que según el autor reduce aproximadamente a la mitad los errores de caracteres con un archivo más pequeño. Los pesos se almacenan como enteros de 8 bits y se calculan en punto flotante; la sesión de ONNX Runtime permite desempaquetar los pesos una sola vez al cargar con `session.disable_quant_qdq=1`.
 
-El entrenamiento utiliza 45,75 horas de voz sintetica tailandesa (15.591 clips) generadas con MOSS-TTS v1.5 (Apache-2.0); la model card se interrumpe en ese punto y no detalla la composicion completa del dataset, el numero total de tokens de entrenamiento ni si se aplicaron RLHF o DPO. La evaluacion se realizo con transcripciones de Whisper-medium sobre 69 frases tailandesas, cada voz leyendo cada frase, con el runtime Python del repositorio a velocidad por defecto.
+La interfaz ONNX recibe `input_ids` con forma [1, T] int64 (un 0 en ambos extremos y máximo 512 tokens), un vector `style` de forma [1, 256] float32 por voz y `speed` de forma [1] float32. Devuelve `waveform` [S] y `durations` [T] en tramas de 25 ms. Las voces se definen con un estilo de 256 números cada una en `voices.json`, los tokens en `tokens.json` y la velocidad base (`pace`) en `config.json`. El front-end tailandés incluye un diccionario de 2.685 pronunciaciones corregidas (`th_pron.json`) que se aplica antes del diccionario de FastThaiG2P. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz en tailandes a 24 kHz mono con 4 voces sinteticas: kanya y mint (femeninas), kawin y korn (masculinas).
-- Control de velocidad entre 0,5 y 2 (1,0 por defecto, la velocidad con mejor puntuacion); la velocidad real es `pace` por la velocidad del usuario.
-- Division automatica de textos largos por puntuacion y espacios, con pausas breves entre fragmentos.
-- Ejecucion en CPU con ONNX Runtime, incluido modo `low_memory=True` (unos 470 MB de RAM frente a 690 MB, algo mas lento) y limite de hilos con `threads=N`.
-- Despliegue en navegador mediante onnxruntime-web y WebAssembly.
-- No soporta clonacion de voz.
-- No es un modelo de texto: no realiza generacion de lenguaje, razonamiento, codigo ni tool calling.
+- Síntesis de voz en tailandés a 24 kHz mono a partir de texto.
+- Cuatro voces sintéticas: kanya y mint (femeninas), kawin y korn (masculinas). No permite clonación de voz.
+- Normalización de lectura de horas, números de teléfono, unidades, el carácter ๆ y un diccionario de 2.685 palabras corregidas.
+- Control de velocidad entre 0.5 y 2.0, con 1.0 como valor por defecto (el puntuado con mejor CER).
+- Troceado automático de textos largos por puntuación y espacios, unidos con pausas breves.
+- Ejecución en CPU con onnxruntime y en navegador con WebAssembly/onnxruntime-web.
+- Control de hilos (`threads=4`) y modo de bajo consumo de memoria (`low_memory=True`, unos 470 MB de RAM frente a 690 MB).
+- No incluye idiomas distintos del tailandés en la versión 3.0.1; no dispone de capacidad multilingüe efectiva en esta versión.
 
 ## Casos de uso
 
-- Lectura de contenidos en tailandes en aplicaciones web: el modelo puede ejecutarse en el cliente con onnxruntime-web y WebAssembly (factor de tiempo real de aproximadamente 0,4 en Chromium con 4 hilos), lo que permite convertir texto a voz sin enviar datos a un servidor.
-- Asistentes de voz y agentes conversacionales en tailandes: con 4 voces y control de velocidad, se pueden asignar voces distintas por personaje o canal y ajustar el ritmo segun el contexto.
-- Anuncios y avisos de comercio electronico: frases como precios y condiciones de envio se sintetizan con un fichero ONNX de 82,9 MB y una licencia Apache-2.0 que permite uso comercial sin restricciones adicionales.
-- Audiolibros y boletines informativos: la division de textos largos por puntuacion con pausas breves permite procesar parrafos extensos sin gestion manual de fragmentos.
-- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla o extensiones que conviertan texto tailandes en voz a baja latencia en CPU (0,48 s por frase en Apple M4 Pro).
-- Sistemas embebidos con memoria limitada: con `low_memory=True` el consumo es de unos 470 MB de RAM, adecuado para mini-PC o entornos sin GPU.
-- Generacion masiva de audio de prueba: al ser deterministico con solo un pequeno ruido aleatorio anadido, permite producir datasets de audio tailandes sintetico para evaluacion o entrenamiento.
+- Atención al cliente automatizada en tailandés: el modelo puede sintetizar respuestas de un chatbot en audio para interacciones telefónicas o de voz, con cuatro voces diferenciadas por género y una latencia en CPU de 0,48 s por frase, adecuada para conversaciones en tiempo real si se usa una GPU o un CPU moderno.
+- Accesibilidad y lectura de contenido para personas con discapacidad visual: permite convertir artículos, correos o avisos en audio tailandés en un navegador sin servidor, gracias al formato ONNX y a la ejecución con onnxruntime-web.
+- Anuncios y avisos en comercios con números y precios: la versión 3.0.1 lee correctamente horas, números de teléfono y unidades, lo que la hace apta para anuncios del tipo "1,250 บาท" o "7 de la mañana" en sistemas de megafonía.
+- Locución de vídeos y contenido formativo de nicho: cuatro voces permiten narrar material didáctico o tutoriales en tailandés sin contratar locutores, con licencia Apache-2.0 que ampara el uso comercial.
+- Prototipado de aplicaciones de voz en el navegador: el ejecutable de 82,9 MB cabe en una carga web razonable y el factor de tiempo real en Chromium con WASM y 4 hilos es de aproximadamente 0,4.
+- Integración en dispositivos con recursos limitados: al necesitar entre 470 y 690 MB de RAM y funcionar en CPU con hilos configurables, es viable en Raspberry Pi, mini-PC o portátiles sin GPU dedicada.
+- Generación de audiolibros o notas de voz en lote: el troceado automático por puntuación permite procesar textos largos en segundo plano con baja huella de memoria.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de caracter (CER, menor es mejor) de transcripciones de Whisper-medium sobre 69 frases tailandesas, por voz:
+Medida: CER (character error rate, menor es mejor) de transcripciones con Whisper-medium sobre 69 frases tailandesas, sintetizadas con el runtime de Python del repositorio a velocidad por defecto.
 
-| Voz | Genero | CER |
+| Voz | Género | CER |
 |---|---|---|
-| korn กร | Masculina | 0,056 |
-| mint มินต์ | Femenina | 0,062 |
-| kanya กัญญา | Femenina | 0,063 |
-| kawin กวิน | Masculina | 0,065 |
+| korn กร | Masculina | 0,053 |
+| mint มินต์ | Femenina | 0,063 |
+| kanya กัญญา | Femenina | 0,065 |
+| kawin กวิน | Masculina | 0,066 |
 | Media | | 0,062 |
 
-Comparacion con otros modelos en las mismas frases y con la misma medida:
-
-| Modelo | CER | Tamano |
+| Modelo | CER | Tamaño |
 |---|---|---|
 | MakHamTTS (media de 2 voces) | 0,052 | 326 MB (fp32) |
 | MakHam Paradee | 0,058 | 8,5 MB (int8) |
-| Rangsiman TTS 3.0-preview | 0,062 | 82,9 MB |
+| Rangsiman TTS 3.0.1-preview | 0,062 | 82,9 MB |
 | Rangsiman TTS 2.0-preview (media de 10 voces) | 0,119 | 102,5 MB |
 
-Rendimiento medido en CPU Apple M4 Pro: 0,48 s por frase con los hilos por defecto de ONNX Runtime y 0,66 s con 4 hilos (20 frases). En Chromium con WebAssembly y 4 hilos, el factor de tiempo real es aproximadamente 0,4; con un hilo es aproximadamente 1,2, mas lento que tiempo real.
+El autor advierte de que la puntuación es ligeramente optimista porque el checkpoint y la velocidad por defecto se seleccionaron sobre esas mismas frases, que una de las 69 frases aparece dentro de dos clips de entrenamiento (sin ella la media sigue siendo 0,062) y que Whisper-medium comete errores ortográficos en tailandés incluso con grabaciones de personas reales. El modelo añade ruido aleatorio leve, por lo que dos ejecuciones difieren ligeramente (una ejecución anterior del mismo archivo dio 0,060).
+
+Rendimiento: 0,48 s por frase en CPU Apple M4 Pro con los hilos por defecto y 0,66 s con 4 hilos (20 frases); factor de tiempo real 0,13. En Chromium en la misma máquina con WebAssembly y 4 hilos, factor de tiempo real aproximado de 0,4; con un hilo, aproximadamente 1,2 (más lento que tiempo real).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU sin GPU: el modelo esta disenado para ejecucion en CPU con ONNX Runtime.
-- Memoria RAM: 690 MB por defecto, aproximadamente 470 MB con `low_memory=True`.
-- GPU recomendadas: no disponibles; la model card no documenta ejecucion en GPU ni requisitos de VRAM.
-- Cabe en cualquier equipo de escritorio y en portatiles con CPU moderna; validado en Apple M4 Pro.
-- Despliegue: ONNX Runtime en Python (runtime incluido en el repositorio) y onnxruntime-web en navegador mediante WebAssembly.
-- Latencia: 0,48 s por frase en Apple M4 Pro (factor de tiempo real 0,13); en navegador, factor de tiempo real de aproximadamente 0,4 con 4 hilos y aproximadamente 1,2 con un hilo.
+- VRAM: no requiere GPU; el modelo está diseñado para CPU.
+- RAM: aproximadamente 690 MB por defecto y unos 470 MB con `low_memory=True` (algo más lento).
+- GPU recomendadas: no aplica ni se documentan; el modelo se distribuye en ONNX para CPU y navegador.
+- Cabe en hardware de consumo: sí, en cualquier equipot con CPU moderna, incluidos portátiles; el modelo es de 82,9 MB.
+- Opciones de despliegue: onnxruntime (Python) y onnxruntime-web (WebAssembly en navegador). El runtime Python se distribuye en el propio repositorio (`rangsiman_tts.py`, `rangsiman_g2p.py`, `th_fix.py`, `thai_frontend.py`), con dependencias `huggingface_hub`, `onnxruntime`, `numpy`, `pythainlp>=5.0` y `pythaitts==1.0.0`.
+- Latencia y throughput: 0,48 s por frase en Apple M4 Pro con hilos por defecto; 0,66 s con 4 hilos; RTF 0,13 en CPU y ~0,4 en navegador con WASM y 4 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | CER (69 frases) | Tamano | Licencia | Disponibilidad |
+| Modelo | CER (mismas 69 frases) | Tamaño | Licencia | Contexto / formato |
 |---|---|---|---|---|
-| Rangsiman TTS 3.0-preview | 0,062 (media de 4 voces) | 82,9 MB (int8) | Apache-2.0 | ONNX, Python y navegador |
-| MakHamTTS | 0,052 (media de 2 voces) | 326 MB (fp32) | No disponible | No disponible |
-| MakHam Paradee | 0,058 | 8,5 MB (int8) | No disponible | No disponible |
-| Rangsiman TTS 2.0-preview | 0,119 (media de 10 voces) | 102,5 MB | No disponible | Revision `v2.0-preview` |
+| Rangsiman TTS 3.0.1-preview | 0,062 | 82,9 MB | Apache-2.0 | ONNX int8, ejecución en CPU y navegador |
+| MakHamTTS | 0,052 | 326 MB (fp32) | no disponible | no disponible |
+| MakHam Paradee | 0,058 | 8,5 MB (int8) | no disponible | no disponible |
+| Rangsiman TTS 2.0-preview | 0,119 | 102,5 MB | OpenRAIL-M (en v2.0) | ONNX |
 
-El modelo base, hexgrad/Kokoro-82M, esta en la misma familia pero no esta entrenado para tailandes; no se dispone de datos comparativos con el en estas frases.
+Rangsiman TTS 3.0.1 está por detrás de MakHamTTS y MakHam Paradee en CER, pero destaca por la licencia Apache-2.0, el tamaño intermedio y la capacidad de ejecución en navegador. No se dispone de datos comparativos de otros parámetros (voces, idiomas, latencia) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Version preview: las puntuaciones provienen de un transcriptor automatico; aparte de escuchas informales del autor, hablantes nativos no han valorado esta version.
-- Sesgo de evaluacion: el checkpoint de entrenamiento y la velocidad por defecto se eligieron sobre las mismas 69 frases de evaluacion, por lo que la puntuacion es ligeramente optimista. Una de las 69 frases aparece tambien en dos clips de entrenamiento (sin ella, la media sigue siendo 0,062).
-- Ruido de evaluacion: Whisper-medium comete errores ortograficos en tailandes incluso con grabaciones de personas reales (escribio correctamente "สถานการณ์" en 0 de 12 clips de Common Voice), por lo que una voz perfecta no obtendria CER 0.
-- No determinismo: el modelo anade un pequeno ruido aleatorio; dos ejecuciones difieren ligeramente (una ejecucion anterior del mismo fichero puntuo 0,060).
-- Idioma: pese a que los tags listan th, en, ko y vi, la model card indica que la version 3 es solo tailandes; los textos deben pasar por el front end incluido y no se aceptan letras tailandesas directamente como entrada.
-- Sin clonacion de voz: solo 4 voces sinteticas prefijadas.
-- Cambios incompatibles respecto a v2.0: las diez voces anteriores desaparecen y `synthesize()` cambia de firma; el codigo de v2.0 requiere modificaciones o fijar `revision="v2.0-preview"`.
-- Rendimiento en navegador con un solo hilo: factor de tiempo real de aproximadamente 1,2, mas lento que tiempo real.
-- Licencia: Apache-2.0, sin restricciones de uso comercial conocidas. La model card no detalla la licencia de los datos sinteticos empleados aparte de indicar que se generaron con MOSS-TTS v1.5 (Apache-2.0), y el detalle de la fuente del dataset queda incompleto en la documentacion publicada.
+- Es una versión preview: las puntuaciones proceden de un transcriptor automático y, salvo escuchas informales del autor, hablantes nativos no han valorado esta versión.
+- Los datos de evaluación se solapan parcialmente con el conjunto de entrenamiento (una frase de 69 aparece en dos clips), lo que sesga la métrica al alza.
+- El modelo introduce ruido aleatorio leve: dos ejecuciones del mismo texto difieren ligeramente.
+- Solo dispone de cuatro voces sintéticas y de un único idioma, el tailandés; no incluye los otros idiomas de Supertonic-3 ni soporta clonación de voz.
+- La generación añade errores de carácter residuales (CER medio de 0,062), por lo que no es adecuada para lectura de contenidos con alta exigencia fonética sin revisión.
+- En navegador con un solo hilo la inferencia es más lenta que tiempo real (RTF ~1,2).
+- La API cambió respecto a la v2.0: las diez voces anteriores ya no existen y `synthesize()` devuelve `(samples, sample_rate)`. El código antiguo debe volver a la revisión `v2.0-preview`.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución propias de esta licencia.
+- Los metadatos de Hugging Face listan idiomas en, ko y vi, contradiciendo la model card, que declara la versión 3.0.1 como solo tailandesa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thasaladev/rangsiman-tts
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
-- MakHamTTS: https://huggingface.co/pythainlp/MakHamTTS
-- Revision anterior: https://huggingface.co/thasaladev/rangsiman-tts/tree/v2.0-preview
-- Muestras de audio: https://huggingface.co/thasaladev/rangsiman-tts/tree/main/samples
-- No se han encontrado paper, blog ni repositorio adicionales en la informacion disponible.
+- Modelo comparativo MakHamTTS: https://huggingface.co/pythainlp/MakHamTTS
+- Banner del modelo: https://huggingface.co/thasaladev/rangsiman-tts/resolve/main/assets/banner.png
+- Muestras de audio: https://huggingface.co/thasaladev/rangsiman-tts/resolve/main/samples/kanya.wav, https://huggingface.co/thasaladev/rangsiman-tts/resolve/main/samples/mint.wav, https://huggingface.co/thasaladev/rangsiman-tts/resolve/main/samples/kawin.wav, https://huggingface.co/thasaladev/rangsiman-tts/resolve/main/samples/korn.wav

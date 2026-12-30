@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "nvelkur/qwen3-stem-f16.gguf",
+  "slug": "nvelkur-qwen3-stem-f16-gguf",
+  "author": "nvelkur",
+  "url": "https://huggingface.co/nvelkur/qwen3-stem-f16.gguf",
+  "created_at": "2026-12-30T16:24:20.000Z",
+  "updated_at": "2026-12-30T16:32:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "qwen3",
+    "lora",
+    "stem",
+    "tutoring",
+    "text-generation",
+    "en",
+    "arxiv:2505.09388",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Microsoft popup closes immediately after opening on PIN set up.",
+      "url": "https://www.elevenforum.com/t/microsoft-popup-closes-immediately-after-opening-on-pin-set-up.31775/",
+      "snippet": "Dec 23, 2024 · When I try to set up a pin or change my password to my system the Microsoft popup just closes right after opening for …"
+    },
+    {
+      "title": "Windows help and learning | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/windows/",
+      "snippet": "Find help and how-to articles for Windows operating systems. Get support for Windows and learn about installation, updates, privacy, …"
+    }
+  ]
+}

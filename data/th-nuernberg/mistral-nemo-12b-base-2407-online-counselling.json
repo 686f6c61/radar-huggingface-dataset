@@ -5,7 +5,7 @@
   "author": "th-nuernberg",
   "url": "https://huggingface.co/th-nuernberg/mistral-nemo-12b-base-2407-online-counselling",
   "created_at": "2026-12-08T16:32:38.000Z",
-  "updated_at": "2026-12-08T16:32:41.000Z",
+  "updated_at": "2026-12-30T08:12:15.000Z",
   "license": "research-only-no-clinical-use",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

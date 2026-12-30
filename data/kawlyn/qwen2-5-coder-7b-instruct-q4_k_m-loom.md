@@ -1,88 +1,102 @@
 # Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom
 
 ## Resumen
-Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom es un bundle cuantizado en formato Q4_K_M (4,68 GB) del modelo Qwen2.5-Coder-7B-Instruct de Qwen, empaquetado para el runtime HRX Loom v0.3.0 orientado a GPUs AMD de consumo de las arquitecturas RDNA4 y RDNA3. El modelo original es un transformer denso de 7.615.616.512 parametros entrenado especificamente para generacion y edicion de codigo, con soporte conversacional y uso en herramientas de desarrollo asistido.
 
-El problema que aborda este bundle es el despliegue local de un modelo de codigo de 7,6B en GPUs de gama de consumo AMD: incluye configuraciones de compilacion especificas (presets `chat` de 16K de contexto con rows=4 y `chat-8gb` de 8K con rows=1) y la libreria `hrx-loom` para su servido mediante `loom-serve`. El autor lo ha verificado en una AMD Radeon RX 9060 XT de 8 GB (gfx1200), reportando 65,5 tok/s en generacion de codigo y 3.151 tok/s de prefill a 1K.
+Qwen2.5-Coder-7B-Instruct en formato Q4_K_M empaquetado como bundle de HRX Loom (`v0.3.0`), una librería de inferencia orientada a GPUs AMD de consumo con soporte para RDNA3 y RDNA4. El autor del empaquetado es Kawlyn; el modelo base es Qwen/Qwen2.5-Coder-7B-Instruct, desarrollado por el equipo Qwen de Alibaba, con licencia Apache 2.0. El bundle está verificado por el autor en una AMD Radeon RX 9060 XT de 8 GB (arquitectura `gfx1200`).
 
-Es relevante porque amplia el ecosistema de inferencia local en hardware AMD con formatos GGUF compatibles con Lemonade (`lemonade pull`), y porque la ficha registra metricas de usabilidad concretas (10/18 en usabilidad general, 2/8 en JSON y tool calling, 3/3 en pruebas NIAH de 8K) que permiten evaluar el comportamiento real del modelo en tareas de agente y automatizacion.
+Se trata de un modelo denso de 7,6 mil millones de parámetros especializado en generación de código, cuantizado a Q4_K_M (4,68 GB de pesos en disco, 4,7 GB de tamaño de repositorio). El repo incorpora configuraciones de ejecución `chat` (ventana de 16K, `rows=4`) y `chat-8gb` (ventana de 8K, `rows=1`), pensadas para ajustarse a la VRAM de tarjetas de 8 GB.
+
+Su relevancia ahora es práctica: permite ejecutar un modelo de código de 7B en GPUs AMD de gama media vía `lemonade pull` y el stack Loom, una alternativa a las pilas CUDA habituales. El autor publica además métricas de rendimiento medidas en hardware real (65,5 tok/s en código, 3.151 tok/s de prefill con 1K), lo que da datos concretos para decidir despliegues en equipos de consumo.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer denso (modelo base Qwen2.5-Coder-7B-Instruct) |
-| Parametros totales | 7.615.616.512 (7,6B) |
+| Parametros totales | 7.615.616.512 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 16K (preset `chat`, rows=4) y 8K (preset `chat-8gb`, rows=1) |
-| Tipos de cuantizacion | Q4_K_M (4,68 GB) |
+| Longitud de contexto | 8K (preset `chat-8gb`) y 16K (preset `chat`) segun configuracion de Loom |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (bundle HRX Loom v0.3.0) |
+| Formato de pesos | GGUF, empaquetado como bundle HRX Loom (`hrx-loom`) |
+
+Otros datos del repo: tamaño del repo 4,7 GB, librería `hrx-loom`, 438 descargas, 0 likes, creado el 2026-12-27, actualizado el 2026-12-27, pipeline no disponible.
 
 ## Arquitectura y entrenamiento
-El modelo base es Qwen2.5-Coder-7B-Instruct, un transformer denso de 7,6B parametros especializado en codigo y con variante instructiva. No se dispone de datos detallados en la informacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineamiento (RLHF, DPO u otras). El bundle distribuido por Kawlyn no modifica la arquitectura del modelo: aplica cuantizacion Q4_K_M de 4,68 GB y compilacion para el runtime HRX Loom v0.3.0, con dos presets que ajustan la ventana de contexto y el numero de filas de atencion (`rows`) para adaptarse a GPU de 8 GB.
 
-Las innovaciones tecnicas del paquete se centran en el runtime y no en el modelo: soporte para RDNA4 y RDNA3, verificacion en gfx1200 (Radeon RX 9060 XT) y compatibilidad con el gestor Lemonade para descarga y despliegue. El modelo subyacente se clasifica como modelo de codigo conversacional, con pipeline no disponible en la metadata del Hub.
+El bundle no modifica la arquitectura del modelo base: es un transformer denso de 7,6B parámetros (el autor lo describe como "classic 7.6B dense code model"). La model card del bundle no aporta detalles sobre datos de entrenamiento del modelo base, número de tokens vistos, composición del dataset ni si hubo etapas de RLHF o DPO; esa información no está disponible en el material proporcionado.
+
+El elemento diferencial técnico está en el formato de despliegue: HRX Loom `v0.3.0` es una pila de inferencia que compila el modelo para GPUs AMD RDNA3 y RDNA4, con dos configuraciones predefinidas adaptadas al presupuesto de VRAM (16K con `rows=4` y 8K con `rows=1`). La model card reporta verificación en `gfx1200` (RX 9060 XT) con el backend Loom `@rdna4`.
 
 ## Capacidades
-- Generacion de codigo y asistencia de programacion (modelo especializado de codigo, Qwen2.5-Coder).
-- Conversacion multi-turno mediante la variante Instruct, con etiquetas think recomendadas en el uso del modelo base.
-- Uso en modo chat con 16K de contexto en el preset `chat` y 8K en el preset `chat-8gb`.
-- Soporte de uso en herramientas tipo JSON y tool calling: el autor reporta una puntuacion de 2/8 en la categoria JSON/Tools, lo que indica uso viable pero limitado.
-- Capacidad de agente y razonamiento de varios pasos: parcial, con puntuacion de usabilidad general de 10/18.
-- Multilingue: no disponible en la metadata del Hub.
-- Servido local remoto mediante `loom-serve` y formato GGUF compatible con Lemonade.
+
+- Generación de código, completado de código y asistencia de programación en conversaciones multi-turno (pipeline conversacional según los tags).
+- Instrucciones en lenguaje natural siguiendo el formato instruct del modelo base Qwen2.5-Coder-7B-Instruct.
+- Modo chat multiturno con contexto de hasta 16K en el preset `chat` y 8K en `chat-8gb`.
+- Razonamiento sobre código y depuración dentro de la ventana de contexto configurada.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Capacidades multilingües: el modelo base está entrenado en varios idiomas, pero la model card del bundle no lista idiomas concretos (no disponible).
+- Se reporta verificación de recuperación de contexto largo tipo NIAH: 3/3 en pruebas a 8K.
+- Soporte de tool calling / function calling: el propio autor reporta una puntuación baja en su benchmark de JSON/Tools (2/8), por lo que esta capacidad debe considerarse limitada en esta configuración.
 
 ## Casos de uso
-- Autocompletado y ayudantes de codigo en el IDE: el modelo puede servir completions sobre un contexto de hasta 16K tokens, adecuado para ficheros de codigo medianos y conversaciones de refactor, con la ventaja de ejecutarse en GPU AMD de consumo de 8 GB.
-- Generacion de scripts y funciones en pipelines de desarrollo: el modelo es especializado en codigo y puede integrarse como endpoint local (`endpoints_compatible` en los tags) para tareas de generacion evaluadas en local y sin envio de codigo a la nube.
-- Automatizacion de respuestas JSON estructuradas: con 2/8 de usabilidad en JSON/Tools, es adecuado para herramientas simples y debe validarse en produccion antes de depender de el en integraciones de function calling.
-- Analisis de repositorios de tamano medio: el preset `chat` con 16K de contexto permite cargar varios ficheros y mantener conversaciones de revision de codigo.
-- Asistente de educacion en programacion y nosotros-preguntas de code review: el modelo base Instruct admite conversacion multi-turno, y el bundle reduce el coste de infraestructura a una GPU de consumo.
-- Prototipado y evaluación comparativa de runtime en RDNA4/RDNA3: el bundle incluye metricas de prefill (3.151 tok/s a 1K) y throughput (65,5 tok/s), lo que lo convierte en una referencia practica para medir el rendimiento de HRX Loom frente a otros backends.
+
+- Asistente de código en IDE con backend AMD: el modelo sirve para autocompletado y explicación de código en equipos con tarjetas RDNA3 o RDNA4 sin CUDA, usando el preset `chat-8gb` en GPUs de 8 GB y `chat` en tarjetas mayores.
+- Generación de código en entornos de desarrollo con VRAM limitada: los 4,68 GB de pesos en Q4_K_M permiten mantener el modelo residente en una GPU de 8 GB y reservar el resto para el contexto dinámico.
+- Revisión y refactorización de fragmentos de código moderados: con 8K a 16K de ventana, encaja en tareas sobre archivos individuales o diffs, no en repositorios completos.
+- Pipelines locales de producción con endpoints compatibles: el tag `endpoints_compatible` facilita integrarlo como servicio HTTP en flujos de CI/CD o automatizaciones de documentación de código.
+- Despliegue en estaciones de trabajo con Linux y drivers ROCm/HIP: el bundle está orientado a GPUs AMD de consumo y se instala mediante `lemonade pull Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom`.
+- Evaluación comparativa de throughput en tarjetas AMD: usar las métricas del autor (65,5 tok/s, 3.151 tok/s de prefill 1K) como punto de partida para dimensionar latencia en aplicaciones interactivas.
+- Prototipado de asistentes conversacionales de programación en entornos de laboratorio o investigación con hardware AMD, donde interesa reproducir resultados de precisión y rendimiento sin acceder a GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
-El autor publica en la model card las siguientes metricas de ejecucion verificadas en una AMD Radeon RX 9060 XT (8 GB, gfx1200, RDNA4) con HRX Loom `@rdna4`:
 
-| Metrica | Valor |
+El autor publica métricas de inferencia y de su benchmark propio ("usability", "JSON/Tools", NIAH), no benchmarks académicos estándar como MMLU o HumanEval.
+
+| Metrica | Valor (RX 9060 XT 8 GB, Loom `@rdna4`) |
 |---|---|
-| Throughput en generacion de codigo | 65,5 tok/s |
-| Eficiencia | 0,47 tok/s/W |
-| Prefill a 1K | 3.151 tok/s |
-| Usabilidad general | 10/18 |
-| Usabilidad JSON/Tools | 2/8 |
+| Throughput en código | 65,5 tok/s |
+| Eficiencia energetica | 0,47 tok/s/W |
+| Prefill (1K) | 3.151 tok/s |
+| Usability (benchmark propio) | 10/18 |
+| JSON/Tools | 2/8 |
 | NIAH a 8K | 3/3 |
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros) para este bundle.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible; el enlace a informe interactivo del autor es lemoncream.paniclab.org.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el bundle ocupa 4,68 GB en Q4_K_M; con overhead de KV cache y activaciones, los presets oficiales apuntan a 8 GB de VRAM (preset `chat-8gb`, rows=1) y a un uso superior para el preset `chat` de 16K con rows=4.
-- GPU verificada: AMD Radeon RX 9060 XT (8 GB, gfx1200, RDNA4).
-- GPU recomendadas por familia: se soportan las arquitecturas RDNA4 y RDNA3 segun los tags; no se listan modelos concretos adicionales en la informacion proporcionada.
-- Cabe en GPU de consumo: si, en la RX 9060 XT de 8 GB ya verificada; para otras tarjetas de 8 GB o mas con RDNA3/RDNA4 la disponibilidad es plausible pero no verificada en los datos.
-- Opciones de despliegue: HRX Loom v0.3.0 (`loom-serve`) y Lemonade (`lemonade pull Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom`). No se mencionan vLLM, llama.cpp ni TGI en la informacion disponible.
-- Latencia y throughput: 65,5 tok/s de generacion de codigo y 3.151 tok/s de prefill a 1K en RX 9060 XT (ver seccion de benchmarks).
+
+- VRAM estimada para inferencia: el bundle ocupa 4,68 GB en disco en Q4_K_M; con KV cache para 8K y `rows=1` cabe en tarjetas de 8 GB según los presets del autor; el preset `chat` (16K, `rows=4`) requiere más VRAM que el preset de 8 GB.
+- Hardware verificado: AMD Radeon RX 9060 XT de 8 GB (`gfx1200`, RDNA4), con backends `@rdna4` y `@rdna3` en HRX Loom `v0.3.0`.
+- GPU objetivo: GPUs AMD de consumo RDNA3 y RDNA4, con los tags `amdgpu`, `rdna4` y `rdna3`; no se mencionan requisitos equivalentes para NVIDIA en esta ficha.
+- Opciones de despliegue: `lemonade pull Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom` (stacks Lemonade + HRX Loom/loom-serve). No se documenta vLLM, llama.cpp, Ollama ni TGI para este bundle concreto en la información disponible; el formato subyacente es GGUF, lo que lo haría potencialmente compatible con esas herramientas, pero no está verificado.
+- Latencia y throughput: 65,5 tok/s de generación en código, 3.151 tok/s de prefill con contexto de 1K y 0,47 tok/s/W en RX 9060 XT según el autor.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Cuantizacion/Formato | Licencia | Rendimiento en este hardware |
-|---|---|---|---|---|---|
-| Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom | 7,6B densos | 16K / 8K segun preset | Q4_K_M GGUF, HRX Loom v0.3.0 | Apache 2.0 | 65,5 tok/s; 3.151 tok/s prefill 1K en RX 9060 XT |
-| Qwen/Qwen2.5-Coder-7B-Instruct (modelo base) | 7,6B densos | no disponible en esta ficha | safetensors, GGUF (no especificado aqui) | Apache 2.0 | no disponible |
-| alternativas de 7B de codigo (CodeLlama 7B, DeepSeek-Coder 6,7B) | aproximadamente 6,7B-7B | no disponible en esta ficha | no disponible | no disponible | no disponible |
 
-No se dispone de resultados comparativos de benchmarks ni de mediciones en esta misma GPU para los modelos alternativos en la informacion proporcionada, por lo que no se puede establecer una comparacion de rendimiento cuantitativa.
+| Modelo | Parametros | Contexto | Idoneidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom (este bundle) | 7,6B densos | 8K / 16K segun preset | Empaquetado para AMD RDNA3/RDNA4; 65,5 tok/s en RX 9060 XT | apache-2.0 | Repo Hugging Face, 438 descargas, via Lemonade |
+| Qwen/Qwen2.5-Coder-7B-Instruct (base oficial) | 7,6B densos | 32K segun documentacion del modelo base (no detallado en la model card del bundle) | Modelo de referencia en safetensors; requiere stack propio de cuantizacion | apache-2.0 | Oficial en Hugging Face |
+| Otros modelos de codigo de ~7B | no disponible | no disponible | No disponible en la informacion proporcionada | no disponible | no disponible |
+
+No hay datos comparativos de rendimiento frente a otros modelos en la información disponible.
 
 ## Limitaciones y advertencias
-- Usabilidad JSON/Tools limitada: 2/8 segun el autor, por lo que no se recomienda confiar en tool calling en produccion sin validacion previa.
-- Usabilidad general moderada: 10/18, lo que sugiere que algunas tareas de agente o razonamiento multi-paso pueden fallar.
-- Contexto limitado segun preset: 16K en `chat` y 8K en `chat-8gb`; documentos o repositorios mayores requieren troceado.
-- Riesgo de alucinacion: inherente a modelos de 7,6B cuantizados a Q4_K_M; la cuantizacion puede degradar la precision en codigo y razonamiento respecto al modelo en bf16/fp16.
-- Idiomas no disponibles: la model card no declara cobertura de idiomas; no asumir soporte multilingue homogeneo.
-- Licencia Apache 2.0 con atribucion; no se mencionan restricciones adicionales para uso comercial en el bundle.
-- Dependencia del runtime HRX Loom v0.3.0 y de Lemonade para el despliegue; no se documenta compatibilidad con backends generales (vLLM, llama.cpp, TGI).
-- Creado y actualizado el 2026-12-27; 0 descargas y 0 likes en el Hub, por lo que no existe evidencia comunitaria de uso en produccion.
+
+- Capacidad de tool calling / JSON limitada en esta configuración: el propio autor reporta 2/8 en JSON/Tools y 10/18 en su benchmark de usability, por debajo de lo esperable para un coder de 7B; conviene validar antes de usarlo en agentes que dependan de llamadas estructuradas.
+- Ventana de contexto recortada respecto al modelo base: máximo 16K en el preset `chat` y 8K en `chat-8gb`, insuficiente para análisis de repositorios completos o conversaciones muy largas.
+- Riesgo de alucinación en APIs, dependencias y APIs de lenguajes emergentes, habitual en modelos de 7B cuantizados a Q4_K_M; conviene verificar el código generado en producción.
+- Cuantización Q4_K_M: introduce degradación en precisión respecto a los pesos en BF16/FP16 del modelo base; no se reportan métricas de precisión en esta ficha.
+- La model card no lista los idiomas soportados ni documenta sesgos específicos del bundle; la evaluación multilingüe no está verificada.
+- El empaquetado está orientado a GPUs AMD RDNA3/RDNA4 con Loom; el soporte fuera de ese ecosistema (CUDA, CPU, Apple Silicon) no está documentado ni verificado en esta ficha.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse también los términos del modelo base Qwen2.5-Coder-7B-Instruct y las condiciones de uso del stack Loom/Lemonade.
+- Las métricas publicadas provienen de un benchmark propio del autor en una única GPU (RX 9060 XT); no equivalen a benchmarks académicos independientes.
+- Repo recién creado (27 de diciembre de 2026) con 438 descargas y 0 likes: poca validación de la comunidad.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Kawlyn/qwen2.5-coder-7b-instruct-q4_k_m-loom
+- Informe interactivo y benchmarks en vivo: https://lemoncream.paniclab.org/
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Benchmarks y dashboard del autor: https://kawlyn.github.io/rx9070xt-loom-models/

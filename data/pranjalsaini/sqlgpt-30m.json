@@ -5,7 +5,7 @@
   "author": "pranjalsaini",
   "url": "https://huggingface.co/pranjalsaini/SQLGPT-30M",
   "created_at": "2026-12-02T03:50:20.000Z",
-  "updated_at": "2026-12-02T04:43:25.000Z",
+  "updated_at": "2026-12-30T06:41:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

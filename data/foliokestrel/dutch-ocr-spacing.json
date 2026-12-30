@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "foliokestrel/dutch-ocr-spacing",
+  "slug": "foliokestrel-dutch-ocr-spacing",
+  "author": "foliokestrel",
+  "url": "https://huggingface.co/foliokestrel/dutch-ocr-spacing",
+  "created_at": "2026-12-30T17:49:29.000Z",
+  "updated_at": "2026-12-30T18:05:20.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "ocr",
+    "historical-newspapers",
+    "word-segmentation",
+    "onnxruntime",
+    "dutch",
+    "nl",
+    "dataset:foliokestrel/dutch-newspaper-ocr-lines",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 153177,
+  "parameters_human": "153177",
+  "storage_bytes": 3425926,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

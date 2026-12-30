@@ -2,99 +2,99 @@
 
 ## Resumen
 
-`ggufvault/humanizer-mini-9b-i1-GGUF` es la publicacion en formato GGUF con cuantizacion de tipo iMatrix (`IQ4_XS`) del modelo `ecogpt/humanizer-mini-9b`, un modelo de generacion de texto orientado a "humanizar" escritura y reproducir voz conversacional natural. Lo produce el usuario `ggufvault`, un tercero que cuantiza modelos para su uso local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El modelo base procede de la familia Qwen3.5 (`Qwen/Qwen3.5-9B`) y su arquitectura declarada es `Qwen3_5ForConditionalGeneration`, con un total de 8.953.803.264 parametros en los metadatos del Hub (la model card indica 2,69B en la insignia, dato inconsistente que conviene verificar).
+`ggufvault/humanizer-mini-9b-i1-GGUF` es una cuantización GGUF en formato `IQ4_XS` del modelo `ecogpt/humanizer-mini-9b`, publicada por el usuario ggufvault el 27 de diciembre de 2026. El modelo base es un derivado destilado ("distilled") de la línea de Qwen3.5 —la model card cita como linaje `Qwen/Qwen3.5-9B`— y está especializado en "humanización" de texto: producir prosa con voz de escritura más natural, orientada a conversación en inglés.
 
-El modelo base es un destilado (tag `distilled`) del profesor `EcoHuman-1-FP8` de 122,6B, pensado para tareas de reescritura con fidelidad factual y "voz" humana. La relevancia de esta publicacion concreta es que ofrece el modelo en 6,31 GB en un unico archivo GGUF, ejecutable en GPU de consumo con unos 7,7 GB de RAM/VRAM, lo que permite desplegarlo localmente sin infraestructura de servidor. No hay datos publicados de contexto maximo, cuantizaciones multiples ni benchmarks de la version cuantizada.
+El paquete emplea cuantización no lineal iMatrix (`i1-GGUF`) con protección de tensores de salida y embedding en `Q8_0`, calibrada sobre un corpus híbrido de chat, tool calling, código y cadena de pensamiento (`bartowski_v6`). La model card declara 2,69B parámetros activos frente a los 8.953.803.264 parámetros totales que reflejan los metadatos del Hub, dato inconsistente que conviene tratar con cautela.
+
+Su relevancia práctica es la de un modelo local de ~9B en una sola pieza GGUF de 6,31 GB, ejecutable en GPU de consumo con llama.cpp, Ollama o LM Studio, y diseñado específicamente para reescritura de voz y estilo en inglés más que para tareas generalistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer, familia Qwen3.5) |
-| Parametros totales | 8.953.803.264 segun metadatos del Hub (la model card indica 2,69B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `-c 8192`) |
-| Tipos de cuantizacion | `IQ4_XS` (iMatrix, ~4,25 bpw, ~6,31 GB); cuantizaciones K estaticas (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) en otro repositorio |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | other (no especificada) |
-| Formato de pesos | GGUF (safetensors del modelo base en `ecogpt/humanizer-mini-9b`) |
+| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer decoder-only, según metadatos de la model card) |
+| Parametros totales | 8.953.803.264 (metadatos del Hub); la model card indica "Params 2.69B" como parámetros activos |
+| Parametros activos | 2,69B (no confirmado si se trata realmente de un MoE) |
+| Longitud de contexto | No disponible; el ejemplo de arranque con llama.cpp usa `-c 8192` |
+| Tipos de cuantizacion | `IQ4_XS` (iMatrix, ~4,25 bpw, salida/embedding en `Q8_0`). Los K-quants estándar (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) se publican en el repo separado `ggufvault/humanizer-mini-9b-GGUF` |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `other` (no se detallan los términos en la información disponible) |
+| Formato de pesos | GGUF (`humanizer-mini-9b.i1-IQ4_XS.gguf`, 6,31 GB) |
+
+Otros datos técnicos: plantilla de chat ChatML (copiada de `ecogpt/humanizer-mini-9b`, 207 caracteres, compatible con `--jinja`); tokens de parada y EOS `<|im_end|>` y `<|im_start|>`; valores por defecto de muestreo `temperature=0.95`, `top_p=0.96`; tamaño total del repositorio 6,3 GB; 667 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `Qwen3_5ForConditionalGeneration`, la clase de generacion de la familia Qwen3.5, lo que apunta a un transformer denso con plantilla de chat ChatML (copy de `ecogpt/humanizer-mini-9b`, 207 caracteres, compatible con `--jinja`). El modelo base aparece etiquetado como `distilled`, `bf16` y con lineaje `Qwen/Qwen3.5-9B`; el profesor de referencia es `EcoHuman-1-FP8`, de 122,6B parametros, lo que sugiere destilacion desde un modelo de mucha mayor escala hacia esta variante "mini 9B". No se detalla el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
+El modelo base pertenece a la arquitectura `Qwen3_5ForConditionalGeneration`, propia de la familia Qwen3.5, e integra capacidades de generación condicional (la clase sugiere multimodidad o entradas condicionadas, pero la model card no detalla las modalidades). El empaquetado GGUF preserva la plantilla Jinja2 de ChatML y los tokens especiales de Qwen, de modo que el comportamiento conversacional y el formato de tool calling se mantienen tras la cuantización.
 
-La innovacion destacable no esta en la arquitectura sino en el proceso de cuantizacion: se usa un corpus de calibracion estratificado llamado `bartowski_v6` (combinacion de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`) para cubrir chat multiturno, tool calling, razonamiento matematico y codigo. Los tensores de salida y embedding se protegen en `Q8_0` (`sota_protect`), lo que reduce la degradacion tipica del 4-bit en tareas sensibles al formato. El modelo conserva plantilla ChatML con tokens de parada `<|im_start|>` y `<|im_end|>` y soporte explicito de `# Tools` / `<tool_call>`.
+No se dispone de información sobre el número de tokens de entrenamiento ni sobre el dataset del modelo base. La model card solo describe el corpus de calibración de la cuantización: `bartowski_v6`, una mezcla estratificada de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, concebida para cubrir chat multiturno, function/tool calling, matemáticas con cadena de pensamiento y fragmentos de código. La cuantización usa protección de tensores (`sota_protect`) y contextos de iMatrix, un esquema no lineal que concentra bits en las capas más sensibles. La model card etiqueta el modelo base como "distilled", pero no aporta detalles del proceso de destilación ni del profesor utilizado.
 
 ## Capacidades
 
-- Generacion de texto y reescritura con foco en "humanizar" la voz de escritura y la naturalidad conversacional.
-- Conversacion multiturno con plantilla ChatML y prompt de sistema configurable.
-- Tool calling / function calling mediante bloques `<tools>` y `<tool_call>` en la plantilla.
-- Modo conversacional (tag `conversational`).
-- Capacidades de razonamiento matematico y codigo heredadas del corpus de calibracion y del lineaje Qwen3.5.
-- Soporte multilingue: solo ingles declarado.
-- Capacidades de vision o audio: no disponibles (el pipeline declarado es `text-generation`).
+- Generación de texto conversacional en inglés con estilo de escritura "humanizado" (voz de escritura, según los tags `humanizer`, `writing-voice`).
+- Soporte de tool calling / function calling: la plantilla documentada incluye bloque `# Tools` y salida `<tool_call>` con argumentos en JSON.
+- Conversación multiturno con historial mediante ChatML.
+- Capacidad de razonamiento matemático y de código heredada del profesor (la calibración incluye GSM8K y código Python), sin garantías cuantificadas en el paquete GGUF.
+- Compatible con servidores OpenAI-like: llama.cpp serve, Ollama, LM Studio, Jan y Open WebUI.
+- Decodificación con `--jinja` para aplicar la plantilla de chat embebida en el GGUF.
+- No se documentan capacidades de visión, audio, ni modo de pensamiento explícito.
 
 ## Casos de uso
 
-- Reescritura de textos para eliminar marcas de "texto generado por IA": dado el objetivo del modelo, se le pasa un borrador y devuelve una version con ritmo, longitud de frase y vocabulario mas naturales; util en newsletters o documentacion de producto.
-- Generacion de respuestas de atencion al cliente con tono humano: la plantilla ChatML y el soporte de prompt de sistema permiten fijar persona y politicas de la empresa en cada conversacion.
-- Edicion editorial asistida en un estudio de contenidos: con `temperature=0.95` y `top_p=0.96` (valores del `generation_config.json`) el modelo mantiene variabilidad suficiente para producir alternativas de redaccion sin repetirse.
-- Asistentes personales locales sobre Ollama o LM Studio: al ocupar 6,31 GB, cabe en un portatil con GPU de 8 GB y permite escribir sin enviar datos a la nube.
-- Pipelines de IA agéntica ligera con function calling: el formato `<tool_call>` permite conectar el modelo a buscadores o APIs internas para tareas de consulta y resumen en un solo bucle.
-- Prototipado de aplicaciones de generacion de texto con OpenAI Server de llama.cpp: la etiqueta `endpoints_compatible` y el lanzamiento `llama serve` permiten integrarlo en un cliente compatible con la API de OpenAI sin infraestructura adicional.
+- Reescritura de textos generados por IA para reducir marcas estilísticas típicas de LLM (muletillas, estructuras rígidas) en inglés, usando el IQ4_XS en local con Ollama o LM Studio y muestreo por defecto `temperature=0.95`, `top_p=0.96`.
+- Generación de contenido editorial y copys con voz humana para blogs o newsletters, encadenando plantillas de sistema ChatML con instrucciones de tono.
+- Simulación de personajes en aplicaciones conversacionales: la plantilla ChatML y los tokens de parada estándar permiten integrarlo en backends tipo Open WebUI o servidores compatibles con la API de OpenAI.
+- Asistente de escritura en mesa de ayuda con tool calling: el formato `<tool_call>` documentado permite invocar funciones (búsqueda, consulta de CRM) desde el propio modelo.
+- Procesamiento por lotes en una sola GPU de consumo (6,31 GB de peso, ~7,7 GB de RAM/VRAM mínima documentada) para normalizar o parafrasear textos en inglés en pipelines de edición.
+- Prototipado de agentes ligeros en llama.cpp con `--jinja` y capacidad de contexto de al menos 8192 tokens en el ejemplo oficial.
+- Evaluación comparativa de calidad de cuantización IQ4_XS frente a los K-quants estándar del repositorio hermano, útil para investigar degradación de modelos destilados.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles provienen del modelo base sin cuantizar, copiados de su model card:
+La model card reproduce las cifras del modelo base `ecogpt/humanizer-mini-9b` previas a la cuantización, evaluadas con las métricas propias del autor del modelo base (no son benchmarks estándar ni están medidas sobre el GGUF):
 
 | Modelo | EcoSlop GZ5 Pass | EcoSlop PG41 Pass | EcoSlop Joint Pass | Mech Fidelity | Strict (Joint + Mech) | Median Len Ratio | Number Retention |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Teacher `EcoHuman-1-FP8` (122,6B) | 31/64 (48,4%) | 52/64 (81,2%) | 31/64 (48,4%) | 53,1% | 20,3% | 0,956x | 0,889 |
-| Mini 9B (`BF16`) | 34/64 (53,1%) | 52/64 (81,2%) | 34/64 (53,1%) | 67,2% | 32,8% | 0,998x | 0,986 |
+| Mini 9B (BF16) | 34/64 (53,1%) | 52/64 (81,2%) | 34/64 (53,1%) | 67,2% | 32,8% | 0,998x | 0,986 |
 
-No se han publicado resultados de benchmarks de la version cuantizada IQ4_XS ni datos de MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este GGUF ni para el modelo base en la información disponible, y las cifras anteriores corresponden a pesos BF16, no a la cuantización IQ4_XS.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima estimada: ~7,7 GB para `IQ4_XS` (6,31 GB de archivo) fracaso; con overhead de contexto `-c 8192` sube a varios GB adicionales segun backend.
-- GPU recomendadas: RTX 3080 10 GB, RTX 4070 12 GB, RTX 4090 24 GB; en soluciones profesionales A100/H100 sobran recursos, pero no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, con 8 GB de VRAM ajustando el contexto; con 12 GB o mas, holgado.
-- Opciones de despliegue: llama.cpp (`llama serve` / `llama-cli`), Ollama, LM Studio, Jan, Open WebUI.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
-- Compatibilidad de plantilla: requiere `--jinja` en llama.cpp para aplicar la plantilla embebida y los parametros por defecto (`--temp 0.95 --top-p 0.96`).
+- VRAM/RAM mínima documentada: ~7,7 GB para IQ4_XS (fichero de 6,31 GB, ~4,25 bpw).
+- GPU recomendadas: cualquier GPU con ≥8 GB de VRAM, como RTX 3060 Ti, RTX 3080, RTX 4070 o superiores; con `-ngl 99` el modelo puede volcarse completo en GPU.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más; en Apple Silicon con memoria unificada de 8 GB o superior.
+- Despliegue: llama.cpp (`llama serve` o `llama-cli`), Ollama, LM Studio, Jan, Open WebUI.
+- Ejemplo oficial de arranque: `llama serve -hf ggufvault/humanizer-mini-9b-i1-GGUF:IQ4_XS -ngl 99 -fa auto --jinja --temp 0.95 --top-p 0.96`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `ggufvault/humanizer-mini-9b-i1-GGUF` (este) | 8,95B (Hub) / 2,69B (card) | no disponible | Humanizacion de texto, destilado de EcoHuman-1-FP8 | other | GGUF local, IQ4_XS |
-| `Qwen/Qwen3.5-9B` | 9B (lineaje declarado) | no disponible | Modelo generalista de la familia Qwen3.5 | no disponible | Hugging Face |
-| `ecogpt/humanizer-mini-9b` | 8,95B | no disponible | Modelo base no cuantizado (safetensors, bf16) | other | Hugging Face |
-| `ggufvault/humanizer-mini-9b-GGUF` | mismo modelo | no disponible | Cuantizaciones K estaticas (`Q8_0` a `Q4_K_M`) | other | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes ni frente a modelos de cuantizacion de otros autores.
+| `ggufvault/humanizer-mini-9b-i1-GGUF` (este) | 8,95B totales (2,69B activos según model card) | No disponible (ejemplo con 8192) | `other` | GGUF IQ4_XS | Especializado en voz y estilo en inglés |
+| `ecogpt/humanizer-mini-9b` | 8,95B | No disponible | `other` | BF16 / safetensors (según fuente) | Modelo base sin cuantizar |
+| `ggufvault/humanizer-mini-9b-GGUF` | 8,95B | No disponible | `other` | GGUF K-quants (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) | Mismo modelo, cuantizaciones estáticas |
+| `Qwen/Qwen3.5-9B` | ~9B | No disponible | No disponible | safetensors | Linaje citado, uso generalista |
 
 ## Limitaciones y advertencias
 
-- Datos inconsistentes entre fuentes: los metadatos del Hub indican 8,95B parametros, mientras la insignia de la model card indica 2,69B; verifique el tamano real antes de dimensionar VRAM.
-- Idioma: solo ingles declarado; el comportamiento en castellano no esta documentado ni validado.
-- Licencia `other` sin texto especifico en la informacion disponible: no esta claro si permite uso comercial; consulte el repositorio del modelo base `ecogpt/humanizer-mini-9b`.
-- Contexto maximo no publicado: el ejemplo usa 8192 tokens, pero no es un limite garantizado.
-- Riesgo de alucinacion inherente a un modelo destilado de 9B; los benchmarks `EcoSlop` miden fidelidad mecanica y de retencion, no correccion factual general.
-- La cuantizacion IQ4_XS introduce degradacion adicional frente al BF16; las cifras de benchmark presentadas son del modelo base sin cuantizar y no trasladables directamente.
-- Contexto de despliegue: requiere `--jinja` y respetar los tokens de parada `<|im_start|>` y `<|im_end|>`, o el modelo puede generar respuestas descontroladas.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria que confirme la calidad de la cuantizacion.
+- Solo soporta inglés; no se declara multilingüismo.
+- La licencia es `other` y no se detallan términos de uso comercial: es imprescindible consultar la licencia del modelo base `ecogpt/humanizer-mini-9b` antes de producción.
+- Inconsistencia de parámetros entre metadatos (8,95B totales) y model card (2,69B activos): si no es un MoE, podría haber erratas; verificar contra el modelo base.
+- Riesgo de alucinación no cuantificado para esta cuantización; no hay benchmarks estándar del GGUF.
+- La cuantización IQ4_XS (~4,25 bpw) puede degradar las métricas de fidelidad de voz del modelo base; no se publican cifras post-cuantización.
+- La longitud de contexto no está documentada; el ejemplo emplea 8192 tokens, no asuma más sin probar.
+- Tamaño de muestra de descargas reducido (667 descargas, 0 likes) y fecha de creación muy reciente: comunidad e historial de uso escasos.
+- La model card original fue truncada en el ejemplo de arranque (`--top`): verificar argumentos completos en el repositorio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/humanizer-mini-9b-i1-GGUF
-- Archivo recomendado (6,31 GB): https://huggingface.co/ggufvault/humanizer-mini-9b-i1-GGUF/resolve/main/humanizer-mini-9b.i1-IQ4_XS.gguf
+- Hugging Face del GGUF: https://huggingface.co/ggufvault/humanizer-mini-9b-i1-GGUF
 - Modelo base: https://huggingface.co/ecogpt/humanizer-mini-9b
-- Cuantizaciones K estaticas: https://huggingface.co/ggufvault/humanizer-mini-9b-GGUF
-- Lineaje Qwen3.5: https://huggingface.co/Qwen/Qwen3.5-9B
-- Autor: https://huggingface.co/ggufvault
+- Repositorio de K-quants estándar: https://huggingface.co/ggufvault/humanizer-mini-9b-GGUF
+- Linaje citado: https://huggingface.co/Qwen/Qwen3.5-9B
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Fichero IQ4_XS: https://huggingface.co/ggufvault/humanizer-mini-9b-i1-GGUF/resolve/main/humanizer-mini-9b.i1-IQ4_XS.gguf
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Corpus de calibracion (componente): https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Corpus de calibracion (componente): https://huggingface.co/datasets/openai/gsm8k
-- Corpus de calibracion (componente): https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

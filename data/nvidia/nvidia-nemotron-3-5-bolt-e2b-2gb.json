@@ -97,13 +97,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 138,
-  "downloads_30d": 96232,
+  "likes": 141,
+  "downloads_30d": 97727,
   "trending_score": 12,
   "parameters": 4647450147,
   "parameters_human": "4.65B",
-  "storage_bytes": 4124627871,
-  "storage_human": "4.1 GB",
+  "storage_bytes": 5111462527,
+  "storage_human": "5.1 GB",
   "context_length": 65536,
   "base_model": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
   "formats": [

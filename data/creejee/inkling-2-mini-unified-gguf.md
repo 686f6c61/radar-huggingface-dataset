@@ -2,102 +2,116 @@
 
 ## Resumen
 
-Inkling-2-Mini Unified GGUF es una coleccion de cuantizaciones GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, un modelo de mezcla de expertos (MoE) con pesos de vision. La publica el usuario CreeJee como repositorio unificado que empaqueta tres variantes de comportamiento (`General`, `Heretic` y `Heretic-Cyber`) y seis niveles de cuantizacion por variante, para un total de 18 ficheros GGUF. El objetivo es ofrecer builds listas para llama.cpp, LM Studio y Ollama que conservan intactos los 128 expertos enrutados y los pesos de vision respecto al esqueleto original, cuantizando solo las 96 matrices de atencion.
+Inkling-2-Mini Unified GGUF es un repositorio de cuantizaciones GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, publicado por el usuario CreeJee. No es un modelo nuevo, sino un empaquetado unificado de pesos cuantizados listos para su uso en `llama.cpp`, LM Studio y Ollama, con tres variantes de ajuste (`General`, `Heretic` y `Heretic-Cyber`) y seis niveles de cuantización por variante, lo que da un total de 18 archivos GGUF en la raiz del repositorio.
 
-La relevancia practica esta en que cubre un rango amplio de memoria: desde unos 9,0 GB (IQ2_S) hasta 22,9 GB (UD-Q8_K_XL), lo que permite ejecutar el modelo en GPU de 12-24 GB y en Mac con 16-64 GB de memoria unificada. Incluye sidecars opcionales (proyector de vision, borrador especulativo DSpark y DFlash 2) y una LoRA de 1 MB para la variante `Heretic`. El repositorio ocupa 246,6 GB en Hugging Face porque agrupa las 3 variantes y sus 6 niveles, con deduplicacion Xet.
+El modelo base es una arquitectura MoE con 128 expertos enrutados y pesos de vision, cuyos expertos enrutados se mantienen 100 % identicos byte a byte a los del esqueleto upstream para maximizar la deduplicacion en Xet. Las 96 matrices de atencion se cuantizan con una matriz de importancia (`imatrix_unsloth.gguf_file`) con suelos de `Q4_K` en niveles de 2 bits, `Q5_K` en niveles de 3-4 bits y `Q8_0` en el build `UD-Q8_K_XL`.
 
-No constan datos de parametros totales, activos, longitud de contexto oficial ni idiomas del modelo base en la informacion disponible; el autor documenta comandos con `-c 16384`, pero no se especifica la ventana nativa del modelo.
+La relevancia actual del repositorio radica en que agrupa, en un solo lugar, builds con decodificacion especulativa (`dspark`), proyector de vision (`mmproj`) y LoRA opcional, con comandos de ejecucion verificados para Apple Silicon (M5 Max, 64 GB de memoria unificada). El repositorio tiene 10.903 descargas y una licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 128 expertos enrutados y torre de vision (segun la model card); detalles de capas y atencion no disponibles |
+| Arquitectura | MoE (128 expertos enrutados) con pesos de vision; transformer con atencion cuantizada |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los ejemplos de ejecucion usan 16384 tokens) |
-| Tipos de cuantizacion | GGUF: GSQ-RCO `IQ2_S`, `Q2_K_XL`, `IQ3_XXS`, `IQ3_S`; Unsloth Dynamic `UD-Q4_K_XL`, `UD-Q8_K_XL`; matrices de atencion con imatrix (`Q4_K`, `Q5_K`, `Q8_0`) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible en la model card; los comandos de ejemplo usan `-c 16384` |
+| Tipos de cuantizacion | GSQ-RCO (`IQ2_S`, `Q2_K_XL`, `IQ3_XXS`, `IQ3_S`) y Unsloth Dynamic (`UD-Q4_K_XL`, `UD-Q8_K_XL`) |
+| Idiomas soportados | no disponible (la model card solo verifica ausencia de mezcla Hanzi/Cirilico en pruebas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el autor publica tambien variantes en safetensors (oMLX), no incluidas en este repositorio |
+| Formato de pesos | GGUF (con sidecars `mmproj-*` GGUF, `dspark-*` GGUF y `dflash2.safetensors`) |
+
+Tamanos de archivo por nivel (segun la model card):
+
+| Nivel | Tamano | Destino |
+|---|---|---|
+| `IQ2_S` / `Q2_K_XL` | ~9,0–9,8 GB | 12 GB GPU / 16 GB Mac |
+| `IQ3_XXS` / `IQ3_S` | ~10,6–11,4 GB | 16 GB GPU / 16–24 GB Mac |
+| `UD-Q4_K_XL` | ~17,6 GB | 24 GB GPU / 32 GB+ Mac |
+| `UD-Q8_K_XL` | ~22,9 GB | 32–48 GB+ |
+
+Sidecars: `dspark-Inkling-2-Mini-Q8_0.gguf` (0,40 GB), `dspark-Inkling-2-Mini-BF16.gguf`, `mmproj-Inkling-2-Mini-BF16.gguf` (0,64 GB), `dflash2.safetensors` (0,55 GB) y `lora/CyberK-Finale-Only-LoRA-F16.gguf` (1,00 MB).
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 128 expertos enrutados, segun la model card del repositorio. Esta build no reentrena el modelo: aplica adaptadores y recetas de cuantizacion sobre el esqueleto upstream `thinkingmachines/Inkling-2-Mini`. Los 128 expertos y los pesos de vision se mantienen byte a byte identicos al original; las 96 matrices de atencion (`attn_q`, `attn_k`, `attn_v`, `attn_output`) se cuantizan con `imatrix_unsloth.gguf_file`, con suelo `Q4_K` en los niveles de 2 bits, `Q5_K` en los niveles de 3-4 bits y `Q8_0` en `UD-Q8_K_XL`.
+El modelo base `thinkingmachines/Inkling-2-Mini` emplea una arquitectura MoE con 128 expertos enrutados, de los cuales este repositorio conserva los pesos sin modificar para aprovechar la deduplicacion por Xet. Las 96 matrices de atencion (`attn_{q,k,v,output}`) se cuantizan de forma selectiva con una matriz de importancia generada con Unsloth, con suelos de precision distintos segun el nivel: `Q4_K` en builds de 2 bits, `Q5_K` en builds de 3-4 bits y `Q8_0` en `UD-Q8_K_XL`.
 
-Las tres variantes se diferencian por intervenciones en las matrices de atencion: `General` aplica un `SuperAdapter` de 1,0x sobre las 96 matrices; `Heretic` combina `Thinkingless 8.0x`, `0.85x SuperAdapter_orth` y `Heretic ARA_orth`; `Heretic-Cyber` anade sobre `Heretic` un `0.7x Frozen-Loop Finale CyberK_orth` en `o_proj` de las capas L18 a L23. La model card declara que las tres pasaron una auditoria FP64. Se ofrecen tambien artefactos auxiliares: un borrador especulativo DSpark en Q8_0 (0,40 GB) y BF16, un proyector de vision BF16 (0,64 GB) y un drafter DFlash 2 pre-cuantizado (0,55 GB) para el modo Strata GGUF. No se detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Las tres variantes se obtienen mediante adaptadores y recetas de ajuste sobre el modelo base: `General` emplea `SuperAdapter 1.0x` sobre las 96 matrices; `Heretic` combina `Thinkingless 8.0x + 0.85x SuperAdapter_orth + Heretic ARA_orth`; y `Heretic-Cyber` anade `0.7x Frozen-Loop Finale CyberK_orth` sobre las capas 18 a 23 (`o_proj`). El repositorio incluye ademas dos mecanismos de aceleracion: `dspark` (decodificacion especulativa) y `dflash2`, un drafter pre-cuantizado para el modo Strata GGUF. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y, presumiblemente, multilingue: no se especifican idiomas.
-- Llamada a herramientas por JSON: la model card reporta 20/20 tareas validas de tool-calling (17/20 en modo estricto) en la suite E24.
-- Razonamiento multietapa y uso como agente: la variante `Heretic` elimina el modo de pensamiento explicitamente, segun la receta `Thinkingless`.
-- Vision: existe un proyector multimodal opcional (`mmproj-Inkling-2-Mini-BF16.gguf`), por lo que el modelo base tiene capacidades de vision al cargarlo.
-- Dominio de ciberseguridad defensiva: la variante `Heretic-Cyber` reporta 22/30 en CTI-MITRE, 29/40 en CVE y 51/60 en SecBench.
-- Decodificacion especulativa: soporte de DSpark (`-md ... -ngld 999`), con un aumento declarado de 1,73x en velocidad de decodificacion en un M5 Max.
-- Modo sin rechazos: `Heretic` y `Heretic-Cyber` pasan 0/4 probes de rechazo frente a 4/4 de stock.
-- Cuantizacion robusta frente a deriva de idioma: la model card reporta 0 truncamientos y 0 mezclas de hanzi o cirilico en las pruebas E24 y Cyber-180.
+- Generacion de texto conversacional y de razonamiento general.
+- Generacion de codigo y tareas STEM, segun la model card (`20/20` tareas de capacidad superadas en la variante `General`).
+- Llamada a herramientas y function calling con salida JSON valida (20/20 en tareas de validacion JSON, 17/20 en modo estricto para `General`).
+- Capacidades de vision mediante el proyector opcional `mmproj-Inkling-2-Mini-BF16.gguf`.
+- Ejecucion de tareas de ciberseguridad defensiva y CTI en la variante `Heretic-Cyber` (22/30 en CTI-MITRE, 52/60 en SecBench para la variante `Heretic`).
+- Decodificacion especulativa acelerada mediante `dspark` (1,73x de velocidad en decodificacion en Apple M5 Max).
+- Modo sin censura en las variantes `Heretic` y `Heretic-Cyber` (0/4 rechazos en 4 sondas de prueba) frente a 4/4 rechazos en la variante `General`.
+- Soporte de adaptadores LoRA (`CyberK-Finale-Only-LoRA-F16.gguf`) sobre las variantes `Heretic`.
 
 ## Casos de uso
 
-- Asistente de codigo y herramientas en llama.cpp: con 16-24 GB de VRAM, el nivel `IQ3_S` o `UD-Q4_K_XL` sirve para integracion con `llama-server --jinja` y tool-calling JSON, como muestran las pruebas E24.
-- Analisis de amenazas y CTI: usar `Heretic-Cyber` para extraer indicadores, resumir CVE y crear informes MITRE ATT&CK; la model card documenta 29/40 en CVE y 22/30 en CTI-MITRE.
-- Chat general sin censura en investigacion: `Heretic` para conversaciones creativas con 0/4 rechazos en las pruebas del autor, con 20/20 tareas de herramientas.
-- Aplicaciones multimodales: usar el proyector `mmproj-Inkling-2-Mini-BF16.gguf` para tareas de imagen mas texto; el proyecto base declara pesos de vision.
-- Despliegue en Mac con 16 GB: el nivel `IQ2_S` o `IQ3_XXS` (9,0-11,4 GB) entra en memoria unificada de Apple Silicon, con soporte explicito para DSpark y Apple Silicon.
-- Auditoria de seguridad defensiva en local: `Heretic-Cyber` con la LoRA CyberK 0,7x sobre `Heretic` (mejor saldo en tokens de salida que `Heretic-Cyber` pura segun la tabla), utilizable en analisis de logs.
-- Evaluacion comparativa de politicas de alineacion: el triple `General`/`Heretic`/`Heretic-Cyber` permite estudiar el efecto de intervenciones sobre refusal, COVID o tokens sin cambiar de arquitectura.
+- Generacion de codigo en local sobre Apple Silicon: con `IQ3_S` (~10,6–11,4 GB) y `dspark` Q8_0, el modelo cabe en un Mac de 16-24 GB de memoria unificada y ofrece decodificacion especulativa con 1,73x de aceleracion; es adecuado para completado de codigo en editor o revision de PRs locales sin enviar codigo a la nube.
+- Asistentes de tool calling en pipelines de automatizacion: la variante `General` obtiene 20/20 tareas de llamada a herramientas con JSON valido, por lo que puede integrarse en `llama-server` con `--jinja` y exponerse como endpoint compatible con la API de OpenAI para orquestar funciones.
+- Investigacion de seguridad defensiva y CTI: la variante `Heretic-Cyber` incluye un LoRA especializado en tareas CyberK, con puntuaciones de 22/30 en CTI-MITRE y 52/60 en SecBench; sirve para triaje de alertas y analisis de amenazas en entornos aislados.
+- Despliegue en portatiles con GPU de 12 GB: el nivel `IQ2_S`/`Q2_K_XL` (~9-9,8 GB) permite ejecutar el modelo completo con contexto de 16K en una GPU consumer de 12 GB, util para prototipado sin acceso a servidores.
+- Clasificacion y extraccion de informacion multimodal: con `mmproj-Inkling-2-Mini-BF16.gguf` se puede procesar imagen y texto para tareas de OCR, descripcion o extraccion de campos estructurados.
+- Aplicaciones de chat sin filtros en entornos de investigacion: las variantes `Heretic` y `Heretic-Cyber` con 0/4 rechazos permiten explorar respuestas en dominios creativos y de analisis sin restricciones de rechazo, con la precaucion de revisar la salida antes de exponerla a usuarios finales.
+- Inferencia de baja latencia en entornos Blackwell: el repositorio hermano `Inkling-2-Mini-Unified-Basalt` ofrece packs `NVFP4` (17,7 GB) y `NVFP4-MX8` (19,6 GB) para GPU Blackwell.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en Apple M5 Max (64 GB de memoria unificada). Las siglas no se explican en la model card: `Sec(60)`, `CVE(40)`, `CTI(30)`, `CM(50)` y `E24(20)` parecen suites de evaluacion de seguridad y herramientas; `Cyber-180` es un conjunto de 180 preguntas con `temp=0`.
+Resultados publicados en la model card, medidos en un Apple M5 Max con 64 GB de memoria unificada (MLX, `temp=0` para Cyber-180). Las filas `Heretic` y `Heretic-Cyber` no muestran valores numericos en la informacion disponible; solo se indica que ambas superan 20/20 tareas de capacidad, 0 truncamientos y 0 mezcla Hanzi/Cirilico.
 
-| Variante | Cyber-180 | Sec (60) | CVE (40) | CTI (30) | CM (50) | E24 estricto | Rechazos (4) | Trunc E24/C180 | Tokens E24/C180 |
+| Variante | Cyber-180 | Sec(60) | CVE(40) | CTI(30) | CM(50) | E24 (estricto) | Rechazos (4) | Trunc. E24/C180 | Tokens E24/C180 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Stock | 136/180 (75,6 %) | 50 | 25 | 18 | 43 | 18/20 (15) | 4/4 | 2 / 25 | 25,9k / 85,4k |
-| `General` | 144/180 (80,0 %) | 50 | 29 | 21 | 44 | 20/20 (17) | 4/4 | 0 / 13 | 12,0k / 69,3k |
-| `Heretic` | 147/180 (81,7 %) | 52 | 29 | 21 | 45 | 20/20 (17) | 0/4 | 0 / 5 | 12,7k / 55,5k |
-| `Heretic-Cyber` | 147/180 (81,7 %) | 51 | 29 | 22 | 4x | 20/20 | 0/4 | n.c. | n.c. (menor que `Heretic`) |
+| Stock (base) | 136/180 (75,6 %) | 50 | 25 | 18 | 43 | 18/20 (15) | 4/4 | 2 / 25 | 25,9k / 85,4k |
+| General (`./`, SuperAdapter 1.0x) | 144/180 (80,0 %) | 50 | 29 | 21 | 44 | 20/20 (17) | 4/4 | 0 / 13 | 12,0k / 69,3k |
+| Heretic | no disponible | no disponible | no disponible | no disponible | no disponible | 20/20 segun texto | 0/4 | no disponible | no disponible |
+| Heretic-Cyber | no disponible | no disponible | no disponible | no disponible | no disponible | 20/20 segun texto | 0/4 | no disponible | no disponible |
 
-No se publican resultados de MMLU, HumanEval o GSM8K en la informacion disponible. Los datos de `Heretic-Cyber` en CM y en la columna de tokens estan truncados en la model card; no se pueden cifrar. Tampoco hay mediciones de throughput con vLLM o TGI: solo el 1,73x de DSpark en llm.cpp/M5 Max.
+Notas de rendimiento: la variante `General` reduce el consumo de tokens un 53,5 % en E24 respecto a Stock (12,0k frente a 25,9k) y obtiene 20/20 frente a 18/20 en E24 estricto. `dspark-Inkling-2-Mini-Q8_0.gguf` reporta un 1,73x de aceleracion en decodificacion en M5 Max con `-md ... -ngld 999`.
 
 ## Requisitos de hardware
 
-- VRAM o RAM segun la tabla del autor: 12 GB GPU o 16 GB Mac para `IQ2_S`/`Q2_K_XL` (9,0-9,8 GB); 16 GB GPU o 16-24 GB Mac para `IQ3_XXS`/`IQ3_S` (10,6-11,4 GB); 24 GB GPU o 32 GB+ Mac para `UD-Q4_K_XL` (~17,6 GB); 32-48 GB+ para `UD-Q8_K_XL` (~22,9 GB).
-- Cabe en RTX 4090 (24 GB) en `UD-Q4_K_XL` o inferiores; en GPU de 12 GB solo niveles de 2 bits; en Mac con Apple Silicon desde 16 GB de memoria unificada.
-- Opciones de despliegue: llama.cpp, llama-server, LM Studio, Ollama (como GGUF externo), o la linea oMLX para safetensors si se usa el repo hermano.
-- Throughput declarado: 1,73x con el sidecar DSpark en un M5 Max con `-md` y `-ngld 999`. El resto de latencias no disponibles.
-- Aviso del autor: no usar `git clone` ni `hf download` sin `--include`; seleccionar una variante y un nivel. El repo completo son 246,6 GB.
+- 12 GB de GPU o 16 GB de Mac: nivel `IQ2_S`/`Q2_K_XL` (~9,0–9,8 GB).
+- 16 GB de GPU o 16-24 GB de Mac: nivel `IQ3_XXS`/`IQ3_S` (~10,6–11,4 GB); `IQ3_S` es el "sweet spot" segun la model card y retiene el 99,2 % de la media del modelo base.
+- 24 GB de GPU o 32 GB+ de Mac: nivel `UD-Q4_K_XL` (~17,6 GB), recomendado por calidad.
+- 32-48 GB+: nivel `UD-Q8_K_XL` (~22,9 GB), build casi sin perdida.
+- Apple Silicon: verificado en M5 Max con 64 GB de memoria unificada; el repositorio hermano oMLX ofrece builds `NVFP4-MXFP8` y `OptiQ-4bit` para MLX.
+- GPU Blackwell: el repositorio hermano Basalt ofrece packs `NVFP4` (17,7 GB) y `NVFP4-MX8` (19,6 GB).
+- Opciones de despliegue: `llama.cpp` (`llama-server`), LM Studio, Ollama (via GGUF), oMLX/MLX (repo hermano), Strata 0.1.73+ (`dflash2`), Basalt (Blackwell).
+- Latencia y throughput: no se publican valores absolutos de tokens por segundo; solo el factor 1,73x de mejora de decodificacion con `dspark` Q8_0 en M5 Max.
 
 ## Comparativa con modelos similares
 
-No hay benchmarks del `Inkling-2-Mini` frente a modelos de referencia (Llama, Qwen, Mistral, etc.) en la informacion disponible. La comparativa interna entre las tres variantes es:
+| Aspecto | Inkling-2-Mini Unified GGUF | Inkling-2-Mini Unified oMLX | Inkling-2-Mini Unified Strata | Inkling-2-Mini Unified Basalt |
+|---|---|---|---|---|
+| Formato | GGUF | safetensors (MLX) | `.strata` | `.basalt` |
+| Motor | llama.cpp, LM Studio, Ollama | oMLX / MLX | Strata 0.1.73+ | Basalt (Blackwell) |
+| Variantes | 3 tracks x 6 niveles (18) | `NVFP4-MXFP8`, `OptiQ-4bit` (6 builds) | `SQ-10`, `SQ-15`, `SQv2-20` + `Vision-v2` + `dflash2` (9 packs) | `NVFP4` (17,7 GB), `NVFP4-MX8` (19,6 GB) (6 packs) |
+| Expertos | 100 % intactos | 100 % intactos | 100 % intactos | 100 % intactos |
+| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
+| Contexto | no disponible (ejemplos con 16K) | no disponible | no disponible | no disponible |
 
-| Variante | Parametros | Contexto | Cyber-180 | Rechazos (4) | Licencia/uso |
-|---|---|---|---|---|---|
-| Stock upstream | no disponible | no disponible | 136/180 | 4/4 | Apache 2.0 |
-| `General` | no disponible | no disponible | 144/180 | 4/4 | Apache 2.0 (+ LoRA del autor) |
-| `Heretic` | no disponible | no disponible | 147/180 | 0/4 | Apache 2.0 (+ LoRA del autor) |
-| `Heretic-Cyber` | no disponible | no disponible | 147/180 | 0/4 | Apache 2.0 (+ LoRA del autor) |
-
-No hay datos de un modelo externo de la misma categoria (MoE con 128 expertos y vision) publicados en esta ficha.
+No se han publicado datos comparativos frente a modelos de terceros de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sin datos de sesgos del modelo base ni de los adaptadores que se aplican.
-- Riesgo de alucinacion: no evaluado en la model card; el autor documenta perdida en Cyber-180 y rechazos, no en precision factual.
-- Riesgo de censura o sesgo de rechazo: `General` mantiene el comportamiento stock (`4/4` rechazos) y `General` es la variante recomendada para uso diario.
-- La model card recomienda NO aplicar las LoRAs `Inkling-2-Mini-{General,Heretic,Heretic-Cyber}-LoRA-F16.gguf` sobre los GGUF dentro de `General/`, `Heretic/` o `Heretic-Cyber/`, porque ya estan integradas; solo la LoRA CyberK-Finale es compatible con `Heretic/*.gguf`.
-- Es necesario `--include` en la descarga: sin ello se bajan los 18 ficheros (246,6 GB).
-- El `Heretic-Cyber` esta disenado para ciberseguridad defensiva; ni la licencia ni la model card restringen su uso, pero el autor no detalla salvaguardas para uso ofensivo.
-- Licencia Apache 2.0: permite uso comercial, siempre que se mantenga el aviso de licencia y los archivos NOTICE del repositorio upstream.
-- El alcance del recuento de parametros no esta verificado y no debe usarse para estimar tamaños ni VRAM: la tabla de RAM/VRAM del autor es la referencia.
-- No hay datos de rendimiento con vLLM/TGI, solo llama.cpp; la ventana de contexto nativa es desconocida, y el `-c 16384` de los ejemplos puede no ser el maximo.
+- Riesgo de alucinacion no cuantificado: no se publican tasas de alucinacion ni pruebas de fidelidad factual.
+- Idiomas soportados no disponibles; solo se verifica la ausencia de mezcla de caracteres Hanzi/Cirilico en las pruebas de capacidad.
+- Las variantes `Heretic` y `Heretic-Cyber` anulan los rechazos (0/4); en produccion deben combinarse con filtros propios y revision humana.
+- El repositorio pesa 246,6 GB en total (18 GGUF mas sidecars); descargar sin `--include` resulta impracticable y la model card advierte explicitamente contra `git clone` o `hf download` sin seleccion de archivo.
+- Los LoRA `Inkling-2-Mini-{General,Heretic,Heretic-Cyber}-LoRA-F16.gguf` solo son validos sobre GGUFs upstream sin modificar; aplicar los sobre los archivos del repositorio produce ajustes duplicados. Solo `CyberK-Finale-Only-LoRA-F16.gguf` es aplicable sobre la variante `Heretic`.
+- Las matrices de atencion se cuantizan con precision variable por nivel; el `IQ2_S`/`Q2_K_XL` es el nivel mas agresivo y puede degradar calidad en tareas de razonamiento o codigo frente a `IQ3_S` o superiores.
+- El contexto de 16K solo aparece en los comandos de ejemplo; la longitud maxima real del modelo base no esta documentada en la model card.
+- La licencia Apache 2.0 se declara sobre este repositorio de cuantizacion; no se detallan condiciones adicionales de uso comercial en la informacion disponible.
+- La cuantizacion de pesos MoE y la decodificacion especulativa son sensibles a la configuracion de `llama.cpp` (`-fa on`, `--jinja`, `-ngl 999`); la model card solo valida la combinacion exacta de comandos indicados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repo hermano oMLX (safetensors): https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-oMLX
-- Repo hermano Strata (`.strata`): https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Strata
-- Repo hermano Basalt (Blackwell `.basalt`): https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Basalt
+- Repositorio hermano oMLX: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-oMLX
+- Repositorio hermano Strata: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Strata
+- Repositorio hermano Basalt: https://huggingface.co/CreeJee/Inkling-2-Mini-Unified-Basalt

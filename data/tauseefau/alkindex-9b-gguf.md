@@ -2,105 +2,125 @@
 
 ## Resumen
 
-Alkindex 9B es un ajuste fino (QLoRA) del modelo base Qwen3.5-9B, desarrollado por el usuario tauseefau, especializado en la generación de planes de página para informes de Power BI a partir de peticiones en lenguaje natural. Dado un modelo de datos con sus tablas, columnas y medidas, el modelo produce un plan en JSON (visuales, medidas, granularidad, filtros, top N) que la aplicación Alkindex valida y ejecuta sobre los datos del usuario antes de construir nada. También genera consultas DAX.
+Alkindex 9B (GGUF) es un ajuste fino de Qwen3.5-9B, desarrollado por el usuario tauseefau, especializado en planificacion de paginas de informes de Power BI a partir de peticiones en lenguaje natural. Dado un modelo semantico (tablas, columnas y medidas), el modelo genera un plan de pagina en JSON con visuales, medidas, granularidad, filtros y top N, que la aplicacion Alkindex valida y ejecuta sobre datos propios antes de construir cualquier cosa. Tambien genera codigo DAX.
 
-El modelo resuelve un problema muy concreto del ecosistema de analítica empresarial: traducir una intención expresada en inglés a una estructura de informe ejecutable y verificable, reduciendo el trabajo manual de diseño y validación. Se distribuye en formato GGUF cuantizado para su uso local con Ollama y está pensado para integrarse en un flujo con comprobador, no como generador autónomo.
+El modelo se distribuye unicamente en formato GGUF para su uso con Ollama (y, por extension, con otros motores compatibles como llama.cpp), lo que facilita su ejecucion local. Su relevancia actual radica en que aborda una tarea muy concreta dentro del ecosistema Microsoft Fabric y Power BI, con evaluaciones reproducibles sobre conjuntos de datos held-out y una licencia permisiva Apache 2.0.
 
-Con 8.953.803.264 parámetros y una licencia Apache 2.0, es relevante para equipos que trabajan con Microsoft Fabric y Power BI y quieren un modelo local, sin dependencia de API, para asistir en la creación de informes. El autor mantiene además un hermano menor de 4B y publica el código de entrenamiento y evaluación.
+El repo ocupa 17,0 GB e incluye varias versiones (v11 como principal, v8 y v9 experimental). El modelo esta orientado exclusivamente al ingles y soporta el desactivado de las etiquetas think de Qwen3.5 para evitar respuestas vacias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B, ajuste LoRA) |
-| Parámetros totales | 8.953.803.264 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenamiento con secuencias de hasta 8.192 tokens) |
-| Tipos de cuantización | GGUF, con Q4_K_M como referencia publicada (aproximadamente 5,7 GB) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (destinado a Ollama) |
+| Arquitectura | Transformer (ajuste fino LoRA sobre Qwen3.5-9B) |
+| Parametros totales | no disponible (nombre de referencia 9B; alcance del recuento sin verificar) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la ficha; entrenamiento con secuencias de hasta 8.192 tokens |
+| Tipos de cuantizacion | GGUF Q4_K_M (version principal y versiones v8/v9) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors no disponible) |
+
+Datos adicionales: tamano del repo 17,0 GB; archivo principal `alkindex-9b-Q4_K_M.gguf` (~5,7 GB) correspondiente a la version v11; versiones adicionales v8 y v9 bajo subdirectorios.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B y se ajusta mediante LoRA con rango 16 y alpha 32, durante 2 épocas, con secuencias de hasta 8.192 tokens y en una única GPU alquilada. El conjunto de datos de la versión v8 contiene 5.555 ejemplos. Los planes de página se generaron con un modelo profesor (DeepSeek v4.1 flash) sobre 21 conjuntos de datos abiertos y se conservaron solo cuando validaban y se ejecutaban correctamente en DuckDB y un juez consideraba que respondían a la petición. Las respuestas DAX se ejecutaron sobre un modelo semántico de demostración y también se evaluaron con un juez; el conjunto se completa con filas previas de uso de herramientas de Fabric, T-SQL y DAX.
+El modelo parte de Qwen3.5-9B, un transformer de ~9B parametros, y se ajusta mediante LoRA con rango 16 y alfa 32 durante 2 epocas, con secuencias de hasta 8.192 tokens y una unica GPU alquilada. El entrenamiento se centra en tres tareas: generacion de planes de pagina para Power BI (visuales, medidas, granularidad, filtros, top N) en formato JSON validable; generacion de codigo DAX; y uso de herramientas de Microsoft Fabric (comandos `fab`/`az`).
 
-La innovación principal no está en la arquitectura, sino en el pipeline de datos y en la evaluación orientada a la ejecutabilidad: el modelo aprende a producir salidas que cumplen un esquema y que pueden ejecutarse sobre datos reales. El autor advierte que el modelo planifica pero no comprueba, por lo que debe usarse junto a un validador externo (la propia aplicación Alkindex ejecuta cada visual sobre los datos del usuario).
+Los datos de entrenamiento de la version v8 suman 5.555 ejemplos. Los planes de pagina fueron generados por un modelo maestro (DeepSeek v4.1 flash) sobre 21 conjuntos de datos abiertos y se conservaron solo cuando validaban sintacticamente, se ejecutaban correctamente en DuckDB y un juez automatico consideraba que respondian a la peticion. Se anadieron respuestas DAX ejecutadas sobre un modelo semantico de demostracion y filas previas de uso de herramientas de Fabric, T-SQL y DAX. Los conjuntos held-out de Ofcom y tres conjuntos sinteticos frescos nunca se usaron en entrenamiento.
+
+La version v11 anade soporte para visuales combo, scatter, matrix y map, y asume el modelo base Qwen3.5-9B. Una innovacion practica relevante es el control del modo de razonamiento: con la plantilla integrada de Ollama, el modelo emite etiquetas think salvo que se desactive explicitamente mediante `"think": false` en `/api/chat`, `/set nothink` en `ollama run` o `"reasoning_effort": "none"` en el endpoint OpenAI-compatible `/v1/chat/completions`. Sin ello, la respuesta puede recaer en el campo de razonamiento y dejarse el contenido vacio.
 
 ## Capacidades
 
-- Generación de planes de página de Power BI en JSON: visuales, medidas, granularidad, filtros y top N.
-- Generación de consultas DAX.
-- Uso de herramientas de Microsoft Fabric (tool use) en tareas de documentación y comandos.
-- Generación de T-SQL (incluido en los datos de entrenamiento).
-- Razonamiento multi-paso orientado a la planificación de informes.
-- Modo de razonamiento (etiquetas think) desactivable mediante `"think": false` en la API de Ollama o `"reasoning_effort": "none"` en el endpoint compatible con OpenAI.
-- Capacidad conversacional en inglés.
-- No dispone de capacidades de visión ni de audio según la información disponible.
+- Planificacion de paginas de informes de Power BI a partir de una peticion en lenguaje natural, devolviendo JSON con visuales, medidas, granularidad, filtros y top N.
+- Generacion de visuales simples y avanzados: combo, scatter, matrix y map (version v11).
+- Generacion de codigo DAX para medidas y consultas sobre modelos semanticos.
+- Uso de herramientas de Microsoft Fabric (`fab`, `az`), documentado y evaluado en la ficha.
+- Generacion de consultas T-SQL, segun el autor.
+- Salida estructurada en JSON validable contra un esquema.
+- Modo conversacional con soporte de multiples turnos (etiqueta conversational en el repo).
+- Control explicito del modo de razonamiento (etiquetas think desactivables).
+- Soporte de tool calling en el sentido de uso de herramientas CLI evaluado por el autor.
+- Multilingue: limitado al ingles (tag language: en).
 
 ## Casos de uso
 
-- Asistencia al diseño de informes en Power BI: el modelo recibe el esquema del modelo semántico y una petición en inglés y devuelve un plan JSON que la aplicación valida y ejecuta sobre los datos antes de construir el informe, lo que reduce el tiempo de iteración del analista.
-- Generación de DAX en producción: produce medidas y consultas DAX que se ejecutan sobre un modelo semántico de demostración; útil para acelerar la creación de medidas en equipos de analítica, siempre con revisión humana.
-- Automatización de tareas en Microsoft Fabric: el modelo usa herramientas y responde con comandos (`fab`/`az`) en tareas de documentación, lo que permite integrarlo en asistentes internos de operaciones.
-- Validación previa de consultas: al generar planes que se ejecutan en DuckDB antes de aplicarse, sirve para prototipar informes sobre conjuntos de datos abiertos sin tocar el entorno de producción.
-- Asistente local para equipos de BI: al ejecutarse con Ollama en una GPU de 8 GB o más, permite desplegar un asistente de planificación sin enviar esquemas de datos a servicios externos.
-- Generación de T-SQL en flujos de datos: el modelo incorpora ejemplos de T-SQL y puede asistir en la redacción de consultas dentro de pipelines de datos.
-- Evaluación de calidad de planes: el pipeline del autor (plan → validación → ejecución en DuckDB → juicio) puede reutilizarse como banco de pruebas para medir la fiabilidad de asistentes de BI.
+- Generacion de borradores de paginas de Power BI: el modelo recibe el esquema de tablas, columnas y medidas y produce un plan JSON que el equipo de BI valida y ejecuta con DuckDB o con su propio motor antes de construir la pagina, reduciendo el tiempo de diseño manual.
+- Generacion asistida de medidas DAX: el modelo escribe DAX para medidas y pochas de calculo, que posteriormente se validan sobre el modelo semantico de demostracion o de produccion.
+- Automatizacion en pipelines de Microsoft Fabric: gracias a su capacidad de usar herramientas CLI (`fab`/`az`) y su entrenamiento especifico en consultas T-SQL, puede usarse como apoyo en tareas de definicion y documentacion de artefactos de Fabric.
+- Asistencia al analista de negocio en entornos locales: al correr con Ollama en una GPU consumer de 8 GB o mas, permite que un analista diseñe planes de informe sin enviar datos sensibles a servicios en la nube.
+- Validacion y control de calidad de grafos de visuales: combinado con el checker de Alkindex, el modelo sirve para comparar planes propuestos con el esquema y con los datos reales antes de construirlos.
+- Prototipado rapido de informes sobre conjuntos abiertos: para pruebas tecnicas se entrenó y evaluó sobre 21 conjuntos de datos abiertos, por lo que es util para experimentar con generacion de dashboards y evaluar el rendimiento en datos de muestra.
+- Educacion y formacion en BI: porque cada visual se acompaña de la pregunta en lenguaje natural que respondio, se puede usar como material de formacion para que estudiantes comparen lo pedido con lo generado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (v8), con Q4_K_M en Ollama, temperatura 0 y razonamiento desactivado. Los planes se puntúan con el comprobador de Alkindex: deben parsear, validar contra el esquema y ejecutar todas las consultas de los visuales sobre los datos.
+Resultados de la version v11 (evaluados del 28 al 30 de diciembre de 2026, Q4_K_M, temperatura 0, en la misma version de la aplicacion Alkindex; un plan pasa si parsea, encaja en el esquema y todas sus consultas se ejecutan):
+
+| Conjunto de prueba | Casos | 9B v11 | 9B v8 |
+|---|---|---|---|
+| Held-out: datos de Ofcom no vistos en entrenamiento | 99 | 88 (88,9%) | 91 (91,9%) |
+| Peticiones dificiles sobre tablas enlazadas | 144 | 132 (91,7%) | 127 (88,2%) |
+| Preguntas trampa (respuestas conocidas) | 49 | 48 | 48 |
+
+Resultados de la version v8 (evaluados en una version anterior del checker, por lo que no son comparables con los de v11):
 
 | Conjunto de prueba | Casos | 9B v8 | 9B v7 | 4B v8 |
 |---|---|---|---|---|
-| Retenido: conjuntos de Ofcom, nunca vistos en entrenamiento | 99 | 96,0% | 80,8%* | 69,7% |
-| Difícil: las peticiones más complejas | 264 | 82,6% | 73,9% | 70,1% |
-| Evaluación | 350 | 94,9% | 93,1%* | 92,0% |
-| Nuevos: tres conjuntos sintéticos de negocio | 90 | 100% | 100%* | 100% |
+| Held-out: datos de Ofcom no vistos | 99 | 96,0% | 80,8%* | 69,7% |
+| Dificiles: peticiones mas complejas | 264 | 82,6% | 73,9% | 70,1% |
+| Eval | 350 | 94,9% | 93,1%* | 92,0% |
+| Fresh: tres conjuntos sinteticos nuevos | 90 | 100% | 100%* | 100% |
 
-\* medido con la versión anterior del comprobador; el resto con la actual.
+*Medido con la version anterior del checker.
 
-Uso de herramientas de Fabric (30 tareas retenidas, sin inicio de sesión en Fabric, por lo que las respuestas debían provenir de la documentación; razonamiento desactivado):
+Uso de herramientas de Fabric (30 tareas held-out, sin sesion de Fabric en la maquina, por lo que `fab`/`az` no pudieron ejecutarse y las respuestas debian basarse en la documentacion; modo de razonamiento desactivado):
 
-| Modelo | Respondió | Usó herramienta | Fundamentado | Fundamentado con comandos |
+| Modelo | Respondidas | Uso de herramienta | Grunded | Grunded con respuestas con comandos |
 |---|---|---|---|---|
 | 9B v8 | 87% | 100% | 83% | 8/9 |
 | 4B v8 | 97% | 100% | 83% | 6/10 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Version v9 (experimental, no recomendada): held-out 88,9% frente a 96,0% de v8; dificiles 62,9% frente a 82,6%; DAX 39/98 frente a 46/98. Se conserva solo como referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,7 GB para la cuantización Q4_K_M.
-- GPU recomendada: cualquier GPU con 8 GB o más de VRAM; en tarjetas menores funciona con offload a CPU, con menor velocidad.
-- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 8 GB o más.
-- Opciones de despliegue: Ollama (`ollama pull hf.co/tauseefau/alkindex-9b-GGUF:Q4_K_M`), con endpoints `/api/chat` y compatibilidad con la API de OpenAI en `/v1/chat/completions`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 5,7 GB en Q4_K_M (peso del archivo). Se recomienda una GPU con 8 GB o mas para una ejecucion fluida.
+- GPU recomendadas: cualquiera con 8 GB o mas de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090). No se han publicado pruebas en A100 o H100 en la ficha.
+- Consumo en tarjetas menores: funciona con offload a CPU, aunque con latencia alta y throughput reducido.
+- Despliegue: Ollama (via `ollama pull hf.co/tauseefau/alkindex-9b-GGUF:Q4_K_M`), llama.cpp y cualquier motor compatible con GGUF. No se documenta despliegue con vLLM o TGI en la ficha.
+- Ajuste de razonamiento: en Ollama, usar `/set nothink` o `"think": false`; en el endpoint OpenAI-compatible `/v1/chat/completions`, enviar `"reasoning_effort": "none"`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (held-out Ofcom) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alkindex 9B (este) | 8.953.803.264 | No disponible | Planes de Power BI y DAX | Apache 2.0 | GGUF en Hugging Face |
-| Alkindex 4B | No disponible | No disponible | Mismo enfoque, menor tamaño | Apache 2.0 (según el modelo hermano) | GGUF en Hugging Face |
-| Qwen3.5-9B (base) | 9B (aproximado) | No disponible | Modelo generalista | No disponible en la información | Hugging Face |
+| Alkindex 9B v11 | ~9B (no verificado) | no disponible | 88,9% (99 casos) | apache-2.0 | GGUF en HF, Ollama |
+| Alkindex 9B v8 | ~9B (no verificado) | no disponible | 96,0% (99 casos) | apache-2.0 | GGUF en HF |
+| Alkindex 4B v8 | ~4B (no verificado) | no disponible | 69,7% (99 casos) | apache-2.0 (presumible, no confirmado en la ficha) | GGUF en HF |
+| Alkindex 9B v9 | ~9B (no verificado) | no disponible | 88,9% (held-out) / 62,9% dificiles | apache-2.0 | GGUF en HF (solo referencia) |
+| Qwen3.5-9B (base) | ~9B | no disponible | no aplica a esta tarea sin ajuste | apache-2.0 | safetensors en HF |
 
-No se dispone de datos de benchmarks estándar para comparar con modelos generalistas de tamaño similar; la comparación publicada se limita a las versiones 9B v7, 9B v8 y 4B v8 del propio autor.
+No se dispone de comparativas con otros modelos especializados en Power BI o DAX publicadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo planifica pero no comprueba: un plan que pasa la validación puede responder a una pregunta ligeramente distinta de la formulada; es necesario un comprobador o revisión humana.
-- El DAX para inteligencia temporal, ranking y totales acumulados fue el área más débil en la última prueba de DAX del autor (v6).
-- El modelo solo soporta inglés según la model card.
-- El razonamiento debe desactivarse explícitamente; de lo contrario, la respuesta puede quedar en el campo de razonamiento y el contenido quedar vacío.
-- La aplicación Alkindex no está publicada todavía; el uso del modelo fuera de ese flujo requiere implementar la validación y ejecución por cuenta propia.
-- Riesgo de alucinación en la generación de planes y DAX no verificado; no se han documentado sesgos específicos en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B debe verificarse por separado si se redistribuye.
+- El modelo planifica pero no comprueba: los planes pueden pasar el esquema y ejecutarse en los datos y, aun asi, responder a una pregunta ligeramente distinta a la solicitada. Se recomienda usarlo con un checker (como hace Alkindex) o revisar la salida manualmente.
+- DAX debil en inteligencia temporal, ranking y totales acumulados: fue el area con peor rendimiento en la ultima prueba DAX publicada (v6).
+- Sesgos: no se documentan; el entrenamiento se limita a datos de Ofcom, 21 conjuntos abiertos y datos sinteticos, por lo que el dominio esta muy acotado.
+- Riesgo de alucinacion: el uso de herramientas de Fabric dio un 83% de grounded en la evaluacion del autor (los comandos `fab`/`az` no podian ejecutarse en el entorno de prueba), por lo que hay un margen apreciable de afirmaciones no verificadas.
+- Idioma: solo ingles. No se ha evaluado en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 (permite uso comercial con atribucion); no obstante, el modelo base Qwen3.5-9B tambien es Apache 2.0 segun los tags del repo.
+- Dependencia de la plantilla de Ollama: si no se desactiva el modo de razonamiento con las opciones indicadas, la respuesta puede aparecer en el campo de razonamiento y dejar el contenido vacio.
+- La aplicacion Alkindex no esta publicada todavia; el modelo se distribuye con el codigo de entrenamiento y evaluacion en GitHub, lo que limita las herramientas de validacion disponibles para terceros.
+- El recuento de parametros no esta verificado y no debe inferirse el consumo de VRAM a partir del nombre.
+- La version principal es v11; v8 conserva ligeramente mejor resultado en el conjunto held-out, y v9 se mantiene solo como referencia (peor rendimiento global).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tauseefau/alkindex-9b-GGUF
-- Modelo hermano de 4B: https://huggingface.co/tauseefau/alkindex-4b-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de entrenamiento y evaluación: https://github.com/tauseefau/alkindex
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo hermano 4B: https://huggingface.co/tauseefau/alkindex-4b-GGUF
+- Codigo de entrenamiento y evaluacion: https://github.com/tauseefau/alkindex
